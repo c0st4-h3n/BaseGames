@@ -369,7 +369,7 @@ function dog(){const g=new T.Group(),b=new T.Group();g.add(b);const c='#c98b5e',
   const jaw=add(hd,P(new T.SphereGeometry(.07,12,8),cr,.008),0,-.13,.15);jaw.scale.set(1.1,.6,1);
   const tongue=add(jaw,P(rbox(.06,.02,.08,.01,2),'#ff7c8f',0),0,-.02,.03);
   [-1,1].forEach(s=>{const e=add(hd,P(new T.SphereGeometry(.1,12,10),d,.01),s*.2,0,-.02);e.scale.set(.5,1.25,.8);e.rotation.z=s*.35});
-  const eyes=petEyes(hd,[[-.085,.07,.185],[.085,.07,.185]],.055);
+  const eyes=petEyes(hd,[[-.085,.07,.185],[.085,.07,.185]],.055,'#5a3825',.55);
   return {g,b,hd,jaw,tail,eyes}}
 function owl(){const g=new T.Group(),b=new T.Group();g.add(b);const c='#8a5cff',d='#6b3fd9';
   add(b,P(new T.SphereGeometry(.25,24,16),c,.014),0,.32,0).scale.set(1,1.25,.95);
@@ -380,7 +380,7 @@ function owl(){const g=new T.Group(),b=new T.Group();g.add(b);const c='#8a5cff',
   const bk=add(b,P(new T.ConeGeometry(.04,.1,8),'#ffb000',.006),0,.37,.26);bk.rotation.x=Math.PI+.4;
   return {g,b,eyes}}
 function dragon(sc=1){const g=new T.Group(),b=new T.Group();g.add(b);b.scale.setScalar(sc);const c='#ffc93c',d='#ff8a1f',cr='#fff1b0';
-  const gm=toon(c,{emissive:'#ff9a1f',ei:.22});
+  const gm=toon(c,{emissive:'#ff9a1f',ei:.1});
   add(b,P(new T.SphereGeometry(.2,22,16),gm,.014),0,.25,0).scale.set(1,1.05,.9);
   const belly=add(b,P(new T.SphereGeometry(.15,18,12),cr,.008),0,.24,.09);belly.scale.set(1,1.15,.55);
   [.16,.24,.32].forEach(y=>add(b,P(new T.TorusGeometry(.1-.012*Math.abs(y-.24)*10,.008,4,16,Math.PI),'#f0c060',0),0,y,.165).rotation.set(0,0,Math.PI));
@@ -606,6 +606,9 @@ const hemi=new T.HemisphereLight(0xffffff,0xffffff,.5);S.add(hemi);
 const sun=new T.DirectionalLight(0xffffff,1.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.5,far:60});sun.shadow.bias=-.0006;sun.shadow.normalBias=.025;S.add(sun);S.add(sun.target);
 const lampL=new T.PointLight(0xffc56b,0,10,1.4);S.add(lampL);
+const rimL=new T.DirectionalLight(0xffffff,.6);S.add(rimL);S.add(rimL.target);
+const breuL=new T.PointLight(0xb57cff,0,1.1,2);S.add(breuL);
+const RIM={dia:['#bfe3ff',.55],nublado:['#e0e8ff',.35],tensao:['#b98cff',.75],noite:['#7f9cff',.6],flashback:['#ffe2b0',.35],museu:['#c9a7ff',.7]};
 const CL={
  dia:{sky:['#3fb0ff','#c2ecff'],dots:'rgba(255,255,255,.4)',sun:'#fff4e0',si:1.15,sp:[-5,9,6],hs:'#c4e6ff',hg:'#f3d9b0',hi:.55,lamp:0,win:0,sep:0},
  nublado:{sky:['#8fa7c4','#d5dde8'],dots:'rgba(255,255,255,.3)',sun:'#e9eef7',si:.85,sp:[-5,9,6],hs:'#c9d4e6',hg:'#c9c0b0',hi:.6,lamp:0,win:0,sep:0},
@@ -659,10 +662,10 @@ function eggAt(lt,crackT,dropT=0){
   if(fall<.55&&dropT>=0&&fall>=-99){const u=clamp(fall/.55,0,1);egg.g.position.set(0,lerp(MOUTH[1],EGG_REST[1],u*u)+Math.sin(u*Math.PI)*.35,lerp(MOUTH[2],EGG_REST[2],u));egg.g.rotation.x=u*Math.PI*2;if(fall<0){egg.g.visible=false}}
   else{egg.g.position.set(...EGG_REST);const b=fall-.55;if(b<.25){const s=Math.sin(b/.25*Math.PI)*.18;egg.g.scale.set(1+s,1-s,1+s)}
     const w=clamp((lt-(crackT-.9))/.9,0,1);egg.g.rotation.z=Math.sin(lt*28)*.12*w}
-  if(lt>=crackT){const c=lt-crackT;egg.g.rotation.z=0;egg.top.position.set(c*.6,c*2.6-c*c*3.2,-c*.4);egg.top.rotation.set(-c*3,0,c*5);if(c>.9)egg.top.visible=false;const k=1-sm(.08,.4,c);egg.bot.scale.setScalar(Math.max(.001,k));egg.bot.visible=k>.01}
+  if(lt>=crackT){const c=lt-crackT;egg.g.rotation.z=0;egg.top.position.set(c*.6,c*2.6-c*c*3.2,-c*.4);egg.top.rotation.set(-c*3,0,c*5);if(c>.9)egg.top.visible=false;}
 }
 function eggStatic(r){egg.set(r);eggAt(0,99,-9)}
-function petPop(p,lt,crackT,pos=[0,.96,.5],sc=1){const c=lt-crackT;if(c<0){p.g.visible=false;return 0}p.g.visible=true;const u=clamp(c/.35,0,1);const s=u<1?Math.sin(u*Math.PI*.5)*(1+.25*Math.sin(u*Math.PI)):1;p.g.scale.setScalar(sc*Math.max(.01,s));p.g.position.set(pos[0],pos[1]+Math.max(0,.25*Math.sin(Math.min(1,c/.45)*Math.PI)),pos[2]);return c}
+function petPop(p,lt,crackT,pos=[0,1.07,.5],sc=1){const c=lt-crackT;if(c<0){p.g.visible=false;return 0}p.g.visible=true;const u=clamp(c/.35,0,1);const s=u<1?Math.sin(u*Math.PI*.5)*(1+.25*Math.sin(u*Math.PI)):1;p.g.scale.setScalar(sc*Math.max(.01,s));p.g.position.set(pos[0],pos[1]+Math.max(0,.25*Math.sin(Math.min(1,c/.45)*Math.PI)),pos[2]);return c}
 function petIdle(p,t){if(p.b){p.b.position.y=Math.abs(Math.sin(t*3))*.02;const q=Math.sin(t*6)*.025;p.b.scale.set(1+q,1-q,1+q)}if(p.tail)p.tail.rotation.y=Math.sin(t*(p.hd?5:14))*.45;if(p.wings)p.wings.forEach((w,i)=>w.rotation.z=(i?-1:1)*(Math.sin(t*9)*.4+.2));}
 function talk(jaw,t,on,base=0){if(!jaw)return;jaw.rotation.x=on?base+Math.abs(Math.sin(t*16))*.35:base}
 
@@ -676,17 +679,17 @@ function stageExtras(t,showPref=true,prefE='neutro'){if(showPref){place(pref,[-2
 function crowdOn(t,mode='idle',mouth=''){crowd.visible=true;figs.forEach(f=>f.set(t,mode,mouth));nina.update(t,mode==='freeze'?'susto':'neutro','parado');cpets.forEach(p=>petIdle(p,t))}
 function reveal(kind,rarK,pet,kid,s,crackT,bubT,text,label,col,stars,kidAfter){return {s,clima:'dia',focus:[0,1,1],cam:[[-.95,2.0,5.0],[.35,1.8,.3],[-.75,1.95,4.5],[.35,1.8,.3],44],
   setup(lt,u,t){egg.set(rarK);eggAt(lt,crackT-s);place(kid,[1.0,.6,-.3],-.25);kid.set(t,lt>bubT-s?(kidAfter==='feliz'?'cheer':'idle'):'idle',lt>bubT-s?kidAfter:'');stageExtras(t);
-    const c=petPop(pet,lt,crackT-s,[0,.96,.5]);petIdle(pet,t);if(pet.jaw)talk(pet.jaw,t,lt>bubT-s&&lt<bubT-s+.8);if(c>0&&egg.bot)egg.top.visible=c<.9},
+    const c=petPop(pet,lt,crackT-s,[0,1.07,.5]);petIdle(pet,t);if(pet.jaw)talk(pet.jaw,t,lt>bubT-s&&lt<bubT-s+.8);if(c>0&&egg.bot)egg.top.visible=c<.9},
   fx(lt,u,t){const c=lt-(crackT-s);const [px,py]=scrP(0,1.4,.5);if(c>0){rays(px,py,col,.28*sm(0,.2,c),t*.4,140);flash(.6*(1-sm(0,.25,c)))}
     if(lt>.15)rarity(label,col,stars,lt-.15);if(lt>bubT-s){const [bx,by]=scrP(0,1.5,.5);bubble(text,bx,by,{pop:Math.min(1,(lt-(bubT-s))/.15),size:96})}}}}
 const SH=[
  {s:0,clima:'dia',focus:[0,1,4],cam:[[.5,2.45,8.6],[0,2.2,5],[.35,2.4,7.9],[0,2.2,5],40],
   setup(lt,u,t){place(zeca,[0,0,5],0);zeca.update(t,'feliz','parado')}},
  {s:at('L1',.47),clima:'dia',focus:[0,1,1],cam:[[.6,1.75,3.9],[0,1.35,.5],[.45,1.65,3.4],[0,1.35,.5],38],
-  setup(lt,u,t){const ct=at('L1',.78)-at('L1',.47);egg.set('misterio');eggAt(lt,ct,-9);const c=petPop(P_d,lt,ct,[0,.96,.5]);petIdle(P_d,t)},
+  setup(lt,u,t){const ct=at('L1',.78)-at('L1',.47);egg.set('misterio');eggAt(lt,ct,-9);const c=petPop(P_d,lt,ct,[0,1.07,.5]);petIdle(P_d,t)},
   fx(lt,u,t){const ct=at('L1',.78)-at('L1',.47);const [px,py]=scrP(0,1.35,.5);const c=lt-ct;rays(px,py,'#ffd23f',.22+.2*sm(0,.2,c),t*.3,150);if(c>0)flash(.85*(1-sm(0,.3,c)));if(c<0)sparkles(px,py,t,'#ffd23f')}},
  {s:L.L2.start,clima:'dia',focus:[0,1,1],cam:[[.65,1.65,3.4],[0,1.4,.5],[.5,1.6,3.0],[0,1.42,.5],36],
-  setup(lt,u,t){place(P_d,[0,.96,.5]);P_d.g.scale.setScalar(1);petIdle(P_d,t);talk(P_d.jaw,t,lt>1.2)},
+  setup(lt,u,t){eggStatic('misterio');egg.top.visible=false;place(P_d,[0,1.07,.5]);P_d.g.scale.setScalar(1);petIdle(P_d,t);talk(P_d.jaw,t,lt>1.2)},
   fx(lt,u,t){if(lt>1.2){const [bx,by]=scrP(0,1.55,.5);bubble('VOCÊ VAI SER...',bx,by,{pop:Math.min(1,(lt-1.2)/.15),size:100})}}},
  {s:L.L3.start,clima:'dia',focus:[0,0,1],cam:[[0,26,15],[0,0,-.5],[0,18,11],[0,0,0],40],
   setup(lt,u,t){crowdOn(t,'idle');stageExtras(t);place(zeca,[0,0,4.4],Math.PI);zeca.update(t,'neutro','parado');domeEggs.rotation.y=t*.6}},
@@ -695,9 +698,9 @@ const SH=[
  reveal('h','comum',P_h,kids[0],L.L4.start,at('L4',.38),at('L4',.72),'CONTADOR.','COMUM','#c7c9d6',1,'triste'),
  reveal('d','raro',P_d,kids[1],L.L5.start,at('L5',.42),at('L5',.72),'BOMBEIRO!','RARO','#4f8bff',2,'feliz'),
  reveal('o','epico',P_o,kids[2],L.L6.start,at('L6',.4),at('L6',.72),'CIENTISTA.','ÉPICO','#b37bff',3,'feliz'),
- {s:L.L7.start,clima:'dia',focus:[0,1,1],cam:[[-.55,1.3,3.7],[.25,1.72,.3],[-.42,1.36,3.2],[.25,1.75,.3],44],
-  setup(lt,u,t){const ct=at('L7',.25)-L.L7.start;egg.set('lendario');eggAt(lt,ct);place(kids[3],[1.0,.6,-.3],-.25);kids[3].set(t,lt>ct?'cheer':'idle',lt>ct?'susto':'');stageExtras(t);petPop(P_g,lt,ct,[0,.96,.5]);petIdle(P_g,t);talk(P_g.jaw,t,false)},
-  fx(lt,u,t){const ct=at('L7',.25)-L.L7.start;const [px,py]=scrP(0,1.4,.5);rays(px,py,'#ffd23f',.18+.25*sm(ct,ct+.2,lt),t*.5,140);if(lt>ct)flash(.9*(1-sm(ct,ct+.35,lt)),'255,236,160');sparkles(px,py,t,'#ffd23f');if(lt>.15)rarity('LENDÁRIO','#ffd23f',4,lt-.15)}},
+ {s:L.L7.start,clima:'dia',focus:[0,1,1],cam:[[.05,2.05,4.3],[0,1.95,.2],[.05,2.08,3.85],[0,1.98,.2],48],
+  setup(lt,u,t){const ct=at('L7',.25)-L.L7.start;egg.set('lendario');eggAt(lt,ct);place(kids[3],[.88,.6,-.4],-.25);kids[3].set(t,lt>ct?'cheer':'idle',lt>ct?'feliz':'');stageExtras(t);place(pref,[-.9,.6,-.4],.3);pref.update(t,lt>ct?'convencido':'espanto','parado');petIdle(prefDragon,t);petPop(P_g,lt,ct,[0,1.07,.5]);petIdle(P_g,t);talk(P_g.jaw,t,false)},
+  fx(lt,u,t){const ct=at('L7',.25)-L.L7.start;const [px,py]=scrP(0,1.4,.5);rays(px,py,'#ffd23f',.18+.25*sm(ct,ct+.2,lt),t*.5,140);if(lt>ct)flash(.8*(1-sm(ct,ct+.3,lt)),'255,236,160');sparkles(px,py,t,'#ffd23f');if(lt>ct){fx.globalAlpha=1-sm(ct+1.2,ct+2.2,lt);confetti(lt-ct);fx.globalAlpha=1}if(lt>.15)rarity('LENDÁRIO','#ffd23f',4,lt-.15)}},
  {s:at('L7',.44),clima:'dia',focus:[0,1,5],cam:[[.8,2.6,1.6],[-3.6,1.6,6.8],[.5,2.6,1.9],[-2.6,1.6,7.2],50],
   setup(lt,u,t){crowdOn(t,'cheer','feliz')},fx(lt,u,t){confetti(lt)}},
  {s:at('L7',.68),clima:'dia',focus:[-2,1,1],cam:[[-.9,2.9,4.4],[-2.0,2.7,.6],[-1.1,2.88,3.9],[-2.0,2.7,.6],40],
@@ -731,8 +734,8 @@ const SH=[
   setup(lt,u,t){crowdOn(t,'freeze','susto')}},
  {s:at('L16',.75),clima:'tensao',focus:[0,1,2],cam:[[0,15.5,-2.8],[0,0,4.6],[0,14.8,-2.3],[0,0,4.6],50],
   setup(lt,u,t){crowdOn(t,'freeze','susto');place(zeca,ZS,-.55+Math.PI*0);zeca.update(t,'susto','recua');eggStatic('preto');stageExtras(t,true,'espanto')}},
- {s:L.L17.start,clima:'tensao',focus:[0,1,1],cam:[[.45,1.4,2.4],[0,1.12,.5],[.38,1.36,2.1],[0,1.12,.5],38],
-  setup(lt,u,t){const ct=at('L17',.2)-L.L17.start;egg.set('preto');eggAt(lt,ct,-9);place(zeca,ZS,-.55);zeca.update(t,'espanto','recua');petPop(P_b,lt,ct,[0,.96,.5],.75);P_b.g.rotation.y=0},
+ {s:L.L17.start,clima:'tensao',focus:[0,1,1],cam:[[.5,1.6,2.8],[0,1.35,.5],[.42,1.55,2.45],[0,1.35,.5],38],
+  setup(lt,u,t){const ct=at('L17',.2)-L.L17.start;egg.set('preto');eggAt(lt,ct,-9);place(zeca,ZS,-.55);zeca.update(t,'espanto','recua');petPop(P_b,lt,ct,[0,1.2,.5],.75);P_b.g.rotation.y=0},
   fx(lt,u,t){const ct=at('L17',.2)-L.L17.start;const [px,py]=scrP(0,1.35,.5);smoke(px,py,(lt-ct)/1.1);if(lt>ct)flash(.35*(1-sm(ct,ct+.3,lt)),'40,20,60')}},
  {s:at('L17',.62),clima:'tensao',focus:[0,1,1],cam:[[1.75,2.55,4.75],[.78,2.5,1.6],[1.6,2.55,4.35],[.78,2.5,1.6],38],
   setup(lt,u,t){place(zeca,[.5,.6,1.25],0);zeca.update(t,'espanto','oferece');zeca.g.updateMatrixWorld(true);zeca.hand.getWorldPosition(v3);place(P_b,[v3.x,v3.y+.06,v3.z],.35);P_b.g.scale.setScalar(.75);P_b.eyes.forEach(e=>{e.position.y=0;e.scale.y=1})}},
@@ -778,6 +781,8 @@ function renderAt(t){
   const g2=GR[sh.clima]||GR.dia;finP.uniforms.uGain.value.set(...g2[0]);finP.uniforms.uLift.value.set(...g2[1]);finP.uniforms.uSat.value=g2[2];finP.uniforms.uT.value=t;
   bokeh.enabled=!!sh.dof;if(sh.dof){bokeh.uniforms.focus.value=cam.position.distanceTo(tg);bokeh.uniforms.aperture.value=sh.dof}
   bloom.strength=sh.bloom??.3;
+  {const rc=RIM[sh.clima]||RIM.dia;rimL.color.set(rc[0]);rimL.intensity=rc[1];const d=tg.clone().sub(cam.position).setY(0).normalize();rimL.target.position.copy(tg);rimL.position.copy(tg).addScaledVector(d,8).add(new T.Vector3(0,4,0))}
+  {let bp=null;if(P_b.g.visible)bp=P_b.g;else if(P_bs.g.visible)bp=P_bs.g;breuL.intensity=0;if(bp){bp.getWorldPosition(v3);const d=v3.clone().sub(cam.position).normalize();const sd=new T.Vector3().crossVectors(d,UP).normalize();breuL.position.copy(v3).addScaledVector(d,.25).addScaledVector(sd,.3).add(new T.Vector3(0,.3,0));breuL.intensity=1.3}}
   comp.render();
   fx.clearRect(0,0,W,H);if(sh.fx)sh.fx(lt,u,t);
   const fin=TL.total-t;if(fin<.35)flash(1-fin/.35,'0,0,0');if(t<.12)flash(1-t/.12,'0,0,0');
