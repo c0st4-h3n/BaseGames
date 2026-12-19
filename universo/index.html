@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Universo Bolota</title>
+<meta name="claude:search" content="Guia de estilo visual de um universo 3D original chamado Bolota, com personagens de brinquedo de formas arredondadas. Tem um palco 3D interativo onde você troca personagem, expressão e hora do dia, além de paleta de cores, proporções, regras de luz e câmera, kit de assets e um prompt-base para gerar imagens com IA. Funciona como bíblia de arte ou style guide de animação.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff8ee,#111a2e);--ink:light-dark(#1f2238,#f4efe6);--muted:light-dark(#575a72,#b8bccd);
+--sky:light-dark(#8fd3ff,#1c2c50);--card:light-dark(#ffffff,#19243f);--line:light-dark(#eadfcd,#2a3758);
+--coral:#ff6b4a;--mint:#5fd3a8;--yolk:#ffc93c;--pool:#2fa3ff;--cream:#fff3e0;--graph:#2b2d42}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(40px,6vw,64px)}
+h2{font-size:clamp(30px,4vw,44px)}
+h3{font-size:22px}
+p{margin:0 0 1em;max-width:66ch}
+a{color:inherit}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:clamp(17px,1.6vw,20px);color:var(--ink)}
+.sub{color:var(--muted)}
+.small{font-size:14px;color:var(--muted)}
+
+/* hero */
+.hero{background:var(--sky);padding-bottom:clamp(24px,3vw,40px)}
+.hero .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"t s" "c s";column-gap:clamp(20px,3vw,48px);align-content:center}
+.hero .t{grid-area:t;align-self:end}.hero .c{grid-area:c}#stage{grid-area:s}
+@media(max-width:860px){.hero .top{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "s" "c"}#stage{height:min(105vw,520px)}}
+#stage{position:relative;height:clamp(380px,64vh,660px);border-radius:32px;overflow:hidden;background:#8fd3ff;box-shadow:0 18px 40px -18px rgba(20,30,60,.45);touch-action:pan-y;cursor:grab}
+#stage canvas{display:block;width:100%;height:100%}
+#stage .msg{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:#1f2238;padding:24px;text-align:center}
+#stage .hint{position:absolute;left:16px;bottom:14px;font-size:13px;font-weight:700;color:#1f2238;background:rgba(255,255,255,.75);padding:4px 12px;border-radius:99px}
+.ctl{margin-top:18px}
+.ctl b{display:block;font-size:14px;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit}
+.chip{min-height:44px;padding:0 18px;border-radius:99px;border:2px solid transparent;background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.08));color:var(--ink);font-weight:800;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chip:focus-visible,.btn:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+
+nav.scroll{display:flex;gap:6px;padding:14px 0 0;white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;font-weight:800;font-size:15px;padding:8px 14px;border-radius:99px;background:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.07))}
+.scroll{overflow-x:auto}
+
+/* rules */
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:18px;margin-top:24px}
+.rule{background:var(--card);border-radius:24px;padding:22px}
+.rule svg{width:100%;height:96px;display:block;margin-bottom:12px}
+.rule h3{margin-bottom:.3em}
+.rule p{margin:0;color:var(--muted)}
+
+/* palette */
+.pal{background:var(--coral);color:#1f1210}
+.pal .sub{color:#3a1b12}
+.sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:14px;margin-top:22px}
+.s{border-radius:22px;overflow:hidden;background:#fff8ee;color:#1f2238}
+.s i{display:block;height:92px}
+.s div{padding:10px 14px 14px}
+.s strong{display:block;font-family:Fredoka,sans-serif;font-size:19px;font-weight:600}
+.s span{font-size:14px;color:#575a72}
+.skins{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.skins i{width:44px;height:44px;border-radius:14px;display:block;box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+
+/* characters */
+.cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px;margin-top:24px}
+.who{background:var(--card);border-radius:24px;padding:20px;display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:start}
+.who canvas{width:72px;height:72px}
+.who h3{margin-bottom:.15em}
+.who p{margin:0 0 .6em;color:var(--muted);font-size:15.5px}
+.btn{min-height:44px;padding:0 16px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:800;cursor:pointer}
+.faces{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:14px;margin-top:18px}
+.faces figure{margin:0;text-align:center}
+.faces canvas{width:100%;max-width:120px;aspect-ratio:1;display:block;margin:0 auto 6px}
+.faces figcaption{font-weight:800}
+.faces small{display:block;color:var(--muted);font-size:13.5px;line-height:1.35}
+.prop svg{width:100%;max-width:360px;height:auto;display:block}
+
+/* light & camera */
+.night{background:#16223f;color:#f4efe6}
+.night .sub{color:#c3c8db}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:22px}
+.step{border-radius:22px;padding:20px;background:rgba(255,255,255,.07)}
+.step svg{width:100%;height:84px;display:block;margin-bottom:10px}
+.step p{margin:0;color:#c3c8db;font-size:15.5px}
+.times{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:16px}
+.time{border-radius:22px;padding:20px;color:#1f2238}
+.time p{margin:0;font-size:15.5px}
+
+/* assets */
+.kit{display:grid;gap:10px;margin-top:22px}
+.row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:center;background:var(--card);border-radius:18px;padding:14px 18px}
+.row strong{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px}
+.row span{color:var(--muted);font-size:15.5px}
+.row em{font-style:normal;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.row em i{width:18px;height:18px;border-radius:6px;display:inline-block;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.12)}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr);gap:4px}}
+.dodont{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:26px}
+@media(max-width:640px){.dodont{grid-template-columns:minmax(0,1fr)}}
+.dodont div{border-radius:22px;padding:20px 22px}
+.dodont ul{margin:0;padding-left:1.1em}
+.dodont li{margin:.25em 0}
+
+/* prompt */
+.pr{background:var(--mint);color:#0f2a20}
+.pr .sub{color:#1d4535}
+.code{background:#0f2a20;color:#e9fff6;border-radius:22px;padding:18px 20px;margin-top:14px}
+.code header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.code header b{font-family:Fredoka,sans-serif;font-weight:600;font-size:18px}
+.code pre{margin:0;white-space:pre-wrap;font:14.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.copy{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--mint);color:#0f2a20;font-weight:800;cursor:pointer}
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin-top:20px}
+.next div{background:var(--card);border-radius:22px;padding:20px}
+.next p{margin:0;color:var(--muted)}
+footer{padding-bottom:48px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap top">
+    <div class="t">
+      <h1>Universo Bolota</h1>
+      <p class="lede">Nosso padrão visual para histórias e jogos em 3D. Personagens de brinquedo, tudo arredondado, poucas cores e muita luz. Qualquer cena feita com essas regras parece do mesmo mundo.</p>
+    </div>
+    <div class="c">
+      <div class="ctl"><b>Personagem</b><div class="chips" id="c-char"></div></div>
+      <div class="ctl"><b>Expressão</b><div class="chips" id="c-expr"></div></div>
+      <div class="ctl"><b>Hora do dia</b><div class="chips" id="c-time"></div></div>
+    </div>
+    <div id="stage" aria-label="Palco 3D com personagem e objetos do Universo Bolota"><div class="msg" id="msg">Montando o palco 3D…</div><span class="hint">Arraste para girar</span></div>
+  </div>
+  <div class="wrap"><nav class="scroll" aria-label="Seções">
+    <a href="#regras">Regras de forma</a><a href="#cores">Cores</a><a href="#personagens">Personagens</a><a href="#luz">Luz e câmera</a><a href="#assets">Kit de assets</a><a href="#prompt">Prompt para IA</a>
+  </nav></div>
+</header>
+
+<main>
+<section class="band" id="regras">
+  <div class="wrap">
+    <h2>Cinco regras que deixam tudo com cara de Bolota</h2>
+    <p class="sub">Vale para personagem, prédio, moeda ou nuvem. Na dúvida, siga as cinco regras.</p>
+    <div class="rules" id="rules"></div>
+  </div>
+</section>
+
+<section class="band pal" id="cores">
+  <div class="wrap two">
+    <div>
+      <h2>Céu azul, herói coral, ouro só no tesouro</h2>
+      <p class="sub">Oito cores fazem o mundo inteiro. O céu domina, o creme é o chão, e cada personagem principal tem uma cor só dele. O ouro é a única coisa que brilha, então quando ele aparece todo mundo olha.</p>
+      <p class="sub"><strong>Tons de pele</strong>: quatro tons base, sempre foscos e um pouco quentes.</p>
+      <div class="skins" id="skins"></div>
+    </div>
+    <div class="sw" id="sw"></div>
+  </div>
+</section>
+
+<section class="band" id="personagens">
+  <div class="wrap">
+    <div class="two">
+      <div>
+        <h2>Personagens têm duas cabeças de altura</h2>
+        <p class="sub">A cabeça é um cubo bem arredondado e é metade do corpo, porque é nela que a emoção aparece. Braços e pernas são cápsulas curtas, as mãos são bolinhas (sem dedos) e não tem pescoço nem nariz. A bochecha rosada é a nossa assinatura.</p>
+        <p class="sub">Medida padrão do mundo: <strong>1 unidade = 1 cabeça</strong>. Porta tem 1,6 de altura, banco tem 0,45 de assento, prédio pequeno tem 3.</p>
+      </div>
+      <div class="prop">
+        <svg viewBox="0 0 350 240" role="img" aria-label="Proporção do personagem: cabeça 1, corpo 0,7 e pernas 0,45, total de cerca de duas cabeças">
+          <rect x="126" y="182" width="28" height="44" rx="14" fill="#3d4163"/>
+          <rect x="166" y="182" width="28" height="44" rx="14" fill="#3d4163"/>
+          <rect x="98" y="122" width="24" height="50" rx="12" fill="#ff6b4a" transform="rotate(14 110 122)"/>
+          <rect x="198" y="122" width="24" height="50" rx="12" fill="#ff6b4a" transform="rotate(-14 210 122)"/>
+          <circle cx="104" cy="174" r="12" fill="#e0a984"/><circle cx="216" cy="174" r="12" fill="#e0a984"/>
+          <rect x="120" y="114" width="80" height="70" rx="20" fill="#ff6b4a"/>
+          <rect x="110" y="20" width="100" height="94" rx="24" fill="#e0a984"/>
+          <ellipse cx="141" cy="64" rx="6" ry="8" fill="#22243a"/><ellipse cx="179" cy="64" rx="6" ry="8" fill="#22243a"/>
+          <ellipse cx="128" cy="82" rx="9" ry="5" fill="#ff8b8b" opacity=".6"/><ellipse cx="192" cy="82" rx="9" ry="5" fill="#ff8b8b" opacity=".6"/>
+          <path d="M152 84 q8 7 16 0" stroke="#22243a" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <g stroke="currentColor" stroke-width="2" fill="none" opacity=".7">
+            <path d="M246 20 v206 M240 20 h12 M240 114 h12 M240 182 h12 M240 226 h12"/>
+          </g>
+          <g fill="currentColor" font-family="Nunito,sans-serif" font-size="14" font-weight="800">
+            <text x="258" y="71">cabeça 1</text><text x="258" y="153">corpo 0,7</text><text x="258" y="209">pernas 0,45</text>
+          </g>
+          <text x="20" y="232" fill="currentColor" font-family="Nunito,sans-serif" font-size="14" font-weight="700" opacity=".75">≈ 2 cabeças</text>
+        </svg>
+      </div>
+    </div>
+
+    <h3 style="margin-top:32px">Elenco inicial</h3>
+    <div class="cast" id="cast"></div>
+
+    <h3 style="margin-top:36px">Expressões</h3>
+    <p class="sub">O rosto é feito de olhos, sobrancelhas e boca, e nada mais. A boca só aparece quando tem emoção. No close, a expressão conta a história sozinha.</p>
+    <div class="faces" id="faces"></div>
+  </div>
+</section>
+
+<section class="band night" id="luz">
+  <div class="wrap">
+    <h2>Luz quente, sombra azul, quatro câmeras</h2>
+    <p class="sub">O sol vem sempre de cima e da esquerda, e a sombra é macia e meio azulada, nunca preta. A cena é vertical (9:16) e cada plano dura 1 a 2 segundos.</p>
+    <div class="times" id="times"></div>
+    <div class="steps" id="shots"></div>
+  </div>
+</section>
+
+<section class="band" id="assets">
+  <div class="wrap">
+    <h2>Kit de assets: simples, gordinho e reaproveitável</h2>
+    <p class="sub">Cada objeto usa no máximo três cores e é montado com cubos arredondados, cápsulas e esferas. Um asset bem feito aguenta aparecer em cem cenas diferentes.</p>
+    <div class="kit" id="kit"></div>
+    <div class="dodont">
+      <div style="background:color-mix(in srgb,var(--mint) 28%,var(--card))"><h3>Faz</h3><ul>
+        <li>Formas gordas que se entendem só pela silhueta</li>
+        <li>Plástico fosco, com brilho só no ouro, no vidro e na água</li>
+        <li>Figurantes em creme, cinza e azul-claro para o herói se destacar</li>
+        <li>Mundo grande e personagem pequeno no plano aberto</li>
+      </ul></div>
+      <div style="background:color-mix(in srgb,var(--coral) 22%,var(--card))"><h3>Não faz</h3><ul>
+        <li>Dedos, nariz, dentes ou orelhas detalhadas</li>
+        <li>Contorno preto, textura realista ou ruído</li>
+        <li>Quinas vivas e cores gritantes fora da paleta</li>
+        <li>Logos, marcas e personagens de outros jogos</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band pr" id="prompt">
+  <div class="wrap">
+    <h2>Prompt-base para gerar cenas com IA</h2>
+    <p class="sub">Cole o bloco de estilo no começo de todo prompt de imagem ou vídeo e troque só a parte da cena. É isso que mantém tudo consistente. Está em inglês porque os geradores entendem melhor.</p>
+    <div id="prompts"></div>
+  </div>
+</section>
+
+<section class="band" id="proximos">
+  <div class="wrap">
+    <h2>Próximos passos</h2>
+    <div class="next">
+      <div><h3>Folha do Bento</h3><p>Gerar o Bento de frente, de lado e de costas com o prompt-base para travar o visual do herói.</p></div>
+      <div><h3>Primeiro roteiro</h3><p>Uma história de 60 a 90 segundos com uma regra estranha do mundo, uma reviravolta e um final em aberto.</p></div>
+      <div><h3>Virar jogo</h3><p>Os mesmos assets 3D deste palco podem virar um jogo de navegador aqui no BaseGames.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="band small"><div class="wrap">Universo Bolota · padrão visual v1 · o palco usa Three.js</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- data ---------- */
+const PAL=[
+  ['Céu','#8fd3ff','cor dominante, fundo de tudo'],
+  ['Coral','#ff6b4a','herói, destaque, perigo'],
+  ['Menta','#5fd3a8','amigos, plantas, calma'],
+  ['Gema','#ffc93c','alegria, sinalização'],
+  ['Piscina','#2fa3ff','vidro, água, prédios'],
+  ['Creme','#fff3e0','chão, paredes, figurantes'],
+  ['Grafite','#2b2d42','olhos, postes, detalhes'],
+  ['Ouro','#ffb300','só para tesouro, o único brilho']
+];
+const SKINS=['#f7d1b5','#e0a984','#b97a56','#7a4b32'];
+const CH={
+  bento:{nome:'Bento',pele:'#e0a984',roupa:'#ff6b4a',calca:'#3d4163',tenis:'#fff3e0',acc:'gorro',accCor:'#5fd3a8',
+    desc:'Curioso e teimoso, se mete onde não deve. É o narrador padrão das histórias. Moletom coral e gorro menta com pompom.'},
+  lia:{nome:'Lia',pele:'#7a4b32',roupa:'#5fd3a8',calca:'#2fa3ff',tenis:'#ffffff',acc:'coques',accCor:'#2a1a14',
+    desc:'Corajosa, é a amiga que puxa todo mundo para a aventura. Jaqueta menta e dois coques no cabelo.'},
+  duda:{nome:'Duda',pele:'#f7d1b5',roupa:'#ffc93c',calca:'#2b2d42',tenis:'#ff6b4a',acc:'oculos',accCor:'#3b2418',
+    desc:'Medroso e esperto, repara nos detalhes que ninguém vê. Capa de chuva amarela, óculos redondos e cabelo cacheado.'}
+};
+const EXPR=[
+  ['neutro','Neutro','olhos de ponto, sorriso pequeno'],
+  ['feliz','Feliz','olhos fechados em arco, boca aberta'],
+  ['susto','Susto','olho branco grande, pupila pequena'],
+  ['bravo','Bravo','sobrancelha caída para o centro'],
+  ['sono','Sono','pálpebra fechada, boca miúda']
+];
+const TIMES={
+  dia:{nome:'Dia',bg:'#8fd3ff',sun:'#fff1d6',si:1.45,sp:[-5,8,5],hs:'#d4ecff',hg:'#ffe2c2',hi:.9,lamp:0,
+    txt:'Sol quente de cima e da esquerda, sombra azulada. É a luz padrão para começar uma história.'},
+  tarde:{nome:'Pôr do sol',bg:'#ffb38a',sun:'#ff9a5c',si:1.6,sp:[-7,3,2],hs:'#ffd3b8',hg:'#7a6aa8',hi:.75,lamp:.6,
+    txt:'Sol baixo e laranja, de lado, com sombras longas. Serve para nostalgia, despedida e antes da reviravolta.'},
+  noite:{nome:'Noite',bg:'#1c2c50',sun:'#9bb8ff',si:.55,sp:[4,7,3],hs:'#4a5f99',hg:'#1a1f33',hi:.55,lamp:3.2,
+    txt:'A luz vem dos postes e das janelas, com o resto em azul fundo. Serve para mistério e segredo.'}
+};
+const RULES=[
+  ['Nada tem quina viva','Todo canto é arredondado, como brinquedo de vinil. Cubo, cápsula e esfera montam tudo.',
+   '<rect x="60" y="14" width="70" height="70" rx="20" fill="#ff6b4a"/><rect x="146" y="30" width="34" height="54" rx="17" fill="#5fd3a8"/><circle cx="214" cy="62" r="22" fill="#ffc93c"/>'],
+  ['Cabeça grande','Personagem tem duas cabeças de altura, e a cabeça é metade do corpo.',
+   '<rect x="128" y="8" width="48" height="44" rx="13" fill="#e0a984"/><rect x="134" y="52" width="36" height="30" rx="10" fill="#ff6b4a"/><rect x="138" y="80" width="12" height="14" rx="6" fill="#3d4163"/><rect x="154" y="80" width="12" height="14" rx="6" fill="#3d4163"/>'],
+  ['Fosco com um só brilho','O plástico é fosco. Só ouro, vidro e água brilham.',
+   '<rect x="70" y="24" width="64" height="64" rx="18" fill="#5fd3a8"/><circle cx="196" cy="56" r="30" fill="#ffb300"/><ellipse cx="186" cy="44" rx="10" ry="6" fill="#fff6d5"/>'],
+  ['Três cores por objeto','Uma cor principal, uma de apoio e um detalhe. Mais que isso vira bagunça.',
+   '<rect x="98" y="20" width="104" height="58" rx="18" fill="#2fa3ff"/><rect x="112" y="32" width="30" height="32" rx="8" fill="#fff3e0"/><rect x="158" y="32" width="30" height="32" rx="8" fill="#fff3e0"/><circle cx="150" cy="86" r="8" fill="#ff6b4a"/>'],
+  ['Silhueta que se lê de longe','Pinte tudo de preto. Se ainda der para entender o que é, está certo.',
+   '<circle cx="110" cy="40" r="26" fill="currentColor"/><rect x="104" y="58" width="12" height="34" rx="6" fill="currentColor"/><rect x="164" y="22" width="48" height="44" rx="13" fill="currentColor"/><rect x="170" y="66" width="36" height="26" rx="10" fill="currentColor"/>']
+];
+const SHOTS=[
+  ['Drone','De cima, a 60–90°. Mostra o mundo e a regra estranha dele. É o primeiro segundo do vídeo.',
+   '<rect x="40" y="30" width="220" height="50" rx="10" fill="#2fa3ff" opacity=".35"/><circle cx="150" cy="55" r="16" fill="#0d0f1a"/><circle cx="196" cy="55" r="14" fill="#ffb300"/><path d="M150 4 v18" stroke="#ffc93c" stroke-width="4" stroke-linecap="round"/>'],
+  ['Plano médio','Câmera na altura dos olhos, lente de 35 mm. Para ação e conversa.',
+   '<rect x="118" y="14" width="40" height="36" rx="11" fill="#e0a984"/><rect x="122" y="50" width="32" height="28" rx="9" fill="#ff6b4a"/><rect x="176" y="18" width="40" height="36" rx="11" fill="#7a4b32"/><rect x="180" y="54" width="32" height="24" rx="9" fill="#5fd3a8"/><path d="M40 78 h220" stroke="currentColor" opacity=".3" stroke-width="2"/>'],
+  ['Close','Só a cabeça, lente de 85 mm e fundo desfocado. É aqui que a emoção trabalha.',
+   '<rect x="105" y="6" width="90" height="78" rx="24" fill="#e0a984"/><ellipse cx="135" cy="42" rx="7" ry="9" fill="#22243a"/><ellipse cx="165" cy="42" rx="7" ry="9" fill="#22243a"/><ellipse cx="120" cy="58" rx="9" ry="5" fill="#ff8b8b" opacity=".7"/><ellipse cx="180" cy="58" rx="9" ry="5" fill="#ff8b8b" opacity=".7"/>'],
+  ['De baixo','Câmera no chão olhando para cima. Passa coragem, ameaça ou um final épico.',
+   '<path d="M110 84 l14 -66 h52 l14 66 z" fill="#ff6b4a"/><rect x="120" y="2" width="60" height="30" rx="12" fill="#e0a984"/><path d="M40 86 h220" stroke="currentColor" opacity=".3" stroke-width="2"/>']
+];
+const KIT=[
+  ['Árvore-pirulito','Praças e parques. Copa de três bolas sobre um tronco cápsula.','1,8 de altura',['#4cc38a','#8a5a3b']],
+  ['Poste','Ruas e cenas de noite. É ele que acende a cidade.','2,4',['#2b2d42','#ffc27a']],
+  ['Banco','Praça e conversa com os personagens sentados.','1,2 de largura',['#2fa3ff','#2b2d42']],
+  ['Prédio-bloco','Fundo da cidade, em camadas que ficam mais claras ao longe.','3 a 10',['#fff3e0','#2fa3ff']],
+  ['Moeda','Tesouro e recompensa. É o único objeto que brilha.','0,3 de diâmetro',['#ffb300']],
+  ['Buraco','Mistério, portal e perigo. Preto-tinta com borda coral.','1 a 6 de diâmetro',['#0d0f1a','#ff6b4a']],
+  ['Balão','Festa e aniversário, também marca um lugar na cena.','0,5',['#ff6b4a','#ffc93c','#5fd3a8']]
+];
+const PROMPTS=[
+  ['Bloco de estilo (sempre no começo)',
+`Bolota universe style: cute stylized 3D toy diorama render. Chunky rounded shapes with soft bevels on every edge, matte vinyl plastic materials, no sharp corners. Characters are about 2 heads tall with an oversized rounded-cube head, simple black dot eyes with a white highlight, small rosy blush cheeks, no nose, stubby capsule arms and legs, round mitten hands without fingers. Palette: sky blue #8FD3FF, coral #FF6B4A, mint #5FD3A8, yolk yellow #FFC93C, pool blue #2FA3FF, cream #FFF3E0, graphite #2B2D42, shiny gold only for treasure. Warm sun from the upper left, soft bluish shadows, gentle ambient occlusion, shallow depth of field, clean uncluttered composition, vertical 9:16.`],
+  ['O que evitar (negative prompt)',
+`realistic humans, sharp edges, fingers, detailed teeth, black outlines, realistic textures, film grain, noise, text, logos, watermarks, Roblox, Minecraft, LEGO, glossy plastic everywhere, oversaturated neon colors`],
+  ['Exemplo de cena',
+`[style block] Top-down drone shot of a cream-colored city plaza with two giant round holes side by side: one overflowing with shiny gold coins, the other pitch black with a coral rim. A crowd of tiny cream and light-blue toy characters stands around a fence. Morning light.`],
+  ['Exemplo de personagem (folha do Bento)',
+`[style block] Character turnaround sheet of Bento: a curious boy toy character, warm tan skin, coral hoodie, dark slate pants, cream sneakers, mint beanie with a pompom. Front view, side view, back view, neutral pose, plain sky blue background, evenly lit.`]
+];
+
+/* ---------- face drawing (shared by 3D head and thumbnails) ---------- */
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function face(c,e,bg){
+  const x=c.getContext('2d'),s=c.width/256,P=Math.PI;
+  x.setTransform(s,0,0,s,0,0);x.clearRect(0,0,256,256);
+  if(bg){x.fillStyle=bg;rr(x,6,6,244,244,70);x.fill()}
+  const ink='#22243a',E=[80,176],ey=108;
+  x.lineCap='round';x.lineJoin='round';
+  x.fillStyle='rgba(255,110,120,.42)';
+  for(const cx of [46,210]){x.beginPath();x.ellipse(cx,150,22,13,0,0,7);x.fill()}
+  x.fillStyle=ink;x.strokeStyle=ink;x.lineWidth=10;
+  const dot=(cx,rx,ry)=>{x.fillStyle=ink;x.beginPath();x.ellipse(cx,ey,rx,ry,0,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(cx+rx*.32,ey-ry*.38,rx*.36,0,7);x.fill();x.fillStyle=ink};
+  if(e==='neutro'){E.forEach(c=>dot(c,14,18));x.beginPath();x.arc(128,146,18,.22*P,.78*P);x.stroke()}
+  if(e==='feliz'){
+    E.forEach(c=>{x.beginPath();x.arc(c,ey+10,17,1.12*P,1.88*P);x.stroke()});
+    x.beginPath();x.moveTo(100,142);x.quadraticCurveTo(128,200,156,142);x.closePath();x.fill();
+    x.save();x.clip();x.fillStyle='#ff7b8a';x.beginPath();x.ellipse(128,170,15,9,0,0,7);x.fill();x.restore();
+  }
+  if(e==='susto'){
+    E.forEach(c=>{x.fillStyle='#fff';x.beginPath();x.arc(c,ey,24,0,7);x.fill();x.lineWidth=6;x.stroke();x.fillStyle=ink;x.beginPath();x.arc(c,ey+2,7,0,7);x.fill()});
+    x.lineWidth=8;E.forEach(c=>{x.beginPath();x.arc(c,ey-12,26,1.25*P,1.75*P);x.stroke()});
+    x.beginPath();x.ellipse(128,162,11,15,0,0,7);x.fill();
+  }
+  if(e==='bravo'){
+    E.forEach(c=>dot(c,13,15));
+    x.lineWidth=10;x.beginPath();x.moveTo(56,74);x.lineTo(102,90);x.moveTo(200,74);x.lineTo(154,90);x.stroke();
+    x.beginPath();x.arc(128,176,20,1.2*P,1.8*P);x.stroke();
+  }
+  if(e==='sono'){
+    x.lineWidth=9;E.forEach(c=>{x.beginPath();x.arc(c,ey-6,16,.12*P,.88*P);x.stroke()});
+    x.beginPath();x.ellipse(128,156,7,8,0,0,7);x.fill();
+  }
+}
+
+/* ---------- render page lists ---------- */
+$('rules').innerHTML=RULES.map(([t,d,svg])=>`<div class="rule"><svg viewBox="0 0 300 96" aria-hidden="true">${svg}</svg><h3>${t}</h3><p>${d}</p></div>`).join('');
+$('sw').innerHTML=PAL.map(([n,h,u])=>`<div class="s"><i style="background:${h}"></i><div><strong>${n}</strong><span>${h} · ${u}</span></div></div>`).join('');
+$('skins').innerHTML=SKINS.map(h=>`<i style="background:${h}" title="${h}"></i>`).join('');
+$('cast').innerHTML=Object.entries(CH).map(([k,c])=>`<div class="who"><canvas width="144" height="144" data-skin="${c.pele}" data-e="${k==='duda'?'susto':k==='lia'?'feliz':'neutro'}"></canvas><div><h3>${c.nome}</h3><p>${c.desc}</p><button class="btn" data-show="${k}">Ver no palco</button></div></div>`).join('');
+$('faces').innerHTML=EXPR.map(([k,n,d])=>`<figure><canvas width="240" height="240" data-skin="#e0a984" data-e="${k}"></canvas><figcaption>${n}</figcaption><small>${d}</small></figure>`).join('');
+document.querySelectorAll('canvas[data-e]').forEach(c=>face(c,c.dataset.e,c.dataset.skin));
+$('times').innerHTML=Object.values(TIMES).map(t=>`<div class="time" style="background:${t.bg};${t.bg==='#1c2c50'?'color:#f4efe6;box-shadow:inset 0 0 0 2px rgba(255,255,255,.15)':''}"><h3>${t.nome}</h3><p>${t.txt}</p></div>`).join('');
+$('shots').innerHTML=SHOTS.map(([t,d,svg])=>`<div class="step"><svg viewBox="0 0 300 90" aria-hidden="true" style="color:#f4efe6">${svg}</svg><h3>${t}</h3><p>${d}</p></div>`).join('');
+$('kit').innerHTML=KIT.map(([n,u,m,cs])=>`<div class="row"><strong>${n}</strong><span>${u}</span><em>${cs.map(c=>`<i style="background:${c}"></i>`).join('')} ${m}</em></div>`).join('');
+$('prompts').innerHTML=PROMPTS.map(([t,p],i)=>`<div class="code"><header><b>${t}</b><button class="copy" data-copy="${i}">Copiar</button></header><pre>${esc(p)}</pre></div>`).join('');
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-copy]');if(!b)return;
+  try{await navigator.clipboard.writeText(PROMPTS[+b.dataset.copy][1]);b.textContent='Copiado'}catch(e){b.textContent='Selecione e copie'}
+  setTimeout(()=>b.textContent='Copiar',1800);
+});
+
+/* ---------- state + controls ---------- */
+let state={c:'bento',e:'feliz',t:'dia'};
+const groups=[['c-char','c',Object.entries(CH).map(([k,v])=>[k,v.nome])],['c-expr','e',EXPR.map(([k,n])=>[k,n])],['c-time','t',Object.entries(TIMES).map(([k,v])=>[k,v.nome])]];
+function drawChips(){groups.forEach(([id,key,opts])=>{$(id).innerHTML=opts.map(([k,n])=>`<button class="chip" id="${id}-${k}" data-k="${key}" data-v="${k}" aria-pressed="${state[key]===k}">${n}</button>`).join('')})}
+function set(key,val){state[key]=val;drawChips();if(world)world.apply(key)}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('.chip');if(b){set(b.dataset.k,b.dataset.v);return}
+  const s=ev.target.closest('[data-show]');if(s){set('c',s.dataset.show);$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})}
+});
+let world=null;
+
+/* ---------- 3D stage ---------- */
+function build3D(){
+  const T=window.THREE;if(!T){$('msg').textContent='O palco 3D não carregou. O resto do guia continua valendo.';return null}
+  T.ColorManagement.legacyMode=false;
+  const box=$('stage');
+  const R=new T.WebGLRenderer({antialias:true});
+  R.setPixelRatio(Math.min(devicePixelRatio,2));
+  R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+  R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.NoToneMapping;
+  box.prepend(R.domElement);$('msg').remove();
+  const S=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,100),target=new T.Vector3(0,1.05,.3);
+  const hemi=new T.HemisphereLight(0xffffff,0xffffff,1);S.add(hemi);
+  const sun=new T.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.5,far:30});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;sun.shadow.radius=5;
+  S.add(sun);S.add(sun.target);
+
+  const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:0},o));
+  function rbox(w,h,d,r,seg=8){
+    const g=new T.BoxGeometry(w,h,d,seg,seg,seg),p=g.attributes.position,n=g.attributes.normal;
+    const hx=w/2-r,hy=h/2-r,hz=d/2-r,v=new T.Vector3(),c=new T.Vector3(),o=new T.Vector3();
+    const cl=(a,m)=>Math.max(-m,Math.min(m,a));
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i);c.set(cl(v.x,hx),cl(v.y,hy),cl(v.z,hz));o.subVectors(v,c);
+      if(o.lengthSq()<1e-12)continue;o.normalize();n.setXYZ(i,o.x,o.y,o.z);v.copy(c).addScaledVector(o,r);p.setXYZ(i,v.x,v.y,v.z);
+    }
+    return g;
+  }
+  const mesh=(g,m,x=0,y=0,z=0,par)=>{const k=new T.Mesh(g,m);k.position.set(x,y,z);k.castShadow=k.receiveShadow=true;if(par)par.add(k);return k};
+
+  const stage=new T.Group();S.add(stage);
+  // platform
+  mesh(new T.CylinderGeometry(4.4,4.3,.42,80),M('#ecdcc2'),0,-.21,0,stage);
+  mesh(new T.CylinderGeometry(4.46,4.46,.08,80),M('#ffd9a8'),0,-.39,0,stage);
+  const grass=mesh(new T.CylinderGeometry(1.25,1.25,.04,48),M('#7fd6a0'),2.45,.02,-1.5,stage);grass.castShadow=false;
+
+  // buildings
+  function building(x,z,w,h,col,win){
+    const g=new T.Group();g.position.set(x,0,z);stage.add(g);
+    mesh(rbox(w,h,w,.2),M(col),0,h/2,0,g);
+    const gm=M(win,{roughness:.18,metalness:.1});
+    const cols=Math.max(2,Math.floor(w/.42)),rows=Math.floor((h-.5)/.62);
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+      const wx=(c-(cols-1)/2)*(w/(cols+.4));
+      mesh(rbox(.26,.36,.08,.06,3),gm,wx,.55+r*.62,w/2,g);
+    }
+    return g;
+  }
+  const b1=building(-2.55,-2.05,1.5,3.4,'#fff3e0','#2fa3ff');
+  const b2=building(-.75,-3.05,1.15,2.3,'#2fa3ff','#fff3e0');
+  const winMats=[];[b1,b2].forEach(b=>b.children.forEach(k=>{if(k.geometry.parameters&&k.material.roughness<.3)winMats.push(k.material)}));
+
+  // tree
+  const tree=new T.Group();tree.position.set(2.45,0,-1.5);stage.add(tree);
+  mesh(new T.CapsuleGeometry(.13,.6,6,12),M('#8a5a3b'),0,.43,0,tree);
+  const leaf=M('#4cc38a');
+  mesh(new T.SphereGeometry(.62,28,20),leaf,0,1.35,0,tree);
+  mesh(new T.SphereGeometry(.44,24,18),leaf,.42,1.12,.2,tree);
+  mesh(new T.SphereGeometry(.4,24,18),leaf,-.38,1.2,-.12,tree);
+
+  // lamp
+  const lamp=new T.Group();lamp.position.set(-2.25,0,1.25);stage.add(lamp);
+  const gr=M('#2b2d42');
+  mesh(rbox(.36,.14,.36,.06,3),gr,0,.07,0,lamp);
+  mesh(new T.CylinderGeometry(.055,.065,2.1,16),gr,0,1.1,0,lamp);
+  mesh(rbox(.42,.2,.42,.08,4),gr,0,2.28,0,lamp);
+  const bulbM=M('#fff3d6',{emissive:new T.Color('#ffc27a'),emissiveIntensity:0});
+  const bulb=mesh(new T.SphereGeometry(.17,20,14),bulbM,0,2.08,0,lamp);bulb.castShadow=false;
+  const lampLight=new T.PointLight(0xffc27a,0,7,1.6);lampLight.position.set(0,2,0);lamp.add(lampLight);
+
+  // bench
+  const bench=new T.Group();bench.position.set(2.35,0,.95);bench.rotation.y=-.75;stage.add(bench);
+  const bm=M('#2fa3ff');
+  mesh(rbox(1.2,.12,.42,.05,4),bm,0,.45,0,bench);
+  mesh(rbox(1.2,.36,.1,.05,4),bm,0,.74,-.2,bench);
+  [-.48,.48].forEach(x=>mesh(rbox(.1,.42,.36,.04,3),gr,x,.21,0,bench));
+
+  // balloon
+  const bal=new T.Group();bench.add(bal);bal.position.set(.62,0,-.2);
+  const balloon=mesh(new T.SphereGeometry(.3,28,20),M('#ff6b4a',{roughness:.35}),0,2.2,0,bal);balloon.scale.set(1,1.15,1);
+  mesh(new T.ConeGeometry(.06,.08,10),M('#ff6b4a'),0,1.84,0,bal).rotation.x=Math.PI;
+  const strG=new T.BufferGeometry().setFromPoints([new T.Vector3(0,.8,0),new T.Vector3(0,1.8,0)]);
+  const str=new T.Line(strG,new T.LineBasicMaterial({color:'#2b2d42'}));bal.add(str);
+
+  // coins
+  const coinM=M('#ffb300',{roughness:.28,metalness:.55,emissive:new T.Color('#6b3c00'),emissiveIntensity:.35});
+  const coinG=new T.CylinderGeometry(.16,.16,.05,28);
+  for(let i=0;i<6;i++)mesh(coinG,coinM,1.25+Math.sin(i)*.015,.025+i*.052,2.35,stage);
+  [[1.7,2.6,.4],[1.55,2.95,1.2],[.95,2.85,2.1]].forEach(([x,z,r])=>{mesh(coinG,coinM,x,.025,z,stage).rotation.y=r});
+
+  // hole
+  const hole=new T.Group();hole.position.set(-1.35,0,2.55);stage.add(hole);
+  const hd=mesh(new T.CircleGeometry(.72,48),M('#0d0f1a',{roughness:1}),0,.012,0,hole);hd.rotation.x=-Math.PI/2;hd.castShadow=false;
+  const ring=mesh(new T.TorusGeometry(.76,.07,14,56),M('#ff6b4a'),0,.035,0,hole);ring.rotation.x=-Math.PI/2;
+
+  // character
+  const faceC=document.createElement('canvas');faceC.width=faceC.height=256;
+  const faceT=new T.CanvasTexture(faceC);faceT.encoding=T.sRGBEncoding;faceT.anisotropy=4;
+  let hero=null,head=null,armL=null,armR=null;
+  function makeChar(k){
+    const c=CH[k],g=new T.Group();
+    const skin=M(c.pele),cloth=M(c.roupa),pants=M(c.calca),shoe=M(c.tenis),acc=M(c.accCor);
+    [-.2,.2].forEach(x=>{mesh(new T.CapsuleGeometry(.14,.18,6,14),pants,x,.3,0,g);mesh(rbox(.3,.15,.38,.07,4),shoe,x,.075,.04,g)});
+    mesh(rbox(.82,.68,.58,.22),cloth,0,.8,0,g);
+    const arm=s=>{const p=new T.Group();p.position.set(s*.43,1.06,0);g.add(p);mesh(new T.CapsuleGeometry(.115,.26,6,14),cloth,0,-.22,0,p);mesh(new T.SphereGeometry(.135,20,14),skin,0,-.46,0,p);p.rotation.z=s*.28;return p};
+    armL=arm(-1);armR=arm(1);
+    head=new T.Group();head.position.set(0,1.62,0);g.add(head);
+    mesh(rbox(1,.92,.88,.24),skin,0,0,0,head);
+    const fp=new T.Mesh(new T.PlaneGeometry(.62,.62),new T.MeshStandardMaterial({map:faceT,transparent:true,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}));
+    fp.position.set(0,-.02,.443);head.add(fp);
+    if(c.acc==='gorro'){
+      mesh(rbox(1.06,.4,.95,.19),acc,0,.34,-.01,head);
+      mesh(rbox(1.1,.16,.99,.08,4),M('#4bbf95'),0,.17,-.01,head);
+      mesh(new T.SphereGeometry(.14,18,12),M('#fff3e0'),0,.62,0,head);
+    }
+    if(c.acc==='coques'){
+      mesh(rbox(1.06,.36,.96,.18),acc,0,.33,-.02,head);
+      mesh(rbox(1.05,.66,.3,.14,6),acc,0,.04,-.33,head);
+      [-.42,.42].forEach(x=>mesh(new T.SphereGeometry(.21,20,14),acc,x,.52,-.08,head));
+    }
+    if(c.acc==='oculos'){
+      [[0,.42,0],[-.3,.38,.12],[.3,.38,.12],[-.22,.44,-.24],[.22,.44,-.24],[0,.5,-.08],[-.42,.24,-.1],[.42,.24,-.1],[0,.36,.28]].forEach(([x,y,z])=>mesh(new T.SphereGeometry(.2,18,12),acc,x,y,z,head));
+      const gm=M('#2b2d42',{roughness:.4});
+      [-.116,.116].forEach(x=>mesh(new T.TorusGeometry(.098,.022,10,28),gm,x,.03,.46,head));
+      mesh(new T.CylinderGeometry(.015,.015,.06,8),gm,0,.04,.46,head).rotation.z=Math.PI/2;
+    }
+    g.position.set(0,0,.35);g.rotation.y=.25;
+    return g;
+  }
+
+  function apply(key){
+    if(!key||key==='c'){if(hero)stage.remove(hero);hero=makeChar(state.c);stage.add(hero)}
+    if(!key||key==='c'||key==='e'){face(faceC,state.e);faceT.needsUpdate=true}
+    if(!key||key==='t'){
+      const t=TIMES[state.t];
+      S.background=new T.Color(t.bg);box.style.background=t.bg;
+      sun.color.set(t.sun);sun.intensity=t.si;sun.position.set(...t.sp);
+      hemi.color.set(t.hs);hemi.groundColor.set(t.hg);hemi.intensity=t.hi;
+      lampLight.intensity=t.lamp;bulbM.emissiveIntensity=t.lamp?1.6:0;
+      winMats.forEach(m=>{m.emissive=new T.Color(state.t==='noite'?'#ffcf7a':'#000');m.emissiveIntensity=state.t==='noite'?.9:0});
+      box.querySelector('.hint').style.color=state.t==='noite'?'#1f2238':'';
+    }
+    if(!loop)R.render(S,cam);
+  }
+
+  function resize(){
+    const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;
+    R.setSize(w,h,false);cam.aspect=w/h;
+    const d=Math.max(10.2,14/cam.aspect);
+    cam.position.copy(target).add(new T.Vector3(0,.36,1).normalize().multiplyScalar(d));
+    cam.lookAt(target);cam.updateProjectionMatrix();
+    if(!loop)R.render(S,cam);
+  }
+  const ro=new ResizeObserver(resize);ro.observe(box);
+
+  // drag to rotate
+  let rot=0,drag=null,idle=0,sway=0;
+  box.addEventListener('pointerdown',e=>{drag=e.clientX;box.setPointerCapture(e.pointerId);box.style.cursor='grabbing'});
+  box.addEventListener('pointermove',e=>{if(drag===null)return;rot+=(e.clientX-drag)*.008;drag=e.clientX;idle=performance.now();if(!loop){stage.rotation.y=rot;R.render(S,cam)}});
+  const up=()=>{drag=null;box.style.cursor=''};box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
+
+  let loop=!reduce,last=performance.now();
+  function tick(now){
+    const dt=Math.min(.05,(now-last)/1000),t=now/1000;last=now;
+    if(drag===null&&now-idle>2500)sway+=dt*.35;
+    stage.rotation.y=rot+Math.sin(sway)*.55;
+    if(hero){head.position.y=1.62+Math.sin(t*2.2)*.02;head.rotation.z=Math.sin(t*1.1)*.04;armL.rotation.z=-.28-Math.sin(t*2.2)*.05;armR.rotation.z=.28+Math.sin(t*2.2)*.05}
+    bal.position.y=Math.sin(t*1.3)*.06;bal.rotation.z=Math.sin(t*.9)*.05;
+    R.render(S,cam);
+    requestAnimationFrame(tick);
+  }
+  apply();resize();stage.rotation.y=rot;
+  if(loop)requestAnimationFrame(tick);else R.render(S,cam);
+  return {apply};
+}
+
+function start(d){
+  if(d&&d.c&&CH[d.c])state.c=d.c;
+  if(d&&d.e&&EXPR.some(x=>x[0]===d.e))state.e=d.e;
+  if(d&&d.t&&TIMES[d.t])state.t=d.t;
+  drawChips();
+  try{world=build3D()}catch(err){const m=$('msg');if(m)m.textContent='O palco 3D não abriu neste aparelho. O resto do guia continua valendo.'}
+}
+window.claude?.hot?.snapshot?.(()=>state);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
