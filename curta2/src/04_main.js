@@ -229,9 +229,9 @@ const SH=[
   fx(lt,u,t){friendAt('rabisco',[-.75,.3,10.7],.95,{t,mode:'cor',pose:'idle',look:[.6,0]});friendAt('girafa',[2.75,.2,9.9],2.4,{t,mode:'cor',look:[-1,0],flip:true});
    const [x,y]=scrL(1.75,2.9,10.5);if(lt>.05)bubble(lt<1.0?'DEMOROU, HEIN?':'OLHA LÁ EMBAIXO.',x,y,{pop:Math.min(1,(lt-.05)/.15),size:92,y:H*.2})}},
  /* 30 · por cima do ombro: o buraco nas nuvens */
- {s:at('L20'),at:SKYO,clima:'ceu',focus:[0,0,8],cam:[[.3,8.0,16.4],[0,-60,-1.5],[.25,8.6,16.0],[0,-60,-1.5],50],sky:1,town:1,
-  setup(lt,u,t){act(duda,[2.0,.05,DUDASKY[2]+.4],Math.PI-.15,'neutro','parado',t);act(leoM,[-1.0,.05,LEOSKY[2]+.6],Math.PI+.15,'neutro','parado',t)},
-  fx(lt,u,t){friendAt('rabisco',[-2.2,.3,LEOSKY[2]+.3],1.0,{t,mode:'cor',pose:'segura',look:[0,1]})}},
+ {s:at('L20'),at:SKYO,clima:'ceu',focus:[0,1,10.3],cam:[[.15,-3.6,5.0],[.15,1.1,10.6],[.15,-3.3,5.4],[.15,1.15,10.6],52],sky:1,
+  setup(lt,u,t){act(duda,[1.0,.05,10.2],Math.PI-.15,'neutro','olhaBaixo',t);act(leoM,[-.75,.05,10.3],Math.PI+.15,'medo','olhaBaixo',t)},
+  fx(lt,u,t){friendAt('rabisco',[.15,2.55,10.5],.75,{t,mode:'cor',pose:'medo',expr:'medo',look:[0,1]})}},
  /* 31 · a cidade presa por correntes */
  {s:at('L20',.37),at:SKYO,clima:'aereo',focus:[0,-60,0],cam:[[.3,30,1.2],[0,-60,0],[.2,26,.8],[0,-60,0],46],sky:1,town:1,hand:.03,bloom:.5,
   setup(lt,u,t){winsNight(1.2);fireTick(fire,t,.5);fireL.intensity=2},
@@ -276,7 +276,7 @@ function renderAt(t){
   let sh=SH[0];for(const s of SH)if(t>=s.s)sh=s;
   const lt=t-sh.s,u=clamp(lt/(sh.e-sh.s),0,1);OFF=sh.at||[0,0,0];
   for(const k in SETS)SETS[k].visible=false;
-  if(sh.sky){sky.visible=true;if(sh.town)town.visible=true}else{const m={'-60,0,-60':'rua','60,0,60':'quarto','-60,0,60':'coz','60,0,-60':'clin','100,0,0':'sap'}[OFF.join(',')];if(m)SETS[m].visible=true;else if(!sh.at)town.visible=true;else sky.visible=true}
+  sun.castShadow=!(sh.sky&&sh.town);if(sh.sky){sky.visible=true;if(sh.town)town.visible=true}else{const m={'-60,0,-60':'rua','60,0,60':'quarto','-60,0,60':'coz','60,0,-60':'clin','100,0,0':'sap'}[OFF.join(',')];if(m)SETS[m].visible=true;else if(!sh.at)town.visible=true;else sky.visible=true}
   hideAll();
   const fo=[sh.focus[0]+OFF[0],sh.focus[1]+OFF[1],sh.focus[2]+OFF[2]];clima(sh.clima,fo);
   const ov=sh.setup(lt,u,t);
@@ -286,7 +286,7 @@ function renderAt(t){
   if(shk){cam.position.x+=Math.sin(t*71)*shk;cam.position.y+=Math.cos(t*63)*shk}
   const hh=sh.hand??.014;cam.position.x+=Math.sin(t*1.3)*hh+Math.sin(t*3.1+2)*hh*.4;cam.position.y+=Math.sin(t*1.7+1)*hh*.7;
   const tg=new T.Vector3(lerp(t0[0],t1[0],e)+OFF[0],lerp(t0[1],t1[1],e)+OFF[1],lerp(t0[2],t1[2],e)+OFF[2]);
-  cam.fov=f;cam.updateProjectionMatrix();cam.lookAt(tg.x+Math.sin(t*1.1+4)*hh*.5,tg.y+Math.sin(t*1.5)*hh*.4,tg.z);
+  cam.fov=f;cam.near=(sh.sky&&sh.town)?2.5:.1;cam.updateProjectionMatrix();cam.lookAt(tg.x+Math.sin(t*1.1+4)*hh*.5,tg.y+Math.sin(t*1.5)*hh*.4,tg.z);
   if(Math.abs(tg.x-cam.position.x)<1e-3&&Math.abs(tg.z-cam.position.z)<1e-3)cam.lookAt(tg.x,tg.y,tg.z+.001);
   const g2=GR[sh.clima]||GR.dia;finP.uniforms.uGain.value.set(...g2[0]);finP.uniforms.uLift.value.set(...g2[1]);finP.uniforms.uSat.value=g2[2];finP.uniforms.uT.value=t;
   bokeh.enabled=!!sh.dof;if(sh.dof){bokeh.uniforms.focus.value=cam.position.distanceTo(tg);bokeh.uniforms.aperture.value=sh.dof}
