@@ -50,7 +50,7 @@
 | L17 | 0:48 | Do outro lado tinha uma cidade inteira de crianças. E dava pra ver o amigo imaginário de todo mundo. | O mar de nuvens ao pôr do sol; o Rabisco passa de giz a cor; ilhas, balanços, crianças e amigos |
 | L18 | 0:54 | A Duda tava lá. Igualzinha. Não tinha envelhecido nem um dia. | A Duda e a caixa "NEM UM DIA A MAIS" |
 | L19 | 0:58 | *(Duda)* Demorou, hein? Olha lá embaixo. | Balões de fala do dois-shot |
-| L20 | 1:00 | Pelo buraco nas nuvens, eu vi a minha cidade. Presa no chão por correntes gigantes. | Por cima do ombro, para dentro do buraco; vista aérea da cidade acorrentada, com as âncoras circuladas |
+| L20 | 1:00 | Pelo buraco nas nuvens, eu vi a minha cidade. Presa no chão por correntes gigantes. | Léo e Duda debruçados na borda do buraco, vistos de baixo; depois a cidade acorrentada vista do alto, com as âncoras circuladas |
 | L21 | 1:05 | *(Duda)* A gente não flutua, Léo. Eles é que estão presos. | Close da Duda, depois o Léo |
 | L22 | 1:09 | Aí eu ouvi um motor. Subindo pelas nuvens, vinha o balão da Clínica. | VRRRM: o balão espiral sai das nuvens com o Dr. Prumo e um holofote |
 | L23 | 1:13 | E o Rabisco começou a sumir. | A borracha apaga o Rabisco |
