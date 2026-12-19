@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acima das nuvens · curta</title>
+<meta name="claude:search" content="Curta animado vertical em estilo gibi 3D sobre uma cidade onde toda criança que ainda tem amigo imaginário aos 14 anos sai flutuando para além das nuvens. Tem o player com e sem legenda, as regras da cidade, os ganchos do roteiro e o roteiro plano a plano. Parece um storytime animado de TikTok ou Shorts.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff7e6,#14111f);--ink:light-dark(#16161d,#f4efe4);--card:light-dark(#ffffff,#1f1a30);--line:#16161d;--y:#ffd23f;--r:#ff3b3b;--p:#9b4dff;--mut:light-dark(#5a5566,#b9b2c8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Bangers,Impact,sans-serif;font-weight:400;letter-spacing:.02em;line-height:1.05;margin:0}
+.hero{background:#2a2250;color:#fff;background-image:radial-gradient(rgba(255,255,255,.08) 2px,transparent 2.5px);background-size:16px 16px;padding:28px 16px 36px}
+.wrap{max-width:1240px;margin:0 auto}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:40px;align-items:center}
+.player{border:5px solid var(--line);border-radius:22px;overflow:hidden;background:#000;box-shadow:10px 10px 0 var(--y);aspect-ratio:9/16;width:100%}
+video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+h1{font-size:clamp(52px,9vw,96px);color:var(--y);text-shadow:5px 5px 0 var(--r),-2px -2px 0 #16161d}
+.tag{font-size:19px;font-weight:800;max-width:34em;margin:14px 0 22px}
+.seg{display:inline-flex;border:4px solid var(--line);border-radius:999px;overflow:hidden;background:#fff}
+.seg button{font:900 16px Nunito,sans-serif;border:0;background:#fff;color:#16161d;padding:0 20px;min-height:48px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--y)}
+.seg button:focus-visible{outline:4px solid var(--p);outline-offset:-4px}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;padding:0;list-style:none}
+.facts li{background:#fff;color:#16161d;border:3px solid var(--line);border-radius:12px;padding:6px 12px;font-weight:800;font-size:15px}
+.note{font-size:14px;color:#cfc6e6;margin-top:16px;max-width:40em}
+section{padding:44px 16px}
+h2{font-size:clamp(34px,5vw,48px);margin-bottom:18px}
+.rar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.egg{text-align:left!important}.egg .ic{font-size:44px;line-height:1;display:block;margin-bottom:8px}.hooks{display:grid;gap:10px;padding:0;list-style:none;counter-reset:h}.hooks li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;background:var(--card);border:3px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:5px 5px 0 var(--p)}.hooks time{font:400 24px Bangers,sans-serif;color:var(--r)}.hooks b{display:block;font-weight:900}.hooks span{color:var(--mut);font-size:15px}
+.egg{background:var(--card);border:4px solid var(--line);border-radius:18px;padding:16px 14px;text-align:center;box-shadow:6px 6px 0 var(--line)}
+.egg i{display:block;width:62px;height:80px;margin:0 auto 10px;border:4px solid var(--line);border-radius:50% 50% 46% 46%/58% 58% 42% 42%}
+.egg b{display:block;font:400 26px Bangers,sans-serif;letter-spacing:.03em}
+.egg span{display:block;font-weight:800}
+.egg small{display:block;color:var(--mut);font-size:14px;margin-top:2px}
+.beats{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 26px;padding:0;list-style:none}
+.beats li{flex:1 1 120px;background:var(--card);border:3px solid var(--line);border-radius:12px;padding:8px 10px;font-weight:800;font-size:14px}
+.beats li em{display:block;font-style:normal;font-family:Bangers,sans-serif;font-size:20px;color:var(--r);font-weight:400}
+.shots{display:grid;gap:10px}
+.shot{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;background:var(--card);border:3px solid var(--line);border-radius:14px;padding:12px 14px}
+.shot time{font:400 24px Bangers,sans-serif;color:var(--p)}
+.shot q{font-weight:800;quotes:none}
+.shot q.v{color:var(--p)}
+.shot p{margin:0;color:var(--mut);font-size:15px}
+.jump{font:900 14px Nunito,sans-serif;border:3px solid var(--line);background:var(--y);color:#16161d;border-radius:999px;padding:0 12px;min-height:44px;cursor:pointer;margin-top:6px}
+.jump:focus-visible{outline:4px solid var(--p);outline-offset:2px}
+footer{padding:28px 16px 48px;color:var(--mut);font-size:14px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.player{max-width:380px;margin:0 auto}.rar{grid-template-columns:minmax(0,1fr)}.shot{grid-template-columns:58px minmax(0,1fr)}.shot p{grid-column:2}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <div class="player"><video id="vid" src="acima-das-nuvens-legendado.mp4" controls playsinline preload="metadata" poster="poster.jpg"></video></div>
+  <div>
+    <h1>Acima das nuvens</h1>
+    <p class="tag">Na minha cidade, toda criança que ainda tem um amigo imaginário aos 14 anos sai flutuando e nunca mais desce. Eu queimei o desenho do Rabisco na praça. Mas eu menti.</p>
+    <div class="seg" role="group" aria-label="Versão do vídeo">
+      <button id="v-leg" aria-pressed="true">Com legenda</button>
+      <button id="v-limpo" aria-pressed="false">Sem legenda</button>
+    </div>
+    <ul class="facts"><li>9:16 · 1080×1920</li><li>79 segundos</li><li>30 fps</li><li>Gibi 3D + giz de cera</li><li>Narração + legenda karaokê</li></ul>
+    <p class="note">As vozes (Léo e Duda) são sintéticas, em português, geradas offline. Para publicar, vale regravar seguindo os mesmos tempos.</p>
+  </div>
+</div></header>
+
+<section><div class="wrap">
+  <h2>As regras da cidade</h2>
+  <div class="rar" id="rar"></div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+  <h2>Os ganchos</h2>
+  <ol class="hooks" id="hooks"></ol>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+  <h2>Roteiro plano a plano</h2>
+  <ol class="beats" id="beats"></ol>
+  <div class="shots" id="shots"></div>
+</div></section>
+
+<footer><div class="wrap">Feito com o motor do Gibi 3D (Three.js). O mundo é 3D com contorno de nanquim, e os amigos imaginários são desenhados em giz de cera 2D por cima de cada quadro: claros embaixo das nuvens, coloridos acima delas.</div></footer>
+<script>
+{
+const RAR=[['🔥','A Despedida','Aos 13, você desenha o amigo imaginário e queima o desenho na fogueira da praça, na frente da cidade inteira.'],['🫙','Clínica do Dr. Prumo','Quem não esquece vai para a máquina que suga o amigo para dentro de um pote. Na parede: "ESQUEÇA EM PAZ".'],['🥾','Bota de chumbo','Na noite dos 14, todo mundo dorme de bota de 5 kg, para garantir. O cartaz da loja diz: "DURMA TRANQUILO".']];
+document.getElementById('rar').innerHTML=RAR.map(([c,n,s])=>`<div class="egg"><span class="ic" aria-hidden="true">${c}</span><b>${n}</b><small>${s}</small></div>`).join('');
+const HK=[[0,'A regra','A regra da cidade nos 3 primeiros segundos, com uma menina subindo de pijama.'],[22.1,'A mentira','"Mas eu menti." Silêncio, e o Rabisco espia atrás do Léo. O público sabe o que os adultos não sabem.'],[31.2,'A testemunha','"Disseram que ela gritou de medo. Mas eu vi: ela tava rindo." A versão oficial não fecha.'],[36,'O relógio','"Hoje eu fiz catorze." Botas, corda, tique-taque até a meia-noite.'],[48.5,'A revelação','Do outro lado, uma cidade de crianças, e os amigos imaginários ganham cor pela primeira vez.'],[54.2,'O tempo parou','A Duda não envelheceu nem um dia.'],[61,'A inversão','A cidade lá embaixo está acorrentada ao chão. "Eles é que estão presos."'],[69.4,'A ameaça','O balão da Clínica sobe pelas nuvens com um holofote.'],[73.7,'O cliffhanger','O Rabisco começa a ser apagado. "PARTE 2?"']];
+const f=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+document.getElementById('hooks').innerHTML=HK.map(([t,a,b])=>`<li><time>${f(t)}</time><div><b>${a}</b><span>${b}</span></div></li>`).join('');
+const BEATS=[['Gancho','a regra'],['Sistema','as três regras'],['Segredo','eu menti'],['Prova','a Duda rindo'],['Hoje','14 anos'],['Travessia','as nuvens'],['Revelação','a cidade de cima'],['Inversão','as correntes'],['Ameaça','o balão'],['Gancho final','parte 2?']];
+document.getElementById('beats').innerHTML=BEATS.map(([a,b])=>`<li><em>${a}</em>${b}</li>`).join('');
+const SH=[[0.3,'Na minha cidade, toda criança que ainda tem um amigo imaginário aos catorze anos sai flutuando.','A Bia de pijama sobe sobre a rua à noite, entre brilhos.'],
+[5.38,'Passa das nuvens e nunca mais desce.','Ela some na nuvem; só o chinelo volta: PLOF.'],
+[7.84,'Por isso, aos treze, a gente faz a Despedida: desenha o amigo e queima o desenho na praça.','Roda de crianças com os desenhos em volta da fogueira, e o desenho do dino queimando.'],
+[12.64,'Quem não consegue esquecer vai pra Clínica do Doutor Prumo.','A máquina suga o gato de giz para dentro de um pote.'],
+[15.44,'E no aniversário de catorze, todo mundo dorme de bota de chumbo.','A vitrine BOTAS DE CHUMBO, e os passos pesados (TUM).'],
+[19.02,'Eu queimei o desenho do Rabisco na frente da cidade inteira.','O papel queima, e a cidade aplaude.'],
+[22.13,'Mas eu menti.','Close do Léo, e o Rabisco espia atrás dele.'],
+[23.01,'O Rabisco nunca foi embora. Eu só aprendi a não olhar pra ele perto dos adultos.','Na rua com a mãe, o Rabisco dança e o Léo não olha; depois o jantar.'],
+[27.88,'Ano passado, a Duda, minha vizinha, subiu no meio da noite.','A Duda flutua para fora da janela.'],
+[31.24,'Disseram que ela gritou de medo.','Vizinhos de roupão nas portas: "?!"'],
+[32.87,'Mas eu vi da janela. Ela tava rindo.','O Léo na janela; lá no alto, a Duda sobe rindo.'],
+[36.0,'Hoje eu fiz catorze.','O bolo com o 14.'],
+[37.33,'Meu pai apertou as botas. Minha mãe amarrou meu pé na cama.','CLIC na fivela; a corda vermelha.'],
+[41.3,'À meia-noite, a cama subiu junto comigo.','DONG; a cama sobe e os brinquedos flutuam.'],
+[43.89,'A corda arrebentou, as botas caíram...','TÉC! TUM!'],
+[46.11,'e eu atravessei as nuvens.','Tempestade, raio e clarão.'],
+[48.52,'Do outro lado tinha uma cidade inteira de crianças. E dava pra ver o amigo imaginário de todo mundo.','O mar de nuvens ao pôr do sol; o Rabisco passa de giz a cor.'],
+[54.17,'A Duda tava lá. Igualzinha. Não tinha envelhecido nem um dia.','A Duda e a caixa NEM UM DIA A MAIS.'],
+[58.46,'Demorou, hein? Olha lá embaixo.','Balões de fala da Duda.',1],
+[60.97,'Pelo buraco nas nuvens, eu vi a minha cidade. Presa no chão por correntes gigantes.','Por cima do ombro, para dentro do buraco; a cidade acorrentada vista do alto.'],
+[65.92,'A gente não flutua, Léo. Eles é que estão presos.','Close da Duda, depois do Léo.',1],
+[69.43,'Aí eu ouvi um motor. Subindo pelas nuvens, vinha o balão da Clínica.','VRRRM: o balão espiral com o Dr. Prumo e o holofote.'],
+[73.72,'E o Rabisco começou a sumir.','A borracha apaga o Rabisco.'],
+[75.3,'','Título ACIMA DAS NUVENS e "PARTE 2?"']];
+document.getElementById('shots').innerHTML=SH.map(([t,q,p,v])=>`<div class="shot"><div><time>${f(t)}</time><button class="jump" data-t="${t}" aria-label="Ver a partir de ${f(t)}">▶</button></div>${q?`<q class="${v?'v':''}">${q}</q>`:'<q>—</q>'}<p>${p}</p></div>`).join('');
+const vid=document.getElementById('vid'),bl=document.getElementById('v-leg'),bc=document.getElementById('v-limpo');
+function pick(leg){const t=vid.currentTime,pl=!vid.paused;vid.src=leg?'acima-das-nuvens-legendado.mp4':'acima-das-nuvens-sem-legenda.mp4';bl.setAttribute('aria-pressed',leg);bc.setAttribute('aria-pressed',!leg);vid.addEventListener('loadedmetadata',()=>{vid.currentTime=t;if(pl)vid.play().catch(()=>{})},{once:true})}
+bl.addEventListener('click',()=>pick(true));bc.addEventListener('click',()=>pick(false));
+document.getElementById('shots').addEventListener('click',e=>{const b=e.target.closest('.jump');if(!b)return;vid.currentTime=+b.dataset.t;vid.play().catch(()=>{});vid.scrollIntoView({behavior:'smooth',block:'center'})});
+}
+</script>
+</body>
+</html>
