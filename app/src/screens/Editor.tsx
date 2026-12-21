@@ -1,13 +1,39 @@
-// Editor, versão 0.2: desenhar com a S Pen. Lápis, caneta/pincel e borracha,
-// suavização por pincel, gestos, desfazer/refazer e o modo foco.
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+// Editor, versão 0.3: camadas, pastas, camada de cor, recorte, o personagem
+// original e o balde com precisão regulável. O traço da 0.2 continua igual.
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { getProject, touchProject, type Project } from '../lib/projects';
 import { go } from '../lib/router';
 import { useBackHandler } from '../lib/back';
 import { useFullscreen } from '../lib/fullscreen';
-import { loadEngine, previewPixels, type Drawing, type Engine } from '../lib/engine';
+import { layerPixels, loadEngine, type Engine, type Scene } from '../lib/engine';
 import { History } from '../lib/history';
-import { loadStrokes, syncStrokes, type Stroke } from '../lib/strokes';
+import { loadOps, purgeLayers, saveOps } from '../lib/ops';
+import {
+  REF_MAX,
+  REF_MIN,
+  allIds,
+  defaultTree,
+  drawLayer,
+  duplicate,
+  find,
+  firstDrawLayer,
+  group,
+  hasRef,
+  insert,
+  insertNear,
+  ownerOfColor,
+  refLayer,
+  remove,
+  sanitizeTree,
+  setColorVisible,
+  shift,
+  targetOf,
+  update,
+  walk,
+  type LayerId,
+  type Node,
+  type Tree,
+} from '../lib/layers';
 import {
   BRUSHES,
   PALETTE,
@@ -16,17 +42,21 @@ import {
   hexToRgb,
   loadToolState,
   sanitize,
+  sanitizeBucket,
   saveToolState,
   type BrushId,
   type BrushSettings as BrushValues,
   type ToolState,
 } from '../lib/brushes';
 import { fingerDraws, useInputPrefs, writeInput } from '../lib/input';
+import { pickFile } from '../lib/share';
 import type { View } from '../lib/view';
 import { colors as tokenColors } from '../design/tokens';
-import { Surface, type BrushNow, type SurfaceHandle } from '../editor/Surface';
+import { Surface, type FillDone, type RefImage, type StrokeDone, type SurfaceHandle, type ToolNow } from '../editor/Surface';
+import { LayerPanel, type Counts } from '../editor/LayerPanel';
 import { Button, ModeTabs, ToolRail, type Step, type Tool } from '../ui/controls';
-import { GuideCard, LayerList, LayerRow } from '../ui/animation';
+import { GuideCard } from '../ui/animation';
+import { BucketOptions, LayerOptions } from '../ui/layers';
 import { BrushSettings, ColorTool, FocusBar, type BarPos } from '../ui/drawing';
 
 type PaintTool = ToolState['tool'];
@@ -35,15 +65,16 @@ const TOOLS: Tool[] = [
   { id: 'lapis', icon: 'pencil', label: 'Lápis' },
   { id: 'pincel', icon: 'brush', label: 'Pincel' },
   { id: 'borracha', icon: 'eraser', label: 'Borracha' },
-  { id: 'balde', icon: 'bucket', label: 'Balde (chega na versão 0.3)', disabled: true },
+  { id: 'balde', icon: 'bucket', label: 'Balde' },
   { id: 'laco', icon: 'lasso', label: 'Laço (chega na versão 0.5)', disabled: true },
-  { id: 'mover', icon: 'move', label: 'Mover (chega na versão 0.3)', disabled: true },
+  { id: 'mover', icon: 'move', label: 'Mover (chega na versão 0.5)', disabled: true },
   { id: 'esqueleto', icon: 'bone', label: 'Esqueleto (chega na versão 0.6)', disabled: true },
   { id: 'rosto', icon: 'face', label: 'Rosto (chega na versão 0.7)', disabled: true },
 ];
-const FOCUS_TOOLS = TOOLS.slice(0, 3);
+const FOCUS_TOOLS = TOOLS.slice(0, 4);
 
-const GUIDE_KEY = 'animo.guia.f1';
+const GUIDE_F1 = 'animo.guia.f1';
+const GUIDE_F2 = 'animo.guia.f2';
 const BAR_KEY = 'animo.foco.barra';
 const SAVE_DELAY = 800;
 
@@ -61,10 +92,21 @@ function readBar(): BarPos {
   return { x: 0.5, y: 0.92 };
 }
 
+function drawLayerCount(tree: Tree): number {
+  let n = 0;
+  walk(tree, (x) => x.type === 'layer' && n++);
+  return n;
+}
+
+async function toBitmap(blob: Blob): Promise<RefImage> {
+  const img = await createImageBitmap(blob);
+  return { img, w: img.width, h: img.height };
+}
+
 interface Loaded {
   project: Project;
   engine: Engine;
-  drawing: Drawing;
+  scene: Scene;
   history: History;
 }
 
@@ -73,46 +115,74 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const [step, setStep] = useState<Step>('Desenhar');
   const [tools, setTools] = useState<ToolState>(loadToolState);
   const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState<LayerId | null>(null);
+  const [selected, setSelected] = useState<LayerId | null>(null);
+  const [refImg, setRefImg] = useState<RefImage | null>(null);
+  const [leak, setLeak] = useState(false);
+  const [thumbRev, setThumbRev] = useState(0);
   const [focus, setFocus] = useState(false);
   const [full, setFull] = useFullscreen();
   const [bar, setBar] = useState<BarPos>(readBar);
   const [scale, setScale] = useState(1);
   const [, setRev] = useState(0);
-  const [guide, setGuide] = useState(() => Number(localStorage.getItem(GUIDE_KEY)) || 0);
+  const [guide1, setGuide1] = useState(() => Number(localStorage.getItem(GUIDE_F1)) || 0);
+  const [guide2, setGuide2] = useState(() => Number(localStorage.getItem(GUIDE_F2)) || 0);
   const input = useInputPrefs();
   const surface = useRef<SurfaceHandle>(null);
   const lastPaint = useRef<PaintTool>(tools.tool === 'borracha' ? 'lapis' : tools.tool);
   const saveTimer = useRef(0);
   const saving = useRef<Promise<void>>(Promise.resolve());
+  /** Árvore de antes de uma série de mudanças sem histórico (arrastar a opacidade). */
+  const pending = useRef<Tree | null>(null);
+  const lastBlocked = useRef({ msg: '', at: 0 });
 
-  // Abre o projeto: motor + traços guardados.
+  // Abre o projeto: motor, camadas e tudo o que foi feito nelas.
   useEffect(() => {
-    let drawing: Drawing | null = null;
+    let scene: Scene | null = null;
     let alive = true;
-    Promise.all([getProject(id), loadEngine(), loadStrokes(id)]).then(
-      ([project, engine, strokes]) => {
+    Promise.all([getProject(id), loadEngine(), loadOps(id)]).then(
+      async ([project, engine, ops]) => {
         if (!alive) return;
         if (!project) return setDoc(null);
-        drawing = new engine.Drawing(project.width, project.height);
-        const history = new History(drawing);
-        history.load(strokes);
-        setDoc({ project, engine, drawing, history });
+        const tree = sanitizeTree(project.layers) ?? defaultTree();
+        // Camadas apagadas antes de fechar: os traços delas saem do banco.
+        void purgeLayers(project.id, new Set(allIds(tree))).catch(() => undefined);
+        scene = new engine.Scene(project.width, project.height);
+        const history = new History(scene, tree);
+        history.load(tree, ops);
+        setSelected(firstDrawLayer(tree));
+        if (project.refImage) {
+          try {
+            const r = await toBitmap(project.refImage);
+            if (alive) setRefImg(r);
+          } catch {
+            // imagem estragada: segue sem a referência
+          }
+        }
+        if (alive) setDoc({ project, engine, scene, history });
       },
       () => alive && setDoc(null),
     );
     return () => {
       alive = false;
       // Libera a memória da folha depois que a gravação pendente terminar.
-      const d = drawing;
-      void saving.current.finally(() => d?.free());
+      const s = scene;
+      void saving.current.finally(() => s?.free());
     };
   }, [id]);
 
   const bump = () => setRev((n) => n + 1);
-  const advance = useCallback((to: number) => {
-    setGuide((g) => {
+  const advance1 = useCallback((to: number) => {
+    setGuide1((g) => {
       if (g >= to) return g;
-      localStorage.setItem(GUIDE_KEY, String(to));
+      localStorage.setItem(GUIDE_F1, String(to));
+      return to;
+    });
+  }, []);
+  const advance2 = useCallback((to: number) => {
+    setGuide2((g) => {
+      if (g >= to) return g;
+      localStorage.setItem(GUIDE_F2, String(to));
       return to;
     });
   }, []);
@@ -122,15 +192,15 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     (withThumb = true) => {
       if (!doc) return saving.current;
       const { history, project } = doc;
-      if (history.unsavedFrom === Infinity) return saving.current;
-      const from = history.unsavedFrom;
-      const strokes = history.strokes.slice();
-      history.saved();
+      if (!history.unsaved) return saving.current;
+      const changes = history.takeChanges();
+      const count = history.count();
       const thumb = withThumb ? surface.current?.thumbnail(480) : undefined;
+      setThumbRev((r) => r + 1);
       saving.current = saving.current
         .then(async () => {
-          await syncStrokes(project.id, strokes, from);
-          await touchProject(project.id, { thumb: (await thumb) ?? undefined, strokes: strokes.length });
+          await saveOps(project.id, changes.layers);
+          await touchProject(project.id, { thumb: (await thumb) ?? undefined, strokes: count, layers: changes.tree ?? undefined });
         })
         .catch(() => toast('Não deu para salvar o desenho. Tente de novo.'));
       return saving.current;
@@ -162,31 +232,148 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     history.back();
   }, [save]);
 
-  // --- histórico -------------------------------------------------------------
-  const onStroke = useCallback(
-    (s: Stroke) => {
-      if (!doc) return;
-      doc.history.commit(s);
-      advance(1);
+  // --- camadas ----------------------------------------------------------------
+  const hist = doc?.history;
+
+  /** Escolhe outra camada se a selecionada sumiu (apagou, desfez). */
+  const fixSelection = useCallback((tree: Tree) => {
+    setSelected((sel) => (sel !== null && (find(tree, sel) || ownerOfColor(tree, sel)) ? sel : firstDrawLayer(tree)));
+  }, []);
+
+  const settle = useCallback(() => {
+    if (hist && pending.current) hist.settleTree(pending.current);
+    pending.current = null;
+  }, [hist]);
+
+  const changeTree = useCallback(
+    (t: Tree, copies: [LayerId, LayerId][] = []) => {
+      if (!hist) return;
+      settle();
+      hist.setTree(t, copies);
+      fixSelection(hist.tree);
       bump();
       scheduleSave();
     },
-    [doc, advance, scheduleSave],
+    [hist, settle, fixSelection, scheduleSave],
+  );
+
+  const quietTree = useCallback(
+    (t: Tree, undoable = true) => {
+      if (!hist) return;
+      if (undoable && !pending.current) pending.current = hist.tree;
+      hist.setTreeQuiet(t);
+      bump();
+      scheduleSave();
+    },
+    [hist, scheduleSave],
+  );
+
+  const addLayer = () => {
+    if (!hist) return;
+    const lid = hist.newId();
+    const n = drawLayerCount(hist.tree) + 1;
+    changeTree(insertNear(hist.tree, selected, drawLayer(lid, `Camada ${n}`)));
+    setSelected(lid);
+    if (n >= 2) advance2(2);
+  };
+
+  const addGroup = () => {
+    if (!hist) return;
+    let n = 1;
+    walk(hist.tree, (x) => x.type === 'group' && n++);
+    changeTree(insertNear(hist.tree, selected, group(hist.newId(), `Pasta ${n}`)));
+  };
+
+  const chooseRef = async () => {
+    if (!hist || !doc) return;
+    const file = await pickFile('image/*');
+    if (!file) return;
+    let r: RefImage;
+    try {
+      r = await toBitmap(file);
+    } catch {
+      toast('Não deu para abrir essa imagem. Tente um PNG ou JPG.');
+      return;
+    }
+    setRefImg(r);
+    saving.current = saving.current.then(() => touchProject(doc.project.id, { refImage: file })).catch(() => toast('Não deu para guardar a imagem.'));
+    if (!hasRef(hist.tree)) {
+      const rid = hist.newId();
+      changeTree(insert(hist.tree, refLayer(rid), null, 0));
+      toast('Personagem original por cima de tudo, a 40% e travado. Desenhe nas camadas de baixo e compare.');
+    } else surface.current?.invalidate();
+    advance2(3);
+  };
+
+  // O balde numa camada sem cor cria a camada de cor por baixo (a linha fica limpa).
+  const prepareFill = useCallback((): Tree | void => {
+    if (!hist) return;
+    const t = targetOf(hist.tree, selected, true);
+    if (!t || t.isColor || t.locked || !t.visible) return;
+    const f = find(hist.tree, t.layer);
+    if (!f || f.node.type !== 'layer' || f.node.color) return;
+    const cid = hist.newId();
+    settle();
+    hist.setTree(update(hist.tree, t.layer, { color: { id: cid, visible: true } }));
+    bump();
+    toast(`O balde pinta numa camada de cor embaixo de “${t.name}”, sem sujar a linha.`);
+    return hist.tree;
+  }, [hist, selected, settle, toast]);
+
+  // --- histórico -------------------------------------------------------------
+  const onStroke = useCallback(
+    (layer: LayerId, s: StrokeDone, record: number) => {
+      if (!hist) return;
+      settle();
+      hist.commit(layer, { kind: 'stroke', seq: hist.nextSeq(), ...s }, record);
+      advance1(1);
+      bump();
+      scheduleSave();
+    },
+    [hist, settle, advance1, scheduleSave],
+  );
+  const onFill = useCallback(
+    (layer: LayerId, f: FillDone, record: number) => {
+      if (!hist) return;
+      settle();
+      hist.commit(layer, { kind: 'fill', seq: hist.nextSeq(), color: f.color, runs: f.runs }, record);
+      setLeak(f.border);
+      if (f.border && !open) toast('A cor foi até a borda da folha. Se vazou, desfaça e aumente “Fechar falhas” no balde.');
+      advance2(1);
+      bump();
+      scheduleSave();
+    },
+    [hist, settle, open, toast, advance2, scheduleSave],
+  );
+  const onBlocked = useCallback(
+    (msg: string) => {
+      const now = Date.now();
+      if (lastBlocked.current.msg === msg && now - lastBlocked.current.at < 2500) return;
+      lastBlocked.current = { msg, at: now };
+      toast(msg);
+    },
+    [toast],
   );
   const undo = useCallback(() => {
-    if (doc?.history.undo()) {
+    if (!hist) return;
+    settle();
+    if (hist.undo()) {
+      fixSelection(hist.tree);
       surface.current?.invalidate();
       bump();
       scheduleSave();
     }
-  }, [doc, scheduleSave]);
+  }, [hist, settle, fixSelection, scheduleSave]);
   const redo = useCallback(() => {
-    if (doc?.history.redo()) {
+    if (!hist) return;
+    settle();
+    if (hist.redo()) {
+      fixSelection(hist.tree);
       surface.current?.invalidate();
       bump();
       scheduleSave();
     }
-  }, [doc, scheduleSave]);
+  }, [hist, settle, fixSelection, scheduleSave]);
 
   // --- ferramentas -----------------------------------------------------------
   const updateTools = useCallback((f: (t: ToolState) => ToolState) => {
@@ -199,17 +386,24 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const toolsRef = useRef(tools);
   toolsRef.current = tools;
 
-  const getBrush = useCallback((eraser: boolean): BrushNow => {
+  const getTool = useCallback((eraser: boolean): ToolNow => {
     const t = toolsRef.current;
-    const id: BrushId = eraser ? 'borracha' : activeBrush(t);
-    return { id, settings: t.settings[id], color: t.color, erase: BRUSHES[id].erase };
+    if (t.tool === 'balde' && !eraser) return { kind: 'bucket', color: t.color, settings: t.bucket };
+    const bid: BrushId = eraser ? 'borracha' : activeBrush(t);
+    return { kind: 'brush', brush: { id: bid, settings: t.settings[bid], color: t.color, erase: BRUSHES[bid].erase } };
   }, []);
 
+  const closeOptions = useCallback(() => {
+    settle();
+    setOptions(null);
+  }, [settle]);
+
   const selectTool = (tid: string) => {
-    if (tid !== 'lapis' && tid !== 'pincel' && tid !== 'borracha') return;
+    if (tid !== 'lapis' && tid !== 'pincel' && tid !== 'borracha' && tid !== 'balde') return;
+    closeOptions();
     if (tid === tools.tool) {
       setOpen((o) => !o);
-      if (!open) advance(2);
+      if (!open && tid !== 'balde') advance1(2);
       return;
     }
     if (tid !== 'borracha') lastPaint.current = tid;
@@ -217,9 +411,10 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setOpen(false);
   };
   const openColors = () => {
+    closeOptions();
     if (tools.tool === 'borracha') updateTools((t) => ({ ...t, tool: lastPaint.current }));
     setOpen(true);
-    advance(2);
+    if (tools.tool !== 'balde') advance1(2);
   };
   const setColor = (hex: string) =>
     updateTools((t) => ({
@@ -241,9 +436,10 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   // --- modo foco -------------------------------------------------------------
   const enterFocus = () => {
     setOpen(false);
+    closeOptions();
     setFocus(true);
     void setFull(true);
-    advance(3);
+    advance1(3);
   };
   const exitFocus = useCallback(() => {
     setOpen(false);
@@ -259,17 +455,23 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   useEffect(() => () => void setFull(false), [setFull]);
   useBackHandler(focus, exitFocus);
   useBackHandler(open, () => setOpen(false));
+  useBackHandler(options !== null, closeOptions);
   useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    if (!open && options === null) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      closeOptions();
+    };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
-  }, [open]);
+  }, [open, options, closeOptions]);
 
   // Atalhos de teclado (teclado do tablet ou computador).
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+      if ((e.target as HTMLElement | null)?.closest('input, textarea')) return;
       e.preventDefault();
       if (e.shiftKey) redo();
       else undo();
@@ -279,46 +481,132 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   }, [undo, redo]);
 
   const onView = useCallback((v: View) => setScale(v.scale), []);
-  const onInteract = useCallback(() => setOpen(false), []);
+  const onInteract = useCallback(() => {
+    setOpen(false);
+    closeOptions();
+  }, [closeOptions]);
+  const paintThumb = useCallback((n: Node, c: HTMLCanvasElement) => surface.current?.paintThumb(n, c), []);
+  const counts = useCallback(
+    (layer: LayerId): Counts => {
+      const c = { strokes: 0, fills: 0 };
+      for (const op of hist?.opsOf(layer) ?? []) {
+        if (op.kind === 'fill') c.fills++;
+        else c.strokes++;
+      }
+      return c;
+    },
+    [hist],
+  );
+  // As miniaturas da primeira vez (depois que a folha montou).
+  useEffect(() => {
+    if (doc) requestAnimationFrame(() => setThumbRev((r) => r + 1));
+  }, [doc]);
+  const tree = hist?.tree;
+  const swatches = useMemo(() => [...PALETTE, ...tools.recentColors.map((hex) => ({ hex, name: hex.toUpperCase() }))], [tools.recentColors]);
 
-  if (doc === undefined) {
+  if (doc === undefined || !tree || !hist) {
+    if (doc === null) {
+      return (
+        <div className="app-main app-safe">
+          <div className="app-empty">
+            <h1 className="t-headline">Projeto não encontrado</h1>
+            <p className="t-body-lg">Ele pode ter sido apagado.</p>
+            <Button variant="primary" icon="back" onClick={() => go({ name: 'projetos' }, true)}>Voltar para Projetos</Button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="app-main app-safe">
         <p className="t-body app-muted">Abrindo o projeto…</p>
       </div>
     );
   }
-  if (doc === null) {
-    return (
-      <div className="app-main app-safe">
-        <div className="app-empty">
-          <h1 className="t-headline">Projeto não encontrado</h1>
-          <p className="t-body-lg">Ele pode ter sido apagado.</p>
-          <Button variant="primary" icon="back" onClick={() => go({ name: 'projetos' }, true)}>Voltar para Projetos</Button>
-        </div>
-      </div>
-    );
-  }
 
-  const { project, history: hist } = doc;
-  const n = hist.strokes.length;
+  const { project } = doc;
+  const n = hist.count();
   const kind = BRUSHES[brushId];
-  const popover = open && (
-    <BrushSettings
-      className="app-brush-pop"
-      style={focus ? popoverNearBar(bar) : undefined}
-      title={tools.tool === 'pincel' ? 'Pincel' : kind.label}
-      values={tools.settings[brushId]}
-      onChange={setValues}
-      sizeRange={kind.sizeRange}
-      erase={kind.erase}
-      kind={tools.tool === 'pincel' ? tools.paintBrush : undefined}
-      onKind={(k) => updateTools((t) => ({ ...t, paintBrush: k }))}
-      preview={<BrushPreview engine={doc.engine} id={brushId} values={tools.settings[brushId]} color={tools.color} />}
-      colors={[...PALETTE, ...tools.recentColors.map((hex) => ({ hex, name: hex.toUpperCase() }))]}
-      color={tools.color}
-      onColor={setColor}
-      onClose={() => setOpen(false)}
+  const target = targetOf(tree, selected, tools.tool === 'balde');
+  const popover =
+    open &&
+    (tools.tool === 'balde' ? (
+      <BucketOptions
+        className="app-brush-pop"
+        style={focus ? popoverNearBar(bar) : undefined}
+        values={tools.bucket}
+        onChange={(v) => updateTools((t) => ({ ...t, bucket: sanitizeBucket(v) }))}
+        leak={leak}
+        colors={swatches}
+        color={tools.color}
+        onColor={setColor}
+        onClose={() => setOpen(false)}
+      />
+    ) : (
+      <BrushSettings
+        className="app-brush-pop"
+        style={focus ? popoverNearBar(bar) : undefined}
+        title={tools.tool === 'pincel' ? 'Pincel' : kind.label}
+        values={tools.settings[brushId]}
+        onChange={setValues}
+        sizeRange={kind.sizeRange}
+        erase={kind.erase}
+        kind={tools.tool === 'pincel' ? tools.paintBrush : undefined}
+        onKind={(k) => updateTools((t) => ({ ...t, paintBrush: k }))}
+        preview={<BrushPreview engine={doc.engine} id={brushId} values={tools.settings[brushId]} color={tools.color} />}
+        colors={swatches}
+        color={tools.color}
+        onColor={setColor}
+        onClose={() => setOpen(false)}
+      />
+    ));
+
+  const optNode = options === null ? null : find(tree, options);
+  const optionsPop = optNode && (
+    <LayerOptions
+      className="app-layer-pop"
+      kind={optNode.node.type}
+      name={optNode.node.name}
+      opacity={optNode.node.opacity}
+      hasColor={optNode.node.type === 'layer' && !!optNode.node.color}
+      clip={optNode.node.type === 'layer' && optNode.node.clip}
+      locked={optNode.node.type === 'layer' && optNode.node.locked}
+      canUp={optNode.index > 0}
+      canDown={optNode.index < optNode.list.length - 1}
+      onName={(name) => changeTree(update(tree, optNode.node.id, { name }))}
+      onOpacity={(v) => quietTree(update(tree, optNode.node.id, { opacity: optNode.node.type === 'ref' ? Math.min(REF_MAX, Math.max(REF_MIN, v)) : v }))}
+      onColor={(on) => {
+        const nd = optNode.node;
+        if (nd.type !== 'layer') return;
+        if (on) changeTree(update(tree, nd.id, { color: { id: hist.newId(), visible: true } }));
+        else {
+          if (selected === nd.color?.id) setSelected(nd.id);
+          changeTree(update(tree, nd.id, { color: undefined }));
+        }
+      }}
+      onClip={(clip) => changeTree(update(tree, optNode.node.id, { clip }))}
+      onLock={(locked) => changeTree(update(tree, optNode.node.id, { locked }))}
+      onDuplicate={
+        optNode.node.type === 'ref'
+          ? undefined
+          : () => {
+              const d = duplicate(tree, optNode.node.id, hist.newId());
+              if (!d) return;
+              hist.reserve(d.next);
+              changeTree(d.tree, d.copies);
+              setOptions(d.id);
+              if (optNode.node.type === 'layer') setSelected(d.id);
+            }
+      }
+      onUp={() => changeTree(shift(tree, optNode.node.id, -1))}
+      onDown={() => changeTree(shift(tree, optNode.node.id, 1))}
+      onDelete={() => {
+        const what = optNode.node.type === 'group' ? 'Pasta apagada' : optNode.node.type === 'ref' ? 'Personagem original tirado' : 'Camada apagada';
+        setOptions(null);
+        changeTree(remove(tree, optNode.node.id));
+        toast(`${what}. Toque em desfazer para trazer de volta.`);
+      }}
+      onImage={() => void chooseRef()}
+      onClose={closeOptions}
     />
   );
 
@@ -356,11 +644,17 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           <Surface
             ref={surface}
             engine={doc.engine}
-            drawing={doc.drawing}
-            getBrush={getBrush}
+            scene={doc.scene}
+            tree={tree}
+            selected={selected}
+            refImage={refImg}
+            getTool={getTool}
+            prepareFill={prepareFill}
             fingerDraws={fingerDraws(input)}
             onPen={onPen}
             onStroke={onStroke}
+            onFill={onFill}
+            onBlocked={onBlocked}
             onUndo={undo}
             onRedo={redo}
             onView={onView}
@@ -368,6 +662,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             latency={input.latency}
           />
           {popover}
+          {optionsPop}
           {focus && (
             <FocusBar
               tools={FOCUS_TOOLS}
@@ -390,13 +685,48 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           )}
         </main>
         <aside className="app-panel" aria-label="Painel">
-          <Guide step={guide} strokes={n} onSettings={() => { setOpen(true); advance(2); }} onFocus={enterFocus} />
+          <Guide
+            f1={guide1}
+            f2={guide2}
+            strokes={n}
+            onSettings={() => {
+              setOpen(true);
+              advance1(2);
+            }}
+            onFocus={enterFocus}
+            onBucket={() => selectTool('balde')}
+            onLayer={addLayer}
+            onRef={() => void chooseRef()}
+          />
           <section className="am-stack">
             <h2 className="t-title-sm">Camadas</h2>
-            <LayerList>
-              <LayerRow name="Desenho" sub={n === 0 ? 'Vazia · o traço cai aqui' : `${n} ${n === 1 ? 'traço' : 'traços'}`} selected />
-            </LayerList>
-            <p className="t-body-sm app-muted">Camadas novas, pastas e o personagem original a 40% chegam na versão 0.3.</p>
+            <LayerPanel
+              tree={tree}
+              selected={selected}
+              active={target?.layer ?? null}
+              counts={counts}
+              rev={thumbRev}
+              paintThumb={paintThumb}
+              onSelect={(lid) => {
+                closeOptions();
+                setSelected(lid);
+              }}
+              onTree={(t) => changeTree(t)}
+              onTreeQuiet={(t) => quietTree(t, false)}
+              onMore={(lid) => {
+                setOpen(false);
+                settle();
+                setOptions((o) => (o === lid ? null : lid));
+              }}
+              onColorVisible={(cid, v) => changeTree(setColorVisible(tree, cid, v))}
+            />
+            <div className="app-layer-add">
+              <Button variant="secondary" icon="plus" onClick={addLayer}>Camada</Button>
+              <Button variant="secondary" icon="folder" onClick={addGroup}>Pasta</Button>
+              {!hasRef(tree) && (
+                <Button variant="secondary" icon="image" onClick={() => void chooseRef()}>Original</Button>
+              )}
+            </div>
           </section>
           <section className="am-stack">
             <h2 className="t-title-sm">Gestos</h2>
@@ -409,6 +739,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               <dd>refaz</dd>
               <dt>Botão da S Pen</dt>
               <dd>apaga enquanto aperta</dd>
+              <dt>Balde</dt>
+              <dd>segure para ver a área, solte para pintar</dd>
             </dl>
           </section>
         </aside>
@@ -417,8 +749,27 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   );
 }
 
-function Guide({ step, strokes, onSettings, onFocus }: { step: number; strokes: number; onSettings: () => void; onFocus: () => void }) {
-  if (step < 1 && strokes === 0) {
+function Guide({
+  f1,
+  f2,
+  strokes,
+  onSettings,
+  onFocus,
+  onBucket,
+  onLayer,
+  onRef,
+}: {
+  f1: number;
+  f2: number;
+  strokes: number;
+  onSettings: () => void;
+  onFocus: () => void;
+  onBucket: () => void;
+  onLayer: () => void;
+  onRef: () => void;
+}) {
+  const full = { width: '100%' };
+  if (f1 < 1 && strokes === 0) {
     return (
       <GuideCard
         step={1}
@@ -428,33 +779,58 @@ function Guide({ step, strokes, onSettings, onFocus }: { step: number; strokes: 
       />
     );
   }
-  if (step < 2) {
+  if (f1 < 2) {
     return (
       <GuideCard
         step={2}
         of={3}
         title="Deixe o traço do seu jeito"
         text="Toque de novo no lápis para abrir os ajustes. A suavização segura o traço: mais firme fica mais liso, mais solta responde mais rápido."
-        action={
-          <Button variant="primary" icon="pencil" onClick={onSettings} style={{ width: '100%' }}>
-            Abrir os ajustes
-          </Button>
-        }
+        action={<Button variant="primary" icon="pencil" onClick={onSettings} style={full}>Abrir os ajustes</Button>}
       />
     );
   }
-  if (step < 3) {
+  if (f1 < 3) {
     return (
       <GuideCard
         step={3}
         of={3}
         title="Desenhe no modo foco"
         text="A tela inteira vira folha. A barra flutuante tem só o essencial e dá para arrastar para qualquer canto."
-        action={
-          <Button variant="primary" icon="fullscreen" onClick={onFocus} style={{ width: '100%' }}>
-            Entrar no modo foco
-          </Button>
-        }
+        action={<Button variant="primary" icon="fullscreen" onClick={onFocus} style={full}>Entrar no modo foco</Button>}
+      />
+    );
+  }
+  if (f2 < 1) {
+    return (
+      <GuideCard
+        step={1}
+        of={3}
+        title="Pinte com o balde"
+        text="Escolha o balde e encoste dentro de um contorno: a área aparece antes de soltar. Se a cor vazar por uma falha na linha, toque de novo no balde e aumente “Fechar falhas”."
+        action={<Button variant="primary" icon="bucket" onClick={onBucket} style={full}>Usar o balde</Button>}
+      />
+    );
+  }
+  if (f2 < 2) {
+    return (
+      <GuideCard
+        step={2}
+        of={3}
+        title="Uma parte em cada camada"
+        text="Cabeça, corpo e braços em camadas separadas ficam fáceis de mexer depois. A camada nova entra acima da selecionada; arraste pela alça para mudar a ordem ou pôr numa pasta."
+        action={<Button variant="primary" icon="plus" onClick={onLayer} style={full}>Nova camada</Button>}
+      />
+    );
+  }
+  if (f2 < 3) {
+    return (
+      <GuideCard
+        step={3}
+        of={3}
+        title="Traga o personagem original"
+        text="Escolha a imagem do personagem: ela fica por cima de tudo, clarinha (40%) e travada. Você desenha nas camadas de baixo e confere com o original sem riscar nele."
+        action={<Button variant="primary" icon="image" onClick={onRef} style={full}>Escolher a imagem</Button>}
       />
     );
   }
@@ -462,8 +838,8 @@ function Guide({ step, strokes, onSettings, onFocus }: { step: number; strokes: 
     <GuideCard
       step={3}
       of={3}
-      title="Traço pronto"
-      text="Na versão 0.3 chegam o balde com precisão regulável e as camadas. Até lá, desenhe à vontade: tudo fica salvo no tablet."
+      title="Tudo pronto"
+      text="O projeto se salva sozinho no tablet. Para guardar uma cópia ou levar para outro aparelho, use “Exportar .animo” nas opções do projeto."
     />
   );
 }
@@ -482,14 +858,15 @@ function BrushPreview({ engine, id, values, color }: { engine: Engine; id: Brush
   const cv = useRef<HTMLCanvasElement>(null);
   const W = 264;
   const H = 52;
-  const [d, setD] = useState<Drawing | null>(null);
+  const [sc, setSc] = useState<Scene | null>(null);
   useEffect(() => {
-    const x = new engine.Drawing(W, H);
-    setD(x);
+    const x = new engine.Scene(W, H);
+    x.add_layer(1);
+    setSc(x);
     return () => x.free();
   }, [engine]);
   useEffect(() => {
-    if (!d) return;
+    if (!sc) return;
     const flat = (bid: BrushId, v: BrushValues) => {
       const p = engineParams(bid, v, 1);
       p[5] = 0; // sem corda: a prévia é desenhada de uma vez
@@ -502,20 +879,22 @@ function BrushPreview({ engine, id, values, color }: { engine: Engine; id: Brush
       const pressure = t < 0.5 ? 0.15 + t * 1.7 : 1 - (t - 0.5) * 1.2;
       pts.push(16 + t * (W - 32), H / 2 + Math.sin(t * Math.PI * 2) * (H / 2 - 8 - shown.size / 4), pressure);
     }
-    d.clear();
+    sc.clear_layer(1);
+    const draw = (...a: Parameters<Scene['draw_stroke']>) => sc.drop_record(sc.draw_stroke(...a));
     const [r, g, b] = hexToRgb(color);
     if (BRUSHES[id].erase) {
       // Borracha: pinta uma faixa e apaga por cima, para ver o tamanho.
       const band = Float32Array.from([10, H / 2, 1, W - 10, H / 2, 1]);
       const [gr, gg, gb] = hexToRgb(tokenColors.light['line-strong']);
-      d.draw_stroke(gr, gg, gb, false, flat('caneta', { ...shown, size: 30, opacity: 0.35, taper: false }), band);
-      d.draw_stroke(0, 0, 0, true, flat(id, shown), Float32Array.from(pts));
+      draw(1, gr, gg, gb, false, flat('caneta', { ...shown, size: 30, opacity: 0.35, taper: false }), band);
+      draw(1, 0, 0, 0, true, flat(id, shown), Float32Array.from(pts));
     } else {
-      d.draw_stroke(r, g, b, false, flat(id, shown), Float32Array.from(pts));
+      draw(1, r, g, b, false, flat(id, shown), Float32Array.from(pts));
     }
-    d.take_dirty();
+    sc.take_dirty();
+    const px = layerPixels(engine, sc, 1);
     const ctx = cv.current?.getContext('2d');
-    ctx?.putImageData(new ImageData(previewPixels(engine, d).slice(), W, H), 0, 0);
-  }, [d, engine, id, values, color]);
+    if (px) ctx?.putImageData(new ImageData(px.slice(), W, H), 0, 0);
+  }, [sc, engine, id, values, color]);
   return <canvas ref={cv} width={W} height={H} style={{ width: W, height: H, maxWidth: '100%' }} aria-label="Prévia do traço" role="img" />;
 }

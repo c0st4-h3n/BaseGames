@@ -6,12 +6,18 @@
 // Um dedo: desenha (se o ajuste deixar) ou move a folha.
 // Dois dedos: move, gira e dá zoom. Toque rápido com dois dedos desfaz, com três refaz.
 // Palma: ignorada enquanto a caneta está perto ou acabou de sair, e contatos largos.
+// Balde: encosta e segura para ver a área; solta para pintar. Arrastar muda o ponto.
+//
+// Cada camada do motor tem um canvas com os pixels dela. Na tela juntamos tudo
+// (compose.ts). O que fica abaixo e acima da camada em uso vai para dois
+// canvases guardados, então durante o traço só a camada em uso é refeita.
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { engineParams, hexToRgb, type BrushId, type BrushSettings } from '../lib/brushes';
-import { previewPixels, type Drawing, type Engine } from '../lib/engine';
-import type { Stroke } from '../lib/strokes';
+import { engineParams, hexToRgb, type BucketSettings, type BrushId, type BrushSettings } from '../lib/brushes';
+import { layerPixels, pixelsAt, type Engine, type Scene } from '../lib/engine';
+import { targetOf, visibleBottomUp, type LayerId, type Node, type Tree } from '../lib/layers';
 import { colors as tokenColors } from '../design/tokens';
 import { fit, pan, pinch, snapRotation, tapEnd, tapMove, tapStart, toSheet, zoomAt, type Pt, type TapTracker, type View } from '../lib/view';
+import { Scratch, composeList, composeUnit, idsOf, rootUnits, unitOf, type Sources } from './compose';
 
 export interface BrushNow {
   id: BrushId;
@@ -20,12 +26,37 @@ export interface BrushNow {
   erase: boolean;
 }
 
+export type ToolNow = { kind: 'brush'; brush: BrushNow } | { kind: 'bucket'; color: string; settings: BucketSettings };
+
+export interface StrokeDone {
+  brush: BrushId;
+  color: string;
+  erase: boolean;
+  params: number[];
+  points: Float32Array;
+}
+
+export interface FillDone {
+  color: string;
+  runs: Uint32Array;
+  /** A área encostou na borda da folha (pode ter vazado). */
+  border: boolean;
+}
+
+export interface RefImage {
+  img: CanvasImageSource;
+  w: number;
+  h: number;
+}
+
 export interface SurfaceHandle {
   fit(): void;
   zoomBy(factor: number): void;
   /** O motor mudou fora de um traço (desfazer, abrir): redesenha. */
   invalidate(): void;
   thumbnail(maxW: number): Promise<Blob | null>;
+  /** Desenha a miniatura de uma camada ou pasta num canvas do painel. */
+  paintThumb(node: Node, canvas: HTMLCanvasElement): void;
 }
 
 const PALM_PX = 45;
@@ -39,17 +70,37 @@ interface Live {
   type: string;
   started: number;
   brush: BrushNow;
+  layer: LayerId;
   params: number[];
   points: number[];
 }
 
+interface Fill {
+  pointerId: number;
+  type: string;
+  started: number;
+  layer: LayerId;
+  color: string;
+  settings: BucketSettings;
+  sample: Uint32Array;
+  /** Tem área calculada para o ponto atual. */
+  ok: boolean;
+  border: boolean;
+}
+
 export function Surface({
   engine,
-  drawing,
-  getBrush,
+  scene,
+  tree,
+  selected,
+  refImage,
+  getTool,
+  prepareFill,
   fingerDraws,
   onPen,
   onStroke,
+  onFill,
+  onBlocked,
   onUndo,
   onRedo,
   onView,
@@ -58,12 +109,21 @@ export function Surface({
   ref,
 }: {
   engine: Engine;
-  drawing: Drawing;
+  scene: Scene;
+  tree: Tree;
+  /** Camada selecionada no painel. */
+  selected: LayerId | null;
+  refImage: RefImage | null;
   /** `eraser`: a caneta pediu a borracha (botão lateral). */
-  getBrush: (eraser: boolean) => BrushNow;
+  getTool: (eraser: boolean) => ToolNow;
+  /** Antes do balde: pode criar a camada de cor e devolver a árvore nova. */
+  prepareFill?: () => Tree | void;
   fingerDraws: boolean;
   onPen: () => void;
-  onStroke: (s: Stroke) => void;
+  onStroke: (layer: LayerId, s: StrokeDone, record: number) => void;
+  onFill: (layer: LayerId, f: FillDone, record: number) => void;
+  /** Não deu para pintar (camada travada, escondida, pasta selecionada…). */
+  onBlocked: (message: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   onView?: (v: View) => void;
@@ -75,8 +135,8 @@ export function Surface({
   const cv = useRef<HTMLCanvasElement>(null);
   const meter = useRef<HTMLDivElement>(null);
   // Props que mudam sem recriar os ouvintes.
-  const props = useRef({ getBrush, fingerDraws, onPen, onStroke, onUndo, onRedo, onView, onInteract, latency });
-  props.current = { getBrush, fingerDraws, onPen, onStroke, onUndo, onRedo, onView, onInteract, latency };
+  const props = useRef({ tree, selected, refImage, getTool, prepareFill, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency });
+  props.current = { tree, selected, refImage, getTool, prepareFill, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency };
   const api = useRef<SurfaceHandle | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -84,28 +144,47 @@ export function Surface({
     zoomBy: (f) => api.current?.zoomBy(f),
     invalidate: () => api.current?.invalidate(),
     thumbnail: (w) => api.current?.thumbnail(w) ?? Promise.resolve(null),
+    paintThumb: (n, c) => api.current?.paintThumb(n, c),
   }));
 
   useEffect(() => {
     const el = cv.current!;
     const host = box.current!;
-    const W = drawing.width();
-    const H = drawing.height();
+    const W = scene.width();
+    const H = scene.height();
     const ctx = el.getContext('2d', { desynchronized: true })!;
-    const sheet = document.createElement('canvas');
-    sheet.width = W;
-    sheet.height = H;
-    const sctx = sheet.getContext('2d')!;
-    let img: ImageData | null = null;
+    const canvas = () => {
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      return c;
+    };
+    // Pixels de cada camada do motor.
+    const layers = new Map<LayerId, { cv: HTMLCanvasElement; ctx: CanvasRenderingContext2D; img: ImageData | null; ptr: number }>();
+    const scratch = new Scratch(W, H);
+    // O que fica abaixo e acima da camada em uso, já juntos.
+    const below = canvas();
+    const above = canvas();
+    const cache = { tree: null as Tree | null, active: -2, ref: null as RefImage | null, units: [] as Node[][], belowIds: new Set<LayerId>(), aboveIds: new Set<LayerId>(), belowOk: false, aboveOk: false };
+    // Prévia do balde.
+    const overlay = canvas();
+    const octx = overlay.getContext('2d')!;
+    let overlayOn = false;
     let dpr = window.devicePixelRatio || 1;
     let size = { w: 0, h: 0 };
     let view: View = { tx: 0, ty: 0, scale: 1, rot: 0 };
     let fitted = false;
     let frame = 0;
-    let colors: { sheet: string; line: string; muted: string } = { sheet: tokenColors.light.sheet, line: tokenColors.light['sheet-line'], muted: tokenColors.light['ink-muted'] };
+    let colors: { sheet: string; line: string; muted: string; accent: string } = {
+      sheet: tokenColors.light.sheet,
+      line: tokenColors.light['sheet-line'],
+      muted: tokenColors.light['ink-muted'],
+      accent: tokenColors.light.accent,
+    };
     let needColors = true;
 
     let live: Live | null = null;
+    let fill: Fill | null = null;
     let predicted: Pt[] = [];
     let hover: Pt | null = null;
     let rect = el.getBoundingClientRect();
@@ -126,21 +205,100 @@ export function Surface({
     const readColors = () => {
       const cs = getComputedStyle(host);
       const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
-      colors = { sheet: v('--sheet', colors.sheet), line: v('--sheet-line', colors.line), muted: v('--ink-muted', colors.muted) };
+      colors = { sheet: v('--sheet', colors.sheet), line: v('--sheet-line', colors.line), muted: v('--ink-muted', colors.muted), accent: v('--accent', colors.accent) };
       needColors = false;
     };
 
+    const layerCanvas = (id: LayerId) => {
+      let l = layers.get(id);
+      if (!l) {
+        if (!scene.has_layer(id)) return null;
+        const cv = canvas();
+        l = { cv, ctx: cv.getContext('2d')!, img: null, ptr: 0 };
+        layers.set(id, l);
+        upload(id, 0, 0, W, H);
+      }
+      return l;
+    };
+
+    const upload = (id: LayerId, x: number, y: number, w: number, h: number) => {
+      const l = layers.get(id);
+      if (!l) return;
+      const ptr = scene.layer_ptr(id);
+      if (!ptr) return;
+      // A memória do WebAssembly pode crescer (e trocar de buffer): refaz a janela.
+      if (!l.img || l.ptr !== ptr || l.img.data.buffer !== engine.memory.buffer) {
+        const px = layerPixels(engine, scene, id);
+        if (!px) return;
+        l.img = new ImageData(px, W, H);
+        l.ptr = ptr;
+      }
+      l.ctx.putImageData(l.img, 0, 0, x, y, w, h);
+    };
+
+    /** Passa para os canvases o que mudou no motor. Devolve os ids mexidos. */
     const flush = () => {
-      const d = drawing.take_dirty();
-      if (d.length !== 4) return;
-      if (!img || img.data.buffer !== engine.memory.buffer) img = new ImageData(previewPixels(engine, drawing), W, H);
-      sctx.putImageData(img, 0, 0, d[0], d[1], d[2], d[3]);
+      const d = scene.take_dirty();
+      const changed = new Set<LayerId>();
+      for (let i = 0; i + 4 < d.length; i += 5) {
+        const id = d[i];
+        changed.add(id);
+        if (layers.has(id)) upload(id, d[i + 1], d[i + 2], d[i + 3], d[i + 4]);
+      }
+      return changed;
+    };
+
+    const sources = (skipRef = false): Sources => {
+      const r = props.current.refImage;
+      return { layer: (id) => layerCanvas(id)?.cv ?? null, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, skipRef };
+    };
+
+    /** A camada do motor que está sendo usada agora (para separar o que muda). */
+    const activeLayer = (): LayerId | null => {
+      if (live) return live.layer;
+      if (fill) return fill.layer;
+      return targetOf(props.current.tree, props.current.selected, false)?.layer ?? null;
+    };
+
+    const refreshCache = (changed: Set<LayerId>) => {
+      const { tree, refImage: ref } = props.current;
+      const us = cache.tree === tree ? cache.units : rootUnits(tree);
+      const k = unitOf(us, activeLayer());
+      if (cache.tree !== tree || cache.active !== k || cache.ref !== ref) {
+        cache.tree = tree;
+        cache.units = us;
+        cache.active = k;
+        cache.ref = ref;
+        cache.belowIds = idsOf(k < 0 ? us : us.slice(0, k));
+        cache.aboveIds = idsOf(k < 0 ? [] : us.slice(k + 1));
+        cache.belowOk = cache.aboveOk = false;
+      }
+      for (const id of changed) {
+        if (cache.belowIds.has(id)) cache.belowOk = false;
+        if (cache.aboveIds.has(id)) cache.aboveOk = false;
+      }
+      const src = sources();
+      const build = (cv: HTMLCanvasElement, list: Node[][]) => {
+        const x = cv.getContext('2d')!;
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.clearRect(0, 0, W, H);
+        for (const u of list) composeUnit(x, u, src, scratch);
+      };
+      if (!cache.belowOk) {
+        build(below, k < 0 ? us : us.slice(0, k));
+        cache.belowOk = true;
+      }
+      if (!cache.aboveOk) {
+        build(above, k < 0 ? [] : us.slice(k + 1));
+        cache.aboveOk = true;
+      }
+      return src;
     };
 
     const render = () => {
       frame = 0;
       if (needColors) readColors();
-      flush();
+      const src = refreshCache(flush());
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, el.width, el.height);
       const a = view.scale * Math.cos(view.rot);
@@ -152,7 +310,14 @@ export function Surface({
       ctx.strokeStyle = colors.line;
       ctx.strokeRect(0, 0, W, H);
       ctx.imageSmoothingEnabled = view.scale < 2;
-      ctx.drawImage(sheet, 0, 0);
+      ctx.drawImage(below, 0, 0);
+      if (cache.active >= 0) composeUnit(ctx, cache.units[cache.active], src, scratch);
+      ctx.drawImage(above, 0, 0);
+      if (overlayOn) {
+        ctx.globalAlpha = 0.6;
+        ctx.drawImage(overlay, 0, 0);
+        ctx.globalAlpha = 1;
+      }
       // Pontos previstos pelo sistema: só um rascunho até o próximo quadro.
       if (live && predicted.length && !live.brush.erase) {
         const n = live.points.length;
@@ -167,18 +332,31 @@ export function Surface({
         ctx.globalAlpha = 1;
       }
       // Anel da caneta pairando: mostra onde e de que tamanho vai cair o traço.
-      if (hover && !live) {
-        const r = Math.max(2, (props.current.getBrush(false).settings.size / 2) * view.scale);
+      if (hover && !live && !fill) {
+        const t = props.current.getTool(false);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.beginPath();
-        ctx.arc(hover.x, hover.y, r, 0, Math.PI * 2);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = colors.sheet;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(hover.x, hover.y, r + 1, 0, Math.PI * 2);
-        ctx.strokeStyle = colors.muted;
-        ctx.stroke();
+        if (t.kind === 'brush') {
+          const r = Math.max(2, (t.brush.settings.size / 2) * view.scale);
+          ctx.beginPath();
+          ctx.arc(hover.x, hover.y, r, 0, Math.PI * 2);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = colors.sheet;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(hover.x, hover.y, r + 1, 0, Math.PI * 2);
+          ctx.strokeStyle = colors.muted;
+          ctx.stroke();
+        } else {
+          // Mira do balde: o ponto exato que vai ser olhado.
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = colors.muted;
+          ctx.beginPath();
+          ctx.moveTo(hover.x - 7, hover.y);
+          ctx.lineTo(hover.x + 7, hover.y);
+          ctx.moveTo(hover.x, hover.y - 7);
+          ctx.lineTo(hover.x, hover.y + 7);
+          ctx.stroke();
+        }
       }
       if (lat.pending) {
         lat.samples.push(performance.now() - lat.pending);
@@ -232,14 +410,86 @@ export function Surface({
     };
 
     // --- traço --------------------------------------------------------------
+    /** Onde a tinta cai; avisa e devolve null se não dá. */
+    const target = (bucket: boolean) => {
+      const t = targetOf(props.current.tree, props.current.selected, bucket);
+      if (!t) {
+        props.current.onBlocked('Escolha uma camada de desenho no painel de camadas.');
+        return null;
+      }
+      if (t.locked) {
+        props.current.onBlocked(`“${t.name}” está travada. Destrave no painel de camadas para mexer nela.`);
+        return null;
+      }
+      if (!t.visible) {
+        props.current.onBlocked(`“${t.name}” está escondida. Mostre ela no painel para desenhar.`);
+        return null;
+      }
+      return t;
+    };
+
     const begin = (e: PointerEvent, eraser: boolean) => {
-      const brush = props.current.getBrush(eraser);
+      const tool = props.current.getTool(eraser);
+      if (tool.kind === 'bucket') return beginFill(e, tool);
+      const t = target(false);
+      if (!t) return;
+      const brush = tool.brush;
       const params = engineParams(brush.id, brush.settings, view.scale);
       const [r, g, b] = hexToRgb(brush.color);
-      drawing.begin_stroke(r, g, b, brush.erase, Float32Array.from(params));
-      live = { pointerId: e.pointerId, type: e.pointerType, started: performance.now(), brush, params, points: [] };
+      if (!scene.begin_stroke(t.layer, r, g, b, brush.erase, Float32Array.from(params))) return;
+      live = { pointerId: e.pointerId, type: e.pointerType, started: performance.now(), brush, layer: t.layer, params, points: [] };
       hover = null;
       add(e, [e]);
+    };
+
+    // --- balde --------------------------------------------------------------
+    const beginFill = (e: PointerEvent, tool: Extract<ToolNow, { kind: 'bucket' }>) => {
+      const fresh = props.current.prepareFill?.();
+      if (fresh) props.current.tree = fresh;
+      const t = target(true);
+      if (!t) return;
+      const sample = tool.settings.sample === 'esta' ? [t.line] : visibleBottomUp(props.current.tree);
+      fill = { pointerId: e.pointerId, type: e.pointerType, started: performance.now(), layer: t.layer, color: tool.color, settings: tool.settings, sample: Uint32Array.from(sample), ok: false, border: false };
+      hover = null;
+      previewFill(toSheet(view, local(e)));
+    };
+
+    const previewFill = (p: Pt) => {
+      if (!fill) return;
+      const s = fill.settings;
+      const res = scene.fill_preview(fill.sample, p.x, p.y, s.tolerance / 100, s.gap, s.expand);
+      octx.clearRect(0, 0, W, H);
+      fill.ok = res.length === 6;
+      overlayOn = fill.ok;
+      if (fill.ok) {
+        fill.border = res[5] === 1;
+        const [r, g, b] = hexToRgb(fill.color);
+        const ptr = scene.fill_overlay(r, g, b, 255);
+        octx.putImageData(new ImageData(pixelsAt(engine, scene, ptr), W, H), 0, 0, res[0], res[1], res[2], res[3]);
+      }
+      request();
+    };
+
+    const moveFill = (e: PointerEvent) => {
+      if (!fill) return;
+      const p = toSheet(view, local(e));
+      if (fill.ok && scene.fill_contains(p.x, p.y)) return;
+      previewFill(p);
+    };
+
+    const finishFill = (keep: boolean) => {
+      if (!fill) return;
+      const f = fill;
+      fill = null;
+      overlayOn = false;
+      octx.clearRect(0, 0, W, H);
+      if (keep && f.ok) {
+        const [r, g, b] = hexToRgb(f.color);
+        const record = scene.fill_commit(f.layer, r, g, b);
+        const runs = Uint32Array.from(scene.fill_runs());
+        if (record && runs.length) props.current.onFill(f.layer, { color: f.color, runs, border: f.border }, record);
+      }
+      request();
     };
 
     const add = (e: PointerEvent, evs: PointerEvent[]) => {
@@ -251,7 +501,7 @@ export function Surface({
         batch.push(p.x, p.y, pressure);
       }
       const t0 = performance.now();
-      drawing.add_points(Float32Array.from(batch));
+      scene.add_points(Float32Array.from(batch));
       lat.engine.push(performance.now() - t0);
       if (lat.engine.length > 120) lat.engine.shift();
       lat.events += evs.length;
@@ -267,13 +517,13 @@ export function Surface({
       live = null;
       predicted = [];
       if (!keep || s.points.length < 3) {
-        drawing.cancel_stroke();
+        scene.cancel_stroke();
         request();
         return;
       }
-      drawing.end_stroke();
+      const record = scene.end_stroke();
       request();
-      props.current.onStroke({ brush: s.brush.id, color: s.brush.color, erase: s.brush.erase, params: s.params, points: new Float32Array(s.points) });
+      if (record) props.current.onStroke(s.layer, { brush: s.brush.id, color: s.brush.color, erase: s.brush.erase, params: s.params, points: new Float32Array(s.points) }, record);
     };
 
     // --- gestos -------------------------------------------------------------
@@ -297,20 +547,21 @@ export function Surface({
         lastPen = now;
         props.current.onPen();
         if (live && live.type === 'touch') finish(false);
+        if (fill && fill.type === 'touch') finishFill(false);
         gesture = null;
         panning = null;
-        if (!live) begin(e, (e.buttons & 32) !== 0 || (e.buttons & 2) !== 0);
+        if (!live && !fill) begin(e, (e.buttons & 32) !== 0 || (e.buttons & 2) !== 0);
         return;
       }
 
       if (e.pointerType === 'mouse') {
-        if (e.button === 0 && !live) begin(e, false);
+        if (e.button === 0 && !live && !fill) begin(e, false);
         else if (e.button === 1 || e.button === 2) panning = { id: e.pointerId, last: local(e) };
         return;
       }
 
       // Dedo.
-      const penNear = (live && live.type === 'pen') || now - lastPen < PEN_GRACE_MS;
+      const penNear = (live && live.type === 'pen') || (fill && fill.type === 'pen') || now - lastPen < PEN_GRACE_MS;
       if (penNear || e.width > PALM_PX || e.height > PALM_PX) {
         ignored.add(e.pointerId);
         return;
@@ -321,10 +572,12 @@ export function Surface({
       tap = tapStart(tap, e.pointerId, p, now);
 
       if (touches.size === 1) {
-        if (props.current.fingerDraws && !live) begin(e, false);
+        if (props.current.fingerDraws && !live && !fill) begin(e, false);
         else panning = { id: e.pointerId, last: p };
       } else if (touches.size === 2) {
         if (live && live.type === 'touch') finish(now - live.started > FINGER_STROKE_GRACE_MS);
+        // O balde só pinta ao soltar: o segundo dedo vira gesto e não pinta nada.
+        if (fill && fill.type === 'touch') finishFill(false);
         startGesture();
       }
     };
@@ -334,6 +587,10 @@ export function Surface({
         const evs = e.getCoalescedEvents?.() ?? [];
         add(e, evs.length ? evs : [e]);
         return;
+      }
+      if (fill && e.pointerId === fill.pointerId) {
+        moveFill(e);
+        if (e.pointerType !== 'touch') return;
       }
       if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) {
         rect = el.getBoundingClientRect();
@@ -366,7 +623,11 @@ export function Surface({
       const now = performance.now();
       if (live && e.pointerId === live.pointerId) {
         if (e.pointerType === 'pen') lastPen = now;
-        finish(true);
+        finish(e.type !== 'pointercancel' || e.pointerType !== 'touch');
+      }
+      if (fill && e.pointerId === fill.pointerId) {
+        if (e.pointerType === 'pen') lastPen = now;
+        finishFill(e.type !== 'pointercancel');
       }
       if (ignored.delete(e.pointerId)) return;
       if (panning && panning.id === e.pointerId) panning = null;
@@ -452,14 +713,33 @@ export function Surface({
         t.height = Math.max(1, Math.round(H * k));
         const tc = t.getContext('2d')!;
         tc.imageSmoothingQuality = 'high';
-        tc.drawImage(sheet, 0, 0, t.width, t.height);
+        tc.fillStyle = colors.sheet;
+        tc.fillRect(0, 0, t.width, t.height);
+        tc.setTransform(k, 0, 0, k, 0, 0);
+        composeList(tc, props.current.tree, sources(true), scratch);
         return new Promise((res) => t.toBlob(res, 'image/png'));
+      },
+      paintThumb: (node, c) => {
+        if (needColors) readColors();
+        flush();
+        const tc = c.getContext('2d');
+        if (!tc) return;
+        const k = Math.min(c.width / W, c.height / H);
+        tc.setTransform(1, 0, 0, 1, 0, 0);
+        tc.clearRect(0, 0, c.width, c.height);
+        tc.fillStyle = colors.sheet;
+        const ox = (c.width - W * k) / 2;
+        const oy = (c.height - H * k) / 2;
+        tc.fillRect(ox, oy, W * k, H * k);
+        tc.imageSmoothingQuality = 'high';
+        tc.setTransform(k, 0, 0, k, ox, oy);
+        composeList(tc, [{ ...node, visible: true } as Node], sources(), scratch);
       },
     };
     resize();
 
     return () => {
-      if (live) drawing.cancel_stroke();
+      if (live) scene.cancel_stroke();
       cancelAnimationFrame(frame);
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointermove', onMove);
@@ -473,7 +753,12 @@ export function Surface({
       mo.disconnect();
       api.current = null;
     };
-  }, [engine, drawing]);
+  }, [engine, scene]);
+
+  // Árvore, seleção ou referência mudaram: redesenha (o cache percebe sozinho).
+  useEffect(() => {
+    api.current?.invalidate();
+  }, [tree, selected, refImage]);
 
   // Liga o medidor: zera as amostras na próxima pintura.
   useEffect(() => {

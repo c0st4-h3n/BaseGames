@@ -1,5 +1,6 @@
 // Projetos ficam no próprio tablet (IndexedDB do app). Nada vai para a internet.
-import { withStores } from './db';
+import { deleteByProject, withStores } from './db';
+import type { Tree } from './layers';
 
 export type FormatId = 'paisagem' | 'quadrado' | 'vertical';
 export type Fps = 12 | 24;
@@ -21,8 +22,12 @@ export interface Project {
   updatedAt: number;
   /** Miniatura da folha para a tela Projetos. */
   thumb?: Blob;
-  /** Quantos traços o projeto tem. */
+  /** Quantos traços e baldes o projeto tem. */
   strokes?: number;
+  /** Camadas e pastas (sem pixels). Projetos da 0.1/0.2 não têm: usam uma camada "Desenho". */
+  layers?: Tree;
+  /** Imagem do personagem original (camada de referência). */
+  refImage?: Blob;
 }
 
 export interface NewProject {
@@ -64,11 +69,11 @@ export function getProject(id: string): Promise<Project | undefined> {
   return tx<Project | undefined>('readonly', (s) => s.get(id));
 }
 
-export async function createProject(input: NewProject, now = Date.now()): Promise<Project> {
+export async function createProject(input: NewProject, now = Date.now(), extra: Partial<Pick<Project, 'layers' | 'refImage' | 'thumb' | 'strokes'>> = {}): Promise<Project> {
   const name = cleanName(input.name);
   if (!name) throw new Error('Nome inválido');
   const { width, height } = FORMATS[input.format];
-  const project: Project = { id: newId(), name, format: input.format, width, height, fps: input.fps, createdAt: now, updatedAt: now };
+  const project: Project = { id: newId(), name, format: input.format, width, height, fps: input.fps, createdAt: now, updatedAt: now, ...extra };
   await tx('readwrite', (s) => s.add(project));
   return project;
 }
@@ -84,19 +89,25 @@ export async function renameProject(id: string, rawName: string, now = Date.now(
 }
 
 export async function deleteProject(id: string): Promise<void> {
-  await withStores(['projects', 'strokes'], 'readwrite', (t) => {
+  await withStores(['projects', 'ops'], 'readwrite', (t) => {
     t.objectStore('projects').delete(id);
-    const strokes = t.objectStore('strokes');
-    strokes.delete(IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]));
+    deleteByProject(t.objectStore('ops'), id);
   });
 }
 
 /** Atualiza miniatura e contagem depois de desenhar. */
-export async function touchProject(id: string, patch: Pick<Project, 'thumb' | 'strokes'>, now = Date.now()): Promise<void> {
+export type ProjectPatch = { [K in 'thumb' | 'strokes' | 'layers' | 'refImage']?: Project[K] | null };
+
+/** Atualiza miniatura, contagem, camadas ou referência. `undefined` mantém; `null` tira. */
+export async function touchProject(id: string, patch: ProjectPatch, now = Date.now()): Promise<void> {
   const current = await getProject(id);
   if (!current) return;
-  const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
-  await tx('readwrite', (s) => s.put({ ...current, ...clean, updatedAt: now }));
+  const next: Record<string, unknown> = { ...current, updatedAt: now };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === null) delete next[k];
+    else if (v !== undefined) next[k] = v;
+  }
+  await tx('readwrite', (s) => s.put(next as unknown as Project));
 }
 
 /** Pede ao Android para não apagar os dados do app quando faltar espaço. */

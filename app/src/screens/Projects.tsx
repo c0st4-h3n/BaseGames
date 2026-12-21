@@ -14,6 +14,8 @@ import {
   type Project,
 } from '../lib/projects';
 import { go } from '../lib/router';
+import { exportProject, importAnimo } from '../lib/animo-file';
+import { pickFile, shareFile } from '../lib/share';
 import { useBackHandler } from '../lib/back';
 import { Button, Segmented, TextField } from '../ui/controls';
 import { Dialog, NewProjectCard, ProjectCard } from '../ui/navigation';
@@ -36,6 +38,34 @@ export function Projects({ toast }: { toast: (msg: string) => void }) {
     listProjects().then(setProjects, () => setFailed(true));
   }, []);
   useEffect(reload, [reload]);
+
+  const [busy, setBusy] = useState(false);
+  const openFile = async () => {
+    const file = await pickFile('.animo,application/zip,application/octet-stream');
+    if (!file) return;
+    setBusy(true);
+    try {
+      const p = await importAnimo(new Uint8Array(await file.arrayBuffer()));
+      toast(`“${p.name}” entrou nos seus projetos.`);
+      reload();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Não deu para abrir esse arquivo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const exportFile = async (p: Project) => {
+    setBusy(true);
+    try {
+      const f = await exportProject(p.id);
+      await shareFile(f.name, f.bytes, 'application/zip', `Projeto ${p.name}`);
+    } catch (e) {
+      // Fechar o "Compartilhar" sem escolher nada não é erro.
+      if (!(e instanceof Error && /cancel/i.test(e.message))) toast('Não deu para exportar o projeto. Tente de novo.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // Miniaturas: uma URL por Blob, liberada quando a lista muda.
   const [thumbs, setThumbs] = useState<Map<string, string>>(new Map());
@@ -65,14 +95,22 @@ export function Projects({ toast }: { toast: (msg: string) => void }) {
           <Button variant="primary" icon="plus" large onClick={() => setModal({ kind: 'new' })}>
             Criar meu primeiro projeto
           </Button>
+          <Button variant="ghost" icon="folder" disabled={busy} onClick={() => void openFile()}>
+            Abrir arquivo .animo
+          </Button>
         </div>
       ) : (
         <>
           <div className="app-head">
             <h1 className="t-headline">Projetos</h1>
-            <Button variant="primary" icon="plus" onClick={() => setModal({ kind: 'new' })}>
-              Novo projeto
-            </Button>
+            <div className="am-row">
+              <Button variant="secondary" icon="folder" disabled={busy} onClick={() => void openFile()}>
+                Abrir arquivo
+              </Button>
+              <Button variant="primary" icon="plus" onClick={() => setModal({ kind: 'new' })}>
+                Novo projeto
+              </Button>
+            </div>
           </div>
           <div className="am-projects">
             {projects.map((p) => (
@@ -109,6 +147,16 @@ export function Projects({ toast }: { toast: (msg: string) => void }) {
           actions={
             <>
               <Button onClick={() => setModal({ kind: 'rename', project: modal.project })}>Renomear</Button>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  const p = modal.project;
+                  close();
+                  void exportFile(p);
+                }}
+              >
+                Exportar .animo
+              </Button>
               <Button variant="danger" icon="trash" onClick={() => setModal({ kind: 'delete', project: modal.project })}>
                 Apagar
               </Button>
@@ -118,6 +166,7 @@ export function Projects({ toast }: { toast: (msg: string) => void }) {
           <p>
             {modal.project.width}×{modal.project.height} · {modal.project.fps} fps · criado {editedLabel(modal.project.createdAt)}
           </p>
+          <p className="app-muted">Exportar gera um arquivo .animo com tudo (camadas, traços e o personagem original), para guardar uma cópia ou abrir em outro aparelho.</p>
         </Dialog>
       )}
       {modal?.kind === 'rename' && (

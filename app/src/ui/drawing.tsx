@@ -53,8 +53,6 @@ export function BrushSettings({
   className?: string;
 }) {
   const set = <K extends keyof BrushValues>(k: K, v: BrushValues[K]) => onChange({ ...values, [k]: v });
-  const other = useRef<HTMLInputElement>(null);
-  const known = colors?.some((c) => c.hex.toLowerCase() === color?.toLowerCase());
   return (
     <div className={cx('am-popover', className)} role="dialog" aria-label={`Ajustes: ${title}`} style={style}>
       <div className="head">
@@ -96,37 +94,48 @@ export function BrushSettings({
       {!erase && colors && onColor && (
         <>
           <div className="sep" />
-          <div className="am-swatches" role="radiogroup" aria-label="Cor">
-            {colors.map((c) => (
-              <button
-                key={c.hex}
-                type="button"
-                className="am-swatch"
-                role="radio"
-                aria-checked={c.hex.toLowerCase() === color?.toLowerCase()}
-                aria-label={c.name}
-                title={c.name}
-                onClick={() => onColor(c.hex)}
-              >
-                <i style={{ background: c.hex }} />
-              </button>
-            ))}
-          </div>
-          <Button variant="secondary" onClick={() => other.current?.click()}>
-            {known || !color ? 'Outra cor' : `Outra cor · ${color.toUpperCase()}`}
-          </Button>
-          <input
-            ref={other}
-            type="color"
-            value={color ?? '#000000'}
-            onChange={(e) => onColor(e.target.value)}
-            aria-label="Escolher outra cor"
-            tabIndex={-1}
-            style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
-          />
+          <ColorSwatches colors={colors} color={color} onColor={onColor} />
         </>
       )}
     </div>
+  );
+}
+
+/** Cores da paleta + "Outra cor" (usado no pincel e no balde). */
+export function ColorSwatches({ colors, color, onColor }: { colors: Swatch[]; color?: string; onColor: (hex: string) => void }) {
+  const other = useRef<HTMLInputElement>(null);
+  const known = colors.some((c) => c.hex.toLowerCase() === color?.toLowerCase());
+  return (
+    <>
+      <div className="am-swatches" role="radiogroup" aria-label="Cor">
+        {colors.map((c) => (
+          <button
+            key={c.hex}
+            type="button"
+            className="am-swatch"
+            role="radio"
+            aria-checked={c.hex.toLowerCase() === color?.toLowerCase()}
+            aria-label={c.name}
+            title={c.name}
+            onClick={() => onColor(c.hex)}
+          >
+            <i style={{ background: c.hex }} />
+          </button>
+        ))}
+      </div>
+      <Button variant="secondary" onClick={() => other.current?.click()}>
+        {known || !color ? 'Outra cor' : `Outra cor · ${color.toUpperCase()}`}
+      </Button>
+      <input
+        ref={other}
+        type="color"
+        value={color ?? '#000000'}
+        onChange={(e) => onColor(e.target.value)}
+        aria-label="Escolher outra cor"
+        tabIndex={-1}
+        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+      />
+    </>
   );
 }
 

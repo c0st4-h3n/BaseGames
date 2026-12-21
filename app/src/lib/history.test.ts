@@ -1,92 +1,172 @@
 import { describe, expect, it } from 'vitest';
-import { History, SNAPSHOT_EVERY, type Canvas } from './history';
-import type { Stroke } from './strokes';
+import { History, type SceneLike } from './history';
+import { drawLayer, duplicate, insertNear, remove, type Tree } from './layers';
+import type { Op } from './ops';
 
-/** Motor de mentira: a "folha" é a lista de traços pintados, e as cópias guardam essa lista. */
-class FakeCanvas implements Canvas {
-  layer: number[] = [];
-  snaps = new Map<number, number[]>();
-  draws = 0;
-  draw_stroke(r: number): void {
-    this.layer.push(r);
-    this.draws++;
+/** Motor de mentira: cada camada é a lista dos "vermelhos" das operações aplicadas. */
+class FakeScene implements SceneLike {
+  layers = new Map<number, number[]>();
+  recs = new Map<number, { layer: number; before: number[] }>();
+  n = 1;
+  applied = 0;
+  budget = Infinity;
+  add_layer(id: number) {
+    if (this.layers.has(id)) return false;
+    this.layers.set(id, []);
+    return true;
   }
-  save_snapshot(id: number): void {
-    this.snaps.set(id, [...this.layer]);
+  copy_layer(src: number, dst: number) {
+    this.layers.set(dst, [...(this.layers.get(src) ?? [])]);
+    return true;
   }
-  restore_snapshot(id: number): number {
-    const best = [...this.snaps.keys()].filter((k) => k <= id).sort((a, b) => b - a)[0];
-    this.layer = best === undefined ? [] : [...this.snaps.get(best)!];
-    return best ?? -1;
+  clear_layer(id: number) {
+    this.layers.set(id, []);
+    for (const [k, r] of this.recs) if (r.layer === id) this.recs.delete(k);
   }
-  drop_snapshots_after(id: number): void {
-    for (const k of [...this.snaps.keys()]) if (k > id) this.snaps.delete(k);
+  private rec(layer: number, v: number) {
+    const before = [...this.layers.get(layer)!];
+    this.layers.get(layer)!.push(v);
+    this.applied++;
+    const id = this.n++;
+    this.recs.set(id, { layer, before });
+    if (this.recs.size > this.budget) this.recs.delete([...this.recs.keys()][0]);
+    return id;
   }
-  clear(): void {
-    this.layer = [];
+  draw_stroke(layer: number, r: number) {
+    return this.rec(layer, r);
+  }
+  apply_runs(layer: number, r: number) {
+    return this.rec(layer, r + 1000);
+  }
+  undo(id: number) {
+    const r = this.recs.get(id);
+    if (!r) return false;
+    this.layers.set(r.layer, r.before);
+    this.recs.delete(id);
+    return true;
+  }
+  drop_record(id: number) {
+    this.recs.delete(id);
+  }
+  /** Pinta "ao vivo" e devolve o número, como o traço com a caneta. */
+  live(layer: number, v: number) {
+    return this.rec(layer, v);
   }
 }
 
-const stroke = (n: number): Stroke => ({
-  brush: 'caneta',
-  color: `#${n.toString(16).padStart(2, '0')}0000`,
-  erase: false,
-  params: [3, 1, 1, 1, 1, 0, 0, 0.12],
-  points: new Float32Array([0, 0, 1]),
-});
+const op = (v: number, seq = v): Op => ({ kind: 'stroke', seq, brush: 'caneta', color: `#${v.toString(16).padStart(2, '0')}0000`, erase: false, params: [1], points: new Float32Array(3) });
+const tree2: Tree = [drawLayer(1, 'A'), drawLayer(2, 'B')];
 
-/** Traço n pinta o valor n (o vermelho da cor). */
-function paint(c: FakeCanvas, h: History, n: number) {
-  c.draw_stroke(n);
-  h.commit(stroke(n));
+function setup() {
+  const s = new FakeScene();
+  const h = new History(s, tree2);
+  h.load(tree2, new Map());
+  const paint = (layer: number, v: number) => h.commit(layer, op(v, h.nextSeq()), s.live(layer, v));
+  return { s, h, paint };
 }
 
-describe('histórico', () => {
-  it('desfaz e refaz deixando a folha igual', () => {
-    const c = new FakeCanvas();
-    const h = new History(c);
-    for (let i = 1; i <= 20; i++) paint(c, h, i);
+describe('histórico entre camadas', () => {
+  it('desfaz na ordem em que foi feito, em qualquer camada', () => {
+    const { s, h, paint } = setup();
+    paint(1, 10);
+    paint(2, 20);
+    paint(1, 11);
     h.undo();
+    expect(s.layers.get(1)).toEqual([10]);
     h.undo();
-    h.undo();
-    expect(c.layer).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
+    expect(s.layers.get(2)).toEqual([]);
     h.redo();
-    expect(c.layer).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
-    expect(h.canRedo).toBe(true);
+    h.redo();
+    expect(s.layers.get(1)).toEqual([10, 11]);
+    expect(s.layers.get(2)).toEqual([20]);
   });
 
-  it('desfazer redesenha poucos traços graças às cópias', () => {
-    const c = new FakeCanvas();
-    const h = new History(c);
-    for (let i = 1; i <= 40; i++) paint(c, h, i);
-    c.draws = 0;
+  it('sem cópia no motor, refaz a camada a partir das operações', () => {
+    const { s, h, paint } = setup();
+    s.budget = 1;
+    paint(1, 10);
+    paint(1, 11);
+    paint(1, 12);
+    s.applied = 0;
     h.undo();
-    expect(c.draws).toBeLessThan(SNAPSHOT_EVERY);
+    h.undo();
+    expect(s.layers.get(1)).toEqual([10]);
   });
 
-  it('traço novo depois de desfazer apaga o refazer e as cópias velhas', () => {
-    const c = new FakeCanvas();
-    const h = new History(c);
-    for (let i = 1; i <= 10; i++) paint(c, h, i);
-    for (let i = 0; i < 4; i++) h.undo();
-    paint(c, h, 99);
-    expect(h.canRedo).toBe(false);
-    expect([...c.snaps.keys()].every((k) => k <= 7)).toBe(true);
+  it('criar, apagar e duplicar camada entram no desfazer', () => {
+    const { s, h, paint } = setup();
+    paint(1, 10);
+    const id = h.newId();
+    h.setTree(insertNear(h.tree, 1, drawLayer(id, 'Nova')));
+    expect(s.layers.has(id)).toBe(true);
+    paint(id, 30);
+    h.setTree(remove(h.tree, id));
+    expect(h.tree.map((n) => n.id)).toEqual([1, 2]);
     h.undo();
-    expect(c.layer).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(h.tree.map((n) => n.id)).toEqual([id, 1, 2]);
+    expect(s.layers.get(id), 'os pixels voltam junto').toEqual([30]);
+    const d = duplicate(h.tree, 1, h.newId())!;
+    h.reserve(d.next);
+    h.setTree(d.tree, d.copies);
+    expect(s.layers.get(d.copies[0][1])).toEqual([10]);
+    expect(h.opsOf(d.copies[0][1]).length).toBe(1);
+    expect(h.newId()).toBeGreaterThan(d.copies[0][1]);
   });
 
-  it('marca o que falta gravar', () => {
-    const c = new FakeCanvas();
-    const h = new History(c);
-    h.load([stroke(1), stroke(2), stroke(3)]);
-    expect(c.layer).toEqual([1, 2, 3]);
-    expect(h.unsavedFrom).toBe(Infinity);
+  it('id de camada apagada não volta a ser usado', () => {
+    const { h } = setup();
+    const a = h.newId();
+    h.setTree([drawLayer(a, 'X'), ...h.tree]);
     h.undo();
-    expect(h.unsavedFrom).toBe(2);
-    paint(c, h, 4);
-    expect(h.unsavedFrom).toBe(2);
-    h.saved();
-    expect(h.unsavedFrom).toBe(Infinity);
+    expect(h.newId()).not.toBe(a);
+  });
+
+  it('o que gravar: só o que mudou', () => {
+    const { h, paint } = setup();
+    paint(1, 10);
+    paint(2, 20);
+    let ch = h.takeChanges();
+    expect(ch.layers.map((c) => [c.layer, c.from])).toEqual([
+      [1, 0],
+      [2, 0],
+    ]);
+    expect(ch.tree).toBeNull();
+    h.undo();
+    ch = h.takeChanges();
+    expect(ch.layers).toEqual([{ layer: 2, ops: [], from: 0 }]);
+    h.setTree([...h.tree]);
+    expect(h.takeChanges().tree).not.toBeNull();
+  });
+
+  it('reabrir: refaz tudo e o desfazer continua na ordem', () => {
+    const s = new FakeScene();
+    const h = new History(s, tree2);
+    h.load(tree2, new Map([
+      [1, [op(10, 0), op(12, 2)]],
+      [2, [op(21, 1)]],
+      [77, [op(99, 3)]],
+    ]));
+    expect(s.layers.get(1)).toEqual([10, 12]);
+    expect(s.layers.has(77)).toBe(false);
+    expect(h.count()).toBe(3);
+    h.undo();
+    expect(s.layers.get(1)).toEqual([10]);
+    h.undo();
+    expect(s.layers.get(2)).toEqual([]);
+  });
+
+  it('arrastar a opacidade vira um passo só do desfazer', () => {
+    const { h } = setup();
+    const before = h.tree;
+    h.setTreeQuiet([{ ...drawLayer(1, 'A'), opacity: 0.8 }, drawLayer(2, 'B')]);
+    h.setTreeQuiet([{ ...drawLayer(1, 'A'), opacity: 0.5 }, drawLayer(2, 'B')]);
+    h.settleTree(before);
+    h.settleTree(h.tree); // nada mudou: não entra
+    expect(h.canUndo).toBe(true);
+    h.undo();
+    expect(h.tree).toBe(before);
+    expect(h.canUndo).toBe(false);
+    h.redo();
+    expect((h.tree[0] as { opacity: number }).opacity).toBe(0.5);
   });
 });

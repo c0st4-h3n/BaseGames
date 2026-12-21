@@ -9,10 +9,10 @@ O visual vem só do design system em [`../design`](../design/README.md).
 | --- | --- |
 | `src/ui` | Os componentes do design system em React, com os mesmos nomes |
 | `src/screens` | Telas: Projetos, Editor, Ajustes, Teste da S Pen, Catálogo |
-| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos e a imagem que vem do motor |
-| `src/lib` | Projetos e traços (IndexedDB), pincéis, desfazer, câmera da folha, rotas, tema, tela cheia, motor |
+| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde; `compose.ts` junta as camadas; `LayerPanel` é o painel de camadas |
+| `src/lib` | Projetos, camadas (`layers.ts`), traços e baldes por camada (`ops.ts`, IndexedDB), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
 | `src/design` | **Gerado** de `design/tokens.json` por `scripts/gen-tokens.mjs`. Não edite |
-| `../engine` | Motor em Rust (traço, estabilizador, pintura), compilado com `wasm-pack` para `src/engine/pkg`. `cargo run --release --example bench` mede o traço |
+| `../engine` | Motor em Rust (camadas, traço, estabilizador, balde com fechar falhas, desfazer por blocos), compilado com `wasm-pack` para `src/engine/pkg`. `cargo run --release --example bench` mede o traço |
 | `android` | Projeto Android do Capacitor (plugin nativo de tela cheia em `app/src/main/java/app/animo/studio`) |
 
 ## Rodar

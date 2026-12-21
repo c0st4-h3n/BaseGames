@@ -1,14 +1,20 @@
 //! Motor do Animô, compilado para WebAssembly.
 //!
-//! Fase 1: o traço. `stroke` transforma os pontos da caneta em carimbos do
-//! pincel (pressão, estabilizador de corda, curva e afinamento); `raster`
-//! pinta esses carimbos na folha. As próximas fases colocam aqui o balde (F2),
-//! a malha dos ossos (F5) e o lip sync (F6).
+//! - `stroke`: dos pontos da caneta aos carimbos do pincel (pressão, corda, curva, pontas);
+//! - `raster`: carimbo e mistura de cor num pixel;
+//! - `doc`: as camadas, o traço ao vivo e o desfazer por blocos;
+//! - `fill`: o balde (tolerância, fechar falhas, expandir).
+//!
+//! Próximas fases: a malha dos ossos (F5) e o lip sync (F6).
 
+pub mod doc;
+pub mod fill;
 pub mod raster;
 pub mod stroke;
 
-use raster::{Mode, Sheet};
+use doc::Doc;
+use fill::{FillOpts, from_runs, region, to_runs};
+use raster::{Mode, Rect, over};
 use stroke::{BrushParams, Dab, StrokeBuilder, dabs_for};
 use wasm_bindgen::prelude::*;
 
@@ -48,49 +54,86 @@ fn params_from(p: &[f32]) -> BrushParams {
 
 /// Cópias da folha para desfazer rápido. Com uma a cada 8 traços (o app decide),
 /// desfazer nunca redesenha mais de 7 traços. 8 cópias de 1920×1080 ≈ 66 MB.
-const MAX_SNAPSHOTS: usize = 8;
-
-/// Uma folha com traços. O app guarda os traços; o motor guarda os pixels.
+/// Uma cena: as camadas de um projeto. O app guarda os traços e os baldes
+/// (como dados); a cena guarda os pixels e as cópias para desfazer.
 #[wasm_bindgen]
-pub struct Drawing {
-    sheet: Sheet,
+pub struct Scene {
+    doc: Doc,
     builder: Option<StrokeBuilder>,
-    color: [u8; 3],
-    mode: Mode,
     points: Vec<f32>,
     dabs: Vec<Dab>,
-    snapshots: Vec<(u32, Vec<u8>)>,
+    /// Área do último cálculo do balde (1 = entra) e onde ela está.
+    fill: Vec<u8>,
+    fill_rect: Rect,
+    /// Prévia do balde em RGBA, para a tela.
+    overlay: Vec<u8>,
+    /// Imagem combinada de várias camadas, para o balde enxergar "todas".
+    sample: Vec<u8>,
 }
 
 #[wasm_bindgen]
-impl Drawing {
+impl Scene {
     #[wasm_bindgen(constructor)]
-    pub fn new(width: u32, height: u32) -> Drawing {
+    pub fn new(width: u32, height: u32) -> Scene {
         let (w, h) = (width.clamp(1, 8192) as usize, height.clamp(1, 8192) as usize);
-        Drawing { sheet: Sheet::new(w, h), builder: None, color: [0; 3], mode: Mode::Paint, points: Vec::new(), dabs: Vec::new(), snapshots: Vec::new() }
+        Scene { doc: Doc::new(w, h), builder: None, points: Vec::new(), dabs: Vec::new(), fill: Vec::new(), fill_rect: Rect::EMPTY, overlay: Vec::new(), sample: Vec::new() }
     }
 
     pub fn width(&self) -> u32 {
-        self.sheet.w as u32
+        self.doc.w as u32
     }
 
     pub fn height(&self) -> u32 {
-        self.sheet.h as u32
+        self.doc.h as u32
     }
 
-    /// Endereço da imagem RGBA que a tela mostra, na memória do WebAssembly.
-    pub fn preview_ptr(&self) -> u32 {
-        self.sheet.preview.as_ptr() as u32
+    /* --- camadas --- */
+
+    pub fn add_layer(&mut self, id: u32) -> bool {
+        self.doc.add_layer(id)
     }
 
-    /// Começa um traço. `params` segue a ordem de PARAMS_LEN.
-    pub fn begin_stroke(&mut self, r: u8, g: u8, b: u8, erase: bool, params: &[f32]) {
+    pub fn remove_layer(&mut self, id: u32) {
+        self.builder = None;
+        self.doc.remove_layer(id);
+    }
+
+    pub fn has_layer(&self, id: u32) -> bool {
+        self.doc.index(id).is_some()
+    }
+
+    pub fn copy_layer(&mut self, src: u32, dst: u32) -> bool {
+        self.doc.copy_layer(src, dst)
+    }
+
+    pub fn clear_layer(&mut self, id: u32) {
+        self.builder = None;
+        self.doc.clear_layer(id);
+    }
+
+    /// Endereço dos pixels RGBA da camada na memória do WebAssembly (0 se não existe).
+    pub fn layer_ptr(&self, id: u32) -> u32 {
+        self.doc.index(id).map(|i| self.doc.layers[i].px.as_ptr() as u32).unwrap_or(0)
+    }
+
+    /// [id, x, y, largura, altura] de cada camada que mudou.
+    pub fn take_dirty(&mut self) -> Vec<i32> {
+        self.doc.take_dirty()
+    }
+
+    /* --- traço --- */
+
+    /// Começa um traço na camada. `params` segue a ordem de PARAMS_LEN.
+    pub fn begin_stroke(&mut self, layer: u32, r: u8, g: u8, b: u8, erase: bool, params: &[f32]) -> bool {
         let p = params_from(params);
-        self.color = [r, g, b];
-        self.mode = if erase { Mode::Erase } else { Mode::Paint };
-        self.sheet.begin(self.color, self.mode, p.hardness);
-        self.builder = Some(StrokeBuilder::new(p));
+        let mode = if erase { Mode::Erase } else { Mode::Paint };
         self.points.clear();
+        if !self.doc.begin(layer, [r, g, b], mode, p.hardness) {
+            self.builder = None;
+            return false;
+        }
+        self.builder = Some(StrokeBuilder::new(p));
+        true
     }
 
     /// Pontos novos, em trios [x, y, pressão] nas coordenadas da folha.
@@ -101,83 +144,164 @@ impl Drawing {
             self.points.extend_from_slice(c);
             b.push(c[0], c[1], c[2], &mut self.dabs);
         }
-        self.sheet.stamp(&self.dabs);
+        self.doc.stamp(&self.dabs);
     }
 
-    /// Termina o traço: refaz com as duas pontas afinadas e grava na folha.
-    pub fn end_stroke(&mut self) {
-        let Some(b) = self.builder.take() else { return };
+    /// Termina o traço: refaz com as duas pontas afinadas e grava. Devolve o número para desfazer.
+    pub fn end_stroke(&mut self) -> u32 {
+        let Some(b) = self.builder.take() else { return 0 };
         let params = *b.params();
-        self.sheet.cancel();
-        self.sheet.begin(self.color, self.mode, params.hardness);
+        self.doc.rewind();
         let dabs = dabs_for(&self.points, params, true);
-        self.sheet.stamp(&dabs);
-        self.sheet.commit();
+        self.doc.stamp(&dabs);
         self.points.clear();
+        self.doc.commit()
     }
 
     pub fn cancel_stroke(&mut self) {
-        if self.builder.take().is_some() {
-            self.sheet.cancel();
-        }
+        self.builder = None;
         self.points.clear();
+        self.doc.cancel();
     }
 
-    /// Desenha um traço inteiro de uma vez (abrir projeto, desfazer).
-    pub fn draw_stroke(&mut self, r: u8, g: u8, b: u8, erase: bool, params: &[f32], pts: &[f32]) {
+    /// Desenha um traço inteiro de uma vez (abrir projeto, refazer).
+    pub fn draw_stroke(&mut self, layer: u32, r: u8, g: u8, b: u8, erase: bool, params: &[f32], pts: &[f32]) -> u32 {
         self.cancel_stroke();
         let p = params_from(params);
         let mode = if erase { Mode::Erase } else { Mode::Paint };
-        self.sheet.begin([r, g, b], mode, p.hardness);
+        if !self.doc.begin(layer, [r, g, b], mode, p.hardness) {
+            return 0;
+        }
         let dabs = dabs_for(pts, p, true);
-        self.sheet.stamp(&dabs);
-        self.sheet.commit();
+        self.doc.stamp(&dabs);
+        self.doc.commit()
     }
 
-    /// Área que mudou desde a última chamada: [x, y, largura, altura], ou vazio.
-    pub fn take_dirty(&mut self) -> Vec<i32> {
-        let d = self.sheet.take_dirty();
-        if d.is_empty() { Vec::new() } else { vec![d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0] }
-    }
-
-    pub fn clear(&mut self) {
-        self.cancel_stroke();
-        self.sheet.clear();
-    }
-
-    /// Guarda uma cópia da folha marcada com `id` (o número de traços até ali).
-    pub fn save_snapshot(&mut self, id: u32) {
-        self.snapshots.retain(|(i, _)| *i != id);
-        if self.snapshots.len() >= MAX_SNAPSHOTS {
-            self.snapshots.remove(0);
-        }
-        self.snapshots.push((id, self.sheet.layer.clone()));
-    }
-
-    /// Volta para a cópia mais recente com id ≤ `id`. Devolve o id usado, ou -1 (folha em branco).
-    pub fn restore_snapshot(&mut self, id: u32) -> i32 {
-        self.cancel_stroke();
-        let best = self.snapshots.iter().filter(|(i, _)| *i <= id).max_by_key(|(i, _)| *i).map(|(i, _)| *i);
-        match best.and_then(|i| self.snapshots.iter().find(|(s, _)| *s == i)) {
-            Some((i, data)) => {
-                self.sheet.load_layer(data);
-                *i as i32
-            }
-            None => {
-                self.sheet.clear();
-                -1
-            }
-        }
-    }
-
-    /// Esquece as cópias depois de `id` (o histórico mudou de rumo).
-    pub fn drop_snapshots_after(&mut self, id: u32) {
-        self.snapshots.retain(|(i, _)| *i <= id);
-    }
-
-    /// Quantos carimbos o traço atual já tem (para os testes e o medidor).
     pub fn current_points(&self) -> u32 {
         (self.points.len() / 3) as u32
+    }
+
+    /* --- balde --- */
+
+    /// Calcula a área do balde olhando as camadas `sample` (de baixo para cima).
+    /// Devolve [x, y, largura, altura, área, encostou_na_borda] ou vazio se não enche nada.
+    pub fn fill_preview(&mut self, sample: &[u32], x: f32, y: f32, tolerance: f32, gap: f32, expand: f32) -> Vec<i32> {
+        self.cancel_stroke();
+        let (w, h) = (self.doc.w, self.doc.h);
+        self.fill_rect = Rect::EMPTY;
+        if x < 0.0 || y < 0.0 || x >= w as f32 || y >= h as f32 {
+            return Vec::new();
+        }
+        let ids: Vec<usize> = sample.iter().filter_map(|&id| self.doc.index(id)).collect();
+        let img: &[u8] = match ids.as_slice() {
+            [one] => &self.doc.layers[*one].px,
+            _ => {
+                self.sample.clear();
+                self.sample.resize(w * h * 4, 0);
+                for &i in &ids {
+                    let src = &self.doc.layers[i].px;
+                    for p in 0..w * h {
+                        if src[p * 4 + 3] > 0 {
+                            over(&mut self.sample[p * 4..p * 4 + 4], &src[p * 4..p * 4 + 4]);
+                        }
+                    }
+                }
+                &self.sample
+            }
+        };
+        if self.fill.len() != w * h {
+            self.fill = vec![0; w * h];
+        }
+        let o = FillOpts { tolerance: tolerance.clamp(0.0, 1.0), gap: gap.clamp(0.0, 64.0), expand: expand.clamp(0.0, 16.0) };
+        match region(img, w, h, x as usize, y as usize, o, &mut self.fill) {
+            Some(info) => {
+                self.fill_rect = info.rect;
+                let r = info.rect;
+                vec![r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, info.area as i32, info.border as i32]
+            }
+            None => Vec::new(),
+        }
+    }
+
+    /// O pixel (x, y) entra no último cálculo do balde?
+    pub fn fill_contains(&self, x: f32, y: f32) -> bool {
+        let (w, h) = (self.doc.w, self.doc.h);
+        if x < 0.0 || y < 0.0 || x >= w as f32 || y >= h as f32 || self.fill.len() != w * h {
+            return false;
+        }
+        self.fill[y as usize * w + x as usize] != 0
+    }
+
+    /// Pinta a prévia (RGBA, do tamanho da folha) com a cor e devolve o endereço dela.
+    pub fn fill_overlay(&mut self, r: u8, g: u8, b: u8, a: u8) -> u32 {
+        let (w, h) = (self.doc.w, self.doc.h);
+        if self.overlay.len() != w * h * 4 {
+            self.overlay = vec![0; w * h * 4];
+        } else {
+            self.overlay.fill(0);
+        }
+        let fr = self.fill_rect;
+        if !fr.is_empty() {
+            for y in fr.y0 as usize..fr.y1 as usize {
+                for x in fr.x0 as usize..fr.x1 as usize {
+                    let i = y * w + x;
+                    if self.fill[i] != 0 {
+                        self.overlay[i * 4..i * 4 + 4].copy_from_slice(&[r, g, b, a]);
+                    }
+                }
+            }
+        }
+        self.overlay.as_ptr() as u32
+    }
+
+    /// Aplica o último cálculo do balde na camada. Devolve o número para desfazer.
+    pub fn fill_commit(&mut self, layer: u32, r: u8, g: u8, b: u8) -> u32 {
+        let rect = self.fill_rect;
+        let fill = std::mem::take(&mut self.fill);
+        let rec = self.doc.fill_mask(layer, &fill, rect, [r, g, b]);
+        self.fill = fill;
+        rec
+    }
+
+    /// O último cálculo do balde em trechos [y, x0, x1, …], para salvar.
+    pub fn fill_runs(&self) -> Vec<u32> {
+        if self.fill.len() != self.doc.w * self.doc.h {
+            return Vec::new();
+        }
+        to_runs(&self.fill, self.doc.w, self.fill_rect)
+    }
+
+    /// Aplica um balde salvo (abrir projeto, refazer).
+    pub fn apply_runs(&mut self, layer: u32, r: u8, g: u8, b: u8, runs: &[u32]) -> u32 {
+        let (w, h) = (self.doc.w, self.doc.h);
+        let mut mask = vec![0u8; w * h];
+        let rect = from_runs(runs, w, h, &mut mask);
+        self.doc.fill_mask(layer, &mask, rect, [r, g, b])
+    }
+
+    /* --- desfazer --- */
+
+    /// Desfaz a operação `record`. false se a cópia já saiu do orçamento (o app refaz a camada).
+    pub fn undo(&mut self, record: u32) -> bool {
+        self.builder = None;
+        self.doc.undo(record)
+    }
+
+    pub fn has_record(&self, record: u32) -> bool {
+        self.doc.has_record(record)
+    }
+
+    pub fn drop_record(&mut self, record: u32) {
+        self.doc.drop_record(record)
+    }
+
+    /// Memória das cópias para desfazer, em MB.
+    pub fn undo_megabytes(&self) -> f32 {
+        self.doc.used_bytes() as f32 / (1 << 20) as f32
+    }
+
+    pub fn set_undo_budget_mb(&mut self, mb: u32) {
+        self.doc.budget = (mb.max(16) as usize) << 20;
     }
 }
 
@@ -203,39 +327,40 @@ mod tests {
 
     const PARAMS: [f32; PARAMS_LEN] = [4.0, 0.9, 1.0, 0.3, 1.0, 0.0, 6.0, 0.15];
 
-    fn alpha_at(d: &Drawing, x: usize, y: usize) -> u8 {
-        d.sheet.layer[(y * d.sheet.w + x) * 4 + 3]
+    fn px(s: &Scene, layer: u32, x: usize, y: usize) -> [u8; 4] {
+        let l = &s.doc.layers[s.doc.index(layer).unwrap()].px;
+        let o = (y * s.doc.w + x) * 4;
+        [l[o], l[o + 1], l[o + 2], l[o + 3]]
     }
 
     #[test]
     fn ao_vivo_igual_a_refeito() {
-        let mut live = Drawing::new(120, 100);
-        live.begin_stroke(0, 0, 0, false, &PARAMS);
+        let mut live = Scene::new(120, 100);
+        live.add_layer(1);
+        live.begin_stroke(1, 0, 0, 0, false, &PARAMS);
         for c in stroke_pts().chunks(9) {
             live.add_points(c);
         }
         live.end_stroke();
-        let mut batch = Drawing::new(120, 100);
-        batch.draw_stroke(0, 0, 0, false, &PARAMS, &stroke_pts());
-        assert_eq!(live.sheet.layer, batch.sheet.layer);
-        assert!(alpha_at(&live, 50, 50) > 200);
+        let mut batch = Scene::new(120, 100);
+        batch.add_layer(1);
+        batch.draw_stroke(1, 0, 0, 0, false, &PARAMS, &stroke_pts());
+        assert_eq!(live.doc.layers[0].px, batch.doc.layers[0].px);
+        assert!(px(&live, 1, 50, 50)[3] > 200);
     }
 
     #[test]
-    fn desfazer_com_copias() {
-        let mut d = Drawing::new(120, 100);
-        d.save_snapshot(0);
-        d.draw_stroke(0, 0, 0, false, &PARAMS, &stroke_pts());
-        d.save_snapshot(1);
-        let one = d.sheet.layer.clone();
+    fn desfazer_traco_e_refazer() {
+        let mut s = Scene::new(120, 100);
+        s.add_layer(1);
+        s.draw_stroke(1, 0, 0, 0, false, &PARAMS, &stroke_pts());
+        let one = s.doc.layers[0].px.clone();
         let other: Vec<f32> = (0..30).flat_map(|i| [10.0 + i as f32 * 3.0, 80.0, 0.8]).collect();
-        d.draw_stroke(0, 0, 0, false, &PARAMS, &other);
-        assert_eq!(d.restore_snapshot(1), 1);
-        assert_eq!(d.sheet.layer, one);
-        assert_eq!(d.restore_snapshot(0), 0);
-        assert!(d.sheet.layer.iter().all(|&v| v == 0));
-        d.drop_snapshots_after(0);
-        assert_eq!(d.restore_snapshot(5), 0);
+        let rec = s.draw_stroke(1, 0, 0, 0, false, &PARAMS, &other);
+        assert!(s.undo(rec));
+        assert_eq!(s.doc.layers[0].px, one);
+        s.draw_stroke(1, 0, 0, 0, false, &PARAMS, &other);
+        assert_ne!(s.doc.layers[0].px, one);
     }
 
     #[test]
@@ -248,11 +373,90 @@ mod tests {
 
     #[test]
     fn borracha_no_desenho() {
-        let mut d = Drawing::new(120, 100);
-        d.draw_stroke(0, 0, 0, false, &PARAMS, &stroke_pts());
-        assert!(alpha_at(&d, 50, 50) > 200);
+        let mut s = Scene::new(120, 100);
+        s.add_layer(1);
+        s.draw_stroke(1, 0, 0, 0, false, &PARAMS, &stroke_pts());
+        assert!(px(&s, 1, 50, 50)[3] > 200);
         let erase = [12.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.15];
-        d.draw_stroke(0, 0, 0, true, &erase, &[50.0, 50.0, 1.0]);
-        assert_eq!(alpha_at(&d, 50, 50), 0);
+        s.draw_stroke(1, 0, 0, 0, true, &erase, &[50.0, 50.0, 1.0]);
+        assert_eq!(px(&s, 1, 50, 50)[3], 0);
+    }
+
+    #[test]
+    fn camada_inexistente_nao_quebra() {
+        let mut s = Scene::new(50, 50);
+        assert!(!s.begin_stroke(9, 0, 0, 0, false, &PARAMS));
+        s.add_points(&[1.0, 1.0, 1.0]);
+        assert_eq!(s.end_stroke(), 0);
+        assert_eq!(s.layer_ptr(9), 0);
+    }
+
+    /// Círculo fechado na camada 1 (linha) e o balde pintando a camada 2 (cor).
+    #[test]
+    fn balde_na_camada_de_cor() {
+        let mut s = Scene::new(120, 120);
+        s.add_layer(1);
+        s.add_layer(2);
+        let ring: Vec<f32> = (0..=64)
+            .flat_map(|i| {
+                let t = i as f32 / 64.0 * std::f32::consts::TAU;
+                [60.0 + 40.0 * t.cos(), 60.0 + 40.0 * t.sin(), 1.0]
+            })
+            .collect();
+        let p = [3.0, 0.9, 1.0, 1.0, 1.0, 0.0, 0.0, 0.12];
+        s.draw_stroke(1, 0, 0, 0, false, &p, &ring);
+        let info = s.fill_preview(&[1], 60.0, 60.0, 0.2, 4.0, 2.0);
+        assert_eq!(info.len(), 6);
+        assert_eq!(info[5], 0, "não vazou");
+        assert!(s.fill_contains(60.0, 60.0));
+        let runs = s.fill_runs();
+        let rec = s.fill_commit(2, 250, 200, 0);
+        assert_eq!(px(&s, 2, 60, 60), [250, 200, 0, 255]);
+        assert_eq!(px(&s, 2, 5, 5)[3], 0);
+        assert_eq!(px(&s, 1, 60, 60)[3], 0, "a linha fica limpa");
+        // Refazer pelos trechos dá o mesmo resultado.
+        let after = s.doc.layers[1].px.clone();
+        assert!(s.undo(rec));
+        assert!(s.doc.layers[1].px.iter().all(|&v| v == 0));
+        s.apply_runs(2, 250, 200, 0, &runs);
+        assert_eq!(s.doc.layers[1].px, after);
+    }
+
+    #[test]
+    fn balde_enxerga_todas_as_camadas() {
+        let mut s = Scene::new(60, 60);
+        s.add_layer(1);
+        s.add_layer(2);
+        // Metade esquerda numa camada, parede vertical noutra.
+        let wall: Vec<f32> = (0..=20).flat_map(|i| [30.0, i as f32 * 3.0, 1.0]).collect();
+        s.draw_stroke(2, 0, 0, 0, false, &[3.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.12], &wall);
+        let only1 = s.fill_preview(&[1], 10.0, 30.0, 0.1, 0.0, 0.0);
+        assert_eq!(only1[4], 60 * 60, "a camada 1 vazia enche tudo");
+        let both = s.fill_preview(&[1, 2], 10.0, 30.0, 0.1, 0.0, 0.0);
+        assert!(both[4] < 60 * 30);
+    }
+
+    /// Um círculo de lápis num traço só: as duas pontas afinam e deixam um
+    /// furinho onde se encontram. O padrão do balde (fechar falhas 4 px) segura.
+    #[test]
+    fn lapis_circle_with_tapered_ends_holds_with_default_gap() {
+        for rope in [0.0, 7.45] {
+            let mut s = Scene::new(800, 600);
+            s.add_layer(1);
+            let params = [2.0, 0.55, 0.9, 0.45, 0.3, rope, 12.0, 0.12];
+            let mut pts = Vec::new();
+            for i in 0..=60 {
+                let a = (i as f32) * 6.0f32.to_radians();
+                pts.extend_from_slice(&[400.0 + a.cos() * 187.0, 300.0 + a.sin() * 187.0, 0.6]);
+            }
+            s.draw_stroke(1, 26, 26, 26, false, &params, &pts);
+            let open = s.fill_preview(&[1], 400.0, 300.0, 0.2, 0.0, 0.0);
+            assert_eq!(open[5], 1, "sem fechar falhas vaza pela junção");
+            let r = s.fill_preview(&[1], 400.0, 300.0, 0.2, 4.0, 2.0);
+            assert_eq!(r[5], 0, "não encosta na borda (corda {rope})");
+            let area = r[4] as f32;
+            let circle = std::f32::consts::PI * 187.0 * 187.0;
+            assert!(area > circle * 0.9 && area < circle * 1.05, "área {area} perto de {circle}");
+        }
     }
 }

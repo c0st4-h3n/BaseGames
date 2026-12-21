@@ -38,14 +38,14 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-switch[aria-checked="true"] .knob::after { left: 16px; background: var(--on-accent); }
 
 /* Layer row */
-.am-layers { width: 248px; display: flex; flex-direction: column; gap: 2px; }
-.am-layer { min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 var(--space-1) 0 var(--space-2); border-radius: var(--radius-sm); }
+.am-layers { width: 272px; display: flex; flex-direction: column; gap: 2px; }
+.am-layer { min-height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 2px 0 var(--space-1); border-radius: var(--radius-sm); }
 .am-layer.is-selected { background: var(--surface-hover); box-shadow: inset 3px 0 0 var(--accent); }
 .am-layer .thumb { width: 34px; height: 26px; flex: none; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-xs); }
-.am-layer .name { font-size: 13px; line-height: 18px; font-weight: 600; }
-.am-layer .sub { font-size: 11px; line-height: 14px; color: var(--ink-muted); font-weight: 500; }
+.am-layer .name { font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.am-layer .sub { font-size: 11px; line-height: 14px; color: var(--ink-muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .am-layer .grow { flex: 1; min-width: 0; }
-.am-layer .eye { width: var(--size-touch); height: var(--size-touch); display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.am-layer .eye { width: 36px; height: var(--size-touch); flex: none; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .am-layer .eye.is-off { color: var(--ink-muted); }
 
 /* Timeline */
@@ -202,3 +202,32 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-focusbar.is-vertical .grip { width: var(--size-touch); height: 28px; }
 .am-focusbar.is-vertical .div { width: 28px; height: 1px; margin: var(--space-1) 0; }
 .am-tool .am-colordot { width: 24px; height: 24px; border-radius: 50%; box-shadow: var(--shadow-sheet); }
+
+/* LayerRow: estados da Fase 2 */
+.am-layer .grip { width: 20px; height: var(--size-touch); flex: none; display: flex; align-items: center; justify-content: center; color: var(--ink-muted); cursor: grab; touch-action: none; }
+.am-layer .thumb { display: block; overflow: hidden; }
+.am-layer .thumb img, .am-layer .thumb canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.am-layer .flags { display: inline-flex; align-items: center; gap: 2px; color: var(--ink-muted); }
+.am-layer .more { width: 32px; flex: none; height: var(--size-touch); display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; border-radius: var(--radius-sm); }
+.am-layer.is-sub { margin-left: 20px; min-height: 40px; }
+.am-layer.is-sub .thumb { width: 28px; height: 22px; }
+.am-layer.is-clip { margin-left: 12px; }
+.am-layer.is-clip .clipmark { color: var(--accent-text); flex: none; }
+.am-layer.is-locked .name { color: var(--ink-muted); }
+.am-layer.is-dragging { opacity: var(--opacity-disabled); }
+.am-layer .eye:focus-visible, .am-layer .more:focus-visible, .am-layer:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.am-drop { height: 2px; margin: -1px 0; background: var(--accent); border-radius: var(--radius-full); }
+
+/* LayerGroup (pasta) */
+.am-group { display: flex; flex-direction: column; gap: 2px; }
+.am-group > .am-layer .chev { width: 24px; height: var(--size-touch); flex: none; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; padding: 0; }
+.am-group > .am-layer .folder { width: 34px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
+.am-group-children { display: flex; flex-direction: column; gap: 2px; margin-left: var(--space-3); padding-left: var(--space-2); border-left: 1px solid var(--line); }
+.am-group-children:empty::after { content: "Arraste camadas para cá"; font-size: 12px; line-height: 32px; font-weight: 500; color: var(--ink-muted); padding-left: var(--space-2); }
+
+/* BucketOptions e LayerOptions (popovers) */
+.am-popover .hint { margin: -4px 0 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-muted); }
+.am-popover .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.am-popover .actions .am-btn { flex: 1 1 auto; }
+.am-note { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-3); border: 1px solid var(--warning); border-radius: var(--radius-md); color: var(--warning); font-size: 13px; line-height: 18px; font-weight: 600; }
+.am-note svg { flex: none; margin-top: 1px; }

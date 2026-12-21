@@ -83,9 +83,34 @@ export const PALETTE = [
   { hex: '#e64980', name: 'Rosa' },
 ] as const;
 
+export interface BucketSettings {
+  /** 0..100 % */
+  tolerance: number;
+  /** 0..12 px */
+  gap: number;
+  /** 0..4 px */
+  expand: number;
+  /** O que o balde enxerga. */
+  sample: 'esta' | 'todas';
+}
+
+export const BUCKET_DEFAULTS: BucketSettings = { tolerance: 20, gap: 4, expand: 2, sample: 'todas' };
+
+export function sanitizeBucket(b: Partial<BucketSettings> | undefined): BucketSettings {
+  const num = (v: unknown, d: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d);
+  const d = BUCKET_DEFAULTS;
+  return {
+    tolerance: num(b?.tolerance, d.tolerance, 0, 100),
+    gap: num(b?.gap, d.gap, 0, 12),
+    expand: num(b?.expand, d.expand, 0, 4),
+    sample: b?.sample === 'esta' ? 'esta' : 'todas',
+  };
+}
+
 export interface ToolState {
   /** Ferramenta do trilho. "pincel" no trilho escolhe entre caneta e pincel. */
-  tool: 'lapis' | 'pincel' | 'borracha';
+  tool: 'lapis' | 'pincel' | 'borracha' | 'balde';
+  bucket: BucketSettings;
   /** Qual pincel o botão Pincel usa. */
   paintBrush: 'caneta' | 'pincel';
   color: string;
@@ -98,6 +123,7 @@ const KEY = 'animo.pinceis';
 export function defaultToolState(): ToolState {
   return {
     tool: 'lapis',
+    bucket: { ...BUCKET_DEFAULTS },
     paintBrush: 'caneta',
     color: PALETTE[0].hex,
     settings: Object.fromEntries((Object.keys(BRUSHES) as BrushId[]).map((id) => [id, { ...BRUSHES[id].defaults }])) as Record<BrushId, BrushSettings>,
@@ -113,7 +139,8 @@ export function loadToolState(): ToolState {
     for (const id of Object.keys(BRUSHES) as BrushId[]) {
       base.settings[id] = sanitize(id, { ...base.settings[id], ...(raw.settings?.[id] ?? {}) });
     }
-    if (['lapis', 'pincel', 'borracha'].includes(raw.tool)) base.tool = raw.tool;
+    if (['lapis', 'pincel', 'borracha', 'balde'].includes(raw.tool)) base.tool = raw.tool;
+    base.bucket = sanitizeBucket(raw.bucket);
     if (['caneta', 'pincel'].includes(raw.paintBrush)) base.paintBrush = raw.paintBrush;
     if (isHex(raw.color)) base.color = raw.color;
     if (Array.isArray(raw.recentColors)) base.recentColors = raw.recentColors.filter(isHex).slice(0, 6);
@@ -144,8 +171,11 @@ export function isHex(v: unknown): v is string {
   return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 }
 
+/** Pincel que o traço usa agora (com o balde ativo, a caneta da S Pen desenha com o lápis). */
 export function activeBrush(s: ToolState): BrushId {
-  return s.tool === 'pincel' ? s.paintBrush : s.tool;
+  if (s.tool === 'pincel') return s.paintBrush;
+  if (s.tool === 'balde') return 'lapis';
+  return s.tool;
 }
 
 /** Corda do estabilizador em px de TELA, para a mesma suavização ter a mesma sensação em qualquer zoom. */

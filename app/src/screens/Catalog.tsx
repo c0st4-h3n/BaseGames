@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { Button, ModeTabs, Segmented, Slider, TextField, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
 import { BrushSettings, FocusBar, type BrushValues } from '../ui/drawing';
-import { PALETTE } from '../lib/brushes';
+import { BUCKET_DEFAULTS, PALETTE, type BucketSettings } from '../lib/brushes';
+import { BucketOptions, DropLine, LayerGroup, LayerList, LayerOptions, LayerRow } from '../ui/layers';
 import { colors } from '../design/tokens';
 import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
-import { DoubtChip, DoubtMarker, GuideCard, LayerList, LayerRow, MotionCard, MouthChart, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend } from '../ui/animation';
+import { DoubtChip, DoubtMarker, GuideCard, MotionCard, MouthChart, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend } from '../ui/animation';
 
 const tools: Tool[] = [
   { id: 'lapis', icon: 'pencil', label: 'Lápis' },
@@ -42,6 +43,8 @@ function Item({ name, children }: { name: string; children: React.ReactNode }) {
   );
 }
 
+const noop = () => undefined;
+
 function Sheet({ theme }: { theme: 'light' | 'dark' }) {
   const [step, setStep] = useState<Step>('Esqueleto');
   const [tool, setTool] = useState('esqueleto');
@@ -54,6 +57,9 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
   const [brush, setBrush] = useState<BrushValues>({ size: 6, opacity: 1, smoothing: 35, pressureSize: true, taper: true });
   const [kind, setKind] = useState<'caneta' | 'pincel'>('caneta');
   const [color, setColor] = useState<string>(PALETTE[0].hex);
+  const [groupOpen, setGroupOpen] = useState(true);
+  const [layerOpacity, setLayerOpacity] = useState(1);
+  const [bucket, setBucket] = useState<BucketSettings>(BUCKET_DEFAULTS);
   return (
     <section data-theme={theme} aria-label={theme === 'light' ? 'Tema claro' : 'Tema escuro'}>
       <h2 className="t-title">{theme === 'light' ? 'Claro' : 'Escuro'}</h2>
@@ -142,10 +148,48 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       </Item>
       <Item name="LayerRow">
         <LayerList>
-          <LayerRow name="Corpo" sub="Desenhando agora" selected />
-          <LayerRow name="Personagem original" sub="Referência · 40%" />
-          <LayerRow name="Fundo" sub="Oculto" visible={false} />
+          <LayerRow name="Personagem original" sub="Referência · 40%" locked onGrip={noop} onMore={noop} />
+          <LayerRow name="Sombra" sub="Recorte · 60%" clip onGrip={noop} onMore={noop} />
+          <LayerRow name="Cabeça" sub="Desenhando agora · 14 traços" selected onGrip={noop} onMore={noop} />
+          <LayerRow name="Cor" label="Cor de Cabeça" sub="O balde pinta aqui" isSub />
+          <LayerRow name="Fundo" sub="Oculta · travada" visible={false} locked onGrip={noop} onMore={noop} />
+          <DropLine />
         </LayerList>
+      </Item>
+      <Item name="LayerGroup">
+        <LayerList>
+          <LayerGroup name="Personagem" sub="3 camadas" open={groupOpen} onOpen={setGroupOpen} onGrip={noop} onMore={noop}>
+            <LayerRow name="Cabeça" sub="Desenhando agora" selected onGrip={noop} onMore={noop} />
+            <LayerRow name="Tronco" sub="8 traços" onGrip={noop} onMore={noop} />
+            <LayerGroup name="Braço esquerdo" sub="Fechada · 3 camadas" open={false} onOpen={noop} onGrip={noop} onMore={noop} />
+          </LayerGroup>
+          <LayerRow name="Fundo" sub="Vazia" onGrip={noop} onMore={noop} />
+        </LayerList>
+      </Item>
+      <Item name="LayerOptions">
+        <LayerOptions
+          kind="layer"
+          name="Cabeça"
+          opacity={layerOpacity}
+          hasColor
+          clip={false}
+          locked={false}
+          canUp
+          canDown
+          onName={noop}
+          onOpacity={setLayerOpacity}
+          onColor={noop}
+          onClip={noop}
+          onLock={noop}
+          onDuplicate={noop}
+          onUp={noop}
+          onDown={noop}
+          onDelete={noop}
+          onClose={noop}
+        />
+      </Item>
+      <Item name="BucketOptions">
+        <BucketOptions values={bucket} onChange={setBucket} leak onClose={noop} />
       </Item>
       <Item name="Timeline">
         <div className="am-stack">
@@ -195,7 +239,7 @@ export function Catalog() {
       <div className="app-head">
         <h1 className="t-headline">Catálogo do design system</h1>
       </div>
-      <p className="t-body-lg app-muted">22 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
+      <p className="t-body-lg app-muted">25 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
       <div className="app-catalog">
         <Sheet theme="light" />
         <Sheet theme="dark" />

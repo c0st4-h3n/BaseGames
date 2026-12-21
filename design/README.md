@@ -68,7 +68,7 @@ Base de **4 px**: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · 
 | Barra superior | `size-topbar` 56 | Marca, projeto/cena, desfazer/refazer, **ModeTabs** no centro, fps, reproduzir, exportar |
 | Trilho esquerdo | `size-rail` 64 | **ToolButton** de desenho, divisor, esqueleto e rosto, cor atual |
 | Palco | o resto | `surface-sunken` com a folha `sheet` centralizada; toggles de referência e **OnionSkin** no canto superior esquerdo; zoom no inferior direito |
-| Painel direito | `size-panel` 280 | **GuideCard** no topo, depois **LayerRow** (ou bocas/expressões, conforme a etapa) |
+| Painel direito | `size-panel` 304 | **GuideCard** no topo, depois **LayerRow** (ou bocas/expressões, conforme a etapa) |
 | Linha do tempo | `size-timeline` 168 | **Timeline** com trilhas Corpo, Boca e Voz |
 
 **Tablet em retrato:** o painel direito vira uma sheet inferior recolhível acima da timeline.
@@ -115,7 +115,10 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | Slider | Controles | Tamanho, opacidade, suavização, precisão do balde |
 | BrushSettings | Desenho | Ajustes do pincel e cores |
 | FocusBar | Desenho | Barra flutuante do modo foco |
-| LayerRow | Animação | Lista de camadas |
+| LayerRow | Camadas | Camadas: linha, cor, recorte, travada, arrastar |
+| LayerGroup | Camadas | Pastas de camadas (personagem, partes) |
+| LayerOptions | Camadas | Nome, opacidade, cor, recorte, travar, duplicar, apagar |
+| BucketOptions | Desenho | Os quatro ajustes do balde |
 | Timeline | Animação | Quadros-chave, gerados, vazios; trilha de bocas |
 | OnionSkin | Animação | Quantos quadros vizinhos aparecem |
 | Skeleton | Animação | Ossos, juntas e etiquetas na folha |

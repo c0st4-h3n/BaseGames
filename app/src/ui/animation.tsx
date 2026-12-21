@@ -1,33 +1,12 @@
-// Componentes de animação e guia: LayerRow, Timeline, OnionSkin, GuideCard,
+// Componentes de animação e guia: Timeline, OnionSkin, GuideCard,
 // MotionCard, MouthChart, Skeleton, DoubtMarker, Suggestion.
 // Na Fase 0 eles existem para o catálogo e para o esqueleto do editor;
-// cada fase seguinte liga os dados de verdade.
+// cada fase seguinte liga os dados de verdade. As camadas estão em layers.tsx.
 import type { ReactNode } from 'react';
 import { Icon } from './icons';
 import { Button } from './controls';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
-
-/* LayerRow --------------------------------------------------------------- */
-export function LayerRow({ name, sub, selected, visible = true, onToggle, onSelect }: { name: string; sub: string; selected?: boolean; visible?: boolean; onToggle?: () => void; onSelect?: () => void }) {
-  const Eye = visible ? Icon.eye : Icon.eyeOff;
-  return (
-    <div className={cx('am-layer', selected && 'is-selected')} onClick={onSelect} aria-current={selected ? 'true' : undefined}>
-      <span className="thumb" aria-hidden="true" />
-      <div className="grow">
-        <div className="name">{name}</div>
-        <div className="sub">{sub}</div>
-      </div>
-      <button type="button" className={cx('eye', !visible && 'is-off')} aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${name}`} onClick={(e) => { e.stopPropagation(); onToggle?.(); }}>
-        <Eye size={18} />
-      </button>
-    </div>
-  );
-}
-
-export function LayerList({ children }: { children: ReactNode }) {
-  return <div className="am-layers" role="list" aria-label="Camadas">{children}</div>;
-}
 
 /* Timeline --------------------------------------------------------------- */
 export type CellState = 'key' | 'gen' | 'empty';

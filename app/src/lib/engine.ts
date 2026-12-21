@@ -1,14 +1,14 @@
 // Carrega o motor em Rust (WebAssembly) uma vez e guarda.
-import init, { Drawing, engine_version, polyline_length } from '../engine/pkg/animo_engine';
+import init, { Scene, engine_version, polyline_length } from '../engine/pkg/animo_engine';
 
-export { Drawing };
+export { Scene };
 
 export interface Engine {
   version: string;
   polylineLength(points: Float32Array): number;
-  /** Memória do WebAssembly: a imagem da folha mora aqui (ver Drawing.preview_ptr). */
+  /** Memória do WebAssembly: os pixels das camadas moram aqui (ver Scene.layer_ptr). */
   memory: WebAssembly.Memory;
-  Drawing: typeof Drawing;
+  Scene: typeof Scene;
 }
 
 let ready: Promise<Engine> | null = null;
@@ -18,12 +18,19 @@ export function loadEngine(): Promise<Engine> {
     version: engine_version(),
     polylineLength: (points: Float32Array) => polyline_length(points),
     memory: out.memory,
-    Drawing,
+    Scene,
   }));
   return ready;
 }
 
-/** Imagem RGBA da folha, lida direto da memória do motor (sem cópia). */
-export function previewPixels(engine: Engine, d: Drawing): Uint8ClampedArray<ArrayBuffer> {
-  return new Uint8ClampedArray(engine.memory.buffer, d.preview_ptr(), d.width() * d.height() * 4);
+/** Pixels RGBA de uma camada, lidos direto da memória do motor (sem cópia). Vazio se a camada não existe. */
+export function layerPixels(engine: Engine, s: Scene, layer: number): Uint8ClampedArray<ArrayBuffer> | null {
+  const ptr = s.layer_ptr(layer);
+  if (!ptr) return null;
+  return new Uint8ClampedArray(engine.memory.buffer, ptr, s.width() * s.height() * 4);
+}
+
+/** Pixels RGBA num endereço qualquer do motor (a prévia do balde). */
+export function pixelsAt(engine: Engine, s: Scene, ptr: number): Uint8ClampedArray<ArrayBuffer> {
+  return new Uint8ClampedArray(engine.memory.buffer, ptr, s.width() * s.height() * 4);
 }
