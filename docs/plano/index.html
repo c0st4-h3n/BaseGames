@@ -272,11 +272,11 @@ footer{border-top:1px solid var(--line)}
 <div><ul>
 <li>Projeto React + TypeScript + Vite, motor Rust → WebAssembly e Capacitor para Android.</li>
 <li><code>design/tokens.json</code> gera <code>tokens.css</code> automaticamente; tema claro e escuro.</li>
-<li>Os 14 componentes do design system em React, com uma página de catálogo para comparar com o design system.</li>
+<li>Os componentes do design system em React (14 de antes + 5 novos da tela inicial), com uma página de catálogo para comparar com o design system.</li>
 <li>GitHub Actions monta o APK a cada entrega e publica em Releases.</li>
 <li>Tela Projetos (vazia), criar projeto, tela cheia básica.</li>
 </ul>
-<p class="ds">Design system: <b>Button, ModeTabs, Toggle, TabBar</b></p></div>
+<p class="ds">Design system: <b>Button, ModeTabs, Toggle, TabBar</b> · novos: <span class="new">SideNav, ProjectCard, Segmented, TextField, Dialog</span></p></div>
 <div class="test"><h4>Você testa no tablet</h4><ul><li>Baixar e instalar o APK pelo link</li><li>Abrir, girar a tela, trocar o tema do Android</li><li>Criar um projeto e ver a tela do editor vazia</li></ul></div>
 </article>
 
@@ -470,10 +470,10 @@ footer{border-top:1px solid var(--line)}
 <h2>O design system manda em todas as fases</h2>
 <div class="grid3">
 <div class="card"><h3>Tokens gerados</h3><p class="small" style="color:var(--ink)"><code>design/tokens.json</code> vira <code>tokens.css</code> no build. Nenhuma cor, espaço ou raio é escrito à mão; o lint de CSS recusa valor solto.</p></div>
-<div class="card"><h3>Só componentes do catálogo</h3><p class="small" style="color:var(--ink)">As telas usam os 14 componentes com os mesmos nomes do design system. Componente novo (os marcados em vermelho nas fases) entra primeiro no design system, com preview, e só depois no app.</p></div>
+<div class="card"><h3>Só componentes do catálogo</h3><p class="small" style="color:var(--ink)">As telas usam só os componentes do design system, com os mesmos nomes. Componente novo (os marcados em vermelho nas fases) entra primeiro no design system, com preview, e só depois no app.</p></div>
 <div class="card"><h3>Comparação visual</h3><p class="small" style="color:var(--ink)">A página de catálogo é fotografada nos temas claro e escuro a cada entrega e comparada com a anterior; qualquer diferença precisa ser intencional.</p></div>
 </div>
-<p class="small" style="margin-top:16px">Componentes novos previstos: BrushSettings e FocusBar (fase 1), BucketOptions e LayerGroup (fase 2), PartPicker (fase 4), AudioRecorder (fase 6).</p>
+<p class="small" style="margin-top:16px">Componentes novos: SideNav, ProjectCard, Segmented, TextField e Dialog (fase 0, já no design system), BrushSettings e FocusBar (fase 1), BucketOptions e LayerGroup (fase 2), PartPicker (fase 4), AudioRecorder (fase 6).</p>
 </div>
 </section>
 
@@ -494,7 +494,7 @@ footer{border-top:1px solid var(--line)}
 
 <footer class="band">
 <div class="wrap">
-<p class="small">Design system: tokens e guias em <code>design/</code> no repositório. Este plano substitui a versão anterior, que previa Flutter. Próximo passo: começar a Fase 0 e gerar o APK 0.1.</p>
+<p class="small">Design system: tokens e guias em <code>design/</code> no repositório. Este plano substitui a versão anterior, que previa Flutter. Fase 0 em andamento: o APK 0.1 sai a cada envio em Releases (<code>Animo.apk</code>).</p>
 </div>
 </footer>
 

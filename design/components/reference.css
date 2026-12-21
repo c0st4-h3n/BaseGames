@@ -118,3 +118,50 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-doubt-text { fill: var(--doubt); font-weight: 700; }
 .am-doubt-chip { color: var(--doubt); }
 .am-suggest { fill: none; stroke: var(--suggestion-ink); stroke-width: 3; stroke-dasharray: 7 6; opacity: var(--opacity-suggestion); }
+
+/* SideNav (tela inicial no tablet) */
+.am-sidenav { width: 232px; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-3); border-right: 1px solid var(--line); background: var(--paper); }
+.am-sidenav .brand { font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -0.02em; padding: var(--space-2) var(--space-3) var(--space-4); }
+.am-sidenav a { font-size: 14px; line-height: 20px; font-weight: 600; min-height: var(--size-touch); display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--ink); text-decoration: none; }
+.am-sidenav a:hover { background: var(--surface-hover); }
+.am-sidenav a[aria-current="page"] { background: var(--surface-hover); color: var(--accent-text); font-weight: 700; }
+.am-sidenav a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ProjectCard */
+.am-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4); }
+.am-project { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+.am-project .open { font: inherit; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.am-project .open:focus-visible, .am-project-new:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.am-project .cover { display: block; width: 100%; background: var(--sheet); border-radius: var(--radius-md); box-shadow: var(--shadow-sheet); }
+.am-project .foot { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-1) var(--space-1) var(--space-3); }
+.am-project .name { font-size: 15px; line-height: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-project .meta { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.am-project .grow { flex: 1; min-width: 0; }
+.am-project-new { font: inherit; font-size: 15px; font-weight: 700; min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); background: none; color: var(--ink); cursor: pointer; }
+.am-project-new:hover { background: var(--surface-hover); }
+
+/* Segmented (escolha única fora das etapas do editor) */
+.am-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.am-seg button { font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; min-height: 38px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; }
+.am-seg button small { font-size: 11px; line-height: 14px; font-weight: 500; color: var(--ink-muted); }
+.am-seg button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+.am-seg button[aria-checked="true"] small { color: var(--on-accent); }
+.am-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.am-seg.is-tall button { min-height: var(--size-control-lg); }
+
+/* TextField */
+.am-field { display: flex; flex-direction: column; gap: 6px; }
+.am-field > label, .am-field > .label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink); }
+.am-input { font: inherit; font-size: 16px; line-height: 24px; font-weight: 500; min-height: var(--size-touch); box-sizing: border-box; width: 100%; padding: 0 var(--space-3); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+.am-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.am-input[aria-invalid="true"] { border-color: var(--danger); }
+.am-field .hint { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-muted); }
+.am-field .error { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--danger); }
+
+/* Dialog */
+.am-scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: var(--scrim); }
+.am-scrim.is-inline { position: relative; inset: auto; z-index: auto; }
+.am-dialog { width: 440px; max-width: 100%; max-height: 100%; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-popover); }
+.am-dialog h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.am-dialog p { margin: 0; font-size: 14px; line-height: 21px; font-weight: 500; color: var(--ink-muted); }
+.am-dialog .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-2); }

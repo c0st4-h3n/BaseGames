@@ -1,0 +1,41 @@
+# Animô: app
+
+React + TypeScript + Vite, motor em Rust (WebAssembly) e Capacitor para o APK Android.
+O visual vem só do design system em [`../design`](../design/README.md).
+
+## Pastas
+
+| Pasta | O que tem |
+| --- | --- |
+| `src/ui` | Os componentes do design system em React, com os mesmos nomes |
+| `src/screens` | Telas: Projetos, Editor, Ajustes, Teste da S Pen, Catálogo |
+| `src/lib` | Projetos (IndexedDB), rotas, tema, tela cheia, motor |
+| `src/design` | **Gerado** de `design/tokens.json` por `scripts/gen-tokens.mjs`. Não edite |
+| `../engine` | Motor em Rust, compilado com `wasm-pack` para `src/engine/pkg` |
+| `android` | Projeto Android do Capacitor (plugin nativo de tela cheia em `app/src/main/java/app/animo/studio`) |
+
+## Rodar
+
+Precisa de Node 24, Rust com o alvo `wasm32-unknown-unknown` e `wasm-pack`.
+
+```sh
+npm ci
+npm run engine   # compila o motor em Rust
+npm run dev      # abre em http://localhost:5173 (também no Chrome do tablet, na mesma rede)
+npm test         # testes
+npm run lint:css # recusa cor solta no CSS
+```
+
+## APK
+
+O GitHub Actions (`.github/workflows/apk.yml`) monta o APK a cada envio e cria uma Release com o arquivo `Animo.apk`.
+Para montar na sua máquina (precisa do Android SDK 37 e do Java 21):
+
+```sh
+npm run apk   # gera android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Todos os APKs de teste são assinados com a mesma chave de teste (`android/app/animo-teste.jks`, pública de propósito),
+então um instala por cima do outro. A versão para a loja vai usar outra chave, guardada nos segredos do GitHub.
+
+O que testar em cada versão: [`TESTAR.md`](TESTAR.md).

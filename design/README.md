@@ -33,7 +33,7 @@ Termos fixos: **quadro** (não frame), **quadro-chave**, **gerado** (quadro inte
 
 Dois temas, **Claro** (padrão) e **Escuro**, com os mesmos nomes de token. A folha de desenho e tudo que é desenhado sobre ela **não mudam com o tema**.
 
-- **Chrome:** `paper` (fundo), `surface` (painéis/cartões), `surface-sunken` (palco ao redor da folha), `surface-hover` (selecionado), `line` (divisórias), `line-strong` (borda de controle).
+- **Chrome:** `paper` (fundo), `surface` (painéis/cartões), `surface-sunken` (palco ao redor da folha), `surface-hover` (selecionado), `line` (divisórias), `line-strong` (borda de controle), `scrim` (véu atrás de diálogos).
 - **Texto:** `ink` e `ink-muted`, ambos AA nos dois temas sobre `paper`, `surface` e `surface-hover`. `ink-disabled` é só para desabilitado.
 - **Acento:** `accent` como fundo (com `on-accent`), `accent-text` quando o vermelho vira texto. Nunca use `accent` como texto pequeno sobre `paper` no tema claro (4.3:1, reprova).
 - **Vermelho não é erro.** No Animô o vermelho é convite ("faça isto"). Erro e destruição usam `danger` (mais escuro), **sempre com ícone e palavra**. O foco de teclado é cobalto (`focus`) justamente para não competir com o acento.
@@ -50,7 +50,7 @@ Hierarquia na folha, de baixo para cima: referência → onion skin → sugestã
 
 ## Tipografia
 
-Uma família só: **Manrope** (Google Fonts, OFL). Pesos 500 (texto), 600 (rótulos), 700 (títulos), 800 (display). Escala em `type.groups`: `display` 40, `headline` 30, `title-lg` 22, `title` 18, `title-sm` 15, `body-lg` 16, `body` 14, `body-sm` 13, `label` 14, `label-sm` 12, `caption` 11, `numeric` 12.
+Uma família só: **Manrope** (OFL). No app, a fonte vai dentro do APK (`@fontsource-variable/manrope`), para funcionar sem internet. Pesos 500 (texto), 600 (rótulos), 700 (títulos), 800 (display). Escala em `type.groups`: `display` 40, `headline` 30, `title-lg` 22, `title` 18, `title-sm` 15, `body-lg` 16, `body` 14, `body-sm` 13, `label` 14, `label-sm` 12, `caption` 11, `numeric` 12.
 
 - Nunca abaixo de 11 px (`caption`).
 - Todo número de tempo (quadro, fps, segundos, zoom) usa `numeric` com `tabular-nums`, para a timeline não "dançar" durante a reprodução.
@@ -106,6 +106,11 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | ToolButton | Ações | Ferramentas do trilho |
 | ModeTabs | Navegação | Etapas Desenhar → Esqueleto → Rosto → Animar |
 | TabBar | Navegação | Abas do celular |
+| SideNav | Navegação | Barra lateral da tela inicial no tablet |
+| ProjectCard | Telas | Projetos na tela inicial |
+| Segmented | Controles | Escolha única: tema, formato, fps |
+| TextField | Controles | Campo de texto com rótulo e erro |
+| Dialog | Controles | Decisões e formulários curtos |
 | Toggle | Controles | Referência, interpolação automática, esqueleto visível |
 | LayerRow | Animação | Lista de camadas |
 | Timeline | Animação | Quadros-chave, gerados, vazios; trilha de bocas |
@@ -121,7 +126,7 @@ As classes `am-*` em `components/bundle.css` são a **referência visual** de ca
 
 ## Implementação no app (React + Capacitor)
 
-- `tokens.json` é a fonte. No build, um script gera `src/design/tokens.css` (variáveis CSS com `light-dark()` para os dois temas) e `src/design/tokens.ts` (os mesmos valores tipados, para o canvas WebGL).
+- `tokens.json` é a fonte. No build, `app/scripts/gen-tokens.mjs` gera `src/design/tokens.css` (variáveis CSS dos dois temas, que seguem o tema do Android ou a escolha em Ajustes) e `src/design/tokens.ts` (os mesmos valores tipados, para o canvas WebGL).
 - Nenhum componente usa cor, espaço ou raio solto: o lint de CSS (stylelint) recusa valores que não venham de `var(--…)`, e o TypeScript só aceita cores do `tokens.ts` no motor de desenho.
-- Cada componente desta lista vira um componente React com o mesmo nome (`Button`, `ToolButton`, `Timeline`…) num pacote `@animo/ui`, com uma página de catálogo que espelha estas previews e é fotografada nos dois temas a cada entrega.
+- Cada componente desta lista vira um componente React com o mesmo nome (`Button`, `ToolButton`, `Timeline`…) em `app/src/ui`, com uma página de catálogo (Ajustes › Catálogo do design system) que espelha estas previews e é fotografada nos dois temas a cada entrega.
 - Mudou um token aqui? Regera os arquivos no mesmo PR.

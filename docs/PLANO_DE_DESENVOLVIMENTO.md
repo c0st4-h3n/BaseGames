@@ -42,7 +42,7 @@ Cada fase termina com um APK instalado por cima do anterior, sem perder projetos
 
 | Fase | APK | Entrega | Tam. | Componentes do DS |
 | --- | --- | --- | --- | --- |
-| F0 Fundação | 0.1 | React + Rust/WASM + Capacitor, tokens gerados do `tokens.json`, catálogo dos 14 componentes, build do APK no GitHub Actions, tela Projetos, tela cheia básica | P | Button, ModeTabs, Toggle, TabBar |
+| F0 Fundação | 0.1 | React + Rust/WASM + Capacitor, tokens gerados do `tokens.json`, catálogo dos componentes, build do APK no GitHub Actions, tela Projetos, tela cheia básica | P | Button, ModeTabs, Toggle, TabBar · novos: SideNav, ProjectCard, Segmented, TextField, Dialog |
 | F1 Traço | 0.2 | Traço vetorial com pressão, rejeição da palma, **suavização 0–100** por pincel (estabilizador de corda + curva), lápis/caneta/pincel/borracha, gestos de dois e três dedos, **modo foco em tela cheia** com barra flutuante, medidor de atraso | G | ToolButton · novos: BrushSettings, FocusBar |
 | F2 Balde e camadas (**M1**) | 0.3 | **Balde** com tolerância 0–100%, fechar falhas 0–12 px, expandir 0–4 px, "esta camada / todas", prévia; **camadas** com pastas, linha + cor, recorte na de baixo, travar, opacidade; camada do personagem original a 40%; salvamento automático | G | LayerRow · novos: BucketOptions, LayerGroup |
 | F3 Animação | 0.4 | Timeline por camada, exposição, onion skin 1–3 (laranja antes, azul depois), reprodução 12/24 fps, exportar MP4/GIF, guia "Sua primeira animação" | M | Timeline, OnionSkin, GuideCard |

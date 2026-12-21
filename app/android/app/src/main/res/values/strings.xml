@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Animô</string>
+    <string name="title_activity_main">Animô</string>
+    <string name="package_name">app.animo.studio</string>
+    <string name="custom_url_scheme">app.animo.studio</string>
+</resources>

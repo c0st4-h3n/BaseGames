@@ -1,0 +1,7 @@
+node_modules/
+dist/
+src/design/tokens.css
+src/design/tokens.ts
+src/engine/pkg/
+*.local
+android/app/src/main/res/values*/animo_colors.xml

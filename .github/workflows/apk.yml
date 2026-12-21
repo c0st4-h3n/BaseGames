@@ -1,0 +1,103 @@
+# Monta o APK do Animô a cada envio e publica numa Release do GitHub.
+# Link fixo para o tablet: https://github.com/<dono>/<repo>/releases/latest/download/Animo.apk
+name: APK
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['app/**', 'engine/**', 'design/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANIMO_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Android SDK 37
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+
+      - name: Motor (testes do Rust)
+        working-directory: engine
+        run: cargo test
+
+      - name: Dependências
+        working-directory: app
+        run: npm ci
+
+      - name: Motor → WebAssembly
+        working-directory: app
+        run: npm run engine
+
+      - name: Testes e regras do design system
+        working-directory: app
+        run: |
+          npm run tokens
+          npm test
+          npm run lint:css
+
+      - name: App web
+        working-directory: app
+        run: npm run build
+
+      - name: APK
+        working-directory: app
+        run: |
+          npx cap sync android
+          cd android
+          ./gradlew assembleDebug --no-daemon
+          VERSION=$(node -p "require('../package.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p ../../out
+          cp app/build/outputs/apk/debug/app-debug.apk ../../out/Animo.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Animo-${{ env.VERSION }}-build-${{ github.run_number }}
+          path: out/Animo.apk
+
+      - name: Release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${VERSION}-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" out/Animo.apk \
+            --target "$GITHUB_SHA" \
+            --title "Animô ${VERSION} · build ${GITHUB_RUN_NUMBER}" \
+            --latest \
+            --notes "APK de teste do Animô ${VERSION}, build ${GITHUB_RUN_NUMBER} (branch ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}).
+
+          No tablet: baixe **Animo.apk** aqui embaixo e toque para instalar. Ele instala por cima da versão anterior sem apagar seus projetos.
+
+          O que testar nesta versão: veja app/TESTAR.md no repositório."

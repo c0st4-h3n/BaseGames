@@ -1,0 +1,160 @@
+// Catálogo do design system dentro do app: cada componente React, no tema
+// claro e no escuro. É o que comparamos com o design system a cada entrega.
+import { useState } from 'react';
+import { Button, ModeTabs, Segmented, TextField, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
+import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
+import { DoubtChip, DoubtMarker, GuideCard, LayerList, LayerRow, MotionCard, MouthChart, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend } from '../ui/animation';
+
+const tools: Tool[] = [
+  { id: 'lapis', icon: 'pencil', label: 'Lápis' },
+  { id: 'pincel', icon: 'brush', label: 'Pincel' },
+  { id: 'borracha', icon: 'eraser', label: 'Borracha' },
+  { id: 'esqueleto', icon: 'bone', label: 'Esqueleto' },
+  { id: 'rosto', icon: 'face', label: 'Rosto' },
+];
+const dests: Destination[] = [
+  { id: 'projetos', label: 'Projetos', icon: 'folder', href: '#/ajustes/catalogo' },
+  { id: 'personagens', label: 'Personagens', icon: 'user', href: '#/ajustes/catalogo' },
+  { id: 'movimentos', label: 'Movimentos', icon: 'motion', href: '#/ajustes/catalogo' },
+  { id: 'ajustes', label: 'Ajustes', icon: 'settings', href: '#/ajustes/catalogo' },
+];
+const joints = [
+  { id: 'cab', x: 120, y: 34, label: 'Cabeça' },
+  { id: 'pes', x: 120, y: 58, label: 'Pescoço' },
+  { id: 'qua', x: 120, y: 112, label: 'Quadril' },
+  { id: 'omb', x: 98, y: 64, label: 'Ombro' },
+  { id: 'cot', x: 80, y: 90, label: 'Cotovelo' },
+  { id: 'pul', x: 66, y: 66, label: 'Pulso' },
+  { id: 'joe', x: 108, y: 140, label: 'Joelho' },
+  { id: 'jod', x: 134, y: 140, label: 'Joelho' },
+];
+const bones: [string, string][] = [['cab', 'pes'], ['pes', 'qua'], ['pes', 'omb'], ['omb', 'cot'], ['cot', 'pul'], ['qua', 'joe'], ['qua', 'jod']];
+
+function Item({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <div className="item">
+      <h3 className="t-label-sm">{name}</h3>
+      <div className="scroll">{children}</div>
+    </div>
+  );
+}
+
+function Sheet({ theme }: { theme: 'light' | 'dark' }) {
+  const [step, setStep] = useState<Step>('Esqueleto');
+  const [tool, setTool] = useState('esqueleto');
+  const [fps, setFps] = useState<12 | 24>(12);
+  const [ref, setRef] = useState(true);
+  const [onion, setOnion] = useState([1, 1]);
+  const [motion, setMotion] = useState('acenar');
+  return (
+    <section data-theme={theme} aria-label={theme === 'light' ? 'Tema claro' : 'Tema escuro'}>
+      <h2 className="t-title">{theme === 'light' ? 'Claro' : 'Escuro'}</h2>
+      <Item name="Button">
+        <div className="am-row">
+          <Button variant="primary">Gerar intermediários</Button>
+          <Button>Exportar</Button>
+          <Button variant="ghost">Ver exemplo</Button>
+          <Button icon="plus" iconOnly label="Nova camada" />
+          <Button variant="danger" icon="trash">Apagar cena</Button>
+          <Button variant="primary" disabled>Aplicar movimento</Button>
+        </div>
+      </Item>
+      <Item name="ToolButton">
+        <ToolRail tools={tools} active={tool} onSelect={setTool} divideAfter={2} row />
+      </Item>
+      <Item name="ModeTabs">
+        <ModeTabs value={step} onChange={setStep} />
+      </Item>
+      <Item name="Segmented">
+        <Segmented label="Quadros por segundo" value={fps} onChange={setFps} options={[{ value: 12, label: '12 fps' }, { value: 24, label: '24 fps' }]} />
+      </Item>
+      <Item name="Toggle">
+        <Toggle checked={ref} onChange={setRef}>Personagem original · 40%</Toggle>
+      </Item>
+      <Item name="TextField">
+        <div style={{ maxWidth: 320 }}><TextField label="Nome do projeto" defaultValue="Meu primeiro boneco" hint="Dá para trocar depois." /></div>
+      </Item>
+      <Item name="SideNav">
+        <div style={{ height: 260 }}><SideNav items={dests} current="projetos" /></div>
+      </Item>
+      <Item name="TabBar">
+        <TabBar items={dests} current="movimentos" onGo={() => {}} />
+      </Item>
+      <Item name="ProjectCard">
+        <div className="am-projects" style={{ gridTemplateColumns: 'repeat(2, 220px)' }}>
+          <ProjectCard name="Meu primeiro boneco" meta="1920×1080 · 12 fps · hoje" aspect={16 / 9} onOpen={() => {}} onMore={() => {}} />
+          <NewProjectCard onClick={() => {}} />
+        </div>
+      </Item>
+      <Item name="Dialog">
+        <div className="am-scrim is-inline">
+          <div className="am-dialog" role="group" aria-label="Exemplo de diálogo">
+            <h2>Apagar “Meu primeiro boneco”?</h2>
+            <p>O projeto e todos os quadros somem deste tablet. Não dá para desfazer.</p>
+            <div className="actions"><Button>Cancelar</Button><Button variant="danger" icon="trash">Apagar projeto</Button></div>
+          </div>
+        </div>
+      </Item>
+      <Item name="LayerRow">
+        <LayerList>
+          <LayerRow name="Corpo" sub="Desenhando agora" selected />
+          <LayerRow name="Personagem original" sub="Referência · 40%" />
+          <LayerRow name="Fundo" sub="Oculto" visible={false} />
+        </LayerList>
+      </Item>
+      <Item name="Timeline">
+        <div className="am-stack">
+          <Timeline
+            current={5}
+            tracks={[{ label: 'Corpo', cells: ['key', 'gen', 'gen', 'gen', 'gen', 'key', 'gen', 'gen', 'gen', 'gen', 'gen', 'key'] }]}
+            mouths={[{ letter: 'X', span: 2, rest: true }, { letter: 'O', span: 3 }, { letter: 'A', span: 2 }, { letter: 'M', span: 2 }, { letter: 'E', span: 3 }]}
+          />
+          <TimelineLegend />
+        </div>
+      </Item>
+      <Item name="OnionSkin">
+        <OnionSkin before={onion[0]} after={onion[1]} onChange={(b, a) => setOnion([b, a])} />
+      </Item>
+      <Item name="GuideCard">
+        <GuideCard step={3} of={6} title="Faça o boneco acenar" text="Mova o pulso nos quadros 1, 6 e 12. O Animô desenha os quadros do meio para você." action={<Button variant="primary" style={{ width: '100%' }}>Gerar intermediários</Button>} />
+      </Item>
+      <Item name="MotionCard">
+        <div className="am-motions">
+          <MotionCard name="Andar" meta="16 quadros · loop" pose="M32 10v22M32 18l-8 10M32 18l8 10M32 32l-7 16M32 32l8 16" selected={motion === 'andar'} onSelect={() => setMotion('andar')} />
+          <MotionCard name="Acenar" meta="12 quadros" pose="M32 10v22M32 18l-9 10M32 18l9-8M32 32l-6 16M32 32l6 16" selected={motion === 'acenar'} onSelect={() => setMotion('acenar')} />
+          <MotionCard name="Pular" meta="10 quadros" pose="M32 8v20M32 14l-10-4M32 14l10-4M32 28l-8 10M32 28l8 10" selected={motion === 'pular'} onSelect={() => setMotion('pular')} />
+        </div>
+      </Item>
+      <Item name="MouthChart">
+        <MouthChart done={['A', 'E', 'X']} current="O" />
+      </Item>
+      <Item name="Skeleton · DoubtMarker · Suggestion">
+        <div className="am-stack">
+          <DoubtChip count={1} />
+          <div className="am-stage">
+            <svg className="am-sheet" viewBox="0 0 240 170" width="240" height="170" role="img" aria-label="Esqueleto com uma junta para conferir e uma sugestão de braço">
+              <Suggestion d="M98 64 L120 92 L146 80" />
+              <Skeleton joints={joints} bones={bones} selected="pul" />
+              <DoubtMarker x={134} y={140} r={10} label="Joelho" />
+            </svg>
+          </div>
+        </div>
+      </Item>
+    </section>
+  );
+}
+
+export function Catalog() {
+  return (
+    <>
+      <div className="app-head">
+        <h1 className="t-headline">Catálogo do design system</h1>
+      </div>
+      <p className="t-body-lg app-muted">19 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
+      <div className="app-catalog">
+        <Sheet theme="light" />
+        <Sheet theme="dark" />
+      </div>
+    </>
+  );
+}
