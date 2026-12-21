@@ -1,7 +1,10 @@
 // Catálogo do design system dentro do app: cada componente React, no tema
 // claro e no escuro. É o que comparamos com o design system a cada entrega.
 import { useState } from 'react';
-import { Button, ModeTabs, Segmented, TextField, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
+import { Button, ModeTabs, Segmented, Slider, TextField, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
+import { BrushSettings, FocusBar, type BrushValues } from '../ui/drawing';
+import { PALETTE } from '../lib/brushes';
+import { colors } from '../design/tokens';
 import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
 import { DoubtChip, DoubtMarker, GuideCard, LayerList, LayerRow, MotionCard, MouthChart, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend } from '../ui/animation';
 
@@ -46,6 +49,11 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
   const [ref, setRef] = useState(true);
   const [onion, setOnion] = useState([1, 1]);
   const [motion, setMotion] = useState('acenar');
+  const [size, setSize] = useState(6);
+  const [smooth, setSmooth] = useState(35);
+  const [brush, setBrush] = useState<BrushValues>({ size: 6, opacity: 1, smoothing: 35, pressureSize: true, taper: true });
+  const [kind, setKind] = useState<'caneta' | 'pincel'>('caneta');
+  const [color, setColor] = useState<string>(PALETTE[0].hex);
   return (
     <section data-theme={theme} aria-label={theme === 'light' ? 'Tema claro' : 'Tema escuro'}>
       <h2 className="t-title">{theme === 'light' ? 'Claro' : 'Escuro'}</h2>
@@ -71,6 +79,12 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       <Item name="Toggle">
         <Toggle checked={ref} onChange={setRef}>Personagem original · 40%</Toggle>
       </Item>
+      <Item name="Slider">
+        <div className="am-stack" style={{ maxWidth: 320 }}>
+          <Slider label="Tamanho" value={size} min={1} max={60} onChange={setSize} format={(v) => `${v} px`} />
+          <Slider label="Suavização" value={smooth} min={0} max={100} onChange={setSmooth} ends={['Solto', 'Firme']} />
+        </div>
+      </Item>
       <Item name="TextField">
         <div style={{ maxWidth: 320 }}><TextField label="Nome do projeto" defaultValue="Meu primeiro boneco" hint="Dá para trocar depois." /></div>
       </Item>
@@ -94,6 +108,37 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
             <div className="actions"><Button>Cancelar</Button><Button variant="danger" icon="trash">Apagar projeto</Button></div>
           </div>
         </div>
+      </Item>
+      <Item name="BrushSettings">
+        <BrushSettings
+          title="Pincel"
+          values={brush}
+          onChange={setBrush}
+          sizeRange={[1, 60]}
+          kind={kind}
+          onKind={setKind}
+          preview={<svg width="240" height="40" viewBox="0 0 240 40" aria-hidden="true"><path d="M10 28C60 4 110 36 150 18S220 10 230 14" fill="none" stroke={colors.light.ink} strokeWidth={Math.min(brush.size, 30)} strokeLinecap="round" opacity={brush.opacity} /></svg>}
+          colors={PALETTE.slice(0, 6).map((c) => ({ hex: c.hex, name: c.name }))}
+          color={color}
+          onColor={setColor}
+          onClose={() => undefined}
+        />
+      </Item>
+      <Item name="FocusBar">
+        <FocusBar
+          inline
+          tools={tools.slice(0, 3).map((t) => ({ id: t.id, icon: t.icon, label: t.label }))}
+          active={tool === 'esqueleto' ? 'lapis' : tool}
+          onTool={setTool}
+          color={color}
+          colorName="Preto"
+          onColor={() => undefined}
+          onUndo={() => undefined}
+          onRedo={() => undefined}
+          canUndo
+          canRedo={false}
+          onExit={() => undefined}
+        />
       </Item>
       <Item name="LayerRow">
         <LayerList>
@@ -150,7 +195,7 @@ export function Catalog() {
       <div className="app-head">
         <h1 className="t-headline">Catálogo do design system</h1>
       </div>
-      <p className="t-body-lg app-muted">19 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
+      <p className="t-body-lg app-muted">22 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
       <div className="app-catalog">
         <Sheet theme="light" />
         <Sheet theme="dark" />

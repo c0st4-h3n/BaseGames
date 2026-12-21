@@ -62,7 +62,7 @@ export function App() {
   if (route.name === 'editor') {
     return (
       <>
-        <Editor id={route.id} />
+        <Editor id={route.id} toast={toast} />
         {toastMsg && <div className="app-toast t-label" role="status">{toastMsg}</div>}
       </>
     );

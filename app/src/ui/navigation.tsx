@@ -1,5 +1,5 @@
 // Navegação: SideNav (tablet), TabBar (celular), ProjectCard, Dialog.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
 import { Button } from './controls';
 
@@ -51,6 +51,7 @@ export function ProjectCard({
   onOpen,
   onMore,
   cover,
+  image,
 }: {
   name: string;
   meta: string;
@@ -59,14 +60,24 @@ export function ProjectCard({
   onOpen: () => void;
   onMore: () => void;
   cover?: ReactNode;
+  /** Miniatura do desenho (URL de um Blob). */
+  image?: string;
 }) {
   // Capa sempre na mesma altura da grade: projetos verticais ficam centrados numa faixa 16:9.
   const w = aspect >= 16 / 9 ? 160 : 90 * aspect;
+  const h = aspect >= 16 / 9 ? 160 / aspect : 90;
+  const x = (160 - w) / 2;
+  const y = (90 - h) / 2;
+  const clip = `capa${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <div className="am-project">
       <button type="button" className="open" onClick={onOpen} aria-label={`Abrir ${name}`}>
         <svg className="cover" viewBox="0 0 160 90" role="img" aria-label={`Folha de ${name}`} style={{ boxShadow: 'none', background: 'none' }}>
-          <rect className="app-cover-sheet" x={(160 - w) / 2} y="0" width={w} height="90" rx="6" />
+          <clipPath id={clip}>
+            <rect x={x} y={y} width={w} height={h} rx="6" />
+          </clipPath>
+          <rect className="app-cover-sheet" x={x} y={y} width={w} height={h} rx="6" />
+          {image && <image href={image} x={x} y={y} width={w} height={h} clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid meet" />}
           {cover}
         </svg>
       </button>

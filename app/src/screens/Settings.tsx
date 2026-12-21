@@ -4,7 +4,8 @@ import type { ThemeChoice } from '../lib/theme';
 import { href } from '../lib/router';
 import { loadEngine } from '../lib/engine';
 import { APP_BUILD, APP_COMMIT, APP_VERSION } from '../lib/version';
-import { Segmented } from '../ui/controls';
+import { Segmented, Toggle } from '../ui/controls';
+import { useInputPrefs, writeInput } from '../lib/input';
 import { Icon } from '../ui/icons';
 
 function webviewVersion(): string {
@@ -15,6 +16,7 @@ function webviewVersion(): string {
 export function Settings({ theme, setTheme }: { theme: ThemeChoice; setTheme: (t: ThemeChoice) => void }) {
   const [engine, setEngine] = useState('carregando…');
   const [persisted, setPersisted] = useState<boolean | null>(null);
+  const input = useInputPrefs();
   const [screen, setScreen] = useState(() => `${screen_()}`);
 
   useEffect(() => {
@@ -47,6 +49,36 @@ export function Settings({ theme, setTheme }: { theme: ThemeChoice; setTheme: (t
           />
         </div>
         <p className="t-body-sm app-muted">A folha de desenho é sempre branca, em qualquer tema: a cor que você vê é a cor final.</p>
+      </section>
+
+      <section className="app-card" aria-labelledby="s-caneta">
+        <h2 className="t-title" id="s-caneta">Caneta e dedo</h2>
+        <div className="row">
+          <span className="t-body">O dedo desenha</span>
+          <Segmented
+            label="O dedo desenha"
+            value={input.finger}
+            onChange={(finger) => writeInput({ finger })}
+            options={[
+              { value: 'auto', label: 'Até achar a caneta' },
+              { value: 'sempre', label: 'Sempre' },
+              { value: 'nunca', label: 'Nunca' },
+            ]}
+          />
+        </div>
+        <p className="t-body-sm app-muted">
+          {input.finger === 'auto'
+            ? input.penSeen
+              ? 'A S Pen já foi encontrada neste tablet, então o dedo só move a folha.'
+              : 'Ainda sem S Pen: o dedo desenha. Quando a caneta tocar a tela, o dedo passa a só mover a folha.'
+            : input.finger === 'sempre'
+              ? 'O dedo desenha mesmo com a S Pen. Dois dedos continuam movendo a folha.'
+              : 'O dedo só move a folha. Só a caneta desenha.'}
+        </p>
+        <Toggle checked={input.latency} onChange={(latency) => writeInput({ latency })}>
+          Medidor de atraso no editor
+        </Toggle>
+        <p className="t-body-sm app-muted">Mostra, num canto da folha, quanto tempo o traço leva da caneta até a tela. Serve para os testes.</p>
       </section>
 
       <section className="app-card" aria-labelledby="s-teste">

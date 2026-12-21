@@ -112,6 +112,9 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | TextField | Controles | Campo de texto com rótulo e erro |
 | Dialog | Controles | Decisões e formulários curtos |
 | Toggle | Controles | Referência, interpolação automática, esqueleto visível |
+| Slider | Controles | Tamanho, opacidade, suavização, precisão do balde |
+| BrushSettings | Desenho | Ajustes do pincel e cores |
+| FocusBar | Desenho | Barra flutuante do modo foco |
 | LayerRow | Animação | Lista de camadas |
 | Timeline | Animação | Quadros-chave, gerados, vazios; trilha de bocas |
 | OnionSkin | Animação | Quantos quadros vizinhos aparecem |

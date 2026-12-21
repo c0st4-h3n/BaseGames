@@ -85,7 +85,6 @@ button:disabled { cursor: not-allowed; }
 .app-rail-divider { width: 28px; height: 1px; background: var(--line); margin: var(--space-2) auto; flex: none; }
 .am-rail.is-row .app-rail-divider { width: 1px; height: 28px; margin: auto var(--space-2); }
 .app-stage { min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: var(--space-6); background: var(--surface-sunken); overflow: hidden; }
-.app-stage .am-sheet { max-width: 100%; max-height: 100%; }
 .app-stage-chips { position: absolute; top: var(--space-3); left: var(--space-3); display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .app-panel { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-6); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
 .app-panel .am-guide, .app-panel .am-layers { width: 100%; }
@@ -96,13 +95,26 @@ button:disabled { cursor: not-allowed; }
 .app-editor.is-full .app-body { grid-template-columns: 1fr; }
 .app-exit-full { position: absolute; top: var(--space-3); right: var(--space-3); background: var(--surface); box-shadow: var(--shadow-popover); }
 
+/* Folha de desenho (canvas) */
+.app-surface { position: absolute; inset: 0; }
+.app-surface-canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.app-latency { position: absolute; left: var(--space-3); bottom: var(--space-3); max-width: calc(100% - 2 * var(--space-3)); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-popover); font-variant-numeric: tabular-nums; pointer-events: none; }
+.app-brush-pop { position: absolute; top: var(--space-3); left: var(--space-3); z-index: 30; max-height: calc(100% - 2 * var(--space-3)); overflow-y: auto; }
+.app-zoom { min-width: 64px; padding: 0 var(--space-2); }
+.app-gestures { margin: 0; }
+.app-gestures dt { font-weight: 600; }
+.app-gestures dd { margin: 0 0 var(--space-2); color: var(--ink-muted); }
+.app-editor.is-full .app-stage { padding: 0; }
+
 @media (max-width: 839px), (orientation: portrait) and (max-width: 1100px) {
   .app-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
   .app-body > .am-rail { flex-direction: row; border-width: 0 0 1px; overflow-x: auto; justify-content: flex-start; }
   .app-body > .am-rail .app-rail-divider { width: 1px; height: 28px; margin: auto var(--space-2); }
-  .app-panel { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
+  .app-panel { border-left: 0; border-top: 1px solid var(--line); max-height: 30vh; }
   .app-topbar { grid-template-columns: 1fr auto; }
   .app-topbar .am-tabs { grid-column: 1 / -1; grid-row: 2; justify-self: center; margin-bottom: var(--space-2); overflow-x: auto; max-width: 100%; }
+  .app-topbar .right { gap: 0; }
+  .app-brush-pop { left: 50%; transform: translateX(-50%); width: min(320px, calc(100% - 2 * var(--space-3))); }
 }
 
 /* Teste da caneta ------------------------------------------------------- */

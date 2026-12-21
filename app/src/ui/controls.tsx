@@ -1,4 +1,4 @@
-// Ações e controles do design system: Button, ToolButton, ModeTabs, Segmented, Toggle, TextField.
+// Ações e controles do design system: Button, ToolButton, ModeTabs, Segmented, Toggle, Slider, TextField.
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { Icon, type IconName } from './icons';
 
@@ -48,6 +48,7 @@ export function ToolRail({
   divideAfter,
   row,
   label = 'Ferramentas',
+  footer,
 }: {
   tools: Tool[];
   active?: string;
@@ -56,6 +57,8 @@ export function ToolRail({
   divideAfter?: number;
   row?: boolean;
   label?: string;
+  /** Fica no fim do trilho (a cor atual, no editor). */
+  footer?: ReactNode;
 }) {
   return (
     <div className={cx('am-rail', row && 'is-row')} role="toolbar" aria-label={label} aria-orientation={row ? 'horizontal' : 'vertical'}>
@@ -78,6 +81,7 @@ export function ToolRail({
           </span>
         );
       })}
+      {footer}
     </div>
   );
 }
@@ -164,6 +168,56 @@ export function Toggle({ checked, onChange, children, disabled }: { checked: boo
       <span className="knob" aria-hidden="true" />
       {children}
     </button>
+  );
+}
+
+/* Slider ----------------------------------------------------------------- */
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+  format = (v) => String(v),
+  ends,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (v: number) => void;
+  format?: (v: number) => string;
+  /** O que cada ponta faz, quando não é óbvio: ['Solto', 'Firme']. */
+  ends?: [string, string];
+}) {
+  const id = useId();
+  return (
+    <div className="am-slider">
+      <div className="top">
+        <label htmlFor={id}>{label}</label>
+        <output htmlFor={id}>{format(value)}</output>
+      </div>
+      <input
+        id={id}
+        className="am-range"
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={format(value)}
+        aria-describedby={ends ? `${id}-ends` : undefined}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      {ends && (
+        <div className="ends" id={`${id}-ends`}>
+          <span>{ends[0]}</span>
+          <span>{ends[1]}</span>
+        </div>
+      )}
+    </div>
   );
 }
 

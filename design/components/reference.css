@@ -165,3 +165,40 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-dialog h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em; }
 .am-dialog p { margin: 0; font-size: 14px; line-height: 21px; font-weight: 500; color: var(--ink-muted); }
 .am-dialog .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-2); }
+
+/* Slider */
+.am-slider { display: flex; flex-direction: column; gap: 2px; }
+.am-slider .top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.am-slider label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink); }
+.am-slider output { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.am-range { -webkit-appearance: none; appearance: none; width: 100%; height: var(--size-touch); margin: 0; background: none; cursor: pointer; touch-action: none; }
+.am-range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--radius-full); background: var(--line-strong); }
+.am-range::-moz-range-track { height: 4px; border-radius: var(--radius-full); background: var(--line-strong); }
+.am-range::-moz-range-progress { height: 4px; border-radius: var(--radius-full); background: var(--accent); }
+.am-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: var(--shadow-sheet); }
+.am-range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+.am-range:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.am-slider .ends { display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; font-weight: 500; color: var(--ink-muted); margin-top: -6px; }
+
+/* Popover e BrushSettings */
+.am-popover { width: 320px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-popover); }
+.am-popover .head { display: flex; align-items: center; gap: var(--space-2); }
+.am-popover .head h3 { flex: 1; margin: 0; font-size: 16px; line-height: 22px; font-weight: 700; }
+.am-popover .sep { height: 1px; background: var(--line); margin: var(--space-1) 0; }
+.am-popover .am-switch { justify-content: space-between; }
+.am-popover .am-switch .knob { order: 2; }
+.am-swatches { display: grid; grid-template-columns: repeat(6, var(--size-touch)); gap: 2px; }
+.am-swatch { width: var(--size-touch); height: var(--size-touch); display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--radius-md); background: none; cursor: pointer; }
+.am-swatch i { width: 28px; height: 28px; border-radius: 50%; box-shadow: var(--shadow-sheet); }
+.am-swatch[aria-checked="true"] i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.am-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.am-brush-preview { height: 56px; display: flex; align-items: center; justify-content: center; background: var(--sheet); border-radius: var(--radius-md); box-shadow: var(--shadow-sheet); }
+
+/* FocusBar (tela cheia) */
+.am-focusbar { display: inline-flex; align-items: center; gap: 2px; padding: var(--space-1); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-popover); touch-action: none; }
+.am-focusbar .grip { width: 28px; height: var(--size-touch); display: inline-flex; align-items: center; justify-content: center; color: var(--ink-muted); cursor: grab; }
+.am-focusbar .div { width: 1px; height: 28px; margin: 0 var(--space-1); background: var(--line); }
+.am-focusbar.is-vertical { flex-direction: column; }
+.am-focusbar.is-vertical .grip { width: var(--size-touch); height: 28px; }
+.am-focusbar.is-vertical .div { width: 28px; height: 1px; margin: var(--space-1) 0; }
+.am-tool .am-colordot { width: 24px; height: 24px; border-radius: 50%; box-shadow: var(--shadow-sheet); }

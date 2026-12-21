@@ -37,6 +37,15 @@ export function Projects({ toast }: { toast: (msg: string) => void }) {
   }, []);
   useEffect(reload, [reload]);
 
+  // Miniaturas: uma URL por Blob, liberada quando a lista muda.
+  const [thumbs, setThumbs] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    const m = new Map<string, string>();
+    for (const p of projects ?? []) if (p.thumb instanceof Blob) m.set(p.id, URL.createObjectURL(p.thumb));
+    setThumbs(m);
+    return () => m.forEach((u) => URL.revokeObjectURL(u));
+  }, [projects]);
+
   if (failed) {
     return (
       <div className="app-empty">
@@ -74,6 +83,7 @@ export function Projects({ toast }: { toast: (msg: string) => void }) {
                 aspect={p.width / p.height}
                 onOpen={() => go({ name: 'editor', id: p.id })}
                 onMore={() => setModal({ kind: 'options', project: p })}
+                image={thumbs.get(p.id)}
               />
             ))}
             <NewProjectCard onClick={() => setModal({ kind: 'new' })} />

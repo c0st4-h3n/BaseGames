@@ -1,4 +1,5 @@
 // Projetos ficam no próprio tablet (IndexedDB do app). Nada vai para a internet.
+import { withStores } from './db';
 
 export type FormatId = 'paisagem' | 'quadrado' | 'vertical';
 export type Fps = 12 | 24;
@@ -18,6 +19,10 @@ export interface Project {
   fps: Fps;
   createdAt: number;
   updatedAt: number;
+  /** Miniatura da folha para a tela Projetos. */
+  thumb?: Blob;
+  /** Quantos traços o projeto tem. */
+  strokes?: number;
 }
 
 export interface NewProject {
@@ -42,36 +47,8 @@ export function suggestName(existing: Pick<Project, 'name'>[]): string {
   return `Projeto ${n}`;
 }
 
-const DB_NAME = 'animo';
-const STORE = 'projects';
-
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE)) {
-        db.createObjectStore(STORE, { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt');
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
 async function tx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const t = db.transaction(STORE, mode);
-      const req = run(t.objectStore(STORE));
-      t.oncomplete = () => resolve(req.result);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error);
-    });
-  } finally {
-    db.close();
-  }
+  return withStores<T>(['projects'], mode, (t) => run(t.objectStore('projects')));
 }
 
 function newId(): string {
@@ -107,7 +84,19 @@ export async function renameProject(id: string, rawName: string, now = Date.now(
 }
 
 export async function deleteProject(id: string): Promise<void> {
-  await tx('readwrite', (s) => s.delete(id));
+  await withStores(['projects', 'strokes'], 'readwrite', (t) => {
+    t.objectStore('projects').delete(id);
+    const strokes = t.objectStore('strokes');
+    strokes.delete(IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]));
+  });
+}
+
+/** Atualiza miniatura e contagem depois de desenhar. */
+export async function touchProject(id: string, patch: Pick<Project, 'thumb' | 'strokes'>, now = Date.now()): Promise<void> {
+  const current = await getProject(id);
+  if (!current) return;
+  const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+  await tx('readwrite', (s) => s.put({ ...current, ...clean, updatedAt: now }));
 }
 
 /** Pede ao Android para não apagar os dados do app quando faltar espaço. */
