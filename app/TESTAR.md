@@ -4,10 +4,9 @@ Aparelho: Galaxy Tab S9 FE com S Pen.
 
 ## Instalar (só na primeira vez)
 
-1. No navegador do tablet, entre no GitHub com a sua conta (o repositório é privado).
-2. Abra a página **Releases** do repositório e baixe **Animo.apk** da versão mais nova. O link fixo é `…/releases/latest/download/Animo.apk`.
-3. Toque no arquivo baixado. Se o Android pedir, permita **instalar apps desconhecidos** para o navegador (Configurações › Aplicativos › Acesso especial › Instalar apps desconhecidos).
-4. As próximas versões instalam por cima, sem apagar seus projetos.
+1. No navegador do tablet, abra https://github.com/c0st4-h3n/BaseGames/releases/latest/download/Animo.apk (sempre baixa a versão mais nova).
+2. Toque no arquivo baixado. Se o Android pedir, permita **instalar apps desconhecidos** para o navegador (Configurações › Aplicativos › Acesso especial › Instalar apps desconhecidos).
+3. As próximas versões instalam por cima, sem apagar seus projetos.
 
 ## Lista da 0.1
 
