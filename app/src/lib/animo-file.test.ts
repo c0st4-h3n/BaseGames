@@ -21,6 +21,20 @@ describe('arquivo .animo', () => {
     expect(back[2]).toMatchObject({ brush: 'borracha', erase: true });
   });
 
+  it('girar, recortar e colar (0.5) também vão e voltam', () => {
+    const more: Op[] = [
+      { kind: 'xform', seq: 8, m: [0, 1, -1, 0, 120.5, -3] },
+      { kind: 'cut', seq: 9, runs: new Uint32Array([4, 1, 9]) },
+      { kind: 'put', seq: 9, x: -2, y: 5, w: 2, h: 1, px: new Uint8Array([1, 2, 3, 255, 9, 8, 7, 128]) },
+    ];
+    const back = decodeOps(encodeOps([...ops, ...more]));
+    expect(back.length).toBe(6);
+    expect(back[3]).toEqual(more[0]);
+    expect(Array.from((back[4] as Extract<Op, { kind: 'cut' }>).runs)).toEqual([4, 1, 9]);
+    expect(back[5]).toMatchObject({ kind: 'put', seq: 9, x: -2, y: 5, w: 2, h: 1 });
+    expect(Array.from((back[5] as Extract<Op, { kind: 'put' }>).px)).toEqual([1, 2, 3, 255, 9, 8, 7, 128]);
+  });
+
   it('arquivo cortado ou de outro app não entra', () => {
     const b = encodeOps(ops);
     expect(() => decodeOps(b.slice(0, b.length - 3))).toThrow();

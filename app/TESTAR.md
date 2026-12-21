@@ -1,4 +1,4 @@
-# O que testar no tablet: versão 0.4
+# O que testar no tablet: versão 0.5
 
 Aparelho: Galaxy Tab S9 FE com S Pen.
 
@@ -6,31 +6,40 @@ Aparelho: Galaxy Tab S9 FE com S Pen.
 
 1. No navegador do tablet, abra https://github.com/c0st4-h3n/BaseGames/releases/latest/download/Animo.apk (sempre baixa a versão mais nova).
 2. Toque no arquivo baixado. Na primeira vez, se o Android pedir, permita **instalar apps desconhecidos** para o navegador (Configurações › Aplicativos › Acesso especial › Instalar apps desconhecidos).
-3. A 0.4 instala por cima da 0.3, sem apagar seus projetos. Cada camada que você já tem vira o quadro 1 dela.
+3. A 0.5 instala por cima da 0.4, sem apagar seus projetos.
 
-## Lista da 0.4: animação quadro a quadro
+## Lista da 0.5: separar o personagem em partes
 
-- [ ] **Projeto antigo**: abra um projeto da 0.3. Camadas, cores e o original continuam lá, todos no quadro 1.
-- [ ] **Guia "Sua primeira animação"** (6 passos, no painel da direita): siga do começo ao fim com uma bolinha que cai. Me diga em que passo travou ou ficou confuso.
-- [ ] **Quadro novo**: cria um desenho vazio logo depois do atual, só na camada selecionada. O quadro anterior aparece **laranja** por baixo (onion skin); voltando um quadro, o seguinte aparece **azul**.
-- [ ] **Onion skin**: no canto do palco, **Antes** e **Depois** de 0 a 3. Com 3, os quadros mais longe ficam mais clarinhos. Com os dois em 0, some.
-- [ ] **Desenhar num quadro vazio**: toque num número da fila de cima mais à frente (ex.: 8) e risque: o desenho nasce ali. Um desfazer tira o traço e o desenho juntos.
-- [ ] **Segura N quadros**: no desenho atual, + e − mudam quantos quadros ele fica na tela (a célula ganha um fio ligando ao anterior). Os desenhos seguintes andam junto.
-- [ ] **Duplicar e apagar**: duplicar copia o desenho atual para o quadro seguinte (dá para mexer só na cópia). Apagar tira o quadro e puxa os seguintes; desfazer traz de volta.
-- [ ] **Várias camadas**: crie uma segunda camada (ex.: um fundo) e veja que os quadros dela são independentes. Para o fundo aparecer o tempo todo, use **Segura** nele.
-- [ ] **Tocar**: o botão vermelho toca em loop. Troque entre **12 fps** e **24 fps** (parado). Ficou fluido? Engasgou em algum ponto?
-- [ ] **Arrastar na fila de números**: passe o dedo ou a caneta pela fila de cima: a folha mostra cada quadro na hora.
-- [ ] **Modo foco**: a barra flutuante tem ◀ quadro ▶ e o número ("3/8"). Dá para animar em tela cheia com o onion skin?
-- [ ] **Exportar** (botão no alto): **Vídeo MP4** e **GIF**, nos dois tamanhos. Depois **Salvar na galeria**: o vídeo vai para Filmes › Animô e o GIF para Imagens › Animô. Abra na Galeria e confira. **Compartilhar** manda direto para o WhatsApp, Drive etc.
-- [ ] **O que não entra no arquivo**: com o personagem original ligado e o onion skin ligado, exporte: nenhum dos dois pode aparecer no vídeo.
-- [ ] **Memória**: faça uma animação de uns 48 quadros (4 segundos a 12 fps) em 2 ou 3 camadas, toque e exporte em MP4. O app ficou lento ou fechou sozinho? Cada desenho ocupa uns 8 MB de memória na folha 1920×1080.
-- [ ] **Salvar**: feche o app de verdade (tire da lista de recentes), abra de novo: os quadros, as exposições e o fps continuam iguais.
+Para os testes abaixo, desenhe um boneco simples **tudo junto numa camada só**: cabeça, tronco e um braço colado no tronco, com contorno fechado. Pinte com o balde se quiser.
 
-## O que já vinha da 0.3 (vale conferir de novo)
+### Montar do zero (guiado)
 
-- [ ] Balde com prévia e fechar falhas, agora em cada quadro (o balde num quadro vazio cria o desenho ali).
-- [ ] Camadas, pastas, cor, recorte, travar, original a 40%.
-- [ ] Traço com pressão, gestos de dois e três dedos, botão lateral apaga.
+- [ ] **Guia "Separe o personagem em partes"** (painel da direita, depois do guia de animação): toque em **Montar do zero**. Aparece a pasta **Personagem** com as subpastas (Cabeça, Tronco, Braços, Pernas) e uma camada para cada parte.
+- [ ] **Monte seu personagem**: no painel, a fila de partes marca a atual (**Tronco** primeiro). Desenhe, toque em **Próxima parte**: o tronco fica marcado como desenhado e vem a **Cabeça**. Tocar numa parte da fila pula direto para ela.
+- [ ] **Painel de camadas**: cada parte mostra "falta desenhar" até ter traço, e depois "Gira no pescoço", "Gira no ombro" etc.
+
+### Separar um desenho pronto (assistido)
+
+- [ ] **Tocar para selecionar**: no **Laço** (barra da esquerda), toque dentro do braço. Ele fica **roxo** com o contorno junto, e a barra de cima diz "Seleção · 1 área". Tocar de novo tira; tocar em outra área soma.
+- [ ] **Laço**: arraste uma volta em torno da cabeça. Pega só o que está dentro, ajustado ao traço. Se a volta cortar uma área pela metade, ela aparece marcada com **Para conferir**, e a barra mostra "1 para conferir": toque ali para ir até ela. Tocar na área decide se entra ou não.
+- [ ] **Separar como parte**: escolha **Braço esquerdo** no "Que parte é essa?". O braço vai para uma camada nova "Braço esquerdo" (com a cor junto) logo acima do desenho, e some do original.
+- [ ] **Completar o escondido**: depois de separar o braço, aparece a **Sugestão do Animô** em tracejado onde o braço encostava ("o desenho ficou aberto onde estava o braço"). **Completar** fecha o contorno no desenho original; o X dispensa.
+- [ ] **Desfazer**: um desfazer junta o braço de volta no desenho original de uma vez (as duas camadas), refazer separa de novo.
+- [ ] Separe também a **cabeça**. A cabeça e o braço precisam sair inteiros, sem pedaço de traço esquecido no tronco. Me mande um print se sobrar algum risquinho.
+
+### Girar pelo ponto de giro
+
+- [ ] **Mover** (barra da esquerda), com o braço selecionado: aparece o **ponto de giro** no ombro com **Para conferir** (foi colocado sozinho). Arraste o braço: ele gira em volta do ombro.
+- [ ] **Ajustar o ponto**: arraste o próprio ponto para outro lugar e gire de novo. Ou toque em **Está certo**: a marca de dúvida some.
+- [ ] **Arrastar**: troque **Girar** por **Arrastar** no alto e mova o braço inteiro. O ponto de giro vai junto.
+- [ ] **Qualidade**: depois de girar algumas vezes, o traço ficou borrado ou serrilhado demais?
+- [ ] **Salvar**: feche o app de verdade e abra de novo: as partes, os pontos de giro e os giros continuam iguais.
+
+## O que já vinha da 0.4 (vale conferir de novo)
+
+- [ ] Projeto da 0.4: abre igual, com os quadros e a animação.
+- [ ] Animação quadro a quadro, onion skin, tocar em 12/24 fps, exportar MP4/GIF e salvar na galeria.
+- [ ] Balde com prévia e fechar falhas, camadas, pastas, original a 40%, traço com pressão, gestos.
 
 ## Como me mandar o retorno
 

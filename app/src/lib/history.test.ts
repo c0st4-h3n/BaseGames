@@ -41,6 +41,15 @@ class FakeScene implements SceneLike {
   apply_runs(layer: number, r: number) {
     return this.rec(layer, r + 1000);
   }
+  transform_layer(layer: number) {
+    return this.rec(layer, 2000);
+  }
+  cut_runs(layer: number) {
+    return this.rec(layer, 3000);
+  }
+  put_pixels(layer: number, x: number) {
+    return this.rec(layer, 4000 + x);
+  }
   undo(id: number) {
     const r = this.recs.get(id);
     if (!r) return false;
@@ -205,5 +214,53 @@ describe('histórico entre camadas', () => {
     expect(h.canUndo).toBe(false);
     h.redo();
     expect((h.tree[0] as { opacity: number }).opacity).toBe(0.5);
+  });
+
+  it('separar uma parte: várias camadas num passo só, também depois de reabrir', () => {
+    const { s, h, paint } = setup();
+    paint(1, 10);
+    const seq = h.nextSeq();
+    const cut: Op = { kind: 'cut', seq, runs: new Uint32Array([0, 0, 1]) };
+    const put: Op = { kind: 'put', seq, x: 7, y: 0, w: 1, h: 1, px: new Uint8Array(4) };
+    h.ensure(1);
+    h.ensure(2);
+    h.prepare([...h.tree, drawLayer(5, 'Braço')]);
+    h.commitMany([
+      { layer: 1, op: cut, record: s.live(1, 3000) },
+      { layer: 2, op: put, record: s.live(2, 4007) },
+    ]);
+    expect(s.layers.get(1)).toEqual([10, 3000]);
+    expect(s.layers.get(2)).toEqual([4007]);
+    expect(h.tree.length).toBe(3);
+    h.undo();
+    expect(s.layers.get(1)).toEqual([10]);
+    expect(s.layers.get(2)).toEqual([]);
+    expect(h.tree.length).toBe(2);
+    h.redo();
+    expect(s.layers.get(1)).toEqual([10, 3000]);
+    expect(s.layers.get(2)).toEqual([4007]);
+    expect(h.tree.length).toBe(3);
+    // Reabrir: as operações com o mesmo número voltam a ser um passo.
+    const s2 = new FakeScene();
+    const h2 = new History(s2, h.tree);
+    h2.load(h.tree, h.ops);
+    expect(s2.layers.get(2)).toEqual([4007]);
+    h2.undo();
+    expect(s2.layers.get(1)).toEqual([10]);
+    expect(s2.layers.get(2)).toEqual([]);
+    h2.undo();
+    expect(s2.layers.get(1)).toEqual([]);
+  });
+
+  it('girar refaz pelo motor', () => {
+    const { s, h, paint } = setup();
+    paint(1, 10);
+    h.commit(1, { kind: 'xform', seq: h.nextSeq(), m: [0, 1, -1, 0, 0, 0] }, s.live(1, 2000));
+    s.budget = 0;
+    s.recs.clear();
+    h.undo();
+    expect(s.layers.get(1)).toEqual([10]);
+    h.redo();
+    expect(s.layers.get(1)).toEqual([10, 2000]);
   });
 });

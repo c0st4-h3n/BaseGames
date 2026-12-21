@@ -9,10 +9,10 @@ O visual vem só do design system em [`../design`](../design/README.md).
 | --- | --- |
 | `src/ui` | Os componentes do design system em React, com os mesmos nomes |
 | `src/screens` | Telas: Projetos, Editor, Ajustes, Teste da S Pen, Catálogo |
-| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde, onion skin; `compose.ts` junta as camadas no quadro atual; `LayerPanel` é o painel de camadas |
-| `src/lib` | Projetos, camadas (`layers.ts`), linha do tempo (`timeline.ts`: desenhos por camada, exposição), traços e baldes por desenho (`ops.ts`, IndexedDB), exportar MP4/GIF (`exporter.ts`), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
+| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde, onion skin, laço e mover com ponto de giro; `compose.ts` junta as camadas no quadro atual; `LayerPanel` é o painel de camadas |
+| `src/lib` | Projetos, camadas (`layers.ts`), linha do tempo (`timeline.ts`: desenhos por camada, exposição), partes do personagem e ponto de giro automático (`parts.ts`), traços, baldes, recortes e giros por desenho (`ops.ts`, IndexedDB), exportar MP4/GIF (`exporter.ts`), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
 | `src/design` | **Gerado** de `design/tokens.json` por `scripts/gen-tokens.mjs`. Não edite |
-| `../engine` | Motor em Rust (camadas, traço, estabilizador, balde com fechar falhas, desfazer por blocos), compilado com `wasm-pack` para `src/engine/pkg`. `cargo run --release --example bench` mede o traço |
+| `../engine` | Motor em Rust (camadas, traço, estabilizador, balde com fechar falhas, seleção por área e laço inteligente em `select.rs`, recortar/colar/girar camadas, desfazer por blocos), compilado com `wasm-pack` para `src/engine/pkg`. `cargo run --release --example bench` mede o traço |
 | `android` | Projeto Android do Capacitor (plugins nativos de tela cheia e de salvar na galeria em `app/src/main/java/app/animo/studio`) |
 
 ## Rodar

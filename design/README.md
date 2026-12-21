@@ -37,7 +37,7 @@ Dois temas, **Claro** (padrão) e **Escuro**, com os mesmos nomes de token. A fo
 - **Texto:** `ink` e `ink-muted`, ambos AA nos dois temas sobre `paper`, `surface` e `surface-hover`. `ink-disabled` é só para desabilitado.
 - **Acento:** `accent` como fundo (com `on-accent`), `accent-text` quando o vermelho vira texto. Nunca use `accent` como texto pequeno sobre `paper` no tema claro (4.3:1, reprova).
 - **Vermelho não é erro.** No Animô o vermelho é convite ("faça isto"). Erro e destruição usam `danger` (mais escuro), **sempre com ícone e palavra**. O foco de teclado é cobalto (`focus`) justamente para não competir com o acento.
-- **Cores da animação (fixas e semânticas):** `onion-prev` laranja (quadros anteriores), `onion-next` cobalto (quadros seguintes), `skeleton` e `keyframe` = accent, `frame-generated` (quadro interpolado), `reference-ink` com `opacity-reference` (personagem original a 40%), `doubt` (padrão "Para conferir") e `suggestion-ink` com `opacity-suggestion` (padrão "Sugestão do Animô"). Laranja × cobalto foi escolhido porque difere em matiz **e** luminosidade (daltonismo).
+- **Cores da animação (fixas e semânticas):** `onion-prev` laranja (quadros anteriores), `onion-next` cobalto (quadros seguintes), `skeleton` e `keyframe` = accent, `frame-generated` (quadro interpolado), `reference-ink` com `opacity-reference` (personagem original a 40%), `doubt` (padrão "Para conferir") `suggestion-ink` com `opacity-suggestion` (padrão "Sugestão do Animô") e `selection` violeta com `opacity-selection` (o que o laço pegou). Laranja × cobalto foi escolhido porque difere em matiz **e** luminosidade (daltonismo).
 
 ## Padrões de assistência
 
@@ -115,6 +115,7 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | Slider | Controles | Tamanho, opacidade, suavização, precisão do balde |
 | BrushSettings | Desenho | Ajustes do pincel e cores |
 | FocusBar | Desenho | Barra flutuante do modo foco |
+| SelectionBar | Desenho | Seleção do laço, separar como parte, completar o contorno |
 | LayerRow | Camadas | Camadas: linha, cor, recorte, travada, arrastar |
 | LayerGroup | Camadas | Pastas de camadas (personagem, partes) |
 | LayerOptions | Camadas | Nome, opacidade, cor, recorte, travar, duplicar, apagar |
@@ -128,6 +129,7 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | MotionCard | Animação | Movimentos prontos (bípede, quadrúpede, voador) |
 | GuideCard | Guia | O passo a passo |
 | MouthChart | Guia | Bocas e expressões para lip sync |
+| PartPicker | Guia | As partes do personagem: o que já foi desenhado, a vez, que parte é |
 | DoubtMarker | Guia | Padrão "Para conferir" |
 | Suggestion | Guia | Padrão "Sugestão do Animô" |
 

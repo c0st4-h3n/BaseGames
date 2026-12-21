@@ -1,13 +1,15 @@
-// Editor, versão 0.4: animação quadro a quadro. Cada camada tem os próprios
-// desenhos na linha do tempo; onion skin, tocar em loop e exportar MP4 ou GIF.
-// Camadas, cor, recorte, original e balde da 0.3 continuam iguais.
+// Editor, versão 0.5: separar o personagem em partes. "Monte seu personagem"
+// cria uma camada para cada parte; o Laço separa as partes de um desenho
+// pronto (e sugere completar a linha que ficou aberta); o Mover gira cada
+// parte no ponto de giro dela. Quadros, onion skin e exportar vêm da 0.4.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getProject, touchProject, type Fps, type Project } from '../lib/projects';
 import { go } from '../lib/router';
 import { useBackHandler } from '../lib/back';
 import { useFullscreen } from '../lib/fullscreen';
 import { layerPixels, loadEngine, type Engine, type Scene } from '../lib/engine';
-import { History } from '../lib/history';
+import { History, type Done } from '../lib/history';
+import { GUIDE_ORDER, PARTS, autoPivot, applyMatrix, guidedTree, partLayers, withArticle, type Box, type PartId } from '../lib/parts';
 import { loadOps, purgeLayers, saveOps } from '../lib/ops';
 import {
   REF_MAX,
@@ -57,9 +59,12 @@ import { fingerDraws, useInputPrefs, writeInput } from '../lib/input';
 import { pickFile, shareFile } from '../lib/share';
 import type { View } from '../lib/view';
 import { colors as tokenColors } from '../design/tokens';
-import { Surface, type FillDone, type Onion, type RefImage, type StrokeDone, type SurfaceHandle, type ToolNow } from '../editor/Surface';
+import { Surface, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type SurfaceHandle, type ToolNow } from '../editor/Surface';
+import type { Pt } from '../lib/view';
 import { LayerPanel, type Counts } from '../editor/LayerPanel';
-import { Button, ModeTabs, ToolRail, type Step, type Tool } from '../ui/controls';
+import { Button, ModeTabs, Segmented, ToolRail, type Step, type Tool } from '../ui/controls';
+import { PartPicker, SelectionBar } from '../ui/parts';
+import { Dialog } from '../ui/navigation';
 import { ExportDialog, FrameControls, GuideCard, OnionSkin, Timeline, TimelineLegend, type ExportFormat, type ExportPhase } from '../ui/animation';
 import { BucketOptions, LayerOptions } from '../ui/layers';
 import { BrushSettings, ColorTool, FocusBar, type BarPos } from '../ui/drawing';
@@ -71,8 +76,8 @@ const TOOLS: Tool[] = [
   { id: 'pincel', icon: 'brush', label: 'Pincel' },
   { id: 'borracha', icon: 'eraser', label: 'Borracha' },
   { id: 'balde', icon: 'bucket', label: 'Balde' },
-  { id: 'laco', icon: 'lasso', label: 'Laço (chega na versão 0.5)', disabled: true },
-  { id: 'mover', icon: 'move', label: 'Mover (chega na versão 0.5)', disabled: true },
+  { id: 'laco', icon: 'lasso', label: 'Laço' },
+  { id: 'mover', icon: 'move', label: 'Mover' },
   { id: 'esqueleto', icon: 'bone', label: 'Esqueleto (chega na versão 0.6)', disabled: true },
   { id: 'rosto', icon: 'face', label: 'Rosto (chega na versão 0.7)', disabled: true },
 ];
@@ -81,6 +86,7 @@ const FOCUS_TOOLS = TOOLS.slice(0, 4);
 const GUIDE_F1 = 'animo.guia.f1';
 const GUIDE_F2 = 'animo.guia.f2';
 const GUIDE_F3 = 'animo.guia.f3';
+const GUIDE_F4 = 'animo.guia.f4';
 const BAR_KEY = 'animo.foco.barra';
 const ONION_KEY = 'animo.onion';
 /** Colunas mínimas da linha do tempo (dá para desenhar num quadro vazio mais à frente). */
@@ -111,11 +117,53 @@ function readOnion(): [number, number] {
   return [1, 1];
 }
 
+/** O que o Editor está fazendo com a folha: pintar (lápis, pincel, borracha, balde), Laço ou Mover. */
+type Mode = 'paint' | 'laco' | 'mover';
+
+interface SelState {
+  /** Muda a cada mudança (para a folha repintar a seleção). */
+  rev: number;
+  pieces: number;
+  doubts: { x: number; y: number; label: number }[];
+}
+
+/** Sugestão do Animô: a linha que foi junto com a parte e fechava a camada de origem. */
+interface Suggest {
+  layer: LayerId;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  px: Uint8Array;
+  runs: Uint32Array;
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Retângulo [x, y, w, h] do motor → Box (null se vazio). */
+const box = (b: Int32Array): Box | null => (b.length === 4 ? { x: b[0], y: b[1], w: b[2], h: b[3] } : null);
+const union = (a: Box | null, b: Box | null): Box | null => {
+  if (!a || !b) return a ?? b;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+
 interface Exporting {
   format: ExportFormat;
   scale: number;
   phase: ExportPhase;
   mp4?: string;
+}
+
+/** A camada do motor é de uma parte do personagem (linha ou cor de algum desenho dela)? */
+function isPartLayer(tree: Tree, engineId: LayerId): boolean {
+  let yes = false;
+  walk(tree, (x) => {
+    if (x.type === 'layer' && x.part && x.cels.some((c) => c.id === engineId || c.color === engineId)) yes = true;
+  });
+  return yes;
 }
 
 function drawLayerCount(tree: Tree): number {
@@ -154,6 +202,18 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const [guide1, setGuide1] = useState(() => Number(localStorage.getItem(GUIDE_F1)) || 0);
   const [guide2, setGuide2] = useState(() => Number(localStorage.getItem(GUIDE_F2)) || 0);
   const [guide3, setGuide3] = useState(() => Number(localStorage.getItem(GUIDE_F3)) || 0);
+  const [guide4, setGuide4] = useState(() => Number(localStorage.getItem(GUIDE_F4)) || 0);
+  const [mode, setMode] = useState<Mode>('paint');
+  const [moveMode, setMoveMode] = useState<MoveMode>('girar');
+  const [sel, setSel] = useState<SelState | null>(null);
+  const [suggest, setSuggest] = useState<Suggest | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [guided, setGuided] = useState(false);
+  const selKey = useRef('');
+  /** Retângulo do desenho de cada camada do motor, até a próxima operação nela. */
+  const boundsCache = useRef(new Map<LayerId, { len: number; last: unknown; b: Box | null }>());
+  const selRev = useRef(0);
+  const doubtAt = useRef(0);
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [fps, setFps] = useState<Fps>(12);
@@ -234,6 +294,19 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setGuide3((g) => {
       if (g >= to || g < to - 1) return g;
       localStorage.setItem(GUIDE_F3, String(to));
+      return to;
+    });
+  }, []);
+
+  // O guia das partes: fazer um passo mais à frente (separar sem ter tocado no
+  // botão do guia) conta os anteriores. Só anda depois do guia da animação.
+  const guide3Ref = useRef(guide3);
+  guide3Ref.current = guide3;
+  const advance4 = useCallback((to: number) => {
+    if (guide3Ref.current < 6) return;
+    setGuide4((g) => {
+      if (g >= to) return g;
+      localStorage.setItem(GUIDE_F4, String(to));
       return to;
     });
   }, []);
@@ -397,24 +470,26 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       settle();
       hist.commit(layer, { kind: 'stroke', seq: hist.nextSeq(), ...s }, record);
       advance1(1);
+      if (isPartLayer(hist.tree, layer)) advance4(2);
       if (frameRef.current > 0) advance3(2);
       bump();
       scheduleSave();
     },
-    [hist, settle, advance1, advance3, scheduleSave],
+    [hist, settle, advance1, advance3, advance4, scheduleSave],
   );
   const onFill = useCallback(
     (layer: LayerId, f: FillDone, record: number) => {
       if (!hist) return;
       settle();
       hist.commit(layer, { kind: 'fill', seq: hist.nextSeq(), color: f.color, runs: f.runs }, record);
+      if (isPartLayer(hist.tree, layer)) advance4(2);
       setLeak(f.border);
       if (f.border && !open) toast('A cor foi até a borda da folha. Se vazou, desfaça e aumente “Fechar falhas” no balde.');
       advance2(1);
       bump();
       scheduleSave();
     },
-    [hist, settle, open, toast, advance2, scheduleSave],
+    [hist, settle, open, toast, advance2, advance4, scheduleSave],
   );
   const onBlocked = useCallback(
     (msg: string) => {
@@ -457,7 +532,14 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const toolsRef = useRef(tools);
   toolsRef.current = tools;
 
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const moveModeRef = useRef(moveMode);
+  moveModeRef.current = moveMode;
+
   const getTool = useCallback((eraser: boolean): ToolNow => {
+    if (modeRef.current === 'laco') return { kind: 'lasso' };
+    if (modeRef.current === 'mover') return { kind: 'move', mode: moveModeRef.current };
     const t = toolsRef.current;
     if (t.tool === 'balde' && !eraser) return { kind: 'bucket', color: t.color, settings: t.bucket };
     const bid: BrushId = eraser ? 'borracha' : activeBrush(t);
@@ -470,8 +552,22 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   }, [settle]);
 
   const selectTool = (tid: string) => {
+    if (tid === 'laco' || tid === 'mover') {
+      closeOptions();
+      setOpen(false);
+      setMode(tid);
+      advance4(tid === 'mover' ? 2 : 1);
+      return;
+    }
     if (tid !== 'lapis' && tid !== 'pincel' && tid !== 'borracha' && tid !== 'balde') return;
     closeOptions();
+    if (mode !== 'paint') {
+      setMode('paint');
+      if (tid !== 'borracha') lastPaint.current = tid;
+      updateTools((t) => ({ ...t, tool: tid }));
+      setOpen(false);
+      return;
+    }
     if (tid === tools.tool) {
       setOpen((o) => !o);
       if (!open && tid !== 'balde') advance1(2);
@@ -483,6 +579,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   };
   const openColors = () => {
     closeOptions();
+    setMode('paint');
     if (tools.tool === 'borracha') updateTools((t) => ({ ...t, tool: lastPaint.current }));
     setOpen(true);
     if (tools.tool !== 'balde') advance1(2);
@@ -557,11 +654,13 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       const node = owner ?? (f?.node.type === 'layer' ? f.node : null);
       const cel = node && celAt(node, pf);
       const id = owner ? cel?.color : cel?.id;
+      const c2: Counts = { ...c, other: 0 };
       for (const op of id === undefined ? [] : hist.opsOf(id)) {
-        if (op.kind === 'fill') c.fills++;
-        else c.strokes++;
+        if (op.kind === 'fill') c2.fills++;
+        else if (op.kind === 'stroke') c2.strokes++;
+        else c2.other = (c2.other ?? 0) + 1;
       }
-      return c;
+      return c2;
     },
     [hist, pf],
   );
@@ -650,6 +749,20 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [undo, redo, prevFrame, nextFrame, togglePlay]);
+  // A seleção do laço vale para um desenho do jeito que ele está: trocar de
+  // ferramenta, de camada, de quadro ou mexer no desenho (desfazer) esquece ela.
+  const opsTotal = hist?.count() ?? 0;
+  useEffect(() => {
+    if (!doc) return;
+    doc.scene.sel_end();
+    selKey.current = '';
+    setSel(null);
+  }, [doc, mode, selected, frame, opsTotal]);
+  useEffect(() => {
+    if (mode !== 'laco') setSuggest(null);
+  }, [mode]);
+  useBackHandler(picking, () => setPicking(false));
+
   // As miniaturas da primeira vez (depois que a folha montou).
   useEffect(() => {
     if (doc) requestAnimationFrame(() => setThumbRev((r) => r + 1));
@@ -722,6 +835,237 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     if (len >= 2) advance3(4);
   };
   const timelineTracks = tracks(tree).map((t) => ({ id: t.id, label: t.name, cells: cells(t, cols), selected: t.id === target?.track }));
+
+  // --- partes (Fase 4) ------------------------------------------------------
+  const scene = doc.scene;
+  const parts = partLayers(tree);
+  /** O desenho do quadro na camada selecionada, pronto para o Laço/Mover (ou avisa por quê não). */
+  const partTarget = (what: string) => {
+    const t = targetOf(hist.tree, selected, false, frameRef.current);
+    if (!t) {
+      toast('Escolha uma camada de desenho no painel de camadas.');
+      return null;
+    }
+    if (t.locked) {
+      toast(`“${t.name}” está travada. Destrave no painel de camadas para ${what}.`);
+      return null;
+    }
+    if (!t.cel || !scene.has_layer(t.cel.id)) {
+      toast(`Não tem desenho neste quadro para ${what}.`);
+      return null;
+    }
+    return { ...t, cel: t.cel };
+  };
+  const ensureSel = () => {
+    const t = partTarget('separar');
+    if (!t) return null;
+    const key = `${t.cel.id}:${hist.opsOf(t.cel.id).length}`;
+    if (key !== selKey.current || !scene.sel_active()) {
+      scene.sel_begin(Uint32Array.of(t.cel.id), tools.bucket.gap);
+      selKey.current = key;
+    }
+    return t;
+  };
+  const showSel = (doubts: SelState['doubts']) => {
+    const info = scene.sel_info();
+    selRev.current++;
+    setSel(info.length >= 6 ? { rev: selRev.current, pieces: info[5], doubts } : doubts.length ? { rev: 0, pieces: 0, doubts } : null);
+  };
+  const onLasso = (kind: 'tap' | 'lasso', pts: number[]) => {
+    const t = ensureSel();
+    if (!t) return;
+    setSuggest(null);
+    let doubts = sel?.doubts ?? [];
+    if (kind === 'tap') {
+      const label = scene.sel_label(pts[0], pts[1]);
+      const r = scene.sel_tap(pts[0], pts[1]);
+      if (r === 0 && !sel?.pieces) toast('Toque dentro de uma parte fechada do desenho, ou arraste em volta dela para desenhar o laço.');
+      if (label > 0) doubts = doubts.filter((d) => d.label !== label);
+    } else {
+      const d = scene.sel_lasso(Float32Array.from(pts));
+      for (let i = 0; i + 1 < d.length; i += 2) {
+        const label = scene.sel_label(d[i], d[i + 1]);
+        if (!doubts.some((x) => x.label === label)) doubts = [...doubts, { x: d[i], y: d[i + 1], label }];
+      }
+    }
+    showSel(doubts);
+  };
+  const clearSel = () => {
+    scene.sel_clear();
+    showSel([]);
+  };
+  const nextDoubt = () => {
+    const d = sel?.doubts;
+    if (!d?.length) return;
+    const p = d[doubtAt.current++ % d.length];
+    surface.current?.centerOn(p);
+    toast('Esta área ficou metade dentro do laço. Toque nela para pôr ou tirar da seleção.');
+  };
+  /** Separa a seleção como a parte `part`: camada nova acima, com a linha e a cor do pedaço. */
+  const separate = (part: PartId) => {
+    setPicking(false);
+    const t = ensureSel();
+    if (!t) return;
+    const runs = scene.sel_runs();
+    const b = scene.runs_bounds(runs);
+    if (!runs.length || b.length < 4) return toast('Nada selecionado. Toque numa parte do desenho primeiro.');
+    const f = find(hist.tree, t.track);
+    if (!f || f.node.type !== 'layer') return;
+    const src: DrawLayer = f.node;
+    const line = t.cel.id;
+    const color = t.cel.color !== undefined && scene.has_layer(t.cel.color) ? t.cel.color : undefined;
+    const seamRuns = scene.seam_runs();
+    const sb = scene.runs_bounds(seamRuns);
+    const seamPx = sb.length === 4 ? scene.read_runs(line, seamRuns) : null;
+    const linePx = scene.read_runs(line, runs);
+    const colorPx = color !== undefined ? scene.read_runs(color, runs) : null;
+    const hasColor = !!colorPx && colorPx.some((v, i) => i % 4 === 3 && v > 0);
+    const nid = hist.newId();
+    const cid = hasColor ? hist.newId() : undefined;
+    const node = drawLayer(nid, PARTS[part].name, {
+      part,
+      cels: [{ at: t.cel.at, len: t.cel.len, id: nid, ...(cid !== undefined ? { color: cid } : {}) }],
+      ...(cid !== undefined ? { color: { id: cid, visible: true } } : {}),
+    });
+    settle();
+    hist.prepare(insert(hist.tree, node, f.parent?.id ?? null, f.index));
+    const seq = hist.nextSeq();
+    const [x, y, w, h] = [b[0], b[1], b[2], b[3]];
+    const items: Done[] = [{ layer: line, op: { kind: 'cut', seq, runs }, record: scene.cut_runs(line, runs) }];
+    if (color !== undefined && hasColor) items.push({ layer: color, op: { kind: 'cut', seq, runs }, record: scene.cut_runs(color, runs) });
+    hist.ensure(nid);
+    items.push({ layer: nid, op: { kind: 'put', seq, x, y, w, h, px: linePx }, record: scene.put_pixels(nid, x, y, w, h, linePx) });
+    if (cid !== undefined && colorPx) {
+      hist.ensure(cid);
+      items.push({ layer: cid, op: { kind: 'put', seq, x, y, w, h, px: colorPx }, record: scene.put_pixels(cid, x, y, w, h, colorPx) });
+    }
+    hist.commitMany(items);
+    scene.sel_end();
+    selKey.current = '';
+    setSel(null);
+    setSelected(nid);
+    if (seamPx) {
+      const who = src.part ? cap(withArticle(src.part)) : `“${src.name}”`;
+      const open = src.part ? ({ o: 'aberto', a: 'aberta', as: 'abertas' } as const)[PARTS[src.part].art] : 'aberto';
+      setSuggest({ layer: line, text: `${who} ficou ${open} onde estava ${withArticle(part)}`, x: sb[0], y: sb[1], w: sb[2], h: sb[3], px: seamPx, runs: seamRuns });
+    } else toast(`${PARTS[part].name} ${({ o: 'separado', a: 'separada', as: 'separadas' } as const)[PARTS[part].art]} numa camada própria, acima de “${src.name}”.`);
+    advance4(2);
+    surface.current?.invalidate();
+    bump();
+    scheduleSave();
+  };
+  const completeSeam = () => {
+    const sg = suggest;
+    if (!sg) return;
+    setSuggest(null);
+    hist.ensure(sg.layer);
+    const record = scene.put_pixels(sg.layer, sg.x, sg.y, sg.w, sg.h, sg.px);
+    hist.commit(sg.layer, { kind: 'put', seq: hist.nextSeq(), x: sg.x, y: sg.y, w: sg.w, h: sg.h, px: sg.px }, record);
+    toast('Linha completada. Se não ficou bom, desfaça e redesenhe com o lápis.');
+    surface.current?.invalidate();
+    bump();
+    scheduleSave();
+  };
+
+  // Ponto de giro da camada selecionada: o conferido, ou o palpite pelo desenho.
+  const engineBounds = (id: LayerId | undefined): Box | null => {
+    if (id === undefined || !scene.has_layer(id)) return null;
+    const ops = hist.opsOf(id);
+    const last = ops[ops.length - 1];
+    const c = boundsCache.current.get(id);
+    if (c && c.len === ops.length && c.last === last) return c.b;
+    const b = box(scene.layer_bounds(id));
+    boundsCache.current.set(id, { len: ops.length, last, b });
+    return b;
+  };
+  const pivotOf = (n: DrawLayer | null, f: number): { x: number; y: number; label: string; auto: boolean } | null => {
+    if (!n) return null;
+    const label = n.part ? PARTS[n.part].joint : 'Ponto de giro';
+    if (n.pivot) return { ...n.pivot, label, auto: false };
+    const bounds = (l: DrawLayer | undefined) => {
+      const c = l && celAt(l, f);
+      return c ? union(engineBounds(c.id), engineBounds(c.color)) : null;
+    };
+    const own = bounds(n);
+    if (!own) return null;
+    const parentPart = n.part ? PARTS[n.part].parent : null;
+    let parent = parentPart ? bounds(parts.get(parentPart)) : null;
+    if (parentPart && !parent) {
+      // A parte de cima ainda não existe (separou o braço de um desenho inteiro): o resto do desenho faz as vezes dela.
+      walk(tree, (x) => {
+        if (x.type === 'layer' && x.id !== n.id && x.visible) parent = union(parent, bounds(x));
+      });
+    }
+    const p = autoPivot(n.part, own, parent);
+    return { x: Math.round(p.x), y: Math.round(p.y), label, auto: true };
+  };
+  const pivotNow = mode === 'mover' && track && celNow ? pivotOf(track, frame) : null;
+  const onMove = (m: number[], how: MoveMode) => {
+    const t = partTarget('mexer');
+    if (!t || !track) return;
+    const ids = [t.cel.id, t.cel.color].filter((id): id is LayerId => id !== undefined && scene.has_layer(id));
+    if (!ids.length) return;
+    settle();
+    // Mexer na parte confirma o ponto de giro (e ele vai junto quando arrasta).
+    if (pivotNow) {
+      const pv = how === 'arrastar' ? applyMatrix(m, pivotNow) : pivotNow;
+      hist.prepare(update(hist.tree, track.id, { pivot: { x: Math.round(pv.x), y: Math.round(pv.y) } }));
+    }
+    const seq = hist.nextSeq();
+    hist.commitMany(ids.map((id) => ({ layer: id, op: { kind: 'xform', seq, m }, record: scene.transform_layer(id, Float32Array.from(m)) })));
+    advance4(3);
+    surface.current?.invalidate();
+    bump();
+    scheduleSave();
+  };
+  const setPivot = (p: Pt) => {
+    if (!track) return;
+    changeTree(update(tree, track.id, { pivot: { x: Math.round(p.x), y: Math.round(p.y) } }));
+  };
+  const marks: Marks = {
+    sel: mode === 'laco' && sel ? sel.rev : 0,
+    seam: mode === 'laco' ? (suggest?.runs ?? null) : null,
+    doubts: mode === 'laco' && sel ? sel.doubts : [],
+    pivot: pivotNow,
+  };
+
+  // Monte seu personagem: uma pasta com uma camada para cada parte.
+  const startGuided = () => {
+    setGuided(true);
+    setMode('paint');
+    if (parts.size) {
+      const first = GUIDE_ORDER.find((p) => parts.has(p) && hist.countOf(parts.get(p)!.id) === 0) ?? GUIDE_ORDER[0];
+      const l = parts.get(first);
+      if (l) setSelected(l.id);
+      return;
+    }
+    const g = guidedTree(() => hist.newId(), frameRef.current);
+    const at = tree[0]?.type === 'ref' ? 1 : 0;
+    changeTree(insert(tree, g.node, null, at));
+    setSelected(g.first);
+    toast('A pasta “Personagem” tem uma camada para cada parte. Comece pelo tronco.');
+  };
+  const pickPart = (p: PartId) => {
+    const l = parts.get(p);
+    setMode('paint');
+    if (l) return setSelected(l.id);
+    const id = hist.newId();
+    changeTree(insertNear(tree, selected, drawLayer(id, PARTS[p].name, { part: p, cels: [{ at: frameRef.current, len: 1, id }] })));
+    setSelected(id);
+  };
+  const partDone = (p: PartId) => {
+    const l = parts.get(p);
+    return !!l && hist.countOf(l.id) > 0;
+  };
+  const currentPart = track?.part ?? null;
+  const nextPart = () => {
+    const i = currentPart ? GUIDE_ORDER.indexOf(currentPart) : -1;
+    const rest = [...GUIDE_ORDER.slice(i + 1), ...GUIDE_ORDER.slice(0, i + 1)];
+    const p = rest.find((q) => !partDone(q));
+    if (!p) return toast('Todas as partes estão desenhadas. Agora use o Mover para girar cada uma no ponto dela.');
+    pickPart(p);
+  };
+
 
   // --- exportar ---------------------------------------------------------------
   const W = project.width;
@@ -898,7 +1242,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       <div className="app-body">
         <ToolRail
           tools={TOOLS}
-          active={tools.tool}
+          active={mode === 'paint' ? tools.tool : mode}
           onSelect={selectTool}
           divideAfter={5}
           footer={
@@ -931,10 +1275,51 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             onView={onView}
             onInteract={onInteract}
             latency={input.latency}
+            marks={marks}
+            onLasso={onLasso}
+            onMove={onMove}
+            onPivot={setPivot}
           />
-          {!focus && (
+          {!focus && mode === 'paint' && (
             <div className="app-stage-chips">
               <OnionSkin before={onion[0]} after={onion[1]} onChange={changeOnion} />
+            </div>
+          )}
+          {mode === 'laco' && (
+            <div className="app-stage-chips app-stage-bar">
+              {suggest ? (
+                <SelectionBar kind="suggest" text={suggest.text} onDismiss={() => setSuggest(null)} onComplete={completeSeam} />
+              ) : sel && sel.pieces > 0 ? (
+                <SelectionBar
+                  kind="selecting"
+                  areas={sel.pieces === 1 ? '1 área' : `${sel.pieces} áreas`}
+                  doubts={sel.doubts.length}
+                  onNextDoubt={nextDoubt}
+                  onClear={clearSel}
+                  onSeparate={() => setPicking(true)}
+                />
+              ) : (
+                <span className="am-chip">Toque numa parte do desenho ou arraste em volta dela</span>
+              )}
+            </div>
+          )}
+          {mode === 'mover' && (
+            <div className="app-stage-chips">
+              <Segmented
+                label="Como o Mover mexe"
+                options={[
+                  { value: 'girar', label: 'Girar' },
+                  { value: 'arrastar', label: 'Arrastar' },
+                ]}
+                value={moveMode}
+                onChange={(v) => setMoveMode(v as MoveMode)}
+              />
+              {pivotNow?.auto && (
+                <span className="am-chip am-doubt-chip">
+                  {pivotNow.label} · Confira
+                  <Button variant="ghost" icon="check" onClick={() => setPivot(pivotNow)}>Está certo</Button>
+                </span>
+              )}
             </div>
           )}
           {popover}
@@ -1002,6 +1387,16 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             f1={guide1}
             f2={guide2}
             f3={guide3}
+            f4={guide4}
+            onGuided={() => {
+              startGuided();
+              advance4(1);
+            }}
+            onLasso={() => {
+              selectTool('laco');
+              advance4(1);
+            }}
+            onMover={() => selectTool('mover')}
             frames={total}
             onNewFrame={newFrame}
             onPlay={togglePlay}
@@ -1016,6 +1411,13 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             onLayer={addLayer}
             onRef={() => void chooseRef()}
           />
+          {(guided || parts.size > 0) && (
+            <section className="am-stack" aria-label="Monte seu personagem">
+              <h2 className="t-title-sm">Monte seu personagem</h2>
+              <PartPicker state={(p) => (partDone(p) ? 'done' : 'todo')} current={currentPart} onPick={pickPart} />
+              <Button variant="secondary" icon="next" onClick={nextPart}>Próxima parte</Button>
+            </section>
+          )}
           <section className="am-stack">
             <h2 className="t-title-sm">Camadas</h2>
             <LayerPanel
@@ -1064,6 +1466,12 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           </section>
         </aside>
       </div>
+      {picking && (
+        <Dialog title="Que parte é essa?" onClose={() => setPicking(false)} actions={<Button variant="secondary" onClick={() => setPicking(false)}>Cancelar</Button>}>
+          <p className="t-body app-muted">A parte vai para uma camada própria, acima desta, com o ponto de giro no lugar certo.</p>
+          <PartPicker onPick={separate} label="Escolha a parte" />
+        </Dialog>
+      )}
       {exp && (
         <ExportDialog
           format={exp.format}
@@ -1088,6 +1496,10 @@ function Guide({
   f1,
   f2,
   f3,
+  f4,
+  onGuided,
+  onLasso,
+  onMover,
   frames,
   onNewFrame,
   onPlay,
@@ -1102,6 +1514,10 @@ function Guide({
   f1: number;
   f2: number;
   f3: number;
+  f4: number;
+  onGuided: () => void;
+  onLasso: () => void;
+  onMover: () => void;
   frames: number;
   onNewFrame: () => void;
   onPlay: () => void;
@@ -1214,12 +1630,34 @@ function Guide({
     const st = steps[f3];
     return <GuideCard step={f3 + 1} of={steps.length} title={st.title} text={st.text} action={st.action} />;
   }
+  // Fase 4: separar o personagem em partes.
+  const parts: { title: string; text: string; action?: ReactNode; secondary?: ReactNode }[] = [
+    {
+      title: 'Separe o personagem em partes',
+      text: 'Cada parte numa camada, com o ponto onde ela gira. Monte do zero, parte por parte, ou separe um desenho que já está pronto.',
+      action: <Button variant="primary" icon="user" onClick={onGuided} style={full}>Montar do zero</Button>,
+      secondary: <Button variant="ghost" icon="lasso" onClick={onLasso} style={full}>Separar um desenho</Button>,
+    },
+    {
+      title: 'Uma parte de cada vez',
+      text: 'Montando do zero: desenhe a parte marcada em “Monte seu personagem” e toque em “Próxima parte”. Separando: com o Laço, toque dentro do braço (ele fica roxo com o contorno) e depois em “Separar como parte”.',
+    },
+    {
+      title: 'Gire no ponto certo',
+      text: 'No Mover, arraste o desenho: ele gira em volta do ponto marcado (ombro, cotovelo…). Se o ponto estiver fora do lugar, arraste ele, ou toque em “Está certo”.',
+      action: <Button variant="primary" icon="move" onClick={onMover} style={full}>Usar o Mover</Button>,
+    },
+  ];
+  if (f4 < parts.length) {
+    const st = parts[f4];
+    return <GuideCard step={f4 + 1} of={parts.length + 1} title={st.title} text={st.text} action={st.action} secondary={st.secondary} />;
+  }
   return (
     <GuideCard
-      step={6}
-      of={6}
-      title="Tudo pronto"
-      text="O projeto se salva sozinho no tablet. Para guardar uma cópia ou levar para outro aparelho, use “Exportar .animo” nas opções do projeto."
+      step={4}
+      of={4}
+      title="Partes prontas"
+      text="Na próxima versão, as partes ganham ossos: o esqueleto liga tudo e o personagem se mexe inteiro. O projeto se salva sozinho no tablet."
     />
   );
 }

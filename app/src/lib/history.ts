@@ -1,5 +1,6 @@
 // Desfazer e refazer, entre camadas. Duas coisas entram no histórico:
-//  - operações numa camada (traço, balde): desfazer devolve os blocos que o
+//  - operações em camadas (traço, balde, girar; separar uma parte mexe em
+//    várias camadas num passo só): desfazer devolve os blocos que o
 //    motor guardou; se já saíram do orçamento, refaz a camada a partir das
 //    operações salvas;
 //  - mudanças na organização (criar, apagar, mover, duplicar, renomear…):
@@ -19,14 +20,25 @@ export interface SceneLike {
   clear_layer(id: number): void;
   draw_stroke(layer: number, r: number, g: number, b: number, erase: boolean, params: Float32Array, pts: Float32Array): number;
   apply_runs(layer: number, r: number, g: number, b: number, runs: Uint32Array): number;
+  transform_layer(layer: number, m: Float32Array): number;
+  cut_runs(layer: number, runs: Uint32Array): number;
+  put_pixels(layer: number, x: number, y: number, w: number, h: number, px: Uint8Array): number;
   undo(record: number): boolean;
   drop_record(record: number): void;
 }
 
 /** `prep`: a árvore mudou para preparar a operação (desenho novo num quadro vazio). */
 type Prep = { before: Tree; after: Tree };
-type Entry = { kind: 'op'; layer: LayerId; prep?: Prep } | { kind: 'tree'; before: Tree; after: Tree };
-type Redo = { kind: 'op'; layer: LayerId; op: Op; prep?: Prep } | { kind: 'tree'; before: Tree; after: Tree };
+/** Uma operação em cada camada de `layers` (na ordem em que foram feitas). */
+type Entry = { kind: 'op'; layers: LayerId[]; prep?: Prep } | { kind: 'tree'; before: Tree; after: Tree };
+type Redo = { kind: 'op'; items: { layer: LayerId; op: Op }[]; prep?: Prep } | { kind: 'tree'; before: Tree; after: Tree };
+
+/** Uma operação que o motor já fez, com o número dela para desfazer. */
+export interface Done {
+  layer: LayerId;
+  op: Op;
+  record: number;
+}
 
 const key = (layer: LayerId, idx: number) => `${layer}:${idx}`;
 
@@ -78,7 +90,15 @@ export class History {
       });
     }
     order.sort((a, b) => a.seq - b.seq);
-    this.undoStack = order.map((o) => ({ kind: 'op', layer: o.layer }));
+    // Operações com o mesmo número foram um passo só (separar uma parte).
+    this.undoStack = [];
+    let last = -1;
+    for (const o of order) {
+      const top = this.undoStack[this.undoStack.length - 1];
+      if (o.seq === last && top?.kind === 'op') top.layers.push(o.layer);
+      else this.undoStack.push({ kind: 'op', layers: [o.layer] });
+      last = o.seq;
+    }
     this.seq = maxSeq + 1;
     this.next = Math.max(0, ...allIds(tree)) + 1;
     this.dirty.clear();
@@ -105,15 +125,23 @@ export class History {
 
   /** Operação que o motor já fez ao vivo (traço com a caneta, balde). */
   commit(layer: LayerId, op: Op, record: number): void {
+    this.commitMany([{ layer, op, record }]);
+  }
+
+  /** Várias operações que o motor já fez, num passo só do desfazer (use o mesmo `seq`). */
+  commitMany(items: Done[]): void {
+    if (!items.length) return this.settlePrep();
     this.dropRedo();
-    const list = this.ops.get(layer) ?? [];
-    list.push(op);
-    this.ops.set(layer, list);
-    this.records.set(key(layer, list.length - 1), record);
+    for (const { layer, op, record } of items) {
+      const list = this.ops.get(layer) ?? [];
+      list.push(op);
+      this.ops.set(layer, list);
+      this.records.set(key(layer, list.length - 1), record);
+      this.mark(layer, list.length - 1);
+    }
     const prep = this.prepBefore ? { before: this.prepBefore, after: this.tree } : undefined;
     this.prepBefore = null;
-    this.undoStack.push({ kind: 'op', layer, prep });
-    this.mark(layer, list.length - 1);
+    this.undoStack.push({ kind: 'op', layers: items.map((i) => i.layer), prep });
   }
 
   /**
@@ -181,15 +209,21 @@ export class History {
       this.treeDirty = true;
       return true;
     }
-    const list = this.ops.get(e.layer) ?? [];
-    const op = list.pop();
-    if (!op) return this.undo();
-    const idx = list.length;
-    const rec = this.records.get(key(e.layer, idx));
-    this.records.delete(key(e.layer, idx));
-    if (!rec || !this.s.undo(rec)) this.rebuild(e.layer);
-    this.redoStack.push({ kind: 'op', layer: e.layer, op, prep: e.prep });
-    this.mark(e.layer, idx);
+    const items: { layer: LayerId; op: Op }[] = [];
+    for (let i = e.layers.length - 1; i >= 0; i--) {
+      const layer = e.layers[i];
+      const list = this.ops.get(layer) ?? [];
+      const op = list.pop();
+      if (!op) continue;
+      const idx = list.length;
+      const rec = this.records.get(key(layer, idx));
+      this.records.delete(key(layer, idx));
+      if (!rec || !this.s.undo(rec)) this.rebuild(layer);
+      items.unshift({ layer, op });
+      this.mark(layer, idx);
+    }
+    if (!items.length && !e.prep) return this.undo();
+    this.redoStack.push({ kind: 'op', items, prep: e.prep });
     if (e.prep) {
       this.tree = e.prep.before;
       this.treeDirty = true;
@@ -211,12 +245,14 @@ export class History {
       this.tree = r.prep.after;
       this.treeDirty = true;
     }
-    const list = this.ops.get(r.layer) ?? [];
-    list.push(r.op);
-    this.ops.set(r.layer, list);
-    this.records.set(key(r.layer, list.length - 1), this.apply(r.layer, r.op));
-    this.undoStack.push({ kind: 'op', layer: r.layer, prep: r.prep });
-    this.mark(r.layer, list.length - 1);
+    for (const { layer, op } of r.items) {
+      const list = this.ops.get(layer) ?? [];
+      list.push(op);
+      this.ops.set(layer, list);
+      this.records.set(key(layer, list.length - 1), this.apply(layer, op));
+      this.mark(layer, list.length - 1);
+    }
+    this.undoStack.push({ kind: 'op', layers: r.items.map((i) => i.layer), prep: r.prep });
     return true;
   }
 
@@ -253,9 +289,22 @@ export class History {
 
   private apply(layer: LayerId, op: Op): number {
     this.s.add_layer(layer);
-    const [r, g, b] = hexToRgb(op.color);
-    if (op.kind === 'fill') return this.s.apply_runs(layer, r, g, b, op.runs);
-    return this.s.draw_stroke(layer, r, g, b, op.erase, Float32Array.from(op.params), op.points);
+    switch (op.kind) {
+      case 'xform':
+        return this.s.transform_layer(layer, Float32Array.from(op.m));
+      case 'cut':
+        return this.s.cut_runs(layer, op.runs);
+      case 'put':
+        return this.s.put_pixels(layer, op.x, op.y, op.w, op.h, op.px);
+      case 'fill': {
+        const [r, g, b] = hexToRgb(op.color);
+        return this.s.apply_runs(layer, r, g, b, op.runs);
+      }
+      default: {
+        const [r, g, b] = hexToRgb(op.color);
+        return this.s.draw_stroke(layer, r, g, b, op.erase, Float32Array.from(op.params), op.points);
+      }
+    }
   }
 
   private rebuild(layer: LayerId): void {

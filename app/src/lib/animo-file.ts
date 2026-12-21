@@ -1,7 +1,7 @@
 // Arquivo .animo: o projeto inteiro num zip, para guardar fora do tablet ou
 // levar para outro aparelho.
 //   animo.json         nome, formato, fps, camadas
-//   camadas/<id>.bin   traços e baldes de cada camada (binário, ver encodeOps)
+//   camadas/<id>.bin   traços, baldes e recortes de cada camada (binário, ver encodeOps)
 //   referencia         imagem do personagem original (se tiver)
 //   capa.png           miniatura
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
@@ -14,35 +14,61 @@ import { APP_VERSION } from './version';
 const MAGIC = 0x31504f41; // "AOP1"
 const BRUSH_IDS = Object.keys(BRUSHES) as BrushId[];
 
+const KIND = { stroke: 0, fill: 1, xform: 2, cut: 3, put: 4 } as const;
+
 /** Operações de uma camada em binário (little-endian). */
 export function encodeOps(ops: Op[]): Uint8Array {
   let size = 8;
-  for (const o of ops) size += 9 + (o.kind === 'stroke' ? 3 + o.params.length * 4 + 4 + o.points.length * 4 : 4 + o.runs.length * 4);
+  for (const o of ops) {
+    size += 5;
+    if (o.kind === 'stroke') size += 4 + 3 + o.params.length * 4 + 4 + o.points.length * 4;
+    else if (o.kind === 'fill') size += 4 + 4 + o.runs.length * 4;
+    else if (o.kind === 'xform') size += 6 * 4;
+    else if (o.kind === 'cut') size += 4 + o.runs.length * 4;
+    else size += 16 + 4 + o.px.length;
+  }
   const buf = new ArrayBuffer(size);
   const v = new DataView(buf);
+  const bytes = new Uint8Array(buf);
   let p = 0;
   const u8 = (x: number) => v.setUint8(p++, x);
   const u32 = (x: number) => ((v.setUint32(p, x >>> 0, true), (p += 4)));
+  const i32 = (x: number) => ((v.setInt32(p, x | 0, true), (p += 4)));
   const f32 = (x: number) => ((v.setFloat32(p, x, true), (p += 4)));
+  const color = (c: string) => u32(parseInt(c.slice(1), 16));
   u32(MAGIC);
   u32(ops.length);
   for (const o of ops) {
-    u8(o.kind === 'stroke' ? 0 : 1);
+    u8(KIND[o.kind]);
     u32(o.seq);
-    u32(parseInt(o.color.slice(1), 16));
     if (o.kind === 'stroke') {
+      color(o.color);
       u8(Math.max(0, BRUSH_IDS.indexOf(o.brush)));
       u8(o.erase ? 1 : 0);
       u8(o.params.length);
       o.params.forEach(f32);
       u32(o.points.length);
       o.points.forEach(f32);
-    } else {
+    } else if (o.kind === 'fill') {
+      color(o.color);
       u32(o.runs.length);
       o.runs.forEach(u32);
+    } else if (o.kind === 'xform') {
+      for (let k = 0; k < 6; k++) f32(o.m[k] ?? 0);
+    } else if (o.kind === 'cut') {
+      u32(o.runs.length);
+      o.runs.forEach(u32);
+    } else {
+      i32(o.x);
+      i32(o.y);
+      u32(o.w);
+      u32(o.h);
+      u32(o.px.length);
+      bytes.set(o.px, p);
+      p += o.px.length;
     }
   }
-  return new Uint8Array(buf);
+  return bytes;
 }
 
 export function decodeOps(bytes: Uint8Array): Op[] {
@@ -53,15 +79,24 @@ export function decodeOps(bytes: Uint8Array): Op[] {
   };
   const u8 = () => (need(1), v.getUint8(p++));
   const u32 = () => (need(4), (p += 4), v.getUint32(p - 4, true));
+  const i32 = () => (need(4), (p += 4), v.getInt32(p - 4, true));
   const f32 = () => (need(4), (p += 4), v.getFloat32(p - 4, true));
+  const color = () => `#${u32().toString(16).padStart(6, '0').slice(-6)}`;
+  const u32s = () => {
+    const len = u32();
+    need(len * 4);
+    const a = new Uint32Array(len);
+    for (let k = 0; k < len; k++) a[k] = u32();
+    return a;
+  };
   if (u32() !== MAGIC) throw new Error('Não é uma camada do Animô');
   const n = u32();
   const out: Op[] = [];
   for (let i = 0; i < n; i++) {
     const kind = u8();
     const seq = u32();
-    const color = `#${u32().toString(16).padStart(6, '0').slice(-6)}`;
-    if (kind === 0) {
+    if (kind === KIND.stroke) {
+      const c = color();
       const brush = BRUSH_IDS[u8()] ?? 'caneta';
       const erase = u8() === 1;
       const np = u8();
@@ -70,13 +105,23 @@ export function decodeOps(bytes: Uint8Array): Op[] {
       need(len * 4);
       const points = new Float32Array(len);
       for (let k = 0; k < len; k++) points[k] = f32();
-      out.push({ kind: 'stroke', seq, brush, color, erase, params, points });
-    } else if (kind === 1) {
+      out.push({ kind: 'stroke', seq, brush, color: c, erase, params, points });
+    } else if (kind === KIND.fill) {
+      const c = color();
+      out.push({ kind: 'fill', seq, color: c, runs: u32s() });
+    } else if (kind === KIND.xform) {
+      out.push({ kind: 'xform', seq, m: Array.from({ length: 6 }, f32) });
+    } else if (kind === KIND.cut) {
+      out.push({ kind: 'cut', seq, runs: u32s() });
+    } else if (kind === KIND.put) {
+      const x = i32();
+      const y = i32();
+      const w = u32();
+      const h = u32();
       const len = u32();
-      need(len * 4);
-      const runs = new Uint32Array(len);
-      for (let k = 0; k < len; k++) runs[k] = u32();
-      out.push({ kind: 'fill', seq, color, runs });
+      need(len);
+      out.push({ kind: 'put', seq, x, y, w, h, px: bytes.slice(p, p + len) });
+      p += len;
     } else throw new Error('Operação desconhecida');
   }
   return out;

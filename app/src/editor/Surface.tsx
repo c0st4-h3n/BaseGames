@@ -7,6 +7,8 @@
 // Dois dedos: move, gira e dá zoom. Toque rápido com dois dedos desfaz, com três refaz.
 // Palma: ignorada enquanto a caneta está perto ou acabou de sair, e contatos largos.
 // Balde: encosta e segura para ver a área; solta para pintar. Arrastar muda o ponto.
+// Laço: tocar escolhe uma área (o motor decide o que entra); arrastar desenha o laço.
+// Mover: arrastar gira em volta do ponto de giro (ou move); arrastar o ponto muda ele de lugar.
 //
 // Cada camada do motor tem um canvas com os pixels dela. Na tela juntamos tudo
 // (compose.ts) no quadro atual. O que fica abaixo e acima da camada em uso vai
@@ -14,12 +16,14 @@
 // refeita. O onion skin (desenhos vizinhos da camada em uso, tingidos) fica
 // entre o de baixo e a camada em uso, também guardado.
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { applyMatrix, rotation, translation } from '../lib/parts';
+import { DoubtMarker } from '../ui/animation';
 import { engineParams, hexToRgb, type BucketSettings, type BrushId, type BrushSettings } from '../lib/brushes';
 import { layerPixels, pixelsAt, type Engine, type Scene } from '../lib/engine';
 import { find, targetOf, visibleBottomUp, type LayerId, type Node, type Tree } from '../lib/layers';
 import { neighbors } from '../lib/timeline';
 import { colors as tokenColors } from '../design/tokens';
-import { fit, pan, pinch, snapRotation, tapEnd, tapMove, tapStart, toSheet, zoomAt, type Pt, type TapTracker, type View } from '../lib/view';
+import { fit, pan, pinch, snapRotation, tapEnd, tapMove, tapStart, toScreen, toSheet, zoomAt, type Pt, type TapTracker, type View } from '../lib/view';
 import { Scratch, composeList, composeUnit, idsOf, rootUnits, unitOf, type Sources } from './compose';
 
 export interface BrushNow {
@@ -29,7 +33,27 @@ export interface BrushNow {
   erase: boolean;
 }
 
-export type ToolNow = { kind: 'brush'; brush: BrushNow } | { kind: 'bucket'; color: string; settings: BucketSettings };
+export type MoveMode = 'girar' | 'arrastar';
+
+export type ToolNow =
+  | { kind: 'brush'; brush: BrushNow }
+  | { kind: 'bucket'; color: string; settings: BucketSettings }
+  | { kind: 'lasso' }
+  | { kind: 'move'; mode: MoveMode };
+
+/** O que o Laço e o Mover mostram por cima da folha. */
+export interface Marks {
+  /** Muda a cada mudança da seleção no motor (0: nada selecionado). */
+  sel: number;
+  /** Linha que a Sugestão do Animô quer completar (trechos [y, x0, x1, …]). */
+  seam: Uint32Array | null;
+  /** Áreas que o laço deixou em dúvida (px da folha). */
+  doubts: Pt[];
+  /** Ponto de giro da parte selecionada (com a ferramenta Mover). */
+  pivot: { x: number; y: number; label: string; auto: boolean } | null;
+}
+
+const NO_MARKS: Marks = { sel: 0, seam: null, doubts: [], pivot: null };
 
 export interface StrokeDone {
   brush: BrushId;
@@ -70,6 +94,8 @@ export interface SurfaceHandle {
    * personagem original e sem onion skin, na escala `k`.
    */
   renderFrame(frame: number, ctx: CanvasRenderingContext2D, k: number): void;
+  /** Leva o ponto (px da folha) para o meio do palco, sem mudar o zoom. */
+  centerOn(p: Pt): void;
 }
 
 const PALM_PX = 45;
@@ -77,6 +103,10 @@ const PEN_GRACE_MS = 300;
 const FINGER_PRESSURE = 0.6;
 /** Segundo dedo antes disso: o traço do primeiro dedo era o começo de um gesto. */
 const FINGER_STROKE_GRACE_MS = 300;
+/** Até isso (px da tela) o laço conta como toque. */
+const LASSO_TAP_PX = 10;
+/** Raio (px da tela) para pegar o ponto de giro. */
+const PIVOT_GRAB_PX = 30;
 
 interface Live {
   pointerId: number;
@@ -86,6 +116,27 @@ interface Live {
   layer: LayerId;
   params: number[];
   points: number[];
+}
+
+interface Lasso {
+  pointerId: number;
+  type: string;
+  start: Pt;
+  far: number;
+  pts: number[];
+}
+
+interface Moving {
+  pointerId: number;
+  type: string;
+  /** Arrastando o ponto de giro, ou o desenho. */
+  what: 'pivot' | 'drawing';
+  mode: MoveMode;
+  start: Pt;
+  pivot: Pt;
+  now: Pt;
+  m: number[];
+  ids: LayerId[];
 }
 
 interface Fill {
@@ -121,6 +172,10 @@ export function Surface({
   onView,
   onInteract,
   latency,
+  marks = NO_MARKS,
+  onLasso,
+  onMove,
+  onPivot,
   ref,
 }: {
   engine: Engine;
@@ -151,14 +206,22 @@ export function Surface({
   onView?: (v: View) => void;
   onInteract?: () => void;
   latency: boolean;
+  marks?: Marks;
+  /** Laço: um toque (pts = [x, y]) ou o contorno desenhado, em px da folha. */
+  onLasso?: (kind: 'tap' | 'lasso', pts: number[]) => void;
+  /** Mover: soltou depois de girar/mover. `m`: matriz do canvas. */
+  onMove?: (m: number[], mode: MoveMode) => void;
+  /** Mover: o ponto de giro foi arrastado para `p`. */
+  onPivot?: (p: Pt) => void;
   ref?: Ref<SurfaceHandle>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const meter = useRef<HTMLDivElement>(null);
+  const marksSvg = useRef<SVGSVGElement>(null);
   // Props que mudam sem recriar os ouvintes.
-  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency });
-  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency };
+  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot });
+  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot };
   const api = useRef<SurfaceHandle | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -168,6 +231,7 @@ export function Surface({
     thumbnail: (w) => api.current?.thumbnail(w) ?? Promise.resolve(null),
     paintThumb: (n, c, f) => api.current?.paintThumb(n, c, f),
     renderFrame: (f, c, k) => api.current?.renderFrame(f, c, k),
+    centerOn: (p) => api.current?.centerOn(p),
   }));
 
   useEffect(() => {
@@ -196,12 +260,17 @@ export function Surface({
     const overlay = canvas();
     const octx = overlay.getContext('2d')!;
     let overlayOn = false;
+    // Seleção do laço e a linha sugerida, já pintadas.
+    const selCv = canvas();
+    const marksCache = { sel: -1, seam: null as Uint32Array | null, seamPts: [] as number[], selRect: null as number[] | null, color: '' };
+    // Prévia do Mover: as camadas do desenho já giradas.
+    const movedCv = new Map<LayerId, HTMLCanvasElement>();
     let dpr = window.devicePixelRatio || 1;
     let size = { w: 0, h: 0 };
     let view: View = { tx: 0, ty: 0, scale: 1, rot: 0 };
     let fitted = false;
     let raf = 0;
-    let colors: { sheet: string; line: string; muted: string; accent: string; prev: string; next: string; onion: number } = {
+    let colors: { sheet: string; line: string; muted: string; accent: string; prev: string; next: string; onion: number; selection: string; selOpacity: number; suggest: string; suggestOpacity: number } = {
       sheet: tokenColors.light.sheet,
       line: tokenColors.light['sheet-line'],
       muted: tokenColors.light['ink-muted'],
@@ -209,11 +278,18 @@ export function Surface({
       prev: tokenColors.light['onion-prev'],
       next: tokenColors.light['onion-next'],
       onion: 0.45,
+      selection: tokenColors.light.selection,
+      selOpacity: 0.3,
+      suggest: tokenColors.light['suggestion-ink'],
+      suggestOpacity: 0.85,
     };
     let needColors = true;
 
     let live: Live | null = null;
     let fill: Fill | null = null;
+    let lasso: Lasso | null = null;
+    let moving: Moving | null = null;
+    const busy = () => !!(live || fill || lasso || moving);
     let predicted: Pt[] = [];
     let hover: Pt | null = null;
     let rect = el.getBoundingClientRect();
@@ -242,6 +318,10 @@ export function Surface({
         prev: v('--onion-prev', colors.prev),
         next: v('--onion-next', colors.next),
         onion: Number(v('--opacity-onion', String(colors.onion))) || 0.45,
+        selection: v('--selection', colors.selection),
+        selOpacity: Number(v('--opacity-selection', String(colors.selOpacity))) || 0.3,
+        suggest: v('--suggestion-ink', colors.suggest),
+        suggestOpacity: Number(v('--opacity-suggestion', String(colors.suggestOpacity))) || 0.85,
       };
       needColors = false;
     };
@@ -285,15 +365,17 @@ export function Surface({
       return changed;
     };
 
-    const sources = (skipRef = false, frame = props.current.frame): Sources => {
+    const sources = (skipRef = false, frame = props.current.frame, moved?: Map<LayerId, HTMLCanvasElement>): Sources => {
       const r = props.current.refImage;
-      return { layer: (id) => layerCanvas(id)?.cv ?? null, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, frame, skipRef };
+      const layer = moved?.size ? (id: LayerId) => moved.get(id) ?? layerCanvas(id)?.cv ?? null : (id: LayerId) => layerCanvas(id)?.cv ?? null;
+      return { layer, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, frame, skipRef };
     };
 
     /** A camada (ou o desenho) em uso agora (para separar o que muda). */
     const activeLayer = (): LayerId | null => {
       if (live) return live.layer;
       if (fill) return fill.layer;
+      if (moving?.ids.length) return moving.ids[0];
       return targetOf(props.current.tree, props.current.selected, false, props.current.frame)?.track ?? null;
     };
 
@@ -390,12 +472,38 @@ export function Surface({
       ctx.imageSmoothingEnabled = view.scale < 2;
       ctx.drawImage(below, 0, 0);
       if (onionCache.on && props.current.onion) ctx.drawImage(onionCv, 0, 0);
-      if (cache.active >= 0) composeUnit(ctx, cache.units[cache.active], src, scratch);
+      if (cache.active >= 0) composeUnit(ctx, cache.units[cache.active], movedCv.size ? sources(false, props.current.frame, movedCv) : src, scratch);
       ctx.drawImage(above, 0, 0);
       if (overlayOn) {
         ctx.globalAlpha = 0.6;
         ctx.drawImage(overlay, 0, 0);
         ctx.globalAlpha = 1;
+      }
+      refreshMarks();
+      if (marksCache.sel > 0 && !moving) ctx.drawImage(selCv, 0, 0);
+      if (marksCache.seamPts.length) {
+        // Tracejado com 3 px de tela, qualquer que seja o zoom.
+        const d = Math.max(1, 3 / view.scale);
+        ctx.globalAlpha = colors.suggestOpacity;
+        ctx.fillStyle = colors.suggest;
+        const pts = marksCache.seamPts;
+        for (let i = 0; i < pts.length; i += 2) {
+          const x = pts[i];
+          const y = pts[i + 1];
+          if (Math.floor((x + y) * view.scale / 6) % 2 === 0) ctx.fillRect(x + 0.5 - d / 2, y + 0.5 - d / 2, d, d);
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (lasso && lasso.pts.length >= 4) {
+        ctx.beginPath();
+        ctx.moveTo(lasso.pts[0], lasso.pts[1]);
+        for (let i = 2; i < lasso.pts.length; i += 2) ctx.lineTo(lasso.pts[i], lasso.pts[i + 1]);
+        ctx.closePath();
+        ctx.lineWidth = 2 / view.scale;
+        ctx.setLineDash([6 / view.scale, 4 / view.scale]);
+        ctx.strokeStyle = colors.selection;
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
       // Pontos previstos pelo sistema: só um rascunho até o próximo quadro.
       if (live && predicted.length && !live.brush.erase) {
@@ -411,10 +519,12 @@ export function Surface({
         ctx.globalAlpha = 1;
       }
       // Anel da caneta pairando: mostra onde e de que tamanho vai cair o traço.
-      if (hover && !live && !fill) {
+      if (hover && !busy()) {
         const t = props.current.getTool(false);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (t.kind === 'brush') {
+        if (t.kind === 'lasso' || t.kind === 'move') {
+          // Laço e Mover: sem mira.
+        } else if (t.kind === 'brush') {
           const r = Math.max(2, (t.brush.settings.size / 2) * view.scale);
           ctx.beginPath();
           ctx.arc(hover.x, hover.y, r, 0, Math.PI * 2);
@@ -437,12 +547,76 @@ export function Surface({
           ctx.stroke();
         }
       }
+      placeMarks();
       if (lat.pending) {
         lat.samples.push(performance.now() - lat.pending);
         if (lat.samples.length > 240) lat.samples.shift();
         lat.pending = 0;
       }
       if (props.current.latency) showMeter();
+    };
+
+    /** Pinta a seleção (miolo claro e borda) e a linha sugerida (tracejada) quando mudam. */
+    const refreshMarks = () => {
+      const m = props.current.marks;
+      const recolor = marksCache.color !== colors.selection;
+      if (m.sel !== marksCache.sel || recolor) {
+        const x = selCv.getContext('2d')!;
+        if (marksCache.selRect) x.clearRect(marksCache.selRect[0], marksCache.selRect[1], marksCache.selRect[2], marksCache.selRect[3]);
+        marksCache.selRect = null;
+        const info = m.sel > 0 ? scene.sel_info() : new Int32Array(0);
+        if (info.length >= 4) {
+          const [r, g, b] = hexToRgb(colors.selection);
+          const px = pixelsAt(engine, scene, scene.sel_overlay(r, g, b, 255)).slice();
+          const inner = Math.round(colors.selOpacity * 255);
+          // Borda de 2 px: pixel selecionado com um vizinho de fora a até 2 px.
+          const [x0, y0, w, h] = [info[0], info[1], info[2], info[3]];
+          const on = (xx: number, yy: number) => xx >= 0 && yy >= 0 && xx < W && yy < H && px[(yy * W + xx) * 4 + 3] === 255;
+          const out = new Uint8ClampedArray(w * h * 4);
+          for (let yy = y0; yy < y0 + h; yy++) {
+            for (let xx = x0; xx < x0 + w; xx++) {
+              if (!on(xx, yy)) continue;
+              const edge = !on(xx - 1, yy) || !on(xx + 1, yy) || !on(xx, yy - 1) || !on(xx, yy + 1) || !on(xx - 2, yy) || !on(xx + 2, yy) || !on(xx, yy - 2) || !on(xx, yy + 2);
+              const o = ((yy - y0) * w + xx - x0) * 4;
+              out[o] = r;
+              out[o + 1] = g;
+              out[o + 2] = b;
+              out[o + 3] = edge ? 255 : inner;
+            }
+          }
+          x.putImageData(new ImageData(out, w, h), x0, y0);
+          marksCache.selRect = [x0, y0, w, h];
+        }
+        marksCache.sel = m.sel;
+      }
+      if (m.seam !== marksCache.seam) {
+        // A linha sugerida como pontos (no máximo ~4000, pulando se for muito comprida).
+        const pts: number[] = [];
+        let n = 0;
+        if (m.seam) for (let i = 0; i + 2 < m.seam.length; i += 3) n += m.seam[i + 2] - m.seam[i + 1];
+        const step = Math.max(1, Math.ceil(n / 4000));
+        let k = 0;
+        if (m.seam) {
+          for (let i = 0; i + 2 < m.seam.length; i += 3) {
+            for (let xx = m.seam[i + 1]; xx < m.seam[i + 2]; xx++) if (k++ % step === 0) pts.push(xx, m.seam[i]);
+          }
+        }
+        marksCache.seamPts = pts;
+        marksCache.seam = m.seam;
+      }
+      marksCache.color = colors.selection;
+    };
+
+    /** Põe as marcas do SVG (dúvidas, ponto de giro) no lugar certo da tela. */
+    const placeMarks = () => {
+      const svg = marksSvg.current;
+      if (!svg) return;
+      for (const g of svg.querySelectorAll<SVGGElement>('[data-x]')) {
+        let p: Pt = { x: Number(g.dataset.x), y: Number(g.dataset.y) };
+        if (g.dataset.pivot && moving) p = moving.what === 'pivot' ? moving.now : moving.mode === 'arrastar' ? applyMatrix(moving.m, moving.pivot) : moving.pivot;
+        const q = toScreen(view, p);
+        g.setAttribute('transform', `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})`);
+      }
     };
 
     const showMeter = () => {
@@ -522,6 +696,8 @@ export function Surface({
     const begin = (e: PointerEvent, eraser: boolean) => {
       const tool = props.current.getTool(eraser);
       if (tool.kind === 'bucket') return beginFill(e, tool);
+      if (tool.kind === 'lasso') return beginLasso(e);
+      if (tool.kind === 'move') return beginMove(e, tool.mode);
       prepareFor('stroke');
       const t = target(false);
       if (!t) return;
@@ -532,6 +708,104 @@ export function Surface({
       live = { pointerId: e.pointerId, type: e.pointerType, started: performance.now(), brush, layer: t.layer, params, points: [] };
       hover = null;
       add(e, [e]);
+    };
+
+    // --- laço ---------------------------------------------------------------
+    const beginLasso = (e: PointerEvent) => {
+      const p = toSheet(view, local(e));
+      lasso = { pointerId: e.pointerId, type: e.pointerType, start: local(e), far: 0, pts: [p.x, p.y] };
+      hover = null;
+    };
+
+    const moveLasso = (e: PointerEvent) => {
+      if (!lasso) return;
+      const evs = e.getCoalescedEvents?.() ?? [];
+      for (const ev of evs.length ? evs : [e]) {
+        const q = local(ev);
+        lasso.far = Math.max(lasso.far, Math.hypot(q.x - lasso.start.x, q.y - lasso.start.y));
+        const p = toSheet(view, q);
+        const n = lasso.pts.length;
+        if (Math.hypot(p.x - lasso.pts[n - 2], p.y - lasso.pts[n - 1]) * view.scale >= 3) lasso.pts.push(p.x, p.y);
+      }
+      request();
+    };
+
+    const finishLasso = (keep: boolean) => {
+      if (!lasso) return;
+      const l = lasso;
+      lasso = null;
+      request();
+      if (!keep) return;
+      if (l.far < LASSO_TAP_PX) props.current.onLasso?.('tap', l.pts.slice(0, 2));
+      else if (l.pts.length >= 6) props.current.onLasso?.('lasso', l.pts);
+    };
+
+    // --- mover --------------------------------------------------------------
+    const beginMove = (e: PointerEvent, mode: MoveMode) => {
+      const q = local(e);
+      const p = toSheet(view, q);
+      const pv = props.current.marks.pivot;
+      hover = null;
+      if (pv) {
+        const ps = toScreen(view, pv);
+        if (Math.hypot(ps.x - q.x, ps.y - q.y) <= PIVOT_GRAB_PX) {
+          moving = { pointerId: e.pointerId, type: e.pointerType, what: 'pivot', mode, start: p, pivot: pv, now: pv, m: [1, 0, 0, 1, 0, 0], ids: [] };
+          request();
+          return;
+        }
+      }
+      const t = target(false);
+      if (!t) return;
+      if (!t.cel) {
+        props.current.onBlocked('Não tem desenho neste quadro para mexer.');
+        return;
+      }
+      const ids = [t.cel.id, t.cel.color].filter((id): id is LayerId => id !== undefined && scene.has_layer(id));
+      moving = { pointerId: e.pointerId, type: e.pointerType, what: 'drawing', mode, start: p, pivot: pv ?? p, now: p, m: [1, 0, 0, 1, 0, 0], ids };
+    };
+
+    const updateMove = (e: PointerEvent) => {
+      if (!moving) return;
+      const p = toSheet(view, local(e));
+      moving.now = p;
+      if (moving.what === 'drawing') {
+        const { pivot: c, start } = moving;
+        if (moving.mode === 'girar') {
+          const a0 = Math.atan2(start.y - c.y, start.x - c.x);
+          const a1 = Math.atan2(p.y - c.y, p.x - c.x);
+          moving.m = Math.hypot(start.x - c.x, start.y - c.y) < 2 ? [1, 0, 0, 1, 0, 0] : rotation(a1 - a0, c.x, c.y);
+        } else moving.m = translation(p.x - start.x, p.y - start.y);
+        const m = moving.m;
+        for (const id of moving.ids) {
+          const src = layerCanvas(id)?.cv;
+          if (!src) continue;
+          let c = movedCv.get(id);
+          if (!c) movedCv.set(id, (c = canvas()));
+          const x = c.getContext('2d')!;
+          x.setTransform(1, 0, 0, 1, 0, 0);
+          x.clearRect(0, 0, W, H);
+          x.imageSmoothingQuality = 'high';
+          x.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+          x.drawImage(src, 0, 0);
+        }
+      }
+      request();
+    };
+
+    const finishMove = (keep: boolean) => {
+      if (!moving) return;
+      const mv = moving;
+      moving = null;
+      movedCv.clear();
+      request();
+      if (!keep) return;
+      if (mv.what === 'pivot') {
+        if (Math.hypot(mv.now.x - mv.pivot.x, mv.now.y - mv.pivot.y) > 0.5) props.current.onPivot?.(mv.now);
+        return;
+      }
+      const m = mv.m;
+      const still = Math.abs(m[0] - 1) < 1e-4 && Math.abs(m[1]) < 1e-4 && Math.abs(m[4]) < 0.5 && Math.abs(m[5]) < 0.5;
+      if (!still) props.current.onMove?.(m, mv.mode);
     };
 
     // --- balde --------------------------------------------------------------
@@ -639,20 +913,22 @@ export function Surface({
         props.current.onPen();
         if (live && live.type === 'touch') finish(false);
         if (fill && fill.type === 'touch') finishFill(false);
+        if (lasso && lasso.type === 'touch') finishLasso(false);
+        if (moving && moving.type === 'touch') finishMove(false);
         gesture = null;
         panning = null;
-        if (!live && !fill) begin(e, (e.buttons & 32) !== 0 || (e.buttons & 2) !== 0);
+        if (!busy()) begin(e, (e.buttons & 32) !== 0 || (e.buttons & 2) !== 0);
         return;
       }
 
       if (e.pointerType === 'mouse') {
-        if (e.button === 0 && !live && !fill) begin(e, false);
+        if (e.button === 0 && !busy()) begin(e, false);
         else if (e.button === 1 || e.button === 2) panning = { id: e.pointerId, last: local(e) };
         return;
       }
 
       // Dedo.
-      const penNear = (live && live.type === 'pen') || (fill && fill.type === 'pen') || now - lastPen < PEN_GRACE_MS;
+      const penNear = (live && live.type === 'pen') || (fill && fill.type === 'pen') || (lasso && lasso.type === 'pen') || (moving && moving.type === 'pen') || now - lastPen < PEN_GRACE_MS;
       if (penNear || e.width > PALM_PX || e.height > PALM_PX) {
         ignored.add(e.pointerId);
         return;
@@ -663,12 +939,16 @@ export function Surface({
       tap = tapStart(tap, e.pointerId, p, now);
 
       if (touches.size === 1) {
-        if (props.current.fingerDraws && !live && !fill) begin(e, false);
+        // Laço e Mover respondem ao dedo mesmo quando o dedo não desenha.
+        const k = props.current.getTool(false).kind;
+        if ((props.current.fingerDraws || k === 'lasso' || k === 'move') && !busy()) begin(e, false);
         else panning = { id: e.pointerId, last: p };
       } else if (touches.size === 2) {
         if (live && live.type === 'touch') finish(now - live.started > FINGER_STROKE_GRACE_MS);
         // O balde só pinta ao soltar: o segundo dedo vira gesto e não pinta nada.
         if (fill && fill.type === 'touch') finishFill(false);
+        if (lasso && lasso.type === 'touch') finishLasso(false);
+        if (moving && moving.type === 'touch') finishMove(false);
         startGesture();
       }
     };
@@ -681,6 +961,14 @@ export function Surface({
       }
       if (fill && e.pointerId === fill.pointerId) {
         moveFill(e);
+        if (e.pointerType !== 'touch') return;
+      }
+      if (lasso && e.pointerId === lasso.pointerId) {
+        moveLasso(e);
+        if (e.pointerType !== 'touch') return;
+      }
+      if (moving && e.pointerId === moving.pointerId) {
+        updateMove(e);
         if (e.pointerType !== 'touch') return;
       }
       if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) {
@@ -719,6 +1007,14 @@ export function Surface({
       if (fill && e.pointerId === fill.pointerId) {
         if (e.pointerType === 'pen') lastPen = now;
         finishFill(e.type !== 'pointercancel');
+      }
+      if (lasso && e.pointerId === lasso.pointerId) {
+        if (e.pointerType === 'pen') lastPen = now;
+        finishLasso(e.type !== 'pointercancel');
+      }
+      if (moving && e.pointerId === moving.pointerId) {
+        if (e.pointerType === 'pen') lastPen = now;
+        finishMove(e.type !== 'pointercancel');
       }
       if (ignored.delete(e.pointerId)) return;
       if (panning && panning.id === e.pointerId) panning = null;
@@ -796,6 +1092,12 @@ export function Surface({
         request();
       },
       invalidate: request,
+      centerOn: (p) => {
+        const q = toScreen(view, p);
+        view = pan(view, size.w / 2 - q.x, size.h / 2 - q.y);
+        emitView();
+        request();
+      },
       thumbnail: (maxW) => {
         flush();
         const k = Math.min(1, maxW / W);
@@ -858,10 +1160,10 @@ export function Surface({
     };
   }, [engine, scene]);
 
-  // Árvore, quadro, seleção ou referência mudaram: redesenha (o cache percebe sozinho).
+  // Árvore, quadro, seleção, referência ou marcas mudaram: redesenha (o cache percebe sozinho).
   useEffect(() => {
     api.current?.invalidate();
-  }, [tree, frame, onion, selected, refImage]);
+  }, [tree, frame, onion, selected, refImage, marks]);
 
   // Liga o medidor: zera as amostras na próxima pintura.
   useEffect(() => {
@@ -871,6 +1173,27 @@ export function Surface({
   return (
     <div ref={box} className="app-surface">
       <canvas ref={cv} className="app-surface-canvas" aria-label="Folha de desenho" role="img" />
+      <svg ref={marksSvg} className="app-surface-marks" aria-hidden={!marks.doubts.length && !marks.pivot}>
+        {marks.doubts.map((d, i) => (
+          <g key={`d${i}`} data-x={d.x} data-y={d.y}>
+            <DoubtMarker x={0} y={0} r={16} label="Esta área" />
+          </g>
+        ))}
+        {marks.pivot && (
+          <g data-x={marks.pivot.x} data-y={marks.pivot.y} data-pivot="1" aria-label={`Ponto de giro: ${marks.pivot.label}`}>
+            <circle className="am-pivot" r="9" />
+            <path className="am-pivot-cross" d="M-4.5 0H4.5M0 -4.5V4.5" />
+            {marks.pivot.auto ? (
+              <DoubtMarker x={0} y={0} r={15} label={marks.pivot.label} />
+            ) : (
+              <g>
+                <rect className="am-tag" x="16" y="-11" width={marks.pivot.label.length * 7 + 16} height="22" rx="6" />
+                <text className="app-tag-text" x="24" y="4">{marks.pivot.label}</text>
+              </g>
+            )}
+          </g>
+        )}
+      </svg>
       {latency && <div ref={meter} className="app-latency t-label-sm" aria-live="off" />}
     </div>
   );

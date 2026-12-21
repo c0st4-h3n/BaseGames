@@ -2,11 +2,14 @@
 // alça para mudar a ordem ou pôr numa pasta, olho, opções e miniaturas.
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { celAt, countLayers, find, move, update, type DrawLayer, type LayerId, type Node, type RefLayer, type Tree } from '../lib/layers';
+import { PARTS } from '../lib/parts';
 import { DropLine, LayerGroup, LayerList, LayerRow } from '../ui/layers';
 
 export interface Counts {
   strokes: number;
   fills: number;
+  /** Recortes, colagens e giros (separar e mover partes). */
+  other?: number;
 }
 
 interface Drop {
@@ -32,7 +35,16 @@ export function describeLayer(n: DrawLayer, c: Counts, active: boolean): string 
   if (n.clip) p.push('recorte');
   if (n.opacity < 1) p.push(`${Math.round(n.opacity * 100)}%`);
   if (active) p.push('desenhando agora');
-  const what = contents(c, p.length ? '' : 'Vazia');
+  if (n.part) {
+    // Parte do personagem: "Braço esquerdo · gira no ombro · confira".
+    const part = PARTS[n.part];
+    if (n.name !== part.name) p.push(part.name);
+    if (!c.strokes && !c.fills && !c.other) p.push('falta desenhar');
+    p.push(part.center ? 'gira no centro' : `gira no ${part.joint.toLowerCase()}`);
+    if (!n.pivot) p.push('confira');
+    return cap(p.join(' · '));
+  }
+  const what = contents(c, p.length ? '' : c.other ? 'Desenho separado' : 'Vazia');
   if (what) p.push(what);
   return cap(p.join(' · '));
 }
@@ -253,7 +265,7 @@ export function LayerPanel({
           key={`${n.id}-cor`}
           name="Cor"
           label={`Cor de ${n.name}`}
-          sub={active === c.id ? 'Pintando agora' : cc.strokes || cc.fills ? contents(cc, '') : 'O balde pinta aqui'}
+          sub={active === c.id ? 'Pintando agora' : cc.strokes || cc.fills ? contents(cc, '') : cc.other ? 'Pintada' : 'O balde pinta aqui'}
           isSub
           selected={selected === c.id}
           visible={c.visible}

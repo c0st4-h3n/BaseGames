@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Button, ModeTabs, ProgressBar, Segmented, Slider, TextField, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
 import { BrushSettings, FocusBar, type BrushValues } from '../ui/drawing';
 import { BUCKET_DEFAULTS, PALETTE, type BucketSettings } from '../lib/brushes';
+import { PartPicker, SelectionBar } from '../ui/parts';
+import type { PartId } from '../lib/parts';
 import { BucketOptions, DropLine, LayerGroup, LayerList, LayerOptions, LayerRow } from '../ui/layers';
 import { colors } from '../design/tokens';
 import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
@@ -160,6 +162,7 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
           <LayerRow name="Cabeça" sub="Desenhando agora · 14 traços" selected onGrip={noop} onMore={noop} />
           <LayerRow name="Cor" label="Cor de Cabeça" sub="O balde pinta aqui" isSub />
           <LayerRow name="Fundo" sub="Oculta · travada" visible={false} locked onGrip={noop} onMore={noop} />
+          <LayerRow name="Braço esquerdo" sub="Gira no ombro · confira" onGrip={noop} onMore={noop} />
           <DropLine />
         </LayerList>
       </Item>
@@ -269,6 +272,15 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       <Item name="MouthChart">
         <MouthChart done={['A', 'E', 'X']} current="O" />
       </Item>
+      <Item name="PartPicker">
+        <PartPicker state={(p: PartId) => (['cabeca', 'olho-esq', 'tronco'].includes(p) ? 'done' : 'todo')} current="olho-dir" onPick={noop} />
+      </Item>
+      <Item name="SelectionBar">
+        <div className="am-stack">
+          <SelectionBar kind="selecting" areas="3 áreas" doubts={2} onClear={noop} onSeparate={noop} />
+          <SelectionBar kind="suggest" text="O tronco ficou aberto onde estava o braço" onDismiss={noop} onComplete={noop} />
+        </div>
+      </Item>
       <Item name="Skeleton · DoubtMarker · Suggestion">
         <div className="am-stack">
           <DoubtChip count={1} />
@@ -277,6 +289,8 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
               <Suggestion d="M98 64 L120 92 L146 80" />
               <Skeleton joints={joints} bones={bones} selected="pul" />
               <DoubtMarker x={134} y={140} r={10} label="Joelho" />
+              <circle className="am-pivot" cx={60} cy={40} r={7} />
+              <path className="am-pivot-cross" d="M56.5 40H63.5M60 36.5V43.5" />
             </svg>
           </div>
         </div>
@@ -291,7 +305,7 @@ export function Catalog() {
       <div className="app-head">
         <h1 className="t-headline">Catálogo do design system</h1>
       </div>
-      <p className="t-body-lg app-muted">28 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
+      <p className="t-body-lg app-muted">30 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
       <div className="app-catalog">
         <Sheet theme="light" />
         <Sheet theme="dark" />

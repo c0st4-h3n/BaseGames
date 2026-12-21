@@ -3,18 +3,21 @@
 //! - `stroke`: dos pontos da caneta aos carimbos do pincel (pressão, corda, curva, pontas);
 //! - `raster`: carimbo e mistura de cor num pixel;
 //! - `doc`: as camadas, o traço ao vivo e o desfazer por blocos;
-//! - `fill`: o balde (tolerância, fechar falhas, expandir).
+//! - `fill`: o balde (tolerância, fechar falhas, expandir);
+//! - `select`: a seleção do Laço, para separar o personagem em partes.
 //!
 //! Próximas fases: a malha dos ossos (F5) e o lip sync (F6).
 
 pub mod doc;
 pub mod fill;
 pub mod raster;
+pub mod select;
 pub mod stroke;
 
 use doc::Doc;
 use fill::{FillOpts, from_runs, region, to_runs};
 use raster::{Mode, Rect, over};
+use select::Selector;
 use stroke::{BrushParams, Dab, StrokeBuilder, dabs_for};
 use wasm_bindgen::prelude::*;
 
@@ -69,6 +72,8 @@ pub struct Scene {
     overlay: Vec<u8>,
     /// Imagem combinada de várias camadas, para o balde enxergar "todas".
     sample: Vec<u8>,
+    /// Seleção do Laço (as áreas do desenho que foi olhado).
+    sel: Option<Selector>,
 }
 
 #[wasm_bindgen]
@@ -76,7 +81,7 @@ impl Scene {
     #[wasm_bindgen(constructor)]
     pub fn new(width: u32, height: u32) -> Scene {
         let (w, h) = (width.clamp(1, 8192) as usize, height.clamp(1, 8192) as usize);
-        Scene { doc: Doc::new(w, h), builder: None, points: Vec::new(), dabs: Vec::new(), fill: Vec::new(), fill_rect: Rect::EMPTY, overlay: Vec::new(), sample: Vec::new() }
+        Scene { doc: Doc::new(w, h), builder: None, points: Vec::new(), dabs: Vec::new(), fill: Vec::new(), fill_rect: Rect::EMPTY, overlay: Vec::new(), sample: Vec::new(), sel: None }
     }
 
     pub fn width(&self) -> u32 {
@@ -192,27 +197,15 @@ impl Scene {
         if x < 0.0 || y < 0.0 || x >= w as f32 || y >= h as f32 {
             return Vec::new();
         }
-        let ids: Vec<usize> = sample.iter().filter_map(|&id| self.doc.index(id)).collect();
-        let img: &[u8] = match ids.as_slice() {
-            [one] => &self.doc.layers[*one].px,
-            _ => {
-                self.sample.clear();
-                self.sample.resize(w * h * 4, 0);
-                for &i in &ids {
-                    let src = &self.doc.layers[i].px;
-                    for p in 0..w * h {
-                        if src[p * 4 + 3] > 0 {
-                            over(&mut self.sample[p * 4..p * 4 + 4], &src[p * 4..p * 4 + 4]);
-                        }
-                    }
-                }
-                &self.sample
-            }
-        };
+        let img = self.sampled(sample);
         if self.fill.len() != w * h {
             self.fill = vec![0; w * h];
         }
         let o = FillOpts { tolerance: tolerance.clamp(0.0, 1.0), gap: gap.clamp(0.0, 64.0), expand: expand.clamp(0.0, 16.0) };
+        let img: &[u8] = match img {
+            Some(i) => &self.doc.layers[i].px,
+            None => &self.sample,
+        };
         match region(img, w, h, x as usize, y as usize, o, &mut self.fill) {
             Some(info) => {
                 self.fill_rect = info.rect;
@@ -279,6 +272,153 @@ impl Scene {
         self.doc.fill_mask(layer, &mask, rect, [r, g, b])
     }
 
+    /* --- laço e partes --- */
+
+    /// Olha as camadas `sample` e divide o desenho em áreas. Devolve quantas áreas achou.
+    pub fn sel_begin(&mut self, sample: &[u32], gap: f32) -> u32 {
+        self.cancel_stroke();
+        let (w, h) = (self.doc.w, self.doc.h);
+        let img = match self.sampled(sample) {
+            Some(i) => &self.doc.layers[i].px,
+            None => &self.sample,
+        };
+        let s = Selector::new(img, w, h, gap.clamp(0.0, 64.0));
+        let n = s.regions.len() as u32;
+        self.sel = Some(s);
+        n
+    }
+
+    pub fn sel_active(&self) -> bool {
+        self.sel.is_some()
+    }
+
+    /// Esquece a seleção (e a memória dela).
+    pub fn sel_end(&mut self) {
+        self.sel = None;
+    }
+
+    /// Toque: 1 = entrou, -1 = saiu, 0 = nada.
+    pub fn sel_tap(&mut self, x: f32, y: f32) -> i32 {
+        match self.sel.as_mut() {
+            Some(s) if x >= 0.0 && y >= 0.0 => s.tap(x as usize, y as usize),
+            _ => 0,
+        }
+    }
+
+    /// Número da área em (x, y): > 0 área, 0 fundo, -1 linha (para saber que dúvida foi tocada).
+    pub fn sel_label(&self, x: f32, y: f32) -> i32 {
+        match self.sel.as_ref() {
+            Some(s) if x >= 0.0 && y >= 0.0 && (x as usize) < s.w && (y as usize) < s.h => s.label[y as usize * s.w + x as usize],
+            _ => 0,
+        }
+    }
+
+    /// Laço [x0, y0, x1, y1, …]. Devolve as áreas para conferir, [x, y, …].
+    pub fn sel_lasso(&mut self, poly: &[f32]) -> Vec<f32> {
+        self.sel.as_mut().map(|s| s.lasso(poly)).unwrap_or_default()
+    }
+
+    pub fn sel_clear(&mut self) {
+        if let Some(s) = self.sel.as_mut() {
+            s.clear();
+        }
+    }
+
+    /// [x, y, largura, altura, pixels, partes] da seleção, ou vazio.
+    pub fn sel_info(&self) -> Vec<i32> {
+        match self.sel.as_ref() {
+            Some(s) if s.area > 0 => {
+                let r = s.rect;
+                vec![r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, s.area as i32, s.pieces() as i32]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Pinta a seleção na prévia (RGBA do tamanho da folha) e devolve o endereço dela.
+    pub fn sel_overlay(&mut self, r: u8, g: u8, b: u8, a: u8) -> u32 {
+        let (w, h) = (self.doc.w, self.doc.h);
+        if self.overlay.len() != w * h * 4 {
+            self.overlay = vec![0; w * h * 4];
+        } else {
+            self.overlay.fill(0);
+        }
+        if let Some(s) = self.sel.as_ref() {
+            for (i, &m) in s.mask.iter().enumerate() {
+                if m != 0 {
+                    self.overlay[i * 4..i * 4 + 4].copy_from_slice(&[r, g, b, a]);
+                }
+            }
+        }
+        self.overlay.as_ptr() as u32
+    }
+
+    /// A seleção em trechos [y, x0, x1, …].
+    pub fn sel_runs(&self) -> Vec<u32> {
+        match self.sel.as_ref() {
+            Some(s) => to_runs(&s.mask, s.w, s.rect),
+            None => Vec::new(),
+        }
+    }
+
+    /// A costura (linha que vai junto mas fechava uma área que fica), em trechos.
+    pub fn seam_runs(&self) -> Vec<u32> {
+        match self.sel.as_ref() {
+            Some(s) => to_runs(&s.seam(), s.w, s.rect),
+            None => Vec::new(),
+        }
+    }
+
+    /// Apaga os trechos da camada. Devolve o número para desfazer.
+    pub fn cut_runs(&mut self, layer: u32, runs: &[u32]) -> u32 {
+        let (w, h) = (self.doc.w, self.doc.h);
+        let mut mask = vec![0u8; w * h];
+        let r = from_runs(runs, w, h, &mut mask);
+        self.doc.cut_mask(layer, &mask, r)
+    }
+
+    /// Os pixels da camada nos trechos, como RGBA do retângulo `runs_bounds`.
+    pub fn read_runs(&self, layer: u32, runs: &[u32]) -> Vec<u8> {
+        let (w, h) = (self.doc.w, self.doc.h);
+        let mut mask = vec![0u8; w * h];
+        let r = from_runs(runs, w, h, &mut mask);
+        self.doc.read_mask(layer, &mask, r)
+    }
+
+    /// [x, y, largura, altura] dos trechos, ou vazio.
+    pub fn runs_bounds(&self, runs: &[u32]) -> Vec<i32> {
+        let (w, h) = (self.doc.w, self.doc.h);
+        let mut r = Rect::EMPTY;
+        for c in runs.chunks_exact(3) {
+            let (y, a, b) = (c[0] as usize, c[1] as usize, (c[2] as usize).min(w));
+            if y < h && a < b {
+                r = r.union(&Rect { x0: a as i32, y0: y as i32, x1: b as i32, y1: y as i32 + 1 });
+            }
+        }
+        if r.is_empty() { Vec::new() } else { vec![r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0] }
+    }
+
+    /// Cola uma imagem RGBA por cima, com o canto em (x, y). Devolve o número para desfazer.
+    pub fn put_pixels(&mut self, layer: u32, x: i32, y: i32, w: u32, h: u32, px: &[u8]) -> u32 {
+        self.cancel_stroke();
+        self.doc.put(layer, x, y, w as usize, h as usize, px)
+    }
+
+    /// [x, y, largura, altura] do que está desenhado na camada, ou vazio.
+    pub fn layer_bounds(&self, layer: u32) -> Vec<i32> {
+        let r = self.doc.bounds(layer);
+        if r.is_empty() { Vec::new() } else { vec![r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0] }
+    }
+
+    /// Gira/move a camada pela matriz [a, b, c, d, e, f] do canvas. Devolve o número para desfazer.
+    pub fn transform_layer(&mut self, layer: u32, m: &[f32]) -> u32 {
+        self.cancel_stroke();
+        if m.len() < 6 {
+            return 0;
+        }
+        self.doc.transform(layer, [m[0], m[1], m[2], m[3], m[4], m[5]])
+    }
+
     /* --- desfazer --- */
 
     /// Desfaz a operação `record`. false se a cópia já saiu do orçamento (o app refaz a camada).
@@ -302,6 +442,28 @@ impl Scene {
 
     pub fn set_undo_budget_mb(&mut self, mb: u32) {
         self.doc.budget = (mb.max(16) as usize) << 20;
+    }
+}
+
+impl Scene {
+    /// A imagem que o balde/laço olha: a camada (se for uma só) ou a mistura em `self.sample`.
+    fn sampled(&mut self, sample: &[u32]) -> Option<usize> {
+        let (w, h) = (self.doc.w, self.doc.h);
+        let ids: Vec<usize> = sample.iter().filter_map(|&id| self.doc.index(id)).collect();
+        if let [one] = ids.as_slice() {
+            return Some(*one);
+        }
+        self.sample.clear();
+        self.sample.resize(w * h * 4, 0);
+        for &i in &ids {
+            let src = &self.doc.layers[i].px;
+            for p in 0..w * h {
+                if src[p * 4 + 3] > 0 {
+                    over(&mut self.sample[p * 4..p * 4 + 4], &src[p * 4..p * 4 + 4]);
+                }
+            }
+        }
+        None
     }
 }
 
@@ -434,6 +596,54 @@ mod tests {
         assert_eq!(only1[4], 60 * 60, "a camada 1 vazia enche tudo");
         let both = s.fill_preview(&[1, 2], 10.0, 30.0, 0.1, 0.0, 0.0);
         assert!(both[4] < 60 * 30);
+    }
+
+    fn ring(cx: f32, cy: f32, r: f32) -> Vec<f32> {
+        (0..=72)
+            .flat_map(|i| {
+                let t = i as f32 / 72.0 * std::f32::consts::TAU;
+                [cx + r * t.cos(), cy + r * t.sin(), 1.0]
+            })
+            .collect()
+    }
+
+    /// Separar uma parte: seleciona, lê, recorta a linha e a cor e cola numa camada nova.
+    #[test]
+    fn separar_parte() {
+        let mut s = Scene::new(240, 140);
+        for id in [1, 2, 3, 4] {
+            s.add_layer(id);
+        }
+        let p = [2.0, 0.9, 1.0, 1.0, 1.0, 0.0, 0.0, 0.12];
+        s.draw_stroke(1, 0, 0, 0, false, &p, &ring(60.0, 70.0, 40.0));
+        s.draw_stroke(1, 0, 0, 0, false, &p, &ring(170.0, 70.0, 40.0));
+        s.fill_preview(&[1], 60.0, 70.0, 0.2, 4.0, 2.0);
+        s.fill_commit(2, 250, 200, 0);
+        assert!(s.sel_begin(&[1], 4.0) >= 2);
+        assert_eq!(s.sel_tap(60.0, 70.0), 1);
+        let info = s.sel_info();
+        assert_eq!(info.len(), 6);
+        assert_eq!(info[5], 1);
+        assert!(info[0] < 22 && info[0] + info[2] > 98 && info[0] + info[2] < 130);
+        let runs = s.sel_runs();
+        let b = s.runs_bounds(&runs);
+        let line = s.read_runs(1, &runs);
+        let color = s.read_runs(2, &runs);
+        assert_eq!(line.len(), (b[2] * b[3] * 4) as usize);
+        s.cut_runs(1, &runs);
+        s.cut_runs(2, &runs);
+        s.put_pixels(3, b[0], b[1], b[2] as u32, b[3] as u32, &line);
+        s.put_pixels(4, b[0], b[1], b[2] as u32, b[3] as u32, &color);
+        assert_eq!(px(&s, 4, 60, 70), [250, 200, 0, 255], "a cor foi junto");
+        assert_eq!(px(&s, 2, 60, 70)[3], 0);
+        assert_eq!(px(&s, 1, 20, 70)[3], 0, "a linha saiu");
+        assert!(px(&s, 3, 20, 70)[3] > 100 || px(&s, 3, 21, 70)[3] > 100, "e está na parte");
+        assert!(px(&s, 1, 130, 70)[3] > 100 || px(&s, 1, 131, 70)[3] > 100, "o outro círculo fica");
+        assert!(s.seam_runs().is_empty(), "círculos separados não deixam costura");
+        let lb = s.layer_bounds(3);
+        assert!(lb[0] >= b[0] && lb[2] <= b[2]);
+        s.sel_end();
+        assert!(!s.sel_active());
     }
 
     /// Um círculo de lápis num traço só: as duas pontas afinam e deixam um

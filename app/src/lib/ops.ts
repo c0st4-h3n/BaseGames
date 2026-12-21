@@ -1,5 +1,6 @@
-// O que foi feito em cada camada, como dados: traços (pontos + pincel) e
-// baldes (a área pintada, em trechos de linha). Refazendo tudo em ordem, o
+// O que foi feito em cada camada, como dados: traços (pontos + pincel),
+// baldes (a área pintada, em trechos de linha) e, desde a 0.5, girar/mover a
+// camada, recortar um pedaço e colar pixels (separar uma parte). Refazendo tudo em ordem, o
 // motor chega exatamente nos mesmos pixels. É isso que fica salvo no tablet.
 import { deleteByProject, withStores } from './db';
 import type { BrushId } from './brushes';
@@ -26,7 +27,32 @@ export interface FillOp {
   runs: Uint32Array;
 }
 
-export type Op = StrokeOp | FillOp;
+/** Girar ou mover o desenho inteiro: matriz do canvas [a, b, c, d, e, f]. */
+export interface XformOp {
+  kind: 'xform';
+  seq: number;
+  m: number[];
+}
+
+/** Apagar um pedaço (o que foi separado como parte). */
+export interface CutOp {
+  kind: 'cut';
+  seq: number;
+  runs: Uint32Array;
+}
+
+/** Colar pixels RGBA (a parte separada, a linha completada). */
+export interface PutOp {
+  kind: 'put';
+  seq: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  px: Uint8Array;
+}
+
+export type Op = StrokeOp | FillOp | XformOp | CutOp | PutOp;
 export type LayerOps = Map<LayerId, Op[]>;
 
 interface OpRecord {
@@ -34,25 +60,53 @@ interface OpRecord {
   layer: number;
   idx: number;
   seq: number;
-  kind: 'stroke' | 'fill';
-  color: string;
+  kind: Op['kind'];
+  color?: string;
   brush?: BrushId;
   erase?: boolean;
   params?: number[];
   points?: ArrayBuffer;
   runs?: ArrayBuffer;
+  m?: number[];
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  px?: ArrayBuffer;
 }
 
-const buf = (a: Float32Array | Uint32Array) => a.buffer.slice(a.byteOffset, a.byteOffset + a.byteLength) as ArrayBuffer;
+const buf = (a: Float32Array | Uint32Array | Uint8Array) => a.buffer.slice(a.byteOffset, a.byteOffset + a.byteLength) as ArrayBuffer;
+const empty = () => new ArrayBuffer(0);
 
 function toRecord(project: string, layer: LayerId, idx: number, op: Op): OpRecord {
-  if (op.kind === 'fill') return { project, layer, idx, seq: op.seq, kind: 'fill', color: op.color, runs: buf(op.runs) };
-  return { project, layer, idx, seq: op.seq, kind: 'stroke', color: op.color, brush: op.brush, erase: op.erase, params: op.params, points: buf(op.points) };
+  const base = { project, layer, idx, seq: op.seq };
+  switch (op.kind) {
+    case 'fill':
+      return { ...base, kind: 'fill', color: op.color, runs: buf(op.runs) };
+    case 'xform':
+      return { ...base, kind: 'xform', m: op.m };
+    case 'cut':
+      return { ...base, kind: 'cut', runs: buf(op.runs) };
+    case 'put':
+      return { ...base, kind: 'put', x: op.x, y: op.y, w: op.w, h: op.h, px: buf(op.px) };
+    default:
+      return { ...base, kind: 'stroke', color: op.color, brush: op.brush, erase: op.erase, params: op.params, points: buf(op.points) };
+  }
 }
 
 function fromRecord(r: OpRecord): Op {
-  if (r.kind === 'fill') return { kind: 'fill', seq: r.seq, color: r.color, runs: new Uint32Array(r.runs ?? new ArrayBuffer(0)) };
-  return { kind: 'stroke', seq: r.seq, color: r.color, brush: r.brush ?? 'caneta', erase: !!r.erase, params: r.params ?? [], points: new Float32Array(r.points ?? new ArrayBuffer(0)) };
+  switch (r.kind) {
+    case 'fill':
+      return { kind: 'fill', seq: r.seq, color: r.color ?? '#000000', runs: new Uint32Array(r.runs ?? empty()) };
+    case 'xform':
+      return { kind: 'xform', seq: r.seq, m: r.m ?? [1, 0, 0, 1, 0, 0] };
+    case 'cut':
+      return { kind: 'cut', seq: r.seq, runs: new Uint32Array(r.runs ?? empty()) };
+    case 'put':
+      return { kind: 'put', seq: r.seq, x: r.x ?? 0, y: r.y ?? 0, w: r.w ?? 0, h: r.h ?? 0, px: new Uint8Array(r.px ?? empty()) };
+    default:
+      return { kind: 'stroke', seq: r.seq, color: r.color ?? '#000000', brush: r.brush ?? 'caneta', erase: !!r.erase, params: r.params ?? [], points: new Float32Array(r.points ?? empty()) };
+  }
 }
 
 export async function loadOps(project: string): Promise<LayerOps> {

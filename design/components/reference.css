@@ -263,3 +263,30 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 
 /* FocusBar com quadros */
 .am-focusbar .frame { min-width: 36px; text-align: center; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+
+/* PartPicker (Fase 4) */
+.am-parts { display: flex; flex-direction: column; gap: var(--space-3); }
+.am-parts .group { display: flex; flex-direction: column; gap: var(--space-1); }
+.am-parts .group > h4 { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-muted); }
+.am-parts .row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.am-part { font: inherit; min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-full); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.am-part svg { flex: none; }
+.am-part.is-done { background: var(--surface-hover); border-color: var(--surface-hover); }
+.am-part.is-done svg { color: var(--success); }
+.am-part.is-todo { border-style: dashed; color: var(--ink-muted); background: none; }
+.am-part.is-current { box-shadow: inset 0 0 0 2px var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.am-part:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.am-part:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* SelectionBar (Fase 4) */
+.am-selbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-popover); max-width: 640px; }
+.am-selbar .what { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 13px; line-height: 18px; font-weight: 600; min-width: 0; }
+.am-selbar .what i { position: relative; width: 12px; height: 12px; flex: none; border-radius: 3px; border: 2px solid var(--selection); }
+.am-selbar .what i::after { content: ""; position: absolute; inset: 0; background: var(--selection); opacity: var(--opacity-selection); }
+.am-selbar .what.is-suggest i { border: 2px dashed var(--suggestion-ink); }
+.am-selbar .what.is-suggest i::after { display: none; }
+.am-selbar .what span { color: var(--ink-muted); font-weight: 500; }
+.am-selbar .grow { flex: 1 1 auto; }
+.am-sel { fill: var(--selection); fill-opacity: var(--opacity-selection); stroke: var(--selection); stroke-width: 2; }
+.am-pivot { fill: var(--sheet); stroke: var(--skeleton); stroke-width: 2.5; }
+.am-pivot-cross { stroke: var(--skeleton); stroke-width: 2; }

@@ -10,3 +10,4 @@ Linha da lista de camadas: alça para arrastar, miniatura, nome, estado em lingu
 - **Travada** (`is-locked`): cadeado e nome em `ink-muted`. Não aceita traço nem balde; tentar avisa com um toast.
 - **Arrastar**: segurar a alça e mover. Uma linha de 2 px em `accent` (`am-drop`) mostra onde ela vai cair; soltar sobre uma pasta põe a camada dentro.
 - O botão de opções (três pontos) abre o LayerOptions.
+- **Parte do personagem** (Fase 4): o subtítulo diz a parte e onde ela gira ("Braço esquerdo · gira no ombro"); enquanto o ponto de giro for palpite do app, termina com "confira".

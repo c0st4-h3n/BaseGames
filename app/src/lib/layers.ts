@@ -1,6 +1,7 @@
 // Camadas e pastas de um projeto. A árvore é só a organização (nome, ordem,
 // visibilidade…); os pixels de cada camada ficam no motor, com o mesmo id.
 // A lista vai de cima para baixo, como o painel mostra: a primeira cobre as outras.
+import { isPart, type PartId } from './parts';
 
 export type LayerId = number;
 
@@ -37,6 +38,10 @@ export interface DrawLayer {
   color?: ColorSub;
   /** Desenhos na linha do tempo, em ordem e sem sobrepor. */
   cels: Cel[];
+  /** Que parte do personagem é (Fase 4). */
+  part?: PartId;
+  /** Ponto de giro conferido pela pessoa, em px da folha. Sem ele, o app calcula um palpite. */
+  pivot?: { x: number; y: number };
 }
 
 /** O personagem original: uma imagem de referência, sempre travada. */
@@ -404,7 +409,11 @@ export function sanitizeTree(raw: unknown): Tree | null {
           // Projeto da 0.3: um desenho só, no quadro 1.
           cels = [{ at: 0, len: 1, id, ...(color ? { color: color.id } : {}) }];
         }
-        out.push({ type: 'layer', id, name: str(o.name, 'Camada'), visible, locked: o.locked === true, opacity: num(o.opacity, 1, 0, 1), clip: o.clip === true, color, cels });
+        const layer: DrawLayer = { type: 'layer', id, name: str(o.name, 'Camada'), visible, locked: o.locked === true, opacity: num(o.opacity, 1, 0, 1), clip: o.clip === true, color, cels };
+        if (isPart(o.part)) layer.part = o.part;
+        const pv = o.pivot as Record<string, unknown> | undefined;
+        if (pv && typeof pv === 'object' && Number.isFinite(pv.x) && Number.isFinite(pv.y)) layer.pivot = { x: num(pv.x, 0, -1e5, 1e5), y: num(pv.y, 0, -1e5, 1e5) };
+        out.push(layer);
       } else return null;
     }
     return out;
