@@ -1,0 +1,8 @@
+# ToolButton
+
+Botão de ferramenta do trilho esquerdo (tablet) ou da barra flutuante (celular); só ícone, 44×44, um ativo por vez.
+
+- Ativo: fundo `accent`, ícone `on-accent`. O ícone não muda de forma ao ativar.
+- Ordem fixa no trilho: Lápis, Pincel, Borracha, Balde, Laço, Mover | Esqueleto, Rosto. O divisor separa desenho de animação.
+- Toque longo abre as opções da ferramenta (tamanho, dureza, pressão) num popover com `shadow-popover`.
+- `aria-label` com o nome da ferramenta e `aria-pressed` no ativo.

@@ -1,0 +1,113 @@
+/* Animô — classes de referência dos componentes. Tokens vêm de tokens.css (var(--nome)). */
+body { margin: 0; font-family: var(--font-sans); background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; }
+.am-pad { padding: var(--space-4); }
+.am-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.am-stack { display: flex; flex-direction: column; gap: var(--space-2); }
+.am-muted { color: var(--ink-muted); font-size: 12px; line-height: 16px; font-weight: 600; }
+.am-num { font-variant-numeric: tabular-nums; }
+.am-focus:focus-visible, .am-btn:focus-visible, .am-tool:focus-visible, .am-tab:focus-visible, .am-switch:focus-visible, .am-motion:focus-visible, .am-mouth:focus-visible, .am-tabbar button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Button */
+.am-btn { font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; min-height: var(--size-touch); padding: 0 var(--space-4); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer; background: none; color: var(--ink); }
+.am-btn-primary { background: var(--accent); color: var(--on-accent); }
+.am-btn-primary:hover { background: var(--accent-hover); }
+.am-btn-secondary { border-color: var(--ink); }
+.am-btn-ghost { text-decoration: underline; text-underline-offset: 3px; }
+.am-btn-danger { color: var(--danger); border-color: var(--danger); }
+.am-btn-icon { width: var(--size-touch); padding: 0; }
+.am-btn-lg { min-height: var(--size-control-lg); font-size: 15px; padding: 0 var(--space-5); }
+.am-btn[disabled] { opacity: var(--opacity-disabled); cursor: not-allowed; }
+
+/* Tool button (trilho de ferramentas) */
+.am-rail { display: inline-flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); }
+.am-rail.is-row { flex-direction: row; }
+.am-tool { width: var(--size-touch); height: var(--size-touch); display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); cursor: pointer; }
+.am-tool:hover { background: var(--surface-hover); }
+.am-tool.is-active { background: var(--accent); color: var(--on-accent); }
+
+/* Mode tabs (segmentado) */
+.am-tabs { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.am-tab { font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; height: 38px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); cursor: pointer; }
+.am-tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+
+/* Toggle */
+.am-switch { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); min-height: var(--size-touch); display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; }
+.am-switch .knob { width: 32px; height: 18px; border-radius: var(--radius-full); background: var(--line-strong); position: relative; flex: none; }
+.am-switch .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); }
+.am-switch[aria-checked="true"] .knob { background: var(--accent); }
+.am-switch[aria-checked="true"] .knob::after { left: 16px; background: var(--on-accent); }
+
+/* Layer row */
+.am-layers { width: 248px; display: flex; flex-direction: column; gap: 2px; }
+.am-layer { min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 var(--space-1) 0 var(--space-2); border-radius: var(--radius-sm); }
+.am-layer.is-selected { background: var(--surface-hover); box-shadow: inset 3px 0 0 var(--accent); }
+.am-layer .thumb { width: 34px; height: 26px; flex: none; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-xs); }
+.am-layer .name { font-size: 13px; line-height: 18px; font-weight: 600; }
+.am-layer .sub { font-size: 11px; line-height: 14px; color: var(--ink-muted); font-weight: 500; }
+.am-layer .grow { flex: 1; min-width: 0; }
+.am-layer .eye { width: var(--size-touch); height: var(--size-touch); display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.am-layer .eye.is-off { color: var(--ink-muted); }
+
+/* Timeline */
+.am-timeline { display: flex; flex-direction: column; gap: 6px; }
+.am-track { display: flex; align-items: center; gap: var(--space-2); }
+.am-track-label { width: 64px; flex: none; font-size: 12px; font-weight: 600; }
+.am-cells { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
+.am-cell { height: var(--size-frame-cell); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: var(--radius-xs); border: 1px solid var(--line); background: var(--surface); color: var(--ink-muted); }
+.am-cell.is-key { background: var(--keyframe); border-color: var(--keyframe); color: var(--on-accent); }
+.am-cell.is-gen { background: var(--frame-generated); border-color: var(--frame-generated-line); color: var(--ink); }
+.am-cell.is-current { box-shadow: 0 0 0 2px var(--ink); }
+.am-mouth-block { height: var(--size-frame-cell); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; border-radius: var(--radius-xs); border: 1px solid var(--line); background: var(--surface); }
+.am-mouth-block.is-rest { border-style: dashed; background: none; color: var(--ink-muted); }
+.am-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.am-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* Onion skin */
+.am-chip { min-height: 34px; display: inline-flex; align-items: center; gap: 10px; padding: 0 var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); font-size: 13px; font-weight: 600; }
+.am-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.am-stepper { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink-muted); font-weight: 600; }
+.am-stepper button { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; cursor: pointer; }
+
+/* Guide card */
+.am-guide { width: 248px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: 10px; }
+.am-guide .kicker { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.02em; color: var(--accent-text); }
+.am-guide .steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.am-guide .steps i { height: 4px; border-radius: 2px; background: var(--line); }
+.am-guide .steps i.done { background: var(--accent); }
+.am-guide h3 { margin: 4px 0 0; font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.am-guide p { margin: 0; font-size: 13px; line-height: 19px; font-weight: 500; color: var(--ink-muted); }
+
+/* Mouth chart */
+.am-mouths { display: grid; grid-template-columns: repeat(4, 88px); gap: var(--space-2); }
+.am-mouth { font: inherit; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sheet); color: #1a1a1a; cursor: pointer; }
+.am-mouth b { font-size: 12px; font-weight: 700; }
+.am-mouth span { font-size: 11px; color: #5e5a53; font-weight: 600; }
+.am-mouth.is-todo { background: var(--surface); color: var(--ink-muted); border-style: dashed; }
+.am-mouth.is-todo span { color: var(--ink-muted); }
+.am-mouth.is-current { border: 2px solid var(--accent); }
+
+/* Motion card */
+.am-motions { display: grid; grid-template-columns: repeat(3, 160px); gap: var(--space-3); }
+.am-motion { font: inherit; height: 124px; padding: 10px var(--space-3); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); cursor: pointer; }
+.am-motion.is-selected { border: 2px solid var(--accent); }
+.am-motion .name { font-size: 15px; line-height: 20px; font-weight: 600; }
+.am-motion .meta { font-size: 12px; line-height: 16px; color: var(--ink-muted); font-weight: 500; }
+.am-motion .fig { stroke: var(--ink); }
+.am-motion .joint { fill: var(--surface); stroke: var(--accent); }
+
+/* Tab bar (celular) */
+.am-tabbar { width: 390px; height: var(--size-tabbar); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--paper); }
+.am-tabbar button { font: inherit; font-size: 11px; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: none; color: var(--ink-muted); cursor: pointer; }
+.am-tabbar button[aria-current="page"] { color: var(--accent-text); font-weight: 700; }
+
+/* Folha e esqueleto */
+.am-stage { background: var(--surface-sunken); padding: var(--space-4); display: flex; justify-content: center; }
+.am-sheet { display: block; background: var(--sheet); border-radius: var(--radius-md); box-shadow: var(--shadow-sheet); }
+.am-bone { stroke: var(--skeleton); stroke-width: 2; fill: none; }
+.am-joint { fill: var(--sheet); stroke: var(--skeleton); stroke-width: 2.5; }
+.am-joint.is-selected { fill: var(--skeleton); }
+.am-ink { stroke: #1a1a1a; stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.am-ref { stroke: var(--reference-ink); opacity: var(--opacity-reference); }
+.am-prev { stroke: var(--onion-prev); opacity: var(--opacity-onion); }
+.am-next { stroke: var(--onion-next); opacity: var(--opacity-onion); }
+.am-tag { fill: var(--overlay-label); }
