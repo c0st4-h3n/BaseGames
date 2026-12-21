@@ -5,6 +5,8 @@
 //  - mudanças na organização (criar, apagar, mover, duplicar, renomear…):
 //    guardamos a árvore de antes e a de depois. Uma camada apagada continua
 //    no motor até o projeto ser reaberto, para o desfazer trazer de volta.
+// As camadas do motor nascem só quando recebem o primeiro traço: um desenho
+// vazio na linha do tempo não gasta memória (cada uma tem ~8 MB em 1080p).
 import { hexToRgb } from './brushes';
 import { allIds, engineIds, find, walk, type LayerId, type Tree } from './layers';
 import type { LayerChange, LayerOps, Op } from './ops';
@@ -12,6 +14,7 @@ import type { LayerChange, LayerOps, Op } from './ops';
 /** O pedaço do motor (Scene) que o histórico usa. */
 export interface SceneLike {
   add_layer(id: number): boolean;
+  has_layer(id: number): boolean;
   copy_layer(src: number, dst: number): boolean;
   clear_layer(id: number): void;
   draw_stroke(layer: number, r: number, g: number, b: number, erase: boolean, params: Float32Array, pts: Float32Array): number;
@@ -20,8 +23,10 @@ export interface SceneLike {
   drop_record(record: number): void;
 }
 
-type Entry = { kind: 'op'; layer: LayerId } | { kind: 'tree'; before: Tree; after: Tree };
-type Redo = { kind: 'op'; layer: LayerId; op: Op } | { kind: 'tree'; before: Tree; after: Tree };
+/** `prep`: a árvore mudou para preparar a operação (desenho novo num quadro vazio). */
+type Prep = { before: Tree; after: Tree };
+type Entry = { kind: 'op'; layer: LayerId; prep?: Prep } | { kind: 'tree'; before: Tree; after: Tree };
+type Redo = { kind: 'op'; layer: LayerId; op: Op; prep?: Prep } | { kind: 'tree'; before: Tree; after: Tree };
 
 const key = (layer: LayerId, idx: number) => `${layer}:${idx}`;
 
@@ -34,6 +39,8 @@ export class History {
   private dirty = new Map<LayerId, number>();
   treeDirty = false;
   private seq = 0;
+  /** Árvore de antes de `prepare`, até a operação chegar. */
+  private prepBefore: Tree | null = null;
   private next = 1;
   private s: SceneLike;
 
@@ -50,15 +57,15 @@ export class History {
     return this.redoStack.length > 0;
   }
 
-  /** Abre o projeto: cria as camadas no motor e refaz tudo. */
+  /** Abre o projeto e refaz tudo (as camadas do motor nascem ao refazer). */
   load(tree: Tree, ops: LayerOps): void {
     this.tree = tree;
     this.ops = new Map();
     this.undoStack = [];
     this.redoStack = [];
     this.records.clear();
+    this.prepBefore = null;
     const keep = new Set(allIds(tree));
-    walk(tree, (n) => engineIds(n).forEach((id) => this.s.add_layer(id)));
     let maxSeq = 0;
     const order: { layer: LayerId; seq: number }[] = [];
     for (const [layer, list] of ops) {
@@ -103,21 +110,43 @@ export class History {
     list.push(op);
     this.ops.set(layer, list);
     this.records.set(key(layer, list.length - 1), record);
-    this.undoStack.push({ kind: 'op', layer });
+    const prep = this.prepBefore ? { before: this.prepBefore, after: this.tree } : undefined;
+    this.prepBefore = null;
+    this.undoStack.push({ kind: 'op', layer, prep });
     this.mark(layer, list.length - 1);
+  }
+
+  /**
+   * Muda a árvore para a próxima operação (criar o desenho no quadro vazio, a
+   * camada de cor do balde). Entra no desfazer junto com a operação: um
+   * desfazer tira o traço e o desenho novo. Se a operação não vier, vira um
+   * passo próprio na próxima mudança.
+   */
+  prepare(after: Tree): void {
+    this.dropRedo();
+    if (!this.prepBefore) this.prepBefore = this.tree;
+    this.tree = after;
+    this.treeDirty = true;
+  }
+
+  private settlePrep(): void {
+    if (!this.prepBefore) return;
+    this.undoStack.push({ kind: 'tree', before: this.prepBefore, after: this.tree });
+    this.prepBefore = null;
   }
 
   /** Mudança na organização. `copies`: pixels e operações a copiar (duplicar). */
   setTree(after: Tree, copies: [LayerId, LayerId][] = []): void {
+    this.settlePrep();
     this.dropRedo();
     const before = this.tree;
     for (const [src, dst] of copies) {
+      if (!this.s.has_layer(src)) continue;
       this.s.add_layer(dst);
       this.s.copy_layer(src, dst);
       this.ops.set(dst, this.opsOf(src).map((o) => ({ ...o })));
       this.mark(dst, 0);
     }
-    this.ensureLayers(after);
     this.tree = after;
     this.undoStack.push({ kind: 'tree', before, after });
     this.treeDirty = true;
@@ -128,6 +157,7 @@ export class History {
    * digitar o nome) num passo só do desfazer, voltando para `before`.
    */
   settleTree(before: Tree): void {
+    this.settlePrep();
     if (before === this.tree) return;
     this.dropRedo();
     this.undoStack.push({ kind: 'tree', before, after: this.tree });
@@ -136,16 +166,17 @@ export class History {
 
   /** Muda a árvore sem entrar no histórico (abrir/fechar pasta). */
   setTreeQuiet(after: Tree): void {
+    this.settlePrep();
     this.tree = after;
     this.treeDirty = true;
   }
 
   undo(): boolean {
+    this.settlePrep();
     const e = this.undoStack.pop();
     if (!e) return false;
     if (e.kind === 'tree') {
       this.tree = e.before;
-      this.ensureLayers(this.tree);
       this.redoStack.push(e);
       this.treeDirty = true;
       return true;
@@ -157,26 +188,34 @@ export class History {
     const rec = this.records.get(key(e.layer, idx));
     this.records.delete(key(e.layer, idx));
     if (!rec || !this.s.undo(rec)) this.rebuild(e.layer);
-    this.redoStack.push({ kind: 'op', layer: e.layer, op });
+    this.redoStack.push({ kind: 'op', layer: e.layer, op, prep: e.prep });
     this.mark(e.layer, idx);
+    if (e.prep) {
+      this.tree = e.prep.before;
+      this.treeDirty = true;
+    }
     return true;
   }
 
   redo(): boolean {
+    this.settlePrep();
     const r = this.redoStack.pop();
     if (!r) return false;
     if (r.kind === 'tree') {
       this.tree = r.after;
-      this.ensureLayers(this.tree);
       this.undoStack.push(r);
       this.treeDirty = true;
       return true;
+    }
+    if (r.prep) {
+      this.tree = r.prep.after;
+      this.treeDirty = true;
     }
     const list = this.ops.get(r.layer) ?? [];
     list.push(r.op);
     this.ops.set(r.layer, list);
     this.records.set(key(r.layer, list.length - 1), this.apply(r.layer, r.op));
-    this.undoStack.push({ kind: 'op', layer: r.layer });
+    this.undoStack.push({ kind: 'op', layer: r.layer, prep: r.prep });
     this.mark(r.layer, list.length - 1);
     return true;
   }
@@ -207,11 +246,13 @@ export class History {
     return f ? engineIds(f.node).reduce((s, id) => s + this.opsOf(id).length, 0) : 0;
   }
 
-  private ensureLayers(tree: Tree): void {
-    walk(tree, (n) => engineIds(n).forEach((id) => this.s.add_layer(id)));
+  /** Cria a camada no motor antes do primeiro traço ao vivo (sem efeito se já existe). */
+  ensure(layer: LayerId): void {
+    this.s.add_layer(layer);
   }
 
   private apply(layer: LayerId, op: Op): number {
+    this.s.add_layer(layer);
     const [r, g, b] = hexToRgb(op.color);
     if (op.kind === 'fill') return this.s.apply_runs(layer, r, g, b, op.runs);
     return this.s.draw_stroke(layer, r, g, b, op.erase, Float32Array.from(op.params), op.points);

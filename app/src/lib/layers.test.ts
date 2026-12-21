@@ -111,4 +111,21 @@ describe('camadas', () => {
     const fixed = sanitizeTree([{ type: 'ref', id: 2, opacity: 5 }])!;
     expect(fixed[0]).toMatchObject({ opacity: 0.6, name: 'Personagem original' });
   });
+
+  it('desenhos na linha do tempo: lidos, validados e copiados ao duplicar', () => {
+    const t = sanitizeTree([{ type: 'layer', id: 1, name: 'Bola', color: { id: 2 }, cels: [{ at: 0, len: 2, id: 1, color: 2 }, { at: 3, len: 1, id: 5 }] }])!;
+    expect((t[0] as { cels: unknown[] }).cels).toEqual([{ at: 0, len: 2, id: 1, color: 2 }, { at: 3, len: 1, id: 5 }]);
+    expect(sanitizeTree([{ type: 'layer', id: 1, cels: [{ at: 0, len: 2, id: 1 }, { at: 1, len: 1, id: 5 }] }])).toBeNull();
+    expect(sanitizeTree([{ type: 'layer', id: 1, cels: [{ at: 0, len: 1, id: 1 }, { at: 1, len: 1, id: 1 }] }])).toBeNull();
+    expect(sanitizeTree([{ type: 'layer', id: 1 }])![0]).toMatchObject({ cels: [{ at: 0, len: 1, id: 1 }] });
+    expect(allIds(t).sort()).toEqual([1, 2, 5]);
+    const d = duplicate(t, 1, 10)!;
+    const copy = d.tree[0] as { id: number; color: { id: number }; cels: { id: number; color?: number }[] };
+    expect(copy.id).toBe(10);
+    expect(copy.cels.map((c) => [c.id, c.color])).toEqual([[10, 11], [12, undefined]]);
+    expect(copy.color.id).toBe(11);
+    expect(d.copies).toEqual([[1, 10], [2, 11], [5, 12]]);
+    expect(targetOf(t, 1, true, 3)).toMatchObject({ layer: null, line: 5, isColor: true });
+    expect(targetOf(t, 1, false, 2)).toMatchObject({ layer: null, cel: null });
+  });
 });

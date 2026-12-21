@@ -89,6 +89,14 @@ button:disabled { cursor: not-allowed; }
 .app-panel { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-6); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
 .app-panel .am-guide, .app-panel .am-layers { width: 100%; }
 
+/* Palco e linha do tempo embaixo. */
+.app-center { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.app-timeline { min-width: 0; border-top: 1px solid var(--line); background: var(--paper); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); max-height: 45vh; overflow-y: auto; }
+.app-timeline .am-timeline-scroll { max-height: var(--size-timeline); overflow-y: auto; }
+.app-timeline .am-track.is-head { position: sticky; top: 0; z-index: 2; background: var(--paper); }
+.app-timeline-tracks button.am-track-label { border: 0; font-family: inherit; color: inherit; text-align: left; }
+.app-timeline-tracks .am-cell.is-head { touch-action: none; }
+
 /* Tela cheia: só a folha e uma barra mínima. */
 .app-editor.is-full { grid-template-rows: 1fr; }
 .app-editor.is-full .app-topbar, .app-editor.is-full .app-body > .am-rail, .app-editor.is-full .app-panel { display: none; }
@@ -114,6 +122,8 @@ button:disabled { cursor: not-allowed; }
   .app-body > .am-rail { flex-direction: row; border-width: 0 0 1px; overflow-x: auto; justify-content: flex-start; }
   .app-body > .am-rail .app-rail-divider { width: 1px; height: 28px; margin: auto var(--space-2); }
   .app-panel { border-left: 0; border-top: 1px solid var(--line); max-height: 30vh; }
+  .app-timeline { max-height: 34vh; padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+  .app-timeline .am-timeline-scroll { max-height: 120px; }
   .app-topbar { grid-template-columns: 1fr auto; }
   .app-topbar .am-tabs { grid-column: 1 / -1; grid-row: 2; justify-self: center; margin-bottom: var(--space-2); overflow-x: auto; max-width: 100%; }
   .app-topbar .right { gap: 0; }
@@ -138,6 +148,7 @@ button:disabled { cursor: not-allowed; }
 
 /* Peças pequenas -------------------------------------------------------- */
 .app-swatch-key { background: var(--keyframe); }
+.app-swatch-hold { border: 1px solid var(--keyframe); background: linear-gradient(var(--keyframe), var(--keyframe)) center / 100% 2px no-repeat; }
 .app-swatch-gen { background: var(--frame-generated); border: 1px solid var(--frame-generated-line); }
 .app-swatch-empty { background: var(--surface); border: 1px solid var(--line); }
 .app-dot-prev { background: var(--onion-prev); }
@@ -147,3 +158,10 @@ button:disabled { cursor: not-allowed; }
 .app-chip-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .app-toast { position: fixed; left: 50%; bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--paper); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-popover); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Celular: o palco precisa de espaço; a legenda e o painel encolhem. */
+@media (max-width: 599px) {
+  .app-panel { max-height: 22vh; }
+  .app-timeline .am-legend { display: none; }
+  .app-timeline .am-frames { gap: var(--space-1) var(--space-2); }
+}

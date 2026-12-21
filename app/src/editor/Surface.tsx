@@ -9,12 +9,15 @@
 // Balde: encosta e segura para ver a área; solta para pintar. Arrastar muda o ponto.
 //
 // Cada camada do motor tem um canvas com os pixels dela. Na tela juntamos tudo
-// (compose.ts). O que fica abaixo e acima da camada em uso vai para dois
-// canvases guardados, então durante o traço só a camada em uso é refeita.
+// (compose.ts) no quadro atual. O que fica abaixo e acima da camada em uso vai
+// para dois canvases guardados, então durante o traço só a camada em uso é
+// refeita. O onion skin (desenhos vizinhos da camada em uso, tingidos) fica
+// entre o de baixo e a camada em uso, também guardado.
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { engineParams, hexToRgb, type BucketSettings, type BrushId, type BrushSettings } from '../lib/brushes';
 import { layerPixels, pixelsAt, type Engine, type Scene } from '../lib/engine';
-import { targetOf, visibleBottomUp, type LayerId, type Node, type Tree } from '../lib/layers';
+import { find, targetOf, visibleBottomUp, type LayerId, type Node, type Tree } from '../lib/layers';
+import { neighbors } from '../lib/timeline';
 import { colors as tokenColors } from '../design/tokens';
 import { fit, pan, pinch, snapRotation, tapEnd, tapMove, tapStart, toSheet, zoomAt, type Pt, type TapTracker, type View } from '../lib/view';
 import { Scratch, composeList, composeUnit, idsOf, rootUnits, unitOf, type Sources } from './compose';
@@ -49,14 +52,24 @@ export interface RefImage {
   h: number;
 }
 
+export interface Onion {
+  before: number;
+  after: number;
+}
+
 export interface SurfaceHandle {
   fit(): void;
   zoomBy(factor: number): void;
   /** O motor mudou fora de um traço (desfazer, abrir): redesenha. */
   invalidate(): void;
   thumbnail(maxW: number): Promise<Blob | null>;
-  /** Desenha a miniatura de uma camada ou pasta num canvas do painel. */
-  paintThumb(node: Node, canvas: HTMLCanvasElement): void;
+  /** Desenha a miniatura de uma camada ou pasta (no quadro atual) num canvas do painel. */
+  paintThumb(node: Node, canvas: HTMLCanvasElement, frame?: number): void;
+  /**
+   * Um quadro inteiro para exportar: fundo `sheet` do tema claro, sem o
+   * personagem original e sem onion skin, na escala `k`.
+   */
+  renderFrame(frame: number, ctx: CanvasRenderingContext2D, k: number): void;
 }
 
 const PALM_PX = 45;
@@ -92,10 +105,12 @@ export function Surface({
   engine,
   scene,
   tree,
+  frame,
+  onion,
   selected,
   refImage,
   getTool,
-  prepareFill,
+  prepare,
   fingerDraws,
   onPen,
   onStroke,
@@ -111,13 +126,20 @@ export function Surface({
   engine: Engine;
   scene: Scene;
   tree: Tree;
+  /** Quadro da animação na folha. */
+  frame: number;
+  /** Desenhos vizinhos à mostra (null: desligado, ou tocando). */
+  onion: Onion | null;
   /** Camada selecionada no painel. */
   selected: LayerId | null;
   refImage: RefImage | null;
   /** `eraser`: a caneta pediu a borracha (botão lateral). */
   getTool: (eraser: boolean) => ToolNow;
-  /** Antes do balde: pode criar a camada de cor e devolver a árvore nova. */
-  prepareFill?: () => Tree | void;
+  /**
+   * Antes do traço ou do balde: pode criar o desenho no quadro vazio e a
+   * camada de cor, e devolver a árvore nova.
+   */
+  prepare?: (kind: 'stroke' | 'fill') => Tree | void;
   fingerDraws: boolean;
   onPen: () => void;
   onStroke: (layer: LayerId, s: StrokeDone, record: number) => void;
@@ -135,8 +157,8 @@ export function Surface({
   const cv = useRef<HTMLCanvasElement>(null);
   const meter = useRef<HTMLDivElement>(null);
   // Props que mudam sem recriar os ouvintes.
-  const props = useRef({ tree, selected, refImage, getTool, prepareFill, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency });
-  props.current = { tree, selected, refImage, getTool, prepareFill, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency };
+  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency });
+  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency };
   const api = useRef<SurfaceHandle | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -144,7 +166,8 @@ export function Surface({
     zoomBy: (f) => api.current?.zoomBy(f),
     invalidate: () => api.current?.invalidate(),
     thumbnail: (w) => api.current?.thumbnail(w) ?? Promise.resolve(null),
-    paintThumb: (n, c) => api.current?.paintThumb(n, c),
+    paintThumb: (n, c, f) => api.current?.paintThumb(n, c, f),
+    renderFrame: (f, c, k) => api.current?.renderFrame(f, c, k),
   }));
 
   useEffect(() => {
@@ -165,7 +188,10 @@ export function Surface({
     // O que fica abaixo e acima da camada em uso, já juntos.
     const below = canvas();
     const above = canvas();
-    const cache = { tree: null as Tree | null, active: -2, ref: null as RefImage | null, units: [] as Node[][], belowIds: new Set<LayerId>(), aboveIds: new Set<LayerId>(), belowOk: false, aboveOk: false };
+    const cache = { tree: null as Tree | null, frame: -1, active: -2, ref: null as RefImage | null, units: [] as Node[][], belowIds: new Set<LayerId>(), aboveIds: new Set<LayerId>(), belowOk: false, aboveOk: false };
+    // Onion skin já tingido.
+    const onionCv = canvas();
+    const onionCache = { key: '', tree: null as Tree | null, ids: new Set<LayerId>(), on: false };
     // Prévia do balde.
     const overlay = canvas();
     const octx = overlay.getContext('2d')!;
@@ -174,12 +200,15 @@ export function Surface({
     let size = { w: 0, h: 0 };
     let view: View = { tx: 0, ty: 0, scale: 1, rot: 0 };
     let fitted = false;
-    let frame = 0;
-    let colors: { sheet: string; line: string; muted: string; accent: string } = {
+    let raf = 0;
+    let colors: { sheet: string; line: string; muted: string; accent: string; prev: string; next: string; onion: number } = {
       sheet: tokenColors.light.sheet,
       line: tokenColors.light['sheet-line'],
       muted: tokenColors.light['ink-muted'],
       accent: tokenColors.light.accent,
+      prev: tokenColors.light['onion-prev'],
+      next: tokenColors.light['onion-next'],
+      onion: 0.45,
     };
     let needColors = true;
 
@@ -205,7 +234,15 @@ export function Surface({
     const readColors = () => {
       const cs = getComputedStyle(host);
       const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
-      colors = { sheet: v('--sheet', colors.sheet), line: v('--sheet-line', colors.line), muted: v('--ink-muted', colors.muted), accent: v('--accent', colors.accent) };
+      colors = {
+        sheet: v('--sheet', colors.sheet),
+        line: v('--sheet-line', colors.line),
+        muted: v('--ink-muted', colors.muted),
+        accent: v('--accent', colors.accent),
+        prev: v('--onion-prev', colors.prev),
+        next: v('--onion-next', colors.next),
+        onion: Number(v('--opacity-onion', String(colors.onion))) || 0.45,
+      };
       needColors = false;
     };
 
@@ -248,27 +285,66 @@ export function Surface({
       return changed;
     };
 
-    const sources = (skipRef = false): Sources => {
+    const sources = (skipRef = false, frame = props.current.frame): Sources => {
       const r = props.current.refImage;
-      return { layer: (id) => layerCanvas(id)?.cv ?? null, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, skipRef };
+      return { layer: (id) => layerCanvas(id)?.cv ?? null, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, frame, skipRef };
     };
 
-    /** A camada do motor que está sendo usada agora (para separar o que muda). */
+    /** A camada (ou o desenho) em uso agora (para separar o que muda). */
     const activeLayer = (): LayerId | null => {
       if (live) return live.layer;
       if (fill) return fill.layer;
-      return targetOf(props.current.tree, props.current.selected, false)?.layer ?? null;
+      return targetOf(props.current.tree, props.current.selected, false, props.current.frame)?.track ?? null;
+    };
+
+    /** Refaz o onion skin se mudou o quadro, a camada, os ajustes ou os desenhos vizinhos. */
+    const refreshOnion = (changed: Set<LayerId>) => {
+      const { tree, selected, frame: f, onion } = props.current;
+      const t = onion && targetOf(tree, selected, false, f);
+      const found = t ? find(tree, t.track) : null;
+      const n = found && found.node.type === 'layer' && found.node.visible ? found.node : null;
+      const nb = n && onion ? neighbors(n, f, onion.before, onion.after) : { prev: [], next: [] };
+      const key = [f, n?.id, nb.prev.map((c) => c.id).join(','), nb.next.map((c) => c.id).join(','), colors.prev, colors.next, colors.onion].join('|');
+      let stale = key !== onionCache.key;
+      for (const id of changed) if (onionCache.ids.has(id)) stale = true;
+      if (!stale) return;
+      onionCache.key = key;
+      onionCache.ids = new Set([...nb.prev, ...nb.next].map((c) => c.id));
+      const x = onionCv.getContext('2d')!;
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.clearRect(0, 0, W, H);
+      onionCache.on = false;
+      // Do mais longe ao mais perto: o vizinho mais perto fica por cima e mais forte.
+      const draw = (list: typeof nb.prev, color: string) => {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const src = layerCanvas(list[i].id)?.cv;
+          if (!src) continue;
+          const y = scratch.take();
+          y.drawImage(src, 0, 0);
+          y.globalCompositeOperation = 'source-in';
+          y.fillStyle = color;
+          y.fillRect(0, 0, W, H);
+          x.globalAlpha = Math.max(0.05, colors.onion - 0.15 * i);
+          x.drawImage(y.canvas, 0, 0);
+          scratch.give();
+          onionCache.on = true;
+        }
+      };
+      draw(nb.next, colors.next);
+      draw(nb.prev, colors.prev);
+      x.globalAlpha = 1;
     };
 
     const refreshCache = (changed: Set<LayerId>) => {
-      const { tree, refImage: ref } = props.current;
+      const { tree, refImage: ref, frame: f } = props.current;
       const us = cache.tree === tree ? cache.units : rootUnits(tree);
       const k = unitOf(us, activeLayer());
-      if (cache.tree !== tree || cache.active !== k || cache.ref !== ref) {
+      if (cache.tree !== tree || cache.active !== k || cache.ref !== ref || cache.frame !== f) {
         cache.tree = tree;
         cache.units = us;
         cache.active = k;
         cache.ref = ref;
+        cache.frame = f;
         cache.belowIds = idsOf(k < 0 ? us : us.slice(0, k));
         cache.aboveIds = idsOf(k < 0 ? [] : us.slice(k + 1));
         cache.belowOk = cache.aboveOk = false;
@@ -296,9 +372,11 @@ export function Surface({
     };
 
     const render = () => {
-      frame = 0;
+      raf = 0;
       if (needColors) readColors();
-      const src = refreshCache(flush());
+      const changed = flush();
+      const src = refreshCache(changed);
+      refreshOnion(changed);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, el.width, el.height);
       const a = view.scale * Math.cos(view.rot);
@@ -311,6 +389,7 @@ export function Surface({
       ctx.strokeRect(0, 0, W, H);
       ctx.imageSmoothingEnabled = view.scale < 2;
       ctx.drawImage(below, 0, 0);
+      if (onionCache.on && props.current.onion) ctx.drawImage(onionCv, 0, 0);
       if (cache.active >= 0) composeUnit(ctx, cache.units[cache.active], src, scratch);
       ctx.drawImage(above, 0, 0);
       if (overlayOn) {
@@ -384,7 +463,7 @@ export function Surface({
     };
 
     const request = () => {
-      if (!frame) frame = requestAnimationFrame(render);
+      if (!raf) raf = requestAnimationFrame(render);
     };
 
     const resize = () => {
@@ -412,7 +491,7 @@ export function Surface({
     // --- traço --------------------------------------------------------------
     /** Onde a tinta cai; avisa e devolve null se não dá. */
     const target = (bucket: boolean) => {
-      const t = targetOf(props.current.tree, props.current.selected, bucket);
+      const t = targetOf(props.current.tree, props.current.selected, bucket, props.current.frame);
       if (!t) {
         props.current.onBlocked('Escolha uma camada de desenho no painel de camadas.');
         return null;
@@ -425,12 +504,25 @@ export function Surface({
         props.current.onBlocked(`“${t.name}” está escondida. Mostre ela no painel para desenhar.`);
         return null;
       }
-      return t;
+      if (t.layer === null || t.line === null) {
+        props.current.onBlocked('Não deu para criar o desenho neste quadro. Tente de novo.');
+        return null;
+      }
+      // A camada do motor nasce no primeiro traço do desenho.
+      scene.add_layer(t.layer);
+      return { ...t, layer: t.layer, line: t.line };
+    };
+
+    /** Deixa o Editor criar o desenho do quadro (e a cor) antes de pintar. */
+    const prepareFor = (kind: 'stroke' | 'fill') => {
+      const fresh = props.current.prepare?.(kind);
+      if (fresh) props.current.tree = fresh;
     };
 
     const begin = (e: PointerEvent, eraser: boolean) => {
       const tool = props.current.getTool(eraser);
       if (tool.kind === 'bucket') return beginFill(e, tool);
+      prepareFor('stroke');
       const t = target(false);
       if (!t) return;
       const brush = tool.brush;
@@ -444,11 +536,10 @@ export function Surface({
 
     // --- balde --------------------------------------------------------------
     const beginFill = (e: PointerEvent, tool: Extract<ToolNow, { kind: 'bucket' }>) => {
-      const fresh = props.current.prepareFill?.();
-      if (fresh) props.current.tree = fresh;
+      prepareFor('fill');
       const t = target(true);
       if (!t) return;
-      const sample = tool.settings.sample === 'esta' ? [t.line] : visibleBottomUp(props.current.tree);
+      const sample = tool.settings.sample === 'esta' ? [t.line] : visibleBottomUp(props.current.tree, props.current.frame);
       fill = { pointerId: e.pointerId, type: e.pointerType, started: performance.now(), layer: t.layer, color: tool.color, settings: tool.settings, sample: Uint32Array.from(sample), ok: false, border: false };
       hover = null;
       previewFill(toSheet(view, local(e)));
@@ -716,10 +807,22 @@ export function Surface({
         tc.fillStyle = colors.sheet;
         tc.fillRect(0, 0, t.width, t.height);
         tc.setTransform(k, 0, 0, k, 0, 0);
-        composeList(tc, props.current.tree, sources(true), scratch);
+        composeList(tc, props.current.tree, sources(true, 0), scratch);
         return new Promise((res) => t.toBlob(res, 'image/png'));
       },
-      paintThumb: (node, c) => {
+      renderFrame: (f, rc, k) => {
+        flush();
+        rc.setTransform(1, 0, 0, 1, 0, 0);
+        rc.globalAlpha = 1;
+        rc.globalCompositeOperation = 'source-over';
+        rc.fillStyle = tokenColors.light.sheet;
+        rc.fillRect(0, 0, rc.canvas.width, rc.canvas.height);
+        rc.imageSmoothingQuality = 'high';
+        rc.setTransform(k, 0, 0, k, 0, 0);
+        composeList(rc, props.current.tree, sources(true, f), scratch);
+        rc.setTransform(1, 0, 0, 1, 0, 0);
+      },
+      paintThumb: (node, c, f) => {
         if (needColors) readColors();
         flush();
         const tc = c.getContext('2d');
@@ -733,14 +836,14 @@ export function Surface({
         tc.fillRect(ox, oy, W * k, H * k);
         tc.imageSmoothingQuality = 'high';
         tc.setTransform(k, 0, 0, k, ox, oy);
-        composeList(tc, [{ ...node, visible: true } as Node], sources(), scratch);
+        composeList(tc, [{ ...node, visible: true } as Node], sources(false, f ?? props.current.frame), scratch);
       },
     };
     resize();
 
     return () => {
       if (live) scene.cancel_stroke();
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(raf);
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
@@ -755,10 +858,10 @@ export function Surface({
     };
   }, [engine, scene]);
 
-  // Árvore, seleção ou referência mudaram: redesenha (o cache percebe sozinho).
+  // Árvore, quadro, seleção ou referência mudaram: redesenha (o cache percebe sozinho).
   useEffect(() => {
     api.current?.invalidate();
-  }, [tree, selected, refImage]);
+  }, [tree, frame, onion, selected, refImage]);
 
   // Liga o medidor: zera as amostras na próxima pintura.
   useEffect(() => {

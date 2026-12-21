@@ -96,7 +96,7 @@ export async function deleteProject(id: string): Promise<void> {
 }
 
 /** Atualiza miniatura e contagem depois de desenhar. */
-export type ProjectPatch = { [K in 'thumb' | 'strokes' | 'layers' | 'refImage']?: Project[K] | null };
+export type ProjectPatch = { [K in 'thumb' | 'strokes' | 'layers' | 'refImage' | 'fps']?: Project[K] | null };
 
 /** Atualiza miniatura, contagem, camadas ou referência. `undefined` mantém; `null` tira. */
 export async function touchProject(id: string, patch: ProjectPatch, now = Date.now()): Promise<void> {

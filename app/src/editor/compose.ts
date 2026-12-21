@@ -3,8 +3,9 @@
 // camada de baixo e o personagem original.
 //
 // Uma "unidade" é uma camada mais as recortadas logo acima dela: elas só
-// aparecem onde a de baixo tem desenho.
-import type { LayerId, Node, Tree } from '../lib/layers';
+// aparecem onde a de baixo tem desenho. Cada camada mostra o desenho do
+// quadro `frame` (ou nada, se o quadro está vazio nela).
+import { celAt, engineIds, type DrawLayer, type LayerId, type Node, type Tree } from '../lib/layers';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -15,6 +16,8 @@ export interface Sources {
   refSize: { w: number; h: number } | null;
   W: number;
   H: number;
+  /** Quadro da animação. */
+  frame: number;
   /** Pula o personagem original (miniatura, exportar). */
   skipRef?: boolean;
 }
@@ -50,6 +53,19 @@ export class Scratch {
   }
 }
 
+/** Canvas da linha da camada no quadro atual. */
+function lineOf(n: DrawLayer, src: Sources): HTMLCanvasElement | null {
+  const c = celAt(n, src.frame);
+  return c ? src.layer(c.id) : null;
+}
+
+/** Canvas da cor da camada no quadro atual (null se escondida ou sem cor). */
+function colorOf(n: DrawLayer, src: Sources): HTMLCanvasElement | null {
+  if (!n.color?.visible) return null;
+  const c = celAt(n, src.frame);
+  return c?.color ? src.layer(c.color) : null;
+}
+
 /** Unidades de uma lista (de cima para baixo), devolvidas de baixo para cima. */
 export function units(list: Node[]): Node[][] {
   const out: Node[][] = [];
@@ -75,8 +91,8 @@ export function composeUnit(ctx: Ctx, unit: Node[], src: Sources, s: Scratch): v
   drawLayerStack(x, base, src);
   for (const c of clipped) {
     if (c.type !== 'layer') continue;
-    const colorCv = c.color?.visible ? src.layer(c.color.id) : null;
-    const line = src.layer(c.id);
+    const colorCv = colorOf(c, src);
+    const line = lineOf(c, src);
     x.globalCompositeOperation = 'source-atop';
     x.globalAlpha = c.opacity;
     if (colorCv) {
@@ -91,9 +107,9 @@ export function composeUnit(ctx: Ctx, unit: Node[], src: Sources, s: Scratch): v
 }
 
 /** Camada de cor + linha, sem opacidade. */
-function drawLayerStack(x: Ctx, n: Node & { type: 'layer' }, src: Sources) {
-  const colorCv = n.color?.visible ? src.layer(n.color.id) : null;
-  const line = src.layer(n.id);
+function drawLayerStack(x: Ctx, n: DrawLayer, src: Sources) {
+  const colorCv = colorOf(n, src);
+  const line = lineOf(n, src);
   if (colorCv) x.drawImage(colorCv, 0, 0);
   if (line) x.drawImage(line, 0, 0);
 }
@@ -109,8 +125,8 @@ function paint(ctx: Ctx, img: CanvasImageSource, alpha: number) {
 export function drawNode(ctx: Ctx, n: Node, src: Sources, s: Scratch): void {
   if (!n.visible) return;
   if (n.type === 'layer') {
-    const colorCv = n.color?.visible ? src.layer(n.color.id) : null;
-    const line = src.layer(n.id);
+    const colorCv = colorOf(n, src);
+    const line = lineOf(n, src);
     if (colorCv && n.opacity < 1) {
       // Com cor e meio transparente: junta primeiro, senão a cor aparece através da linha.
       const x = s.take();
@@ -147,20 +163,20 @@ export function containRect(iw: number, ih: number, W: number, H: number) {
   return { x: (W - w) / 2, y: (H - h) / 2, w, h };
 }
 
-/** Ids do motor em uma lista de unidades. */
+/** Ids das camadas e de todos os desenhos (de todos os quadros) em uma lista de unidades. */
 export function idsOf(us: Node[][]): Set<LayerId> {
   const out = new Set<LayerId>();
   const add = (n: Node) => {
-    if (n.type === 'layer') {
-      out.add(n.id);
-      if (n.color) out.add(n.color.id);
-    } else if (n.type === 'group') n.children.forEach(add);
+    if (n.type === 'ref') return;
+    out.add(n.id);
+    engineIds(n).forEach((id) => out.add(id));
+    if (n.type === 'group') n.children.forEach(add);
   };
   us.forEach((u) => u.forEach(add));
   return out;
 }
 
-/** Índice da unidade da raiz que contém a camada do motor `id` (-1 se nenhuma). */
+/** Índice da unidade da raiz que contém a camada ou o desenho `id` (-1 se nenhuma). */
 export function unitOf(us: Node[][], id: LayerId | null): number {
   if (id === null) return -1;
   return us.findIndex((u) => idsOf([u]).has(id));

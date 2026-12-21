@@ -1,13 +1,13 @@
 // Catálogo do design system dentro do app: cada componente React, no tema
 // claro e no escuro. É o que comparamos com o design system a cada entrega.
 import { useState } from 'react';
-import { Button, ModeTabs, Segmented, Slider, TextField, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
+import { Button, ModeTabs, ProgressBar, Segmented, Slider, TextField, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
 import { BrushSettings, FocusBar, type BrushValues } from '../ui/drawing';
 import { BUCKET_DEFAULTS, PALETTE, type BucketSettings } from '../lib/brushes';
 import { BucketOptions, DropLine, LayerGroup, LayerList, LayerOptions, LayerRow } from '../ui/layers';
 import { colors } from '../design/tokens';
 import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
-import { DoubtChip, DoubtMarker, GuideCard, MotionCard, MouthChart, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend } from '../ui/animation';
+import { DoubtChip, DoubtMarker, ExportDialog, FrameControls, GuideCard, MotionCard, MouthChart, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend, type CellState, type ExportFormat } from '../ui/animation';
 
 const tools: Tool[] = [
   { id: 'lapis', icon: 'pencil', label: 'Lápis' },
@@ -60,6 +60,12 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
   const [groupOpen, setGroupOpen] = useState(true);
   const [layerOpacity, setLayerOpacity] = useState(1);
   const [bucket, setBucket] = useState<BucketSettings>(BUCKET_DEFAULTS);
+  const [cur, setCur] = useState(5);
+  const [hold, setHold] = useState(2);
+  const [playing, setPlaying] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('mp4');
+  const [exportSize, setExportSize] = useState(1);
   return (
     <section data-theme={theme} aria-label={theme === 'light' ? 'Tema claro' : 'Tema escuro'}>
       <h2 className="t-title">{theme === 'light' ? 'Claro' : 'Escuro'}</h2>
@@ -144,6 +150,7 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
           canUndo
           canRedo={false}
           onExit={() => undefined}
+          frames={{ label: `${cur + 1}/14`, onPrev: () => setCur((c) => Math.max(0, c - 1)), onNext: () => setCur((c) => Math.min(13, c + 1)) }}
         />
       </Item>
       <Item name="LayerRow">
@@ -194,12 +201,57 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       <Item name="Timeline">
         <div className="am-stack">
           <Timeline
-            current={5}
-            tracks={[{ label: 'Corpo', cells: ['key', 'gen', 'gen', 'gen', 'gen', 'key', 'gen', 'gen', 'gen', 'gen', 'gen', 'key'] }]}
+            count={14}
+            current={cur}
+            onFrame={setCur}
+            tracks={[
+              { id: 'b', label: 'Bolinha', selected: true, cells: 'khkkhhkkekkkhk'.split('').map(cellOf) },
+              { id: 's', label: 'Sombra', cells: 'khhhhhkhhhhhhe'.split('').map(cellOf) },
+              { id: 'c', label: 'Corpo', cells: 'kggggkgggggk  '.split('').map(cellOf) },
+            ]}
             mouths={[{ letter: 'X', span: 2, rest: true }, { letter: 'O', span: 3 }, { letter: 'A', span: 2 }, { letter: 'M', span: 2 }, { letter: 'E', span: 3 }]}
           />
           <TimelineLegend />
         </div>
+      </Item>
+      <Item name="FrameControls">
+        <FrameControls
+          frame={cur}
+          total={14}
+          time={`${String(Math.round((cur / 12) * 10) / 10).replace('.', ',')} s`}
+          playing={playing}
+          onPrev={() => setCur((c) => Math.max(0, c - 1))}
+          onPlay={() => setPlaying((p) => !p)}
+          onNext={() => setCur((c) => Math.min(13, c + 1))}
+          onNew={noop}
+          onDuplicate={noop}
+          onDelete={noop}
+          hold={hold}
+          onHold={setHold}
+          fps={fps}
+          onFps={setFps}
+        />
+      </Item>
+      <Item name="ProgressBar">
+        <ProgressBar label="Montando o vídeo" done={5} total={14} />
+      </Item>
+      <Item name="ExportDialog">
+        <Button variant="secondary" icon="film" onClick={() => setExportOpen(true)}>Abrir o diálogo de exportar</Button>
+        {exportOpen && (
+          <ExportDialog
+            format={exportFormat}
+            onFormat={setExportFormat}
+            sizes={[{ value: 1, label: '1920×1080' }, { value: 0.5, label: '960×540' }]}
+            size={exportSize}
+            onSize={setExportSize}
+            phase={{ kind: 'idle' }}
+            onExport={() => setExportOpen(false)}
+            onCancel={() => setExportOpen(false)}
+            onSave={noop}
+            onShare={noop}
+            onClose={() => setExportOpen(false)}
+          />
+        )}
       </Item>
       <Item name="OnionSkin">
         <OnionSkin before={onion[0]} after={onion[1]} onChange={(b, a) => setOnion([b, a])} />
@@ -239,11 +291,15 @@ export function Catalog() {
       <div className="app-head">
         <h1 className="t-headline">Catálogo do design system</h1>
       </div>
-      <p className="t-body-lg app-muted">25 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
+      <p className="t-body-lg app-muted">28 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
       <div className="app-catalog">
         <Sheet theme="light" />
         <Sheet theme="dark" />
       </div>
     </>
   );
+}
+
+function cellOf(c: string): CellState {
+  return c === 'k' ? 'key' : c === 'h' ? 'hold' : c === 'g' ? 'gen' : 'empty';
 }

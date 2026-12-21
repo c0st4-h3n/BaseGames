@@ -1,7 +1,7 @@
 // Painel de camadas: a lista (de cima para baixo, como na folha), arrastar pela
 // alça para mudar a ordem ou pôr numa pasta, olho, opções e miniaturas.
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { countLayers, find, move, update, type DrawLayer, type LayerId, type Node, type RefLayer, type Tree } from '../lib/layers';
+import { celAt, countLayers, find, move, update, type DrawLayer, type LayerId, type Node, type RefLayer, type Tree } from '../lib/layers';
 import { DropLine, LayerGroup, LayerList, LayerRow } from '../ui/layers';
 
 export interface Counts {
@@ -50,16 +50,23 @@ export function describeRef(n: RefLayer): string {
   return `${n.visible ? 'Referência' : 'Oculta'} · ${Math.round(n.opacity * 100)}%`;
 }
 
-function Thumb({ node, rev, paint }: { node: Node; rev: number; paint: (n: Node, c: HTMLCanvasElement) => void }) {
+type PaintThumb = (n: Node, c: HTMLCanvasElement, frame: number) => void;
+
+function Thumb({ node, rev, frame, paint }: { node: Node; rev: number; frame: number; paint: PaintThumb }) {
   const cv = useRef<HTMLCanvasElement>(null);
+  // Só refaz quando a camada, o quadro ou o conteúdo (rev) mudam, não a cada render.
+  const sig = JSON.stringify(node);
+  const latest = useRef(node);
+  latest.current = node;
   useEffect(() => {
-    if (cv.current) paint(node, cv.current);
-  }, [node, rev, paint]);
+    if (cv.current) paint(latest.current, cv.current, frame);
+  }, [sig, rev, frame, paint]);
   return <canvas ref={cv} width={68} height={52} />;
 }
 
 export function LayerPanel({
   tree,
+  frame,
   selected,
   active,
   counts,
@@ -72,13 +79,16 @@ export function LayerPanel({
   onColorVisible,
 }: {
   tree: Tree;
+  /** Quadro mostrado nas miniaturas e nas contagens. */
+  frame: number;
   selected: LayerId | null;
-  /** Camada do motor onde a próxima tinta cai. */
+  /** Camada (ou a cor dela, pelo id da cor) onde a próxima tinta cai. */
   active: LayerId | null;
-  counts: (engineLayer: LayerId) => Counts;
+  /** Traços e baldes do desenho do quadro, pelo id da camada ou da cor. */
+  counts: (layer: LayerId) => Counts;
   /** Muda quando as miniaturas precisam ser refeitas. */
   rev: number;
-  paintThumb: (n: Node, c: HTMLCanvasElement) => void;
+  paintThumb: PaintThumb;
   onSelect: (id: LayerId) => void;
   /** Mudança que entra no desfazer. */
   onTree: (t: Tree) => void;
@@ -206,7 +216,7 @@ export function LayerPanel({
           visible={n.visible}
           locked
           dragging={drag === n.id}
-          thumb={<Thumb node={{ ...n, opacity: 1 }} rev={rev} paint={paintThumb} />}
+          thumb={<Thumb node={{ ...n, opacity: 1 }} rev={rev} frame={frame} paint={paintThumb} />}
           onGrip={startDrag(n.id)}
           onToggle={() => onTree(update(tree, n.id, { visible: !n.visible }))}
           onSelect={() => onSelect(n.id)}
@@ -225,7 +235,7 @@ export function LayerPanel({
         locked={n.locked}
         clip={n.clip}
         dragging={drag === n.id}
-        thumb={<Thumb node={{ ...n, color: undefined, opacity: 1, visible: true }} rev={rev} paint={paintThumb} />}
+        thumb={<Thumb node={{ ...n, color: undefined, opacity: 1, visible: true }} rev={rev} frame={frame} paint={paintThumb} />}
         onGrip={startDrag(n.id)}
         onToggle={() => onTree(update(tree, n.id, { visible: !n.visible }))}
         onSelect={() => onSelect(n.id)}
@@ -236,6 +246,8 @@ export function LayerPanel({
     if (n.color) {
       const c = n.color;
       const cc = counts(c.id);
+      const cel = celAt(n, frame);
+      const colorNode: DrawLayer = { type: 'layer', id: c.id, name: 'Cor', visible: true, locked: false, opacity: 1, clip: false, color: { id: c.id, visible: true }, cels: cel ? [{ at: frame, len: 1, id: -1, color: cel.color }] : [] };
       rows.push(
         <LayerRow
           key={`${n.id}-cor`}
@@ -245,7 +257,7 @@ export function LayerPanel({
           isSub
           selected={selected === c.id}
           visible={c.visible}
-          thumb={<Thumb node={{ type: 'layer', id: c.id, name: 'Cor', visible: true, locked: false, opacity: 1, clip: false }} rev={rev} paint={paintThumb} />}
+          thumb={<Thumb node={colorNode} rev={rev} frame={frame} paint={paintThumb} />}
           onToggle={() => onColorVisible(c.id, !c.visible)}
           onSelect={() => onSelect(c.id)}
           data={{ 'data-layer': String(n.id), 'data-sub': '1' }}

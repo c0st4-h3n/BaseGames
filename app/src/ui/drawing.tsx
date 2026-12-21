@@ -175,6 +175,7 @@ export function FocusBar({
   canUndo,
   canRedo,
   onExit,
+  frames,
   pos,
   onMove,
   inline,
@@ -190,6 +191,8 @@ export function FocusBar({
   canUndo: boolean;
   canRedo: boolean;
   onExit: () => void;
+  /** Quadro anterior / próximo e o número ("6/14"). */
+  frames?: { label: string; onPrev: () => void; onNext: () => void };
   /** Sem `pos`, a barra fica no fluxo (catálogo). */
   pos?: BarPos;
   onMove?: (p: BarPos) => void;
@@ -279,6 +282,14 @@ export function FocusBar({
       <button type="button" className="am-tool" aria-label={`Cor: ${colorName}`} title={`Cor: ${colorName}`} onClick={onColor}>
         <i className="am-colordot" style={{ background: color }} />
       </button>
+      {frames && (
+        <>
+          <span className="div" />
+          {tool('prev', 'prev', 'Quadro anterior', frames.onPrev)}
+          <span className="frame am-num" aria-live="polite" aria-label={`Quadro ${frames.label.replace('/', ' de ')}`}>{frames.label}</span>
+          {tool('next', 'next', 'Próximo quadro', frames.onNext)}
+        </>
+      )}
       <span className="div" />
       {tool('undo', 'undo', 'Desfazer', onUndo, undefined, !canUndo)}
       {tool('redo', 'redo', 'Refazer', onRedo, undefined, !canRedo)}

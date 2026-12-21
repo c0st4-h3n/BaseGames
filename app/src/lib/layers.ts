@@ -10,8 +10,21 @@ export interface ColorSub {
   visible: boolean;
 }
 
+/**
+ * Um desenho da camada na linha do tempo: aparece do quadro `at` por `len`
+ * quadros (exposição). `id` e `color` são as camadas do motor com os pixels
+ * da linha e da cor; a do motor só existe depois que alguém desenha nela.
+ */
+export interface Cel {
+  at: number;
+  len: number;
+  id: LayerId;
+  color?: LayerId;
+}
+
 export interface DrawLayer {
   type: 'layer';
+  /** Id da trilha (o primeiro desenho usa o mesmo id no motor). */
   id: LayerId;
   name: string;
   visible: boolean;
@@ -20,7 +33,10 @@ export interface DrawLayer {
   opacity: number;
   /** Recortada na camada de baixo (só aparece onde a de baixo tem desenho). */
   clip: boolean;
+  /** A camada tem cor por baixo; `id` é o da trilha de cor (para selecionar). */
   color?: ColorSub;
+  /** Desenhos na linha do tempo, em ordem e sem sobrepor. */
+  cels: Cel[];
 }
 
 /** O personagem original: uma imagem de referência, sempre travada. */
@@ -50,7 +66,14 @@ export const REF_MIN = 0.2;
 export const REF_MAX = 0.6;
 
 export function drawLayer(id: LayerId, name: string, extra: Partial<DrawLayer> = {}): DrawLayer {
-  return { type: 'layer', id, name, visible: true, locked: false, opacity: 1, clip: false, ...extra };
+  const cels = extra.cels ?? [{ at: 0, len: 1, id, ...(extra.color ? { color: extra.color.id } : {}) }];
+  return { type: 'layer', id, name, visible: true, locked: false, opacity: 1, clip: false, ...extra, cels };
+}
+
+/** O desenho que aparece no quadro `f` (ou null: a camada está vazia ali). */
+export function celAt(n: DrawLayer, f: number): Cel | null {
+  for (const c of n.cels) if (f >= c.at && f < c.at + c.len) return c;
+  return null;
 }
 
 export function group(id: LayerId, name: string, children: Node[] = []): Group {
@@ -65,14 +88,19 @@ export function defaultTree(): Tree {
   return [drawLayer(1, 'Desenho')];
 }
 
-/** Todos os ids usados (camadas, pastas e camadas de cor). */
+/** Todos os ids usados (camadas, pastas, camadas de cor e desenhos). */
 export function allIds(tree: Tree): LayerId[] {
-  const out: LayerId[] = [];
+  const out = new Set<LayerId>();
   walk(tree, (n) => {
-    out.push(n.id);
-    if (n.type === 'layer' && n.color) out.push(n.color.id);
+    out.add(n.id);
+    if (n.type !== 'layer') return;
+    if (n.color) out.add(n.color.id);
+    for (const c of n.cels) {
+      out.add(c.id);
+      if (c.color) out.add(c.color);
+    }
   });
-  return out;
+  return [...out];
 }
 
 export function nextId(tree: Tree): LayerId {
@@ -197,10 +225,10 @@ export function shift(tree: Tree, id: LayerId, dir: -1 | 1): Tree {
   return move(tree, id, f.parent?.id ?? null, dir < 0 ? to : to + 1);
 }
 
-/** Ids do motor (camadas e camadas de cor) dentro de um nó. */
+/** Ids do motor (linha e cor de cada desenho) dentro de um nó. */
 export function engineIds(n: Node): LayerId[] {
   if (n.type === 'ref') return [];
-  if (n.type === 'layer') return n.color ? [n.id, n.color.id] : [n.id];
+  if (n.type === 'layer') return n.cels.flatMap((c) => (c.color ? [c.id, c.color] : [c.id]));
   return n.children.flatMap(engineIds);
 }
 
@@ -217,14 +245,19 @@ export function duplicate(tree: Tree, id: LayerId, firstId = nextId(tree)): { tr
     const nid = next++;
     if (n.type === 'group') return { ...n, id: nid, children: n.children.map(copy) };
     if (n.type === 'ref') return { ...n, id: nid };
-    copies.push([n.id, nid]);
-    let color: ColorSub | undefined;
-    if (n.color) {
-      const cid = next++;
-      copies.push([n.color.id, cid]);
-      color = { ...n.color, id: cid };
-    }
-    return { ...n, id: nid, color };
+    const color: ColorSub | undefined = n.color ? { ...n.color, id: next++ } : undefined;
+    const cels = n.cels.map((c, i) => {
+      // O primeiro desenho usa o id da trilha, como numa camada nova.
+      const id = i === 0 ? nid : next++;
+      copies.push([c.id, id]);
+      let cc: LayerId | undefined;
+      if (c.color) {
+        cc = i === 0 && color ? color.id : next++;
+        copies.push([c.color, cc]);
+      }
+      return { ...c, id, ...(cc ? { color: cc } : { color: undefined }) };
+    });
+    return { ...n, id: nid, color, cels: cels.map(({ color: c, ...rest }) => (c ? { ...rest, color: c } : rest)) };
   };
   const dup = copy(f.node);
   dup.name = `${f.node.name} (cópia)`;
@@ -256,8 +289,8 @@ function pathTo(tree: Tree, id: LayerId): Node[] | null {
   return null;
 }
 
-/** Camadas do motor visíveis, de baixo para cima (para o balde "enxergar todas"). */
-export function visibleBottomUp(tree: Tree): LayerId[] {
+/** Camadas do motor visíveis no quadro, de baixo para cima (para o balde "enxergar todas"). */
+export function visibleBottomUp(tree: Tree, frame = 0): LayerId[] {
   const out: LayerId[] = [];
   const go = (list: Node[]) => {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -265,8 +298,10 @@ export function visibleBottomUp(tree: Tree): LayerId[] {
       if (!n.visible) continue;
       if (n.type === 'group') go(n.children);
       else if (n.type === 'layer') {
-        if (n.color?.visible) out.push(n.color.id);
-        out.push(n.id);
+        const c = celAt(n, frame);
+        if (!c) continue;
+        if (n.color?.visible && c.color) out.push(c.color);
+        out.push(c.id);
       }
     }
   };
@@ -274,30 +309,36 @@ export function visibleBottomUp(tree: Tree): LayerId[] {
   return out;
 }
 
-/** Onde o traço e o balde caem quando `selected` está selecionado. */
+/** Onde o traço e o balde caem quando `selected` está selecionado, no quadro `frame`. */
 export interface Target {
-  /** Camada do motor que recebe a tinta. */
-  layer: LayerId;
-  /** Camada de linha da unidade (o balde "esta camada" olha só para ela). */
-  line: LayerId;
+  /** Camada do motor que recebe a tinta (null: ainda não existe desenho ali). */
+  layer: LayerId | null;
+  /** Camada do motor com a linha desse desenho (o balde "esta camada" olha só para ela). */
+  line: LayerId | null;
+  /** A camada (trilha) dona. */
+  track: LayerId;
+  /** O desenho do quadro (null: a camada está vazia nesse quadro). */
+  cel: Cel | null;
   locked: boolean;
   visible: boolean;
   name: string;
   isColor: boolean;
 }
 
-export function targetOf(tree: Tree, selected: LayerId | null, forBucket: boolean): Target | null {
+export function targetOf(tree: Tree, selected: LayerId | null, forBucket: boolean, frame = 0): Target | null {
   if (selected === null) return null;
   const owner = ownerOfColor(tree, selected);
   if (owner) {
-    return { layer: selected, line: owner.id, locked: owner.locked, visible: shown(tree, owner.id) && !!owner.color?.visible, name: `Cor de ${owner.name}`, isColor: true };
+    const cel = celAt(owner, frame);
+    return { layer: cel?.color ?? null, line: cel?.id ?? null, track: owner.id, cel, locked: owner.locked, visible: shown(tree, owner.id) && !!owner.color?.visible, name: `Cor de ${owner.name}`, isColor: true };
   }
   const f = find(tree, selected);
   if (!f || f.node.type !== 'layer') return null;
   const n = f.node;
+  const cel = celAt(n, frame);
   // O balde numa camada com cor pinta a cor, sem sujar a linha.
-  if (forBucket && n.color) return { layer: n.color.id, line: n.id, locked: n.locked, visible: shown(tree, n.id) && n.color.visible, name: `Cor de ${n.name}`, isColor: true };
-  return { layer: n.id, line: n.id, locked: n.locked, visible: shown(tree, n.id), name: n.name, isColor: false };
+  if (forBucket && n.color) return { layer: cel?.color ?? null, line: cel?.id ?? null, track: n.id, cel, locked: n.locked, visible: shown(tree, n.id) && n.color.visible, name: `Cor de ${n.name}`, isColor: true };
+  return { layer: cel?.id ?? null, line: cel?.id ?? null, track: n.id, cel, locked: n.locked, visible: shown(tree, n.id), name: n.name, isColor: false };
 }
 
 export function countLayers(n: Node): number {
@@ -335,13 +376,35 @@ export function sanitizeTree(raw: unknown): Tree | null {
       } else if (o.type === 'ref') {
         out.push({ type: 'ref', id: o.id, name: str(o.name, 'Personagem original'), visible, opacity: num(o.opacity, 0.4, REF_MIN, REF_MAX) });
       } else if (o.type === 'layer') {
+        const id = o.id;
         const c = o.color as Record<string, unknown> | undefined;
         let color: ColorSub | undefined;
         if (c && typeof c === 'object') {
           if (!okId(c.id)) return null;
           color = { id: c.id, visible: c.visible !== false };
         }
-        out.push({ type: 'layer', id: o.id, name: str(o.name, 'Camada'), visible, locked: o.locked === true, opacity: num(o.opacity, 1, 0, 1), clip: o.clip === true, color });
+        let cels: Cel[];
+        if (Array.isArray(o.cels)) {
+          cels = [];
+          let end = 0;
+          for (const r of o.cels as unknown[]) {
+            const k = r as Record<string, unknown>;
+            if (!k || typeof k !== 'object') return null;
+            const at = k.at, len = k.len;
+            if (typeof at !== 'number' || !Number.isInteger(at) || at < end || typeof len !== 'number' || !Number.isInteger(len) || len < 1) return null;
+            // O primeiro desenho pode usar o id da trilha e o da trilha de cor.
+            const cid = k.id;
+            if (!(cid === id && !cels.some((x) => x.id === id)) && !okId(cid)) return null;
+            const cc = k.color;
+            if (cc !== undefined && !(color && cc === color.id && !cels.some((x) => x.color === cc)) && !okId(cc)) return null;
+            cels.push({ at, len, id: cid as number, ...(cc !== undefined ? { color: cc as number } : {}) });
+            end = at + len;
+          }
+        } else {
+          // Projeto da 0.3: um desenho só, no quadro 1.
+          cels = [{ at: 0, len: 1, id, ...(color ? { color: color.id } : {}) }];
+        }
+        out.push({ type: 'layer', id, name: str(o.name, 'Camada'), visible, locked: o.locked === true, opacity: num(o.opacity, 1, 0, 1), clip: o.clip === true, color, cels });
       } else return null;
     }
     return out;

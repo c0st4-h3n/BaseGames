@@ -115,6 +115,7 @@ export interface Option<T extends string | number> {
   value: T;
   label: string;
   detail?: string;
+  disabled?: boolean;
 }
 
 export function Segmented<T extends string | number>({
@@ -131,8 +132,9 @@ export function Segmented<T extends string | number>({
   tall?: boolean;
 }) {
   const move = (dir: number) => {
-    const i = options.findIndex((o) => o.value === value);
-    onChange(options[(i + dir + options.length) % options.length].value);
+    const ok = options.filter((o) => !o.disabled);
+    const i = ok.findIndex((o) => o.value === value);
+    if (ok.length) onChange(ok[(i + dir + ok.length) % ok.length].value);
   };
   return (
     <div
@@ -151,6 +153,7 @@ export function Segmented<T extends string | number>({
           role="radio"
           aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
+          disabled={o.disabled}
           onClick={() => onChange(o.value)}
         >
           {o.label}
@@ -241,6 +244,22 @@ export function TextField({ label, hint, error, ...rest }: TextFieldProps) {
       ) : (
         hint && <span className="hint" id={msg}>{hint}</span>
       )}
+    </div>
+  );
+}
+
+/* ProgressBar ------------------------------------------------------------ */
+export function ProgressBar({ label, done, total, unit = 'quadro' }: { label: string; done: number; total: number; unit?: string }) {
+  const pct = total > 0 ? Math.min(100, Math.max(0, (done / total) * 100)) : 0;
+  return (
+    <div className="am-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={label}>
+      <div className="label">
+        {label}
+        <span>{unit} {Math.min(done, total)} de {total}</span>
+      </div>
+      <div className="bar">
+        <i style={{ width: `${pct}%` }} />
+      </div>
     </div>
   );
 }

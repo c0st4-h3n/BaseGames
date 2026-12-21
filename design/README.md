@@ -119,7 +119,10 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | LayerGroup | Camadas | Pastas de camadas (personagem, partes) |
 | LayerOptions | Camadas | Nome, opacidade, cor, recorte, travar, duplicar, apagar |
 | BucketOptions | Desenho | Os quatro ajustes do balde |
-| Timeline | Animação | Quadros-chave, gerados, vazios; trilha de bocas |
+| Timeline | Animação | Quadros por camada: desenho, segurando, gerado, vazio; trilha de bocas |
+| FrameControls | Animação | Tocar, andar pelos quadros, quadro novo, duplicar, segurar, fps |
+| ExportDialog | Animação | Exportar MP4 ou GIF no tablet |
+| ProgressBar | Controles | Progresso do que demora (exportar) |
 | OnionSkin | Animação | Quantos quadros vizinhos aparecem |
 | Skeleton | Animação | Ossos, juntas e etiquetas na folha |
 | MotionCard | Animação | Movimentos prontos (bípede, quadrúpede, voador) |

@@ -15,6 +15,9 @@ class FakeScene implements SceneLike {
     this.layers.set(id, []);
     return true;
   }
+  has_layer(id: number) {
+    return this.layers.has(id);
+  }
   copy_layer(src: number, dst: number) {
     this.layers.set(dst, [...(this.layers.get(src) ?? [])]);
     return true;
@@ -61,7 +64,10 @@ function setup() {
   const s = new FakeScene();
   const h = new History(s, tree2);
   h.load(tree2, new Map());
-  const paint = (layer: number, v: number) => h.commit(layer, op(v, h.nextSeq()), s.live(layer, v));
+  const paint = (layer: number, v: number) => {
+    h.ensure(layer);
+    h.commit(layer, op(v, h.nextSeq()), s.live(layer, v));
+  };
   return { s, h, paint };
 }
 
@@ -98,7 +104,7 @@ describe('histórico entre camadas', () => {
     paint(1, 10);
     const id = h.newId();
     h.setTree(insertNear(h.tree, 1, drawLayer(id, 'Nova')));
-    expect(s.layers.has(id)).toBe(true);
+    expect(s.layers.has(id), 'camada vazia não ocupa o motor').toBe(false);
     paint(id, 30);
     h.setTree(remove(h.tree, id));
     expect(h.tree.map((n) => n.id)).toEqual([1, 2]);
@@ -111,6 +117,37 @@ describe('histórico entre camadas', () => {
     expect(s.layers.get(d.copies[0][1])).toEqual([10]);
     expect(h.opsOf(d.copies[0][1]).length).toBe(1);
     expect(h.newId()).toBeGreaterThan(d.copies[0][1]);
+  });
+
+  it('duplicar desenho vazio não cria camada no motor', () => {
+    const { s, h, paint } = setup();
+    paint(1, 10);
+    const d = duplicate(h.tree, 2, h.newId())!;
+    h.reserve(d.next);
+    h.setTree(d.tree, d.copies);
+    expect(s.layers.size).toBe(1);
+    expect(h.opsOf(d.copies[0][1])).toEqual([]);
+  });
+
+  it('desenho novo no quadro vazio sai junto com o traço no desfazer', () => {
+    const { s, h, paint } = setup();
+    const before = h.tree;
+    const after: Tree = [{ ...drawLayer(1, 'A'), cels: [{ at: 0, len: 1, id: 1 }, { at: 1, len: 1, id: 9 }] }, drawLayer(2, 'B')];
+    h.prepare(after);
+    paint(9, 40);
+    expect(h.tree).toBe(after);
+    h.undo();
+    expect(h.tree, 'um desfazer tira o traço e o desenho').toBe(before);
+    expect(s.layers.get(9)).toEqual([]);
+    h.redo();
+    expect(h.tree).toBe(after);
+    expect(s.layers.get(9)).toEqual([40]);
+    // Preparou e não desenhou: vira um passo próprio.
+    h.prepare(before);
+    h.setTree([...h.tree]);
+    h.undo();
+    h.undo();
+    expect(h.tree).toBe(after);
   });
 
   it('id de camada apagada não volta a ser usado', () => {

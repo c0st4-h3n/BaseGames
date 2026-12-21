@@ -2,7 +2,7 @@
 // (Drive, Arquivos, WhatsApp…); no navegador baixa.
 import { Capacitor } from '@capacitor/core';
 
-function base64(bytes: Uint8Array): string {
+export function base64(bytes: Uint8Array): string {
   let s = '';
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) s += String.fromCharCode(...bytes.subarray(i, i + chunk));

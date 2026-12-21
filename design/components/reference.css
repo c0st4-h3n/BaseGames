@@ -231,3 +231,35 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-popover .actions .am-btn { flex: 1 1 auto; }
 .am-note { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-3); border: 1px solid var(--warning); border-radius: var(--radius-md); color: var(--warning); font-size: 13px; line-height: 18px; font-weight: 600; }
 .am-note svg { flex: none; margin-top: 1px; }
+
+/* Timeline: quadros de verdade (Fase 3) */
+.am-timeline .am-cells.is-scroll { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: var(--size-frame-cell); flex: none; }
+.am-timeline-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.am-timeline-scroll > .am-track { width: max-content; min-width: 100%; }
+.am-track .am-track-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: sticky; left: 0; z-index: 1; background: var(--paper); padding: 0 var(--space-1); border-radius: var(--radius-xs); min-height: var(--size-frame-cell); display: flex; align-items: center; cursor: pointer; }
+.am-track.is-selected .am-track-label { background: var(--surface-hover); color: var(--accent-text); box-shadow: inset 3px 0 0 var(--accent); }
+.am-track.is-head .am-track-label { cursor: default; color: var(--ink-muted); font-weight: 500; }
+.am-cell { cursor: pointer; padding: 0; font-family: inherit; }
+.am-cell.is-hold { background: var(--surface); border-color: var(--keyframe); color: transparent; position: relative; }
+.am-cell.is-hold::after { content: ""; position: absolute; left: -3px; right: 3px; top: 50%; height: 2px; margin-top: -1px; background: var(--keyframe); }
+.am-cell.is-head { border-color: transparent; background: none; color: var(--ink-muted); }
+.am-cell.is-head.is-current { box-shadow: none; background: var(--ink); color: var(--paper); }
+.am-cell.is-col { box-shadow: inset 0 0 0 1px var(--ink); }
+.am-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* FrameControls */
+.am-frames { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.am-frames .group { display: inline-flex; align-items: center; gap: 2px; }
+.am-frames .count { font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 128px; }
+.am-frames .count span { color: var(--ink-muted); font-weight: 500; }
+.am-frames .am-seg button { min-height: 34px; padding: 0 var(--space-3); font-size: 13px; }
+
+/* ProgressBar */
+.am-progress { display: flex; flex-direction: column; gap: var(--space-2); }
+.am-progress .bar { height: 8px; border-radius: var(--radius-full); background: var(--surface-sunken); overflow: hidden; }
+.am-progress .bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 120ms linear; }
+.am-progress .label { display: flex; justify-content: space-between; font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.am-progress .label span { color: var(--ink-muted); font-weight: 500; }
+
+/* FocusBar com quadros */
+.am-focusbar .frame { min-width: 36px; text-align: center; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-muted); }

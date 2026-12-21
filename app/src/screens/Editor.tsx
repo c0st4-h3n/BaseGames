@@ -1,7 +1,8 @@
-// Editor, versão 0.3: camadas, pastas, camada de cor, recorte, o personagem
-// original e o balde com precisão regulável. O traço da 0.2 continua igual.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { getProject, touchProject, type Project } from '../lib/projects';
+// Editor, versão 0.4: animação quadro a quadro. Cada camada tem os próprios
+// desenhos na linha do tempo; onion skin, tocar em loop e exportar MP4 ou GIF.
+// Camadas, cor, recorte, original e balde da 0.3 continuam iguais.
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { getProject, touchProject, type Fps, type Project } from '../lib/projects';
 import { go } from '../lib/router';
 import { useBackHandler } from '../lib/back';
 import { useFullscreen } from '../lib/fullscreen';
@@ -12,6 +13,7 @@ import {
   REF_MAX,
   REF_MIN,
   allIds,
+  celAt,
   defaultTree,
   drawLayer,
   duplicate,
@@ -30,10 +32,13 @@ import {
   targetOf,
   update,
   walk,
+  type DrawLayer,
   type LayerId,
   type Node,
   type Tree,
 } from '../lib/layers';
+import { addCel, cells, celHere, colorHere, deleteCel, duplicateCel, frameCount, seconds, setHold, tracks, type FrameEdit } from '../lib/timeline';
+import { Cancelled, exportGif, gifSize, exportMp4, fileName, mp4Problem, outSize, saveToGallery } from '../lib/exporter';
 import {
   BRUSHES,
   PALETTE,
@@ -49,13 +54,13 @@ import {
   type ToolState,
 } from '../lib/brushes';
 import { fingerDraws, useInputPrefs, writeInput } from '../lib/input';
-import { pickFile } from '../lib/share';
+import { pickFile, shareFile } from '../lib/share';
 import type { View } from '../lib/view';
 import { colors as tokenColors } from '../design/tokens';
-import { Surface, type FillDone, type RefImage, type StrokeDone, type SurfaceHandle, type ToolNow } from '../editor/Surface';
+import { Surface, type FillDone, type Onion, type RefImage, type StrokeDone, type SurfaceHandle, type ToolNow } from '../editor/Surface';
 import { LayerPanel, type Counts } from '../editor/LayerPanel';
 import { Button, ModeTabs, ToolRail, type Step, type Tool } from '../ui/controls';
-import { GuideCard } from '../ui/animation';
+import { ExportDialog, FrameControls, GuideCard, OnionSkin, Timeline, TimelineLegend, type ExportFormat, type ExportPhase } from '../ui/animation';
 import { BucketOptions, LayerOptions } from '../ui/layers';
 import { BrushSettings, ColorTool, FocusBar, type BarPos } from '../ui/drawing';
 
@@ -75,7 +80,11 @@ const FOCUS_TOOLS = TOOLS.slice(0, 4);
 
 const GUIDE_F1 = 'animo.guia.f1';
 const GUIDE_F2 = 'animo.guia.f2';
+const GUIDE_F3 = 'animo.guia.f3';
 const BAR_KEY = 'animo.foco.barra';
+const ONION_KEY = 'animo.onion';
+/** Colunas mínimas da linha do tempo (dá para desenhar num quadro vazio mais à frente). */
+const MIN_COLS = 12;
 const SAVE_DELAY = 800;
 
 function colorName(hex: string): string {
@@ -90,6 +99,23 @@ function readBar(): BarPos {
     // posição corrompida: volta ao padrão
   }
   return { x: 0.5, y: 0.92 };
+}
+
+function readOnion(): [number, number] {
+  try {
+    const v = JSON.parse(localStorage.getItem(ONION_KEY) ?? 'null');
+    if (Array.isArray(v) && v.length === 2 && v.every((x) => Number.isInteger(x) && x >= 0 && x <= 3)) return [v[0], v[1]];
+  } catch {
+    // ajuste estragado: volta ao padrão
+  }
+  return [1, 1];
+}
+
+interface Exporting {
+  format: ExportFormat;
+  scale: number;
+  phase: ExportPhase;
+  mp4?: string;
 }
 
 function drawLayerCount(tree: Tree): number {
@@ -127,6 +153,19 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const [, setRev] = useState(0);
   const [guide1, setGuide1] = useState(() => Number(localStorage.getItem(GUIDE_F1)) || 0);
   const [guide2, setGuide2] = useState(() => Number(localStorage.getItem(GUIDE_F2)) || 0);
+  const [guide3, setGuide3] = useState(() => Number(localStorage.getItem(GUIDE_F3)) || 0);
+  const [frame, setFrame] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [fps, setFps] = useState<Fps>(12);
+  const [onion, setOnion] = useState<[number, number]>(readOnion);
+  const [exp, setExp] = useState<Exporting | null>(null);
+  const exportAbort = useRef<AbortController | null>(null);
+  const exported = useRef<{ name: string; bytes: Uint8Array; mime: string } | null>(null);
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+  /** Quadro das miniaturas: parado enquanto toca (não refaz o painel a cada quadro). */
+  const panelFrame = useRef(0);
+  if (!playing) panelFrame.current = frame;
   const input = useInputPrefs();
   const surface = useRef<SurfaceHandle>(null);
   const lastPaint = useRef<PaintTool>(tools.tool === 'borracha' ? 'lapis' : tools.tool);
@@ -151,6 +190,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
         const history = new History(scene, tree);
         history.load(tree, ops);
         setSelected(firstDrawLayer(tree));
+        setFps(project.fps === 24 ? 24 : 12);
         if (project.refImage) {
           try {
             const r = await toBitmap(project.refImage);
@@ -183,6 +223,17 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setGuide2((g) => {
       if (g >= to) return g;
       localStorage.setItem(GUIDE_F2, String(to));
+      return to;
+    });
+  }, []);
+  // O guia da animação só anda depois dos dois primeiros (um passo de cada vez).
+  const guide2Ref = useRef(guide2);
+  guide2Ref.current = guide2;
+  const advance3 = useCallback((to: number) => {
+    if (guide2Ref.current < 3) return;
+    setGuide3((g) => {
+      if (g >= to || g < to - 1) return g;
+      localStorage.setItem(GUIDE_F3, String(to));
       return to;
     });
   }, []);
@@ -272,7 +323,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     if (!hist) return;
     const lid = hist.newId();
     const n = drawLayerCount(hist.tree) + 1;
-    changeTree(insertNear(hist.tree, selected, drawLayer(lid, `Camada ${n}`)));
+    // O primeiro desenho da camada nova fica no quadro atual.
+    changeTree(insertNear(hist.tree, selected, drawLayer(lid, `Camada ${n}`, { cels: [{ at: frameRef.current, len: 1, id: lid }] })));
     setSelected(lid);
     if (n >= 2) advance2(2);
   };
@@ -305,20 +357,38 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     advance2(3);
   };
 
-  // O balde numa camada sem cor cria a camada de cor por baixo (a linha fica limpa).
-  const prepareFill = useCallback((): Tree | void => {
-    if (!hist) return;
-    const t = targetOf(hist.tree, selected, true);
-    if (!t || t.isColor || t.locked || !t.visible) return;
-    const f = find(hist.tree, t.layer);
-    if (!f || f.node.type !== 'layer' || f.node.color) return;
-    const cid = hist.newId();
-    settle();
-    hist.setTree(update(hist.tree, t.layer, { color: { id: cid, visible: true } }));
-    bump();
-    toast(`O balde pinta numa camada de cor embaixo de “${t.name}”, sem sujar a linha.`);
-    return hist.tree;
-  }, [hist, selected, settle, toast]);
+  // Antes de pintar: desenhar num quadro vazio cria o desenho ali; o balde numa
+  // camada sem cor cria a camada de cor por baixo (a linha fica limpa). Entra
+  // no desfazer junto com o traço.
+  const prepare = useCallback(
+    (kind: 'stroke' | 'fill'): Tree | void => {
+      if (!hist) return;
+      const f = frameRef.current;
+      const t = targetOf(hist.tree, selected, kind === 'fill', f);
+      if (!t || t.locked || !t.visible) return;
+      let tree = hist.tree;
+      if (!t.cel) tree = celHere(tree, t.track, f, hist.newId()) ?? tree;
+      const found = find(tree, t.track);
+      if (!found || found.node.type !== 'layer') return;
+      const node: DrawLayer = found.node;
+      let made = false;
+      if (kind === 'fill' && !node.color) {
+        const cid = hist.newId();
+        tree = update(tree, t.track, { color: { id: cid, visible: true } });
+        tree = colorHere(tree, t.track, f, cid) ?? tree;
+        made = true;
+      } else if (t.isColor && !celAt(node, f)?.color) {
+        tree = colorHere(tree, t.track, f, hist.newId()) ?? tree;
+      }
+      if (tree === hist.tree) return;
+      settle();
+      hist.prepare(tree);
+      bump();
+      if (made) toast(`O balde pinta numa camada de cor embaixo de “${t.name}”, sem sujar a linha.`);
+      return hist.tree;
+    },
+    [hist, selected, settle, toast],
+  );
 
   // --- histórico -------------------------------------------------------------
   const onStroke = useCallback(
@@ -327,10 +397,11 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       settle();
       hist.commit(layer, { kind: 'stroke', seq: hist.nextSeq(), ...s }, record);
       advance1(1);
+      if (frameRef.current > 0) advance3(2);
       bump();
       scheduleSave();
     },
-    [hist, settle, advance1, scheduleSave],
+    [hist, settle, advance1, advance3, scheduleSave],
   );
   const onFill = useCallback(
     (layer: LayerId, f: FillDone, record: number) => {
@@ -467,36 +538,118 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     return () => window.removeEventListener('keydown', esc);
   }, [open, options, closeOptions]);
 
+
+  const onView = useCallback((v: View) => setScale(v.scale), []);
+  const onInteract = useCallback(() => {
+    setOpen(false);
+    setPlaying(false);
+    closeOptions();
+  }, [closeOptions]);
+  const paintThumb = useCallback((n: Node, c: HTMLCanvasElement, f: number) => surface.current?.paintThumb(n, c, f), []);
+  const pf = panelFrame.current;
+  const counts = useCallback(
+    (layer: LayerId): Counts => {
+      const c = { strokes: 0, fills: 0 };
+      if (!hist) return c;
+      // Pelo id da camada: o desenho do quadro; pelo id da cor: a cor desse desenho.
+      const owner = ownerOfColor(hist.tree, layer);
+      const f = find(hist.tree, layer);
+      const node = owner ?? (f?.node.type === 'layer' ? f.node : null);
+      const cel = node && celAt(node, pf);
+      const id = owner ? cel?.color : cel?.id;
+      for (const op of id === undefined ? [] : hist.opsOf(id)) {
+        if (op.kind === 'fill') c.fills++;
+        else c.strokes++;
+      }
+      return c;
+    },
+    [hist, pf],
+  );
+
+  // --- quadros ----------------------------------------------------------------
+  const total = hist ? frameCount(hist.tree) : 1;
+  const totalRef = useRef(total);
+  totalRef.current = total;
+  const goFrame = useCallback((f: number) => {
+    setFrame(Math.max(0, f));
+  }, []);
+  // Próximo: até um quadro depois do fim (vazio, para desenhar o seguinte); depois volta ao 1.
+  const nextFrame = useCallback(() => {
+    setPlaying(false);
+    setFrame((f) => (f >= totalRef.current ? 0 : f + 1));
+  }, []);
+  const prevFrame = useCallback(() => {
+    setPlaying(false);
+    setFrame((f) => (f <= 0 ? Math.max(0, totalRef.current - 1) : f - 1));
+  }, []);
+  const togglePlay = useCallback(() => {
+    setPlaying((p) => {
+      if (!p) {
+        setOpen(false);
+        advance3(5);
+      }
+      return !p;
+    });
+  }, [advance3]);
+
+  // Tocar: anda pelos quadros no ritmo do projeto, em loop.
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+    setFrame((f) => (f < totalRef.current ? f : 0));
+    const step = 1000 / fps;
+    const loop = (now: number) => {
+      acc += now - last;
+      last = now;
+      if (acc >= step) {
+        const n = Math.floor(acc / step);
+        acc -= n * step;
+        setFrame((f) => (f + n) % Math.max(1, totalRef.current));
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, fps]);
+
+  // Guia: com 4 quadros a bolinha já cai.
+  useEffect(() => {
+    if (total >= 4) advance3(3);
+  }, [total, guide3, advance3]);
+
+  const changeFps = (v: Fps) => {
+    setFps(v);
+    if (doc) saving.current = saving.current.then(() => touchProject(doc.project.id, { fps: v })).catch(() => undefined);
+  };
+  const changeOnion = (b: number, a: number) => {
+    setOnion([b, a]);
+    localStorage.setItem(ONION_KEY, JSON.stringify([b, a]));
+  };
+  const onionNow = useMemo<Onion | null>(() => (playing || (onion[0] === 0 && onion[1] === 0) ? null : { before: onion[0], after: onion[1] }), [playing, onion]);
+
   // Atalhos de teclado (teclado do tablet ou computador).
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!e.ctrlKey && !e.metaKey && !el?.closest('input, textarea, button, [role="dialog"]')) {
+        if (e.key === ',') return prevFrame();
+        if (e.key === '.') return nextFrame();
+        if (e.key === ' ') {
+          e.preventDefault();
+          return togglePlay();
+        }
+      }
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
-      if ((e.target as HTMLElement | null)?.closest('input, textarea')) return;
+      if (el?.closest('input, textarea')) return;
       e.preventDefault();
       if (e.shiftKey) redo();
       else undo();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [undo, redo]);
-
-  const onView = useCallback((v: View) => setScale(v.scale), []);
-  const onInteract = useCallback(() => {
-    setOpen(false);
-    closeOptions();
-  }, [closeOptions]);
-  const paintThumb = useCallback((n: Node, c: HTMLCanvasElement) => surface.current?.paintThumb(n, c), []);
-  const counts = useCallback(
-    (layer: LayerId): Counts => {
-      const c = { strokes: 0, fills: 0 };
-      for (const op of hist?.opsOf(layer) ?? []) {
-        if (op.kind === 'fill') c.fills++;
-        else c.strokes++;
-      }
-      return c;
-    },
-    [hist],
-  );
+  }, [undo, redo, prevFrame, nextFrame, togglePlay]);
   // As miniaturas da primeira vez (depois que a folha montou).
   useEffect(() => {
     if (doc) requestAnimationFrame(() => setThumbRev((r) => r + 1));
@@ -526,7 +679,121 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const { project } = doc;
   const n = hist.count();
   const kind = BRUSHES[brushId];
-  const target = targetOf(tree, selected, tools.tool === 'balde');
+  const target = targetOf(tree, selected, tools.tool === 'balde', frame);
+  // A trilha da camada selecionada e o desenho do quadro atual nela.
+  const trackNode = target ? find(tree, target.track)?.node : undefined;
+  const track = trackNode?.type === 'layer' ? trackNode : null;
+  const celNow = track ? celAt(track, frame) : null;
+  const canEdit = !!track && !track.locked;
+  const shownTotal = Math.max(total, frame + 1);
+  const cols = Math.max(MIN_COLS, total + 1, frame + 1);
+
+  const frameEdit = (e: FrameEdit | null, guide?: number) => {
+    if (!e) return;
+    changeTree(e.tree, e.copies);
+    setFrame(e.frame);
+    if (guide) advance3(guide);
+  };
+  const needTrack = () => {
+    if (!track) toast('Escolha uma camada de desenho no painel de camadas.');
+    else if (track.locked) toast(`“${track.name}” está travada. Destrave no painel de camadas para mexer nos quadros dela.`);
+    return canEdit && track ? track : null;
+  };
+  const newFrame = () => {
+    const t = needTrack();
+    if (t) frameEdit(addCel(tree, t.id, frame, hist.newId()), 1);
+  };
+  const duplicateFrame = () => {
+    const t = needTrack();
+    if (t) frameEdit(duplicateCel(tree, t.id, frame, () => hist.newId()), 1);
+  };
+  const deleteFrame = () => {
+    const t = needTrack();
+    if (!t) return;
+    const e = deleteCel(tree, t.id, frame);
+    if (!e) return;
+    frameEdit(e);
+    toast('Quadro apagado. Toque em desfazer para trazer de volta.');
+  };
+  const holdFrame = (len: number) => {
+    const t = needTrack();
+    if (!t) return;
+    frameEdit(setHold(tree, t.id, frame, len));
+    if (len >= 2) advance3(4);
+  };
+  const timelineTracks = tracks(tree).map((t) => ({ id: t.id, label: t.name, cells: cells(t, cols), selected: t.id === target?.track }));
+
+  // --- exportar ---------------------------------------------------------------
+  const W = project.width;
+  const H = project.height;
+  const exportSizes = (format: ExportFormat) =>
+    [1, 0.5].map((k) => {
+      const o = format === 'gif' ? gifSize(W, H, k) : outSize(W, H, k);
+      return { value: k, label: `${o.w}×${o.h}` };
+    });
+  const openExport = () => {
+    settle();
+    setPlaying(false);
+    setOpen(false);
+    closeOptions();
+    exported.current = null;
+    setExp({ format: 'mp4', scale: 1, phase: { kind: 'idle' } });
+    void mp4Problem(W, H, fps).then((why) => setExp((x) => (x ? { ...x, mp4: why, format: why ? 'gif' : x.format } : x)));
+  };
+  const runExport = async () => {
+    if (!exp) return;
+    const ac = new AbortController();
+    exportAbort.current = ac;
+    const format = exp.format;
+    const frames = total;
+    const label = format === 'mp4' ? 'Montando o vídeo' : 'Montando o GIF';
+    setExp((x) => x && { ...x, phase: { kind: 'running', done: 0, total: frames, label } });
+    await save(false);
+    try {
+      const job = {
+        frames,
+        fps,
+        width: W,
+        height: H,
+        scale: exp.scale,
+        signal: ac.signal,
+        render: (f: number, ctx: CanvasRenderingContext2D, k: number) => surface.current?.renderFrame(f, ctx, k),
+        onProgress: (done: number) => setExp((x) => x && { ...x, phase: { kind: 'running', done, total: frames, label } }),
+      };
+      const bytes = format === 'mp4' ? await exportMp4(job) : await exportGif(job);
+      const name = fileName(project.name, format);
+      exported.current = { name, bytes, mime: format === 'mp4' ? 'video/mp4' : 'image/gif' };
+      setExp((x) => x && { ...x, phase: { kind: 'done', name } });
+    } catch (e) {
+      setExp((x) => x && { ...x, phase: { kind: 'idle' } });
+      if (!(e instanceof Cancelled)) toast(e instanceof Error && e.message ? e.message : 'Não deu para exportar. Tente o GIF ou a metade do tamanho.');
+    } finally {
+      exportAbort.current = null;
+    }
+  };
+  const saveExport = async () => {
+    const f = exported.current;
+    if (!f) return;
+    try {
+      if (await saveToGallery(f.name, f.bytes, f.mime)) {
+        toast(`Salvo na galeria, na pasta Animô (${f.mime === 'video/mp4' ? 'Filmes' : 'Imagens'}).`);
+        advance3(6);
+        setExp(null);
+      } else toast('Não deu para salvar na galeria. Use Compartilhar e escolha onde guardar.');
+    } catch {
+      toast('Não deu para salvar na galeria. Use Compartilhar e escolha onde guardar.');
+    }
+  };
+  const shareExport = async () => {
+    const f = exported.current;
+    if (!f) return;
+    try {
+      await shareFile(f.name, f.bytes, f.mime, 'Animação do Animô');
+      advance3(6);
+    } catch {
+      // fechou o Compartilhar sem escolher: nada a fazer
+    }
+  };
   const popover =
     open &&
     (tools.tool === 'balde' ? (
@@ -621,6 +888,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
         <div className="right">
           <Button variant="plain" icon="undo" iconOnly label="Desfazer" disabled={!hist.canUndo} onClick={undo} />
           <Button variant="plain" icon="redo" iconOnly label="Refazer" disabled={!hist.canRedo} onClick={redo} />
+          <Button variant="secondary" icon="film" onClick={openExport}>Exportar</Button>
           <Button variant="plain" className="app-zoom am-num" label="Ajustar a folha à tela" title="Ajustar a folha à tela" onClick={() => surface.current?.fit()}>
             {Math.round(scale * 100)}%
           </Button>
@@ -640,16 +908,19 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             </>
           }
         />
+        <div className="app-center">
         <main className="app-stage" aria-label="Palco">
           <Surface
             ref={surface}
             engine={doc.engine}
             scene={doc.scene}
             tree={tree}
+            frame={frame}
+            onion={onionNow}
             selected={selected}
             refImage={refImg}
             getTool={getTool}
-            prepareFill={prepareFill}
+            prepare={prepare}
             fingerDraws={fingerDraws(input)}
             onPen={onPen}
             onStroke={onStroke}
@@ -661,6 +932,11 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             onInteract={onInteract}
             latency={input.latency}
           />
+          {!focus && (
+            <div className="app-stage-chips">
+              <OnionSkin before={onion[0]} after={onion[1]} onChange={changeOnion} />
+            </div>
+          )}
           {popover}
           {optionsPop}
           {focus && (
@@ -676,6 +952,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               canUndo={hist.canUndo}
               canRedo={hist.canRedo}
               onExit={exitFocus}
+              frames={{ label: `${frame + 1}/${shownTotal}`, onPrev: prevFrame, onNext: nextFrame }}
               pos={bar}
               onMove={(p) => {
                 setBar(p);
@@ -684,10 +961,51 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             />
           )}
         </main>
+        {!focus && (
+          <section className="app-timeline" aria-label="Linha do tempo">
+            <FrameControls
+              frame={frame}
+              total={shownTotal}
+              time={seconds(frame, fps)}
+              playing={playing}
+              onPrev={prevFrame}
+              onPlay={togglePlay}
+              onNext={nextFrame}
+              onNew={newFrame}
+              onDuplicate={celNow ? duplicateFrame : undefined}
+              onDelete={deleteFrame}
+              hold={celNow?.len}
+              onHold={holdFrame}
+              fps={fps}
+              onFps={changeFps}
+              disabled={!canEdit}
+            />
+            <Timeline
+              tracks={timelineTracks}
+              count={cols}
+              current={frame}
+              onFrame={(f) => {
+                setPlaying(false);
+                goFrame(f);
+              }}
+              onTrack={(tid) => {
+                closeOptions();
+                setSelected(Number(tid));
+              }}
+            />
+            {guide3 < 6 && <TimelineLegend />}
+          </section>
+        )}
+        </div>
         <aside className="app-panel" aria-label="Painel">
           <Guide
             f1={guide1}
             f2={guide2}
+            f3={guide3}
+            frames={total}
+            onNewFrame={newFrame}
+            onPlay={togglePlay}
+            onExport={openExport}
             strokes={n}
             onSettings={() => {
               setOpen(true);
@@ -702,8 +1020,9 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             <h2 className="t-title-sm">Camadas</h2>
             <LayerPanel
               tree={tree}
+              frame={pf}
               selected={selected}
-              active={target?.layer ?? null}
+              active={target ? (target.isColor ? (track?.color?.id ?? null) : target.track) : null}
               counts={counts}
               rev={thumbRev}
               paintThumb={paintThumb}
@@ -745,6 +1064,22 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           </section>
         </aside>
       </div>
+      {exp && (
+        <ExportDialog
+          format={exp.format}
+          onFormat={(format) => setExp({ ...exp, format })}
+          mp4Reason={exp.mp4}
+          sizes={exportSizes(exp.format)}
+          size={exp.scale}
+          onSize={(scale) => setExp({ ...exp, scale })}
+          phase={exp.phase}
+          onExport={() => void runExport()}
+          onCancel={() => exportAbort.current?.abort()}
+          onSave={() => void saveExport()}
+          onShare={() => void shareExport()}
+          onClose={() => setExp(null)}
+        />
+      )}
     </div>
   );
 }
@@ -752,6 +1087,11 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
 function Guide({
   f1,
   f2,
+  f3,
+  frames,
+  onNewFrame,
+  onPlay,
+  onExport,
   strokes,
   onSettings,
   onFocus,
@@ -761,6 +1101,11 @@ function Guide({
 }: {
   f1: number;
   f2: number;
+  f3: number;
+  frames: number;
+  onNewFrame: () => void;
+  onPlay: () => void;
+  onExport: () => void;
   strokes: number;
   onSettings: () => void;
   onFocus: () => void;
@@ -834,10 +1179,45 @@ function Guide({
       />
     );
   }
+  // Fase 3: a primeira animação, uma bolinha que cai.
+  const steps: { title: string; text: string; action?: ReactNode }[] = [
+    {
+      title: 'Sua primeira animação',
+      text: 'Agora a folha anima. Desenhe uma bolinha no alto da folha: esse é o quadro 1. Depois toque em “Quadro novo”, embaixo do palco.',
+      action: <Button variant="primary" icon="plus" onClick={onNewFrame} style={full}>Quadro novo</Button>,
+    },
+    {
+      title: 'Desenhe o quadro 2',
+      text: 'O quadro anterior aparece em laranja por baixo (é o onion skin). Desenhe a bolinha um pouco mais para baixo, seguindo o laranja.',
+    },
+    {
+      title: 'Faça mais quadros',
+      text: `Repita até a bolinha chegar no chão: “Quadro novo” e desenhe. Com 4 quadros ela já cai (agora: ${Math.min(frames, 4)} de 4).`,
+      action: <Button variant="primary" icon="plus" onClick={onNewFrame} style={full}>Quadro novo</Button>,
+    },
+    {
+      title: 'Segure um quadro',
+      text: 'Na hora em que a bolinha bate no chão, ela pode ficar mais tempo. Em “Segura”, toque no + para o desenho ficar 2 quadros na tela.',
+    },
+    {
+      title: 'Veja a animação',
+      text: 'Toque em Tocar: ela repete sozinha. 12 fps fica mais solto, 24 fps mais macio. Arrastar na fila de números passa os quadros na mão.',
+      action: <Button variant="primary" icon="play" onClick={onPlay} style={full}>Tocar</Button>,
+    },
+    {
+      title: 'Leve para a galeria',
+      text: 'Exportar transforma a animação em vídeo MP4 ou GIF, aqui no tablet, sem internet. O personagem original e o onion skin não entram.',
+      action: <Button variant="primary" icon="film" onClick={onExport} style={full}>Exportar</Button>,
+    },
+  ];
+  if (f3 < steps.length) {
+    const st = steps[f3];
+    return <GuideCard step={f3 + 1} of={steps.length} title={st.title} text={st.text} action={st.action} />;
+  }
   return (
     <GuideCard
-      step={3}
-      of={3}
+      step={6}
+      of={6}
       title="Tudo pronto"
       text="O projeto se salva sozinho no tablet. Para guardar uma cópia ou levar para outro aparelho, use “Exportar .animo” nas opções do projeto."
     />
