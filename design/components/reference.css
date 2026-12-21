@@ -111,3 +111,10 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-prev { stroke: var(--onion-prev); opacity: var(--opacity-onion); }
 .am-next { stroke: var(--onion-next); opacity: var(--opacity-onion); }
 .am-tag { fill: var(--overlay-label); }
+
+/* Padrões de assistência */
+.am-doubt { fill: none; stroke: var(--doubt); stroke-width: 2; stroke-dasharray: 4 3; }
+.am-doubt-tag { fill: var(--sheet); stroke: var(--doubt); stroke-width: 1.5; }
+.am-doubt-text { fill: var(--doubt); font-weight: 700; }
+.am-doubt-chip { color: var(--doubt); }
+.am-suggest { fill: none; stroke: var(--suggestion-ink); stroke-width: 3; stroke-dasharray: 7 6; opacity: var(--opacity-suggestion); }

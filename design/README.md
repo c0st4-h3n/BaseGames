@@ -37,7 +37,16 @@ Dois temas, **Claro** (padrão) e **Escuro**, com os mesmos nomes de token. A fo
 - **Texto:** `ink` e `ink-muted`, ambos AA nos dois temas sobre `paper`, `surface` e `surface-hover`. `ink-disabled` é só para desabilitado.
 - **Acento:** `accent` como fundo (com `on-accent`), `accent-text` quando o vermelho vira texto. Nunca use `accent` como texto pequeno sobre `paper` no tema claro (4.3:1, reprova).
 - **Vermelho não é erro.** No Animô o vermelho é convite ("faça isto"). Erro e destruição usam `danger` (mais escuro), **sempre com ícone e palavra**. O foco de teclado é cobalto (`focus`) justamente para não competir com o acento.
-- **Cores da animação (fixas e semânticas):** `onion-prev` laranja (quadros anteriores), `onion-next` cobalto (quadros seguintes), `skeleton` e `keyframe` = accent, `frame-generated` (quadro interpolado), `reference-ink` com `opacity-reference` (personagem original a 40%). Laranja × cobalto foi escolhido porque difere em matiz **e** luminosidade (daltonismo).
+- **Cores da animação (fixas e semânticas):** `onion-prev` laranja (quadros anteriores), `onion-next` cobalto (quadros seguintes), `skeleton` e `keyframe` = accent, `frame-generated` (quadro interpolado), `reference-ink` com `opacity-reference` (personagem original a 40%), `doubt` (padrão "Para conferir") e `suggestion-ink` com `opacity-suggestion` (padrão "Sugestão do Animô"). Laranja × cobalto foi escolhido porque difere em matiz **e** luminosidade (daltonismo).
+
+## Padrões de assistência
+
+Como o app ajuda sem tomar o controle (princípio 4), toda ajuda na folha usa um destes dois padrões:
+
+- **Para conferir** (`DoubtMarker`): anel tracejado `doubt` com etiqueta "… Confira" em volta do que a IA reconheceu com pouca certeza. É um pedido de revisão, não um erro.
+- **Sugestão do Animô** (`Suggestion`): traço tracejado `suggestion-ink` a 40% mostrando o que desenhar. O usuário desenha por cima e a sugestão some. Nunca é exportada.
+
+Hierarquia na folha, de baixo para cima: referência → onion skin → sugestão → desenho atual → esqueleto → marcadores "para conferir" → etiquetas.
 
 ## Tipografia
 
@@ -105,12 +114,14 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | MotionCard | Animação | Movimentos prontos (bípede, quadrúpede, voador) |
 | GuideCard | Guia | O passo a passo |
 | MouthChart | Guia | Bocas e expressões para lip sync |
+| DoubtMarker | Guia | Padrão "Para conferir" |
+| Suggestion | Guia | Padrão "Sugestão do Animô" |
 
-As classes `am-*` em `components/bundle.css` são a **referência visual** de cada componente (web). O app nativo reimplementa os mesmos componentes com os mesmos tokens.
+As classes `am-*` em `components/bundle.css` são a **referência visual** de cada componente. O app em React usa os mesmos componentes, com os mesmos tokens.
 
-## Implementação no app (Flutter)
+## Implementação no app (React + Capacitor)
 
-- `tokens.json` é a fonte. Um script gera `lib/design/animo_tokens.g.dart` com uma `ThemeExtension<AnimoTokens>` (cores por tema, espaços, raios, tamanhos, opacidades) e os `TextStyle`s da escala.
-- `ThemeData` claro e escuro são montados a partir dela; nenhum widget usa cor ou número solto. Revisão de código recusa `Color(0x…)` e `EdgeInsets` com número que não venha de token.
-- Cada componente desta lista vira um widget com o mesmo nome (`AnimoButton`, `AnimoToolButton`, `AnimoTimeline`…) num pacote `animo_ui`, com uma página de catálogo (widgetbook) que espelha estas previews.
-- Mudou um token aqui? Regera o arquivo Dart no mesmo PR.
+- `tokens.json` é a fonte. No build, um script gera `src/design/tokens.css` (variáveis CSS com `light-dark()` para os dois temas) e `src/design/tokens.ts` (os mesmos valores tipados, para o canvas WebGL).
+- Nenhum componente usa cor, espaço ou raio solto: o lint de CSS (stylelint) recusa valores que não venham de `var(--…)`, e o TypeScript só aceita cores do `tokens.ts` no motor de desenho.
+- Cada componente desta lista vira um componente React com o mesmo nome (`Button`, `ToolButton`, `Timeline`…) num pacote `@animo/ui`, com uma página de catálogo que espelha estas previews e é fotografada nos dois temas a cada entrega.
+- Mudou um token aqui? Regera os arquivos no mesmo PR.
