@@ -2,27 +2,29 @@
 // atrás do outro. Um desenho aparece do quadro `at` por `len` quadros; o que
 // não tem desenho fica vazio. Todas as operações mexem só na camada escolhida
 // e empurram ou puxam os desenhos seguintes dela.
-import { celAt, celShown, find, walk, type Cel, type DrawLayer, type LayerId, type Node, type RigLayer, type Tree } from './layers';
+import { faceFrames } from './face';
+import { celAt, celShown, find, walk, type Cel, type DrawLayer, type LayerId, type Node, type RigLayer, type Stage, type Tree } from './layers';
 
 export type CellState = 'key' | 'hold' | 'gen' | 'empty';
 
-/** Quantos quadros tem a animação (o fim do último desenho de qualquer camada). */
-export function frameCount(tree: Tree): number {
+/** Quantos quadros tem a animação (até o fim do último desenho, da última pose ou da voz). */
+export function frameCount(tree: Tree, fps = 12): number {
   let n = 1;
   walk(tree, (x) => {
     if (x.type === 'layer') for (const c of x.cels) n = Math.max(n, c.at + c.len);
     if (x.type === 'rig') for (const k of x.poses) n = Math.max(n, k.at + 1);
+    if (x.type === 'face' && x.visible) n = Math.max(n, faceFrames(x, fps));
   });
   return n;
 }
 
-/** Estado de cada quadro de uma camada, para a Timeline. Com `rig`, conta o desenho que as poses seguram na tela até `total`. */
-export function cells(n: DrawLayer, count: number, rig: RigLayer | null = null, total = 0): CellState[] {
+/** Estado de cada quadro de uma camada, para a Timeline. Com `stage`, conta o desenho que as poses e a voz seguram na tela até `total`. */
+export function cells(n: DrawLayer, count: number, stage: Stage | null = null, total = 0): CellState[] {
   const out: CellState[] = Array(count).fill('empty');
   for (const c of n.cels) {
     for (let f = c.at; f < Math.min(count, c.at + c.len); f++) out[f] = f === c.at ? 'key' : 'hold';
   }
-  if (rig) for (let f = 0; f < Math.min(count, total); f++) if (out[f] === 'empty' && celShown(n, f, rig)) out[f] = 'hold';
+  if (stage?.hold) for (let f = 0; f < Math.min(count, total); f++) if (out[f] === 'empty' && celShown(n, f, stage)) out[f] = 'hold';
   return out;
 }
 

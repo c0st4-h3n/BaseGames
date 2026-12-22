@@ -1,10 +1,11 @@
 // Painel de camadas: a lista (de cima para baixo, como na folha), arrastar pela
 // alça para mudar a ordem ou pôr numa pasta, olho, opções e miniaturas.
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { celShown, countLayers, find, findRig, move, update, type DrawLayer, type LayerId, type Node, type RefLayer, type Tree } from '../lib/layers';
+import { celShown, countLayers, find, move, stageOf, update, type DrawLayer, type LayerId, type Node, type RefLayer, type Tree } from '../lib/layers';
 import { PARTS } from '../lib/parts';
 import { RIGS } from '../lib/rig';
 import { Icon } from '../ui/icons';
+import { sec } from '../ui/face';
 import { DropLine, LayerGroup, LayerList, LayerRow } from '../ui/layers';
 
 export interface Counts {
@@ -92,6 +93,7 @@ export function LayerPanel({
   onMore,
   onColorVisible,
   onRig,
+  onFace,
 }: {
   tree: Tree;
   /** Quadro mostrado nas miniaturas e nas contagens. */
@@ -113,6 +115,8 @@ export function LayerPanel({
   onColorVisible: (colorId: LayerId, visible: boolean) => void;
   /** Tocou no esqueleto. */
   onRig: () => void;
+  /** Tocou no rosto. */
+  onFace: () => void;
 }) {
   const [drag, setDrag] = useState<LayerId | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -258,6 +262,23 @@ export function LayerPanel({
         />
       );
     }
+    if (n.type === 'face') {
+      const what = [n.voice && `Voz de ${sec(n.voice.dur)}`, n.moods.length > 0 && plural(n.moods.length, 'expressão', 'expressões')].filter(Boolean).join(' · ');
+      return (
+        <LayerRow
+          key={n.id}
+          name={n.name}
+          sub={`${n.visible ? '' : 'Desligado · '}${what || 'Sem voz'}`}
+          visible={n.visible}
+          dragging={drag === n.id}
+          thumb={<Icon.face size={20} />}
+          onGrip={startDrag(n.id)}
+          onToggle={() => onTree(update(tree, n.id, { visible: !n.visible }))}
+          onSelect={onFace}
+          data={data}
+        />
+      );
+    }
     const rows = [
       <LayerRow
         key={n.id}
@@ -279,7 +300,7 @@ export function LayerPanel({
     if (n.color) {
       const c = n.color;
       const cc = counts(c.id);
-      const cel = celShown(n, frame, findRig(tree));
+      const cel = celShown(n, frame, stageOf(tree, 12, { look: null }));
       const colorNode: DrawLayer = { type: 'layer', id: c.id, name: 'Cor', visible: true, locked: false, opacity: 1, clip: false, color: { id: c.id, visible: true }, cels: cel ? [{ at: frame, len: 1, id: -1, color: cel.color }] : [] };
       rows.push(
         <LayerRow

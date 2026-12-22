@@ -104,6 +104,7 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | --- | --- | --- |
 | Button | Ações | Primário, secundário, fantasma, perigo, só-ícone, grande |
 | ToolButton | Ações | Ferramentas do trilho |
+| AudioRecorder | Guia | Gravar ou importar a voz do personagem |
 | ModeTabs | Navegação | Etapas Desenhar → Esqueleto → Rosto → Animar |
 | TabBar | Navegação | Abas do celular |
 | SideNav | Navegação | Barra lateral da tela inicial no tablet |

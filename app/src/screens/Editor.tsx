@@ -1,4 +1,6 @@
-// Editor, versão 0.6: o personagem ganha ossos. A etapa Esqueleto acha as
+// Editor, versão 0.7: o personagem fala. A etapa Rosto guia as 8 bocas e as
+// expressões, grava a voz e ajusta as bocas sozinha; o vídeo sai com som.
+// Da 0.6 vêm os ossos: a etapa Esqueleto acha as
 // juntas no desenho e testa as dobras; a etapa Animar grava poses e gera o
 // meio. Da 0.5 vêm as partes: "Monte seu personagem"
 // cria uma camada para cada parte; o Laço separa as partes de um desenho
@@ -17,12 +19,17 @@ import {
   REF_MAX,
   REF_MIN,
   allIds,
+  addLook,
   celAt,
   celShown,
+  colorLook,
   defaultTree,
   drawLayer,
+  dropLook,
   duplicate,
+  engineIds,
   find,
+  findFace,
   findRig,
   firstDrawLayer,
   group,
@@ -36,6 +43,7 @@ import {
   sanitizeTree,
   setColorVisible,
   shift,
+  stageOf,
   targetOf,
   update,
   walk,
@@ -44,8 +52,12 @@ import {
   type Node,
   type Tree,
 } from '../lib/layers';
+import { MOOD_PARTS, TICKS, faceLayer, loudAt, mouthAt, moodAt, moodUses, moveEdge, moveVoice, paintBlocks, ratio, runsOf, withNod, type FaceLayer, type Letter, type LookKey, type MoodId } from '../lib/face';
+import type { MouthId } from '../lib/lipsync';
+import { defaultBox, polygonRuns, sketch, type Sketch } from '../lib/suggest';
+import { RATE, loadTake } from '../lib/voice';
 import { addCel, cells, celHere, colorHere, deleteCel, duplicateCel, frameCount, seconds, rigCells, setHold, tracks, type FrameEdit } from '../lib/timeline';
-import { Cancelled, exportGif, gifSize, exportMp4, fileName, mp4Problem, outSize, saveToGallery } from '../lib/exporter';
+import { Cancelled, exportGif, gifSize, exportMp4, fileName, hasSound, mp4Problem, outSize, saveToGallery } from '../lib/exporter';
 import {
   BRUSHES,
   PALETTE,
@@ -64,18 +76,21 @@ import { fingerDraws, useInputPrefs, writeInput } from '../lib/input';
 import { pickFile, shareFile } from '../lib/share';
 import type { View } from '../lib/view';
 import { colors as tokenColors } from '../design/tokens';
-import { Surface, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type RigMode, type RigView, type SurfaceHandle, type ToolNow } from '../editor/Surface';
+import { FacePanel, LookThumb, type FaceDraw, type PartState, type Pick } from '../editor/FacePanel';
+import { useVoice } from '../editor/useVoice';
+import { FACES, MOUTHS, lookName, type Mood } from '../ui/face';
+import { Surface, type FaceNowProps, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type RigMode, type RigView, type SurfaceHandle, type ToolNow } from '../editor/Surface';
 import { REST_POSE, RIGS, TEST_POSES, addPose, flip, gapAfter, isRest, limbOf, mix, poseAt, poseKeyAt, removeKey, setGap, setKey, testPose, type JointId, type Pose, type Rest, type RigKind } from '../lib/rig';
 import { bindings } from '../lib/rigtree';
 import { buildRig } from '../editor/buildRig';
 import { PosePanel, SkeletonPanel } from '../editor/RigPanel';
-import { PoseCards } from '../ui/rig';
+import { PoseCards, PropertyList } from '../ui/rig';
 import type { Pt } from '../lib/view';
 import { LayerPanel, type Counts } from '../editor/LayerPanel';
 import { Button, ModeTabs, Segmented, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
 import { PartPicker, SelectionBar } from '../ui/parts';
 import { Dialog } from '../ui/navigation';
-import { DoubtChip, ExportDialog, FrameControls, GuideCard, OnionSkin, Timeline, TimelineLegend, type ExportFormat, type ExportPhase } from '../ui/animation';
+import { DoubtChip, ExportDialog, FrameControls, GuideCard, OnionSkin, Timeline, TimelineLegend, type Lane, type ExportFormat, type ExportPhase } from '../ui/animation';
 import { BucketOptions, LayerOptions } from '../ui/layers';
 import { BrushSettings, ColorTool, FocusBar, type BarPos } from '../ui/drawing';
 
@@ -89,7 +104,7 @@ const TOOLS: Tool[] = [
   { id: 'laco', icon: 'lasso', label: 'Laço' },
   { id: 'mover', icon: 'move', label: 'Mover' },
   { id: 'esqueleto', icon: 'bone', label: 'Esqueleto' },
-  { id: 'rosto', icon: 'face', label: 'Rosto (chega na versão 0.7)', disabled: true },
+  { id: 'rosto', icon: 'face', label: 'Rosto' },
 ];
 const FOCUS_TOOLS = TOOLS.slice(0, 4);
 
@@ -111,6 +126,7 @@ const GUIDE_F2 = 'animo.guia.f2';
 const GUIDE_F3 = 'animo.guia.f3';
 const GUIDE_F4 = 'animo.guia.f4';
 const GUIDE_F5 = 'animo.guia.f5';
+const GUIDE_F6 = 'animo.guia.f6';
 const BAR_KEY = 'animo.foco.barra';
 const ONION_KEY = 'animo.onion';
 /** Colunas mínimas da linha do tempo (dá para desenhar num quadro vazio mais à frente). */
@@ -179,13 +195,14 @@ interface Exporting {
   scale: number;
   phase: ExportPhase;
   mp4?: string;
+  voice?: boolean;
 }
 
 /** A camada do motor é de uma parte do personagem (linha ou cor de algum desenho dela)? */
 function isPartLayer(tree: Tree, engineId: LayerId): boolean {
   let yes = false;
   walk(tree, (x) => {
-    if (x.type === 'layer' && x.part && x.cels.some((c) => c.id === engineId || c.color === engineId)) yes = true;
+    if (x.type === 'layer' && x.part && engineIds(x).includes(engineId)) yes = true;
   });
   return yes;
 }
@@ -228,6 +245,17 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const [guide3, setGuide3] = useState(() => Number(localStorage.getItem(GUIDE_F3)) || 0);
   const [guide4, setGuide4] = useState(() => Number(localStorage.getItem(GUIDE_F4)) || 0);
   const [guide5, setGuide5] = useState(() => Number(localStorage.getItem(GUIDE_F5)) || 0);
+  const [guide6, setGuide6] = useState(() => Number(localStorage.getItem(GUIDE_F6)) || 0);
+  /** Etapa Rosto: a boca ou a expressão que está sendo desenhada (null: vendo a animação). */
+  const [faceDraw, setFaceDraw] = useState<FaceDraw | null>(null);
+  /** Trecho escolhido nas trilhas Boca e Expressão. */
+  const [picked, setPick] = useState<Pick | null>(null);
+  /** O rosto de antes de arrastar a ponta de um trecho. */
+  const edgeFrom = useRef<{ face: FaceLayer; pick: Pick } | null>(null);
+  /** Dizendo qual camada é a boca. */
+  const [asking, setAsking] = useState(false);
+  const kept = useRef(new Map<string, { deps: unknown[]; value: unknown }>());
+  const sketchCache = useRef<{ key: string; sketch: Sketch | null }>({ key: '', sketch: null });
   const [rigMode, setRigMode] = useState<RigMode>('juntas');
   const [rigKind, setRigKind] = useState<RigKind>('bipede');
   const [joint, setJoint] = useState<JointId | null>(null);
@@ -282,6 +310,13 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
         if (!alive) return;
         if (!project) return setDoc(null);
         const tree = sanitizeTree(project.layers) ?? defaultTree();
+        // Gravações que só o desfazer da última vez usava: saem.
+        const used = findFace(tree)?.voice?.key;
+        const kept = Object.fromEntries(Object.entries(project.voices ?? {}).filter(([k]) => k === used));
+        if (Object.keys(project.voices ?? {}).length > Object.keys(kept).length) {
+          project.voices = kept;
+          void touchProject(project.id, { voices: kept }).catch(() => undefined);
+        }
         // Camadas apagadas antes de fechar: os traços delas saem do banco.
         void purgeLayers(project.id, new Set(allIds(tree))).catch(() => undefined);
         scene = new engine.Scene(project.width, project.height);
@@ -353,6 +388,14 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setGuide5((g) => {
       if (g >= to) return g;
       localStorage.setItem(GUIDE_F5, String(to));
+      return to;
+    });
+  }, []);
+
+  const advance6 = useCallback((to: number) => {
+    setGuide6((g) => {
+      if (g >= to) return g;
+      localStorage.setItem(GUIDE_F6, String(to));
       return to;
     });
   }, []);
@@ -476,6 +519,50 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     advance2(3);
   };
 
+  // --- rosto (Fase 6): o que a folha mostra ------------------------------------
+  // Desenhando uma boca ou expressão, a camada mostra só ela. Em Desenhar o
+  // personagem fica como foi desenhado; tocando e em Animar, vale o quadro.
+  const drawTrack = step === 'Rosto' && faceDraw && hist ? (partLayers(hist.tree).get(faceDraw.part)?.id ?? null) : null;
+  const drawKey = drawTrack === null || !faceDraw ? null : faceDraw.key;
+  const faceNow = useMemo<FaceNowProps>(() => {
+    if (playing) return { fps };
+    if (step === 'Rosto') return drawTrack === null ? { fps } : { fps, track: drawTrack, look: drawKey === 'X' || drawKey === 'neutro' ? null : drawKey };
+    return step === 'Animar' ? { fps } : { fps, look: null };
+  }, [playing, fps, step, drawTrack, drawKey]);
+  const faceNowRef = useRef(faceNow);
+  faceNowRef.current = faceNow;
+
+  const voice = useVoice({
+    project: doc?.project ?? null,
+    face: hist ? findFace(hist.tree) : null,
+    playing,
+    persist: (patch) => {
+      if (doc) saving.current = saving.current.then(() => touchProject(doc.project.id, patch)).catch(() => toast('Não deu para guardar a voz. Veja se o tablet tem espaço.'));
+    },
+    onVoice: (v, mouths) => {
+      editFace((f) => ({ ...f, visible: true, voice: v, mouths }));
+      setPick(null);
+      setFaceDraw(null);
+      setFrame(Math.floor((hist ? (findFace(hist.tree)?.start ?? 0) : 0) / ratio(fps)));
+      advance6(4);
+      toast(`Voz de ${(Math.round(v.dur * 10) / 10).toString().replace('.', ',')} s pronta. Toque em Tocar para ver ele falar.`);
+    },
+    onMouths: (text, mouths) => {
+      setPick(null);
+      editFace((f) => (f.voice ? { ...f, voice: { ...f.voice, text: text || undefined }, mouths } : f));
+    },
+    onNote: toast,
+  });
+
+  /** Muda o nó Rosto (cria, se ainda não tem). */
+  const editFace = (fn: (f: FaceLayer) => FaceLayer, quiet = false) => {
+    if (!hist) return;
+    const cur = findFace(hist.tree);
+    const t = cur ? update<FaceLayer>(hist.tree, cur.id, fn(cur)) : insert(hist.tree, fn(faceLayer(hist.newId())), null, hist.tree[0]?.type === 'ref' ? 1 : 0);
+    if (quiet) quietTree(t);
+    else changeTree(t);
+  };
+
   // Antes de pintar: desenhar num quadro vazio cria o desenho ali; o balde numa
   // camada sem cor cria a camada de cor por baixo (a linha fica limpa). Entra
   // no desfazer junto com o traço.
@@ -483,23 +570,28 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     (kind: 'stroke' | 'fill'): Tree | void => {
       if (!hist) return;
       const f = frameRef.current;
-      const t = targetOf(hist.tree, selected, kind === 'fill', f);
+      const now = faceNowRef.current;
+      const t = targetOf(hist.tree, selected, kind === 'fill', f, stageOf(hist.tree, now.fps, now));
       if (!t || t.locked || !t.visible) return;
       let tree = hist.tree;
-      if (!t.cel) tree = celHere(tree, t.track, f, hist.newId()) ?? tree;
+      const look = t.cel?.look ?? (now.track === t.track ? now.look : undefined);
+      if (!t.cel) tree = look ? addLook(tree, t.track, look, hist.newId()) : (celHere(tree, t.track, f, hist.newId()) ?? tree);
       const found = find(tree, t.track);
       if (!found || found.node.type !== 'layer') return;
       const node: DrawLayer = found.node;
       let made = false;
       // O desenho pode estar na tela por causa das poses: a cor vai no quadro dele.
       const at = t.cel?.at ?? f;
+      const paint = (cid: LayerId) => {
+        tree = look ? colorLook(tree, t.track, look, cid) : (colorHere(tree, t.track, at, cid) ?? tree);
+      };
       if (kind === 'fill' && !node.color) {
         const cid = hist.newId();
         tree = update(tree, t.track, { color: { id: cid, visible: true } });
-        tree = colorHere(tree, t.track, at, cid) ?? tree;
+        paint(cid);
         made = true;
-      } else if (t.isColor && !celAt(node, at)?.color) {
-        tree = colorHere(tree, t.track, at, hist.newId()) ?? tree;
+      } else if (t.isColor && !t.cel?.color) {
+        paint(hist.newId());
       }
       if (tree === hist.tree) return;
       settle();
@@ -586,10 +678,11 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   moveModeRef.current = moveMode;
 
   const rigTool = useRef<{ mode: RigMode; pin: boolean; mirror: boolean } | null>(null);
-  rigTool.current = step === 'Desenhar' ? null : { mode: rigMode, pin, mirror };
+  rigTool.current = step === 'Desenhar' || step === 'Rosto' ? null : { mode: rigMode, pin, mirror };
 
   const getTool = useCallback((eraser: boolean): ToolNow => {
     if (rigTool.current) return { kind: 'rig', ...rigTool.current };
+    if (stepRef.current === 'Rosto' && faceNowRef.current.track === undefined) return { kind: 'view', say: 'Escolha no painel a boca ou a expressão que você quer desenhar.' };
     if (modeRef.current === 'laco') return { kind: 'lasso' };
     if (modeRef.current === 'mover') return { kind: 'move', mode: moveModeRef.current };
     const t = toolsRef.current;
@@ -615,16 +708,23 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setOpen(false);
     setPlaying(false);
     clearTest();
+    setFaceDraw(null);
+    setPick(null);
+    voice.cancel();
+    if (s === 'Rosto') {
+      setMode('paint');
+      if (tools.tool === 'borracha') updateTools((t) => ({ ...t, tool: lastPaint.current }));
+    }
     if (s === 'Esqueleto') {
       setMode('paint');
       setRigMode('juntas');
       // Num quadro vazio não tem o que ajustar: vai para o primeiro desenho.
-      const rig = findRig(hist.tree);
+      const stage = stageOf(hist.tree, fps, { look: null });
       let here = false;
       let first = Infinity;
       walk(hist.tree, (x) => {
         if (x.type !== 'layer') return;
-        if (celShown(x, frameRef.current, rig)) here = true;
+        if (celShown(x, frameRef.current, stage)) here = true;
         if (x.cels[0]) first = Math.min(first, x.cels[0].at);
       });
       if (!here && first < Infinity) setFrame(first);
@@ -643,6 +743,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
 
   const selectTool = (tid: string) => {
     if (tid === 'esqueleto') return goStep('Esqueleto');
+    if (tid === 'rosto') return goStep('Rosto');
     if (tid === 'laco' || tid === 'mover') {
       closeOptions();
       setOpen(false);
@@ -733,7 +834,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setPlaying(false);
     closeOptions();
   }, [closeOptions]);
-  const paintThumb = useCallback((n: Node, c: HTMLCanvasElement, f: number) => surface.current?.paintThumb(n, c, f), []);
+  const paintThumb = useCallback((n: Node, c: HTMLCanvasElement, f: number, b?: Box) => surface.current?.paintThumb(n, c, f, b), []);
   const pf = panelFrame.current;
   const counts = useCallback(
     (layer: LayerId): Counts => {
@@ -743,7 +844,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       const owner = ownerOfColor(hist.tree, layer);
       const f = find(hist.tree, layer);
       const node = owner ?? (f?.node.type === 'layer' ? f.node : null);
-      const cel = node && celShown(node, pf, findRig(hist.tree));
+      const cel = node && celShown(node, pf, stageOf(hist.tree, 12, { look: null }));
       const id = owner ? cel?.color : cel?.id;
       const c2: Counts = { ...c, other: 0 };
       for (const op of id === undefined ? [] : hist.opsOf(id)) {
@@ -757,7 +858,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   );
 
   // --- quadros ----------------------------------------------------------------
-  const total = hist ? frameCount(hist.tree) : 1;
+  const total = hist ? frameCount(hist.tree, fps) : 1;
   const totalRef = useRef(total);
   totalRef.current = total;
   const goFrame = useCallback((f: number) => {
@@ -774,6 +875,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   }, []);
   const stepRef = useRef(step);
   stepRef.current = step;
+  const guide6Ref = useRef(guide6);
+  guide6Ref.current = guide6;
   const togglePlay = useCallback(() => {
     // Em Esqueleto não tem linha do tempo: só o teste das poses.
     if (stepRef.current === 'Esqueleto') return;
@@ -781,15 +884,34 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       if (!p) {
         setOpen(false);
         advance3(5);
+        if (stepRef.current === 'Rosto') {
+          setFaceDraw(null);
+          if (guide6Ref.current === 4) advance6(5);
+        }
         if (stepRef.current === 'Animar') setGuide5((g) => (g === 3 ? (localStorage.setItem(GUIDE_F5, '4'), 4) : g));
       }
       return !p;
     });
-  }, [advance3]);
+  }, [advance3, advance6]);
 
-  // Tocar: anda pelos quadros no ritmo do projeto, em loop.
+  // Tocar: anda pelos quadros no ritmo do projeto, em loop. Com voz, o relógio é o do som.
+  const voiceFace = hist ? findFace(hist.tree) : null;
+  const voiceOn = voiceFace?.visible ? voice.player : null;
+  const voiceStart = voiceFace?.start ?? 0;
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !voiceOn) return;
+    voiceOn.start({ frame: frameRef.current < totalRef.current ? frameRef.current : 0, total: Math.max(1, totalRef.current), fps, start: voiceStart });
+    let raf = requestAnimationFrame(function loop() {
+      setFrame(voiceOn.frame());
+      raf = requestAnimationFrame(loop);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      voiceOn.stop();
+    };
+  }, [playing, voiceOn, voiceStart, fps]);
+  useEffect(() => {
+    if (!playing || voiceOn) return;
     let raf = 0;
     let last = performance.now();
     let acc = 0;
@@ -807,7 +929,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [playing, fps]);
+  }, [playing, voiceOn, fps]);
 
   // Guia: com 4 quadros a bolinha já cai.
   useEffect(() => {
@@ -816,6 +938,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
 
   const changeFps = (v: Fps) => {
     setFps(v);
+    setPick(null);
     if (doc) saving.current = saving.current.then(() => touchProject(doc.project.id, { fps: v })).catch(() => undefined);
   };
   const changeOnion = (b: number, a: number) => {
@@ -860,6 +983,15 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   useBackHandler(picking, () => setPicking(false));
   useBackHandler(askKind !== null, () => setAskKind(null));
   useBackHandler(binding !== null, () => setBinding(null));
+  useBackHandler(asking, () => setAsking(false));
+  useBackHandler(picked !== null, () => setPick(null));
+  useBackHandler(faceDraw !== null, () => setFaceDraw(null));
+  // Acabou de desenhar a boca ou o olho: o palco volta a mostrar o personagem inteiro.
+  const wasDrawing = useRef(false);
+  useEffect(() => {
+    if (wasDrawing.current && !faceDraw) surface.current?.fit();
+    wasDrawing.current = !!faceDraw;
+  }, [faceDraw]);
 
   // As miniaturas da primeira vez (depois que a folha montou).
   useEffect(() => {
@@ -868,14 +1000,18 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const tree = hist?.tree;
   const rig = tree ? findRig(tree) : null;
   const poses = rig?.poses;
+  const face = tree ? findFace(tree) : null;
+  const rigKindNow = rig?.kind;
   // A pose na tela. Em Desenhar o personagem fica como foi desenhado (o traço
   // cai no lugar certo); ao tocar, as poses aparecem.
   const pose = useMemo<Pose | null>(() => {
-    if (!poses) return null;
+    if (!poses || !rigKindNow) return null;
     if (step === 'Esqueleto') return test?.pose ?? null;
-    if (step === 'Animar') return poseAt(poses, frame);
-    return playing && poses.length ? poseAt(poses, frame) : null;
-  }, [poses, step, test, frame, playing]);
+    if (step === 'Animar' && !playing) return poseAt(poses, frame);
+    // A cabeça balança com a voz ao tocar e em Rosto; nunca enquanto posa (o balanço entraria na pose).
+    if (!playing && (step !== 'Rosto' || drawTrack !== null)) return null;
+    return withNod(poses.length || step === 'Animar' ? poseAt(poses, frame) : null, rigKindNow, face, frame, fps);
+  }, [poses, rigKindNow, step, test, frame, playing, face, fps, drawTrack]);
   const rigView = useMemo<RigView | null>(
     () =>
       rig && {
@@ -883,8 +1019,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
         pose,
         keep: playing,
         moving: !!test?.moving,
-        show: !playing && (step !== 'Desenhar' || rig.visible),
-        joint: step === 'Desenhar' ? null : joint,
+        show: !playing && (step === 'Desenhar' ? rig.visible : step !== 'Rosto'),
+        joint: step === 'Desenhar' || step === 'Rosto' ? null : joint,
         doubts: step === 'Esqueleto' && !test,
         turn: step === 'Animar',
         mesh: mesh && step === 'Esqueleto',
@@ -915,16 +1051,25 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const { project } = doc;
   const n = hist.count();
   const kind = BRUSHES[brushId];
-  const target = targetOf(tree, selected, tools.tool === 'balde', frame);
+  const stage = stageOf(tree, fps, faceNow);
+  const target = targetOf(tree, selected, tools.tool === 'balde', frame, stage);
   // A trilha da camada selecionada e o desenho do quadro atual nela.
   const trackNode = target ? find(tree, target.track)?.node : undefined;
   const track = trackNode?.type === 'layer' ? trackNode : null;
   const celNow = track ? celAt(track, frame) : null;
   /** O desenho na tela (as poses podem segurar ele além da duração). */
-  const celSeen = track ? celShown(track, frame, rig) : null;
+  const celSeen = track ? celShown(track, frame, stage) : null;
   const canEdit = !!track && !track.locked;
   const shownTotal = Math.max(total, frame + 1);
   const cols = Math.max(MIN_COLS, total + 1, frame + 1);
+  /** Conta pesada (uma por quadro da linha do tempo) que só refaz quando `deps` muda: tocando, nada disso muda. */
+  const keep = <T,>(name: string, deps: unknown[], make: () => T): T => {
+    const old = kept.current.get(name);
+    if (old && old.deps.length === deps.length && old.deps.every((d, i) => d === deps[i])) return old.value as T;
+    const value = make();
+    kept.current.set(name, { deps, value });
+    return value;
+  };
 
   const frameEdit = (e: FrameEdit | null, guide?: number) => {
     if (!e) return;
@@ -959,9 +1104,9 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     frameEdit(setHold(tree, t.id, frame, len));
     if (len >= 2) advance3(4);
   };
-  const timelineTracks = [
-    ...(rig ? [{ id: rig.id, label: 'Esqueleto', cells: rigCells(rig, cols, total), selected: step === 'Animar' }] : []),
-    ...tracks(tree).map((t) => ({ id: t.id, label: t.name, cells: cells(t, cols, poses?.length ? rig : null, total), selected: step !== 'Animar' && t.id === target?.track })),
+  const timelineTracks = step === 'Rosto' ? [] : [
+    ...(rig ? [{ id: rig.id, label: 'Esqueleto', cells: keep('rig', [rig, cols, total], () => rigCells(rig, cols, total)), selected: step === 'Animar' }] : []),
+    ...tracks(tree).map((t) => ({ id: t.id, label: t.name, cells: keep(`t${t.id}`, [tree, cols, total, fps], () => cells(t, cols, { ...stage, look: null, track: undefined }, total)), selected: step !== 'Animar' && t.id === target?.track })),
   ];
 
   // --- partes (Fase 4) ------------------------------------------------------
@@ -969,7 +1114,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const parts = partLayers(tree);
   /** O desenho do quadro na camada selecionada, pronto para o Laço/Mover (ou avisa por quê não). */
   const partTarget = (what: string) => {
-    const t = targetOf(hist.tree, selected, false, frameRef.current);
+    const t = targetOf(hist.tree, selected, false, frameRef.current, stage);
     if (!t) {
       toast('Escolha uma camada de desenho no painel de camadas.');
       return null;
@@ -1111,7 +1256,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     const label = n.part ? PARTS[n.part].joint : 'Ponto de giro';
     if (n.pivot) return { ...n.pivot, label, auto: false };
     const bounds = (l: DrawLayer | undefined) => {
-      const c = l && celShown(l, f, rig);
+      const c = l && celShown(l, f, { ...stage, look: null, track: undefined });
       return c ? union(engineBounds(c.id), engineBounds(c.color)) : null;
     };
     const own = bounds(n);
@@ -1131,7 +1276,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const onMove = (m: number[], how: MoveMode) => {
     const t = partTarget('mexer');
     if (!t || !track) return;
-    const ids = [t.cel.id, t.cel.color].filter((id): id is LayerId => id !== undefined && scene.has_layer(id));
+    // As bocas e expressões da camada vão junto: moram no mesmo lugar.
+    const ids = [t.cel, ...(track.looks ?? [])].flatMap((c) => [c.id, c.color]).filter((id): id is LayerId => id !== undefined && scene.has_layer(id));
     if (!ids.length) return;
     settle();
     // Mexer na parte confirma o ponto de giro (e ele vai junto quando arrasta).
@@ -1196,7 +1342,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
 
 
   // --- esqueleto (Fase 5) -----------------------------------------------------
-  const drawn = (x: DrawLayer) => x.cels.some((c) => hist.countOf(c.id) > 0 || (c.color !== undefined && hist.countOf(c.color) > 0));
+  const drawn = (x: DrawLayer) => engineIds(x).some((id) => hist.opsOf(id).length > 0);
   const drawnLayers: DrawLayer[] = [];
   if (rig && step === 'Esqueleto') walk(tree, (x) => x.type === 'layer' && drawn(x) && drawnLayers.push(x));
   const rigBones = rig ? bindings(tree, rig, drawn) : new Map<LayerId, string[]>();
@@ -1298,6 +1444,266 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   };
   const poseHere = !!poses && !!poseKeyAt(poses, frame);
 
+  // --- rosto e voz (Fase 6) ------------------------------------------------------
+  const lookOf = (n: DrawLayer | undefined, k: FaceDraw['key']): { id: LayerId; color?: LayerId } | null => {
+    if (!n) return null;
+    if (k === 'X' || k === 'neutro') return celAt(n, frame) ?? n.cels[0] ?? null;
+    return n.looks?.find((l) => l.key === k) ?? null;
+  };
+  const has = (l: { id: LayerId; color?: LayerId } | null) => !!l && (hist.opsOf(l.id).length > 0 || (l.color !== undefined && hist.opsOf(l.color).length > 0));
+  const mouthLayer = parts.get('boca');
+  const mouthsDone = MOUTHS.map((m) => m.id).filter((k) => has(lookOf(mouthLayer, k)));
+  const moodParts = (k: Mood): PartId[] => (k === 'neutro' ? MOOD_PARTS.filter((p) => p !== 'boca') : MOOD_PARTS.filter((p) => moodUses(k, p)));
+  const moodsDone = FACES.map((m) => m.id).filter((k) => moodParts(k).some((p) => has(lookOf(parts.get(p), k))));
+  const hasBlink = (['olho-esq', 'olho-dir'] as PartId[]).some((p) => has(lookOf(parts.get(p), 'piscar')));
+  const partBounds = (p: PartId): Box | null => {
+    const l = lookOf(parts.get(p), 'X');
+    return l ? union(engineBounds(l.id), engineBounds(l.color)) : null;
+  };
+  /** Onde deve estar a cabeça: a parte, ou o alto do desenho (num rosto sozinho, ele todo). */
+  const headBox = (): Box | null => {
+    const h = partBounds('cabeca');
+    if (h) return h;
+    let all: Box | null = null;
+    walk(tree, (x) => {
+      if (x.type !== 'layer' || x.part?.startsWith('olho') || x.part === 'boca' || x.part === 'sobrancelhas') return;
+      for (const c of [celAt(x, frame) ?? x.cels[0]]) if (c) all = union(all, union(engineBounds(c.id), engineBounds(c.color)));
+    });
+    const a = all as Box | null;
+    if (!a || a.h < a.w * 1.5) return a;
+    const w = Math.min(a.w, a.h * 0.28);
+    return { x: a.x + a.w / 2 - w / 2, y: a.y, w, h: a.h * 0.28 };
+  };
+  const partBox = (p: PartId): Box => partBounds(p) ?? defaultBox(p, headBox(), project.width, project.height);
+  const sketchFor = (d: FaceDraw) => sketch(d.key === 'X' || d.key === 'neutro' ? 'base' : d.key, d.part, partBox(d.part));
+
+  let sketchNow: Sketch | null = null;
+  if (step === 'Rosto' && faceDraw && drawTrack !== null && !playing && !has(lookOf(parts.get(faceDraw.part), faceDraw.key))) {
+    const key = JSON.stringify([faceDraw, partBox(faceDraw.part)]);
+    if (sketchCache.current.key !== key) sketchCache.current = { key, sketch: sketchFor(faceDraw) };
+    sketchNow = sketchCache.current.sketch;
+  }
+
+  /** Cria a camada de uma parte do rosto, logo acima da cabeça. */
+  const makePart = (p: PartId): LayerId => {
+    const lid = hist.newId();
+    const head = parts.get('cabeca')?.id ?? drawnTop();
+    changeTree(insertNear(hist.tree, head, drawLayer(lid, PARTS[p].name, { part: p, cels: [{ at: frameRef.current, len: 1, id: lid }] })));
+    return lid;
+  };
+  /** A camada de desenho mais de cima. */
+  const drawnTop = (): LayerId | null => {
+    let top: LayerId | null = null;
+    walk(hist.tree, (x) => {
+      if (top === null && x.type === 'layer') top = x.id;
+    });
+    return top;
+  };
+  const drawLook = (d: FaceDraw, layer?: LayerId) => {
+    const lid = layer ?? parts.get(d.part)?.id;
+    if (lid === undefined) return;
+    setPlaying(false);
+    setPick(null);
+    // Chegando numa parte nova, o palco aproxima do rosto.
+    if (faceDraw?.part !== d.part || layer !== undefined) surface.current?.zoomTo(union(headBox(), partBox(d.part))!);
+    setSelected(lid);
+    setFaceDraw(d);
+  };
+  const pickMouth = (k: MouthId) => drawLook({ key: k, part: 'boca' });
+  const pickMood = (k: Mood) => {
+    setPlaying(false);
+    setPick(null);
+    const p = moodParts(k);
+    const keep = faceDraw && p.includes(faceDraw.part) && parts.has(faceDraw.part) ? faceDraw.part : undefined;
+    const part = keep ?? p.find((q) => q !== 'boca' && parts.has(q)) ?? p[0];
+    if (parts.has(part)) drawLook({ key: k, part });
+    else setFaceDraw({ key: k, part });
+  };
+  const pickFacePart = (p: PartId) => {
+    if (!faceDraw) return;
+    const old = parts.get(p)?.id;
+    if (old !== undefined) return drawLook({ key: faceDraw.key, part: p });
+    // Parte nova: primeiro como ela é no rosto neutro, senão ela some fora da expressão.
+    drawLook({ key: 'neutro', part: p }, makePart(p));
+    if (faceDraw.key !== 'neutro') toast(`Comece pelo rosto neutro: ${PARTS[p].name.toLowerCase()}. Depois volte em ${lookName(faceDraw.key)}.`);
+  };
+  const createMouth = () => drawLook({ key: 'X', part: 'boca' }, makePart('boca'));
+  const faceChoices: DrawLayer[] = [];
+  if (asking) walk(tree, (x) => x.type === 'layer' && !x.part && drawn(x) && faceChoices.push(x));
+  const chooseMouth = (n: DrawLayer) => {
+    setAsking(false);
+    changeTree(update(hist.tree, n.id, { part: 'boca' }));
+    setSelected(n.id);
+    toast(`“${n.name}” agora é a boca. Desenhe os outros formatos no painel.`);
+  };
+
+  /** Transforma sugestões em traço, com a cor e a grossura do que a pessoa já desenhou. Um passo só no desfazer. */
+  const stamp = (jobs: FaceDraw[]) => {
+    settle();
+    let t = hist.tree;
+    const seq = hist.nextSeq();
+    const items: Done[] = [];
+    for (const d of jobs) {
+      const n = parts.get(d.part);
+      const sk = n && sketchFor(d);
+      if (!n || !sk) continue;
+      let lid = lookOf(n, d.key)?.id;
+      if (lid === undefined) {
+        lid = hist.newId();
+        t = d.key === 'X' || d.key === 'neutro' ? (celHere(t, n.id, frame, lid) ?? t) : addLook(t, n.id, d.key, lid);
+      }
+      hist.ensure(lid);
+      const style = lineStyle(d.part);
+      for (const f of sk.fills) {
+        const runs = polygonRuns(f.pts, W, H);
+        const [r, g, b] = hexToRgb(f.color);
+        if (runs.length) items.push({ layer: lid, op: { kind: 'fill', seq, color: f.color, runs }, record: scene.apply_runs(lid, r, g, b, runs) });
+      }
+      for (const l of sk.lines) {
+        const points = Float32Array.from(l.flatMap((p) => [p.x, p.y, style.pressure]));
+        const [r, g, b] = hexToRgb(style.color);
+        items.push({ layer: lid, op: { kind: 'stroke', seq, brush: style.brush, color: style.color, erase: false, params: style.params, points }, record: scene.draw_stroke(lid, r, g, b, false, Float32Array.from(style.params), points) });
+      }
+    }
+    if (!items.length) return;
+    hist.prepare(t);
+    hist.commitMany(items);
+    surface.current?.invalidate();
+    setThumbRev((r) => r + 1);
+    bump();
+    scheduleSave();
+  };
+  /** O traço que a pessoa usou nessa parte (ou na boca, ou na cabeça). */
+  const lineStyle = (p: PartId) => {
+    for (const q of [p, 'boca', 'olho-dir', 'olho-esq', 'cabeca'] as PartId[]) {
+      const l = lookOf(parts.get(q), 'X');
+      const op = l && [...hist.opsOf(l.id)].reverse().find((o) => o.kind === 'stroke' && !o.erase);
+      if (!op || op.kind !== 'stroke') continue;
+      let sum = 0;
+      for (let i = 2; i < op.points.length; i += 3) sum += op.points[i];
+      const params = [...op.params];
+      // Sem suavizar nem afinar as pontas: a sugestão já é lisa.
+      params[5] = 0;
+      params[6] = 0;
+      return { brush: op.brush, color: op.color, params, pressure: Math.min(1, Math.max(0.4, sum / Math.max(1, op.points.length / 3))) };
+    }
+    const params = engineParams('lapis', { ...tools.settings.lapis, smoothing: 0, taper: false }, 1);
+    return { brush: 'lapis' as BrushId, color: PALETTE[0].hex as string, params, pressure: 0.6 };
+  };
+  const applySuggestion = () => {
+    const d = faceDraw ?? { key: 'X' as const, part: 'boca' as const };
+    if (d.part === 'boca' || d.key === 'neutro') return stamp([d]);
+    // Numa expressão, os dois olhos e as sobrancelhas saem juntos.
+    stamp(moodParts(d.key as MoodId).filter((p) => p !== 'boca' && parts.has(p) && !has(lookOf(parts.get(p), d.key))).map((part) => ({ key: d.key, part })));
+  };
+  const completeMouths = () => {
+    const left = MOUTHS.filter((m) => !mouthsDone.includes(m.id)).map((m): FaceDraw => ({ key: m.id, part: 'boca' }));
+    stamp(left);
+    setFaceDraw(null);
+    toast(`${left.length === 1 ? 'Boca completada' : `${left.length} bocas completadas`} no estilo da sua. Toque em cada uma para retocar.`);
+  };
+  const eraseLook = () => {
+    if (!faceDraw || drawTrack === null || faceDraw.key === 'X' || faceDraw.key === 'neutro') return;
+    changeTree(dropLook(hist.tree, drawTrack, faceDraw.key));
+  };
+  const lookBox = (l: { id: LayerId; color?: LayerId }): Box => {
+    const b = union(engineBounds(l.id), engineBounds(l.color)) ?? { x: 0, y: 0, w: W, h: H };
+    const pad = Math.max(b.w, b.h) * 0.12;
+    // Todas na escala da boca em repouso: a pequena aparece pequena.
+    const w = Math.max(b.w + pad * 2, partBox('boca').w * 1.15);
+    return { x: b.x + b.w / 2 - w / 2, y: b.y - pad, w, h: b.h + pad * 2 };
+  };
+  const mouthThumb = (k: MouthId) => {
+    const l = lookOf(mouthLayer, k);
+    return l && has(l) ? <LookThumb id={l.id} color={l.color} box={lookBox(l)} rev={`${thumbRev}:${hist.opsOf(l.id).length}`} paint={paintThumb} /> : null;
+  };
+
+  // As trilhas Boca, Expressão e Voz, em quadros.
+  const R = ratio(fps);
+  const voiceFrom = face?.voice ? Math.floor(face.start / R) : 0;
+  const voiceTo = face?.voice ? Math.ceil((face.start + face.voice.dur * TICKS) / R) : 0;
+  const faceShown = step === 'Rosto' ? face : null;
+  const { mouthRuns, moodRuns } = keep('runs', [faceShown, cols, fps], () => ({
+    mouthRuns: runsOf(cols, (f): Letter | null => {
+      const m = faceShown ? mouthAt(faceShown, f, fps) : 'X';
+      return m === 'X' ? null : m;
+    }),
+    moodRuns: runsOf(cols, (f) => (faceShown ? moodAt(faceShown, f, fps) : null)),
+  }));
+  const runAt = (lane: Pick['lane'], f: number) => (lane === 'boca' ? mouthRuns : moodRuns).find((r) => f >= r.at && f < r.at + r.len);
+  const pickRun = picked && runAt(picked.lane, picked.at);
+  const pickKey = pickRun?.k ?? null;
+  // Desfez, ou o trecho juntou com o vizinho igual: a escolha acompanha o bloco.
+  const pick: Pick | null = picked && pickRun?.k ? { lane: picked.lane, at: pickRun.at, len: pickRun.len } : picked;
+  const pickAt = (lane: Pick['lane']) => (f: number) => {
+    const r = runAt(lane, f);
+    if (!r) return;
+    setPlaying(false);
+    setFaceDraw(null);
+    settle();
+    setFrame(f);
+    // Num vazio, o trecho começa onde a pessoa tocou.
+    setPick(r.k ? { lane, at: r.at, len: r.len } : { lane, at: f, len: Math.min(r.at + r.len - f, lane === 'boca' ? 2 : fps) });
+    advance6(5);
+  };
+  const setPickKey = (k: LookKey | null) => {
+    if (!pick) return;
+    const [from, to] = [pick.at * R, (pick.at + pick.len) * R];
+    editFace((f) => (pick.lane === 'boca' ? { ...f, mouths: paintBlocks(f.mouths, from, to, k as Letter | null) } : { ...f, moods: paintBlocks(f.moods, from, to, k as MoodId | null) }));
+  };
+  const dragEdge = (side: 'start' | 'end', f: number, done: boolean) => {
+    if (!pick) return;
+    if (!pickKey) {
+      // Trecho ainda vazio: só muda o que está escolhido.
+      const end = pick.at + pick.len;
+      setPick(side === 'start' ? { ...pick, at: Math.max(0, Math.min(f, end - 1)), len: end - Math.max(0, Math.min(f, end - 1)) } : { ...pick, len: Math.max(1, f - pick.at) });
+      return;
+    }
+    const base = (edgeFrom.current ??= face && { face, pick });
+    if (!base) return;
+    const { at, len, lane } = base.pick;
+    const go = <K extends string>(list: { at: number; len: number; k: K }[]) => moveEdge(list, at * R, (at + len) * R, side, f * R, R);
+    const m = lane === 'boca' ? go(base.face.mouths) : null;
+    const d = m ? null : go(base.face.moods);
+    const at2 = (m ?? d)!;
+    editFace((x) => ({ ...x, ...(m ? { mouths: m.list } : { moods: d!.list }) }), true);
+    setPick({ lane, at: at2.from / R, len: (at2.to - at2.from) / R });
+    if (done) {
+      edgeFrom.current = null;
+      settle();
+    }
+  };
+  const laneSel = (lane: Pick['lane']) => (pick?.lane === lane ? { at: pick.at, len: pick.len, grips: pickKey !== null } : null);
+  const lanes: Lane[] = step !== 'Rosto' ? [] : [
+    {
+      id: 'boca',
+      label: 'Boca',
+      blocks: mouthRuns.map((r) => {
+        const rest = r.at < voiceTo && r.at + r.len > voiceFrom;
+        return r.k ? { at: r.at, len: r.len, text: r.k, doubt: !mouthsDone.includes(r.k) } : { at: r.at, len: r.len, text: r.len > 2 ? 'repouso' : 'X', kind: rest ? 'rest' : 'gap' };
+      }),
+      selected: laneSel('boca'),
+      onPick: pickAt('boca'),
+      onEdge: dragEdge,
+    },
+    {
+      id: 'expressao',
+      label: 'Expressão',
+      blocks: moodRuns.map((r) => (r.k ? { at: r.at, len: r.len, text: lookName(r.k), kind: 'mood', doubt: !moodsDone.includes(r.k) } : { at: r.at, len: r.len, text: 'Neutro', kind: 'gap' })),
+      selected: laneSel('expressao'),
+      onPick: pickAt('expressao'),
+      onEdge: dragEdge,
+    },
+  ];
+  const wavePer = fps === 24 ? 1 : 2;
+  const wave = keep('wave', [face, cols, fps], () => (face?.voice ? { per: wavePer, values: Array.from({ length: cols * wavePer }, (_, i) => loudAt(face, i)) } : undefined));
+  const deleteVoice = () => {
+    setPlaying(false);
+    setPick(null);
+    editFace((f) => ({ ...f, voice: undefined, mouths: [] }));
+    toast('Voz apagada. Toque em desfazer para trazer de volta.');
+  };
+
   // --- exportar ---------------------------------------------------------------
   const W = project.width;
   const H = project.height;
@@ -1313,6 +1719,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     closeOptions();
     exported.current = null;
     setExp({ format: 'mp4', scale: 1, phase: { kind: 'idle' } });
+    if (face?.visible && face.voice) void hasSound(RATE).then((ok) => setExp((x) => x && { ...x, voice: ok }));
     void mp4Problem(W, H, fps).then((why) => setExp((x) => (x ? { ...x, mp4: why, format: why ? 'gif' : x.format } : x)));
   };
   const runExport = async () => {
@@ -1325,7 +1732,10 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setExp((x) => x && { ...x, phase: { kind: 'running', done: 0, total: frames, label } });
     await save(false);
     try {
+      const blob = face?.visible && face.voice && !voice.sound ? project.voices?.[face.voice.key] : undefined;
+      const take = face?.visible && face.voice ? (voice.sound ?? (blob && (await loadTake(blob)))) : null;
       const job = {
+        ...(take && face ? { sound: { pcm: take.pcm, rate: RATE, at: face.start / TICKS } } : {}),
         frames,
         fps,
         width: W,
@@ -1403,7 +1813,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     ));
 
   const optFound = options === null ? null : find(tree, options);
-  const optNode = optFound && optFound.node.type !== 'rig' ? { ...optFound, node: optFound.node } : null;
+  const optNode = optFound && optFound.node.type !== 'rig' && optFound.node.type !== 'face' ? { ...optFound, node: optFound.node } : null;
   const optionsPop = optNode && (
     <LayerOptions
       className="app-layer-pop"
@@ -1460,7 +1870,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           <Button variant="plain" icon="back" iconOnly label="Voltar para Projetos" onClick={() => void leave()} />
           <span className="t-title-sm title">{project.name}</span>
         </div>
-        <ModeTabs value={step} onChange={goStep} available={rig ? ['Desenhar', 'Esqueleto', 'Animar'] : ['Desenhar', 'Esqueleto']} />
+        <ModeTabs value={step} onChange={goStep} available={rig ? ['Desenhar', 'Esqueleto', 'Rosto', 'Animar'] : ['Desenhar', 'Esqueleto', 'Rosto']} />
         <div className="right">
           <Button variant="plain" icon="undo" iconOnly label="Desfazer" disabled={!hist.canUndo} onClick={undo} />
           <Button variant="plain" icon="redo" iconOnly label="Refazer" disabled={!hist.canRedo} onClick={redo} />
@@ -1472,14 +1882,14 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
         </div>
       </header>
       <div className="app-body">
-        {step !== 'Desenhar' ? (
+        {step === 'Esqueleto' || step === 'Animar' ? (
           <ToolRail tools={RIG_TOOLS[step === 'Animar' ? 'Animar' : 'Esqueleto'].map((t) => ({ ...t, disabled: !rig }))} active={rigMode} onSelect={(m) => setRigMode(m as RigMode)} />
         ) : (
         <ToolRail
-          tools={TOOLS}
+          tools={step === 'Rosto' ? FOCUS_TOOLS : TOOLS}
           active={mode === 'paint' ? tools.tool : mode}
           onSelect={selectTool}
-          divideAfter={5}
+          divideAfter={step === 'Rosto' ? undefined : 5}
           footer={
             <>
               <span className="app-rail-divider" role="separator" />
@@ -1496,7 +1906,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             scene={doc.scene}
             tree={tree}
             frame={frame}
-            onion={step === 'Esqueleto' ? null : onionNow}
+            onion={step === 'Esqueleto' || step === 'Rosto' ? null : onionNow}
             selected={selected}
             refImage={refImg}
             getTool={getTool}
@@ -1516,6 +1926,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             onMove={onMove}
             onPivot={setPivot}
             rigView={rigView}
+            faceNow={faceNow}
+            sketch={sketchNow}
             onJoint={setJoint}
             onRest={onRest}
             onPose={onPose}
@@ -1534,7 +1946,19 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               <Toggle checked={mesh} onChange={setMesh}>Mostrar malha</Toggle>
             </div>
           )}
-          {!focus && mode === 'paint' && step !== 'Esqueleto' && (
+          {step === 'Rosto' && (faceDraw || playing || !face?.voice) && (
+            <div className="app-stage-chips">
+              {faceDraw && drawTrack !== null ? (
+                <span className="am-chip">
+                  Desenhando: {lookName(faceDraw.key)}{faceDraw.part === 'boca' ? '' : ` · ${PARTS[faceDraw.part].name}`}
+                  <Button variant="ghost" icon="check" onClick={() => setFaceDraw(null)}>Pronto</Button>
+                </span>
+              ) : (
+                <span className="am-chip">{playing ? 'Tocando' : 'Escolha no painel o que desenhar'}</span>
+              )}
+            </div>
+          )}
+          {!focus && mode === 'paint' && step !== 'Esqueleto' && step !== 'Rosto' && (
             <div className="app-stage-chips">
               <OnionSkin before={onion[0]} after={onion[1]} onChange={changeOnion} />
             </div>
@@ -1613,7 +2037,9 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
         )}
         {!focus && step !== 'Esqueleto' && (
           <section className="app-timeline" aria-label="Linha do tempo">
-            {step === 'Animar' && rig ? (
+            {step === 'Rosto' ? (
+              <FrameControls view frame={frame} total={shownTotal} time={seconds(frame, fps)} playing={playing} onPrev={prevFrame} onPlay={togglePlay} onNext={nextFrame} fps={fps} onFps={changeFps} />
+            ) : step === 'Animar' && rig ? (
               <FrameControls
                 poses
                 frame={frame}
@@ -1651,10 +2077,13 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             )}
             <Timeline
               tracks={timelineTracks}
+              lanes={lanes}
+              wave={wave}
               count={cols}
               current={frame}
               onFrame={(f) => {
                 setPlaying(false);
+                if (step === 'Rosto') setFaceDraw(null);
                 goFrame(f);
               }}
               onTrack={(tid) => {
@@ -1663,7 +2092,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
                 setSelected(Number(tid));
               }}
             />
-            {guide3 < 6 && <TimelineLegend />}
+            {guide3 < 6 && step !== 'Rosto' && <TimelineLegend />}
           </section>
         )}
         </div>
@@ -1682,6 +2111,62 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               bones={rigBones}
               onLayer={(l) => setBinding(l.id)}
               onDelete={deleteRig}
+            />
+          )}
+          {step === 'Rosto' && (
+            <FacePanel
+              guide={guide6}
+              onGuide={advance6}
+              mouthReady={mouthsDone.includes('X')}
+              hasMouthLayer={!!mouthLayer}
+              draw={faceDraw}
+              drawDone={!!faceDraw && has(lookOf(parts.get(faceDraw.part), faceDraw.key))}
+              mouths={mouthsDone}
+              moods={moodsDone}
+              parts={faceDraw && !MOUTHS.some((m) => m.id === faceDraw.key) ? moodParts(faceDraw.key as Mood).map((part): PartState => ({ part, state: !parts.has(part) ? 'sem' : has(lookOf(parts.get(part), faceDraw.key)) ? 'pronto' : 'falta' })) : []}
+              thumb={mouthThumb}
+              onMouth={pickMouth}
+              onMood={pickMood}
+              onPart={pickFacePart}
+              onCreateMouth={createMouth}
+              onChooseMouth={() => setAsking(true)}
+              onLasso={() => {
+                goStep('Desenhar');
+                setMode('laco');
+              }}
+              onSuggest={applySuggestion}
+              onAll={completeMouths}
+              onErase={eraseLook}
+              face={face}
+              pick={pick}
+              pickKey={pickKey}
+              onPickKey={setPickKey}
+              onPickEdge={(side, f) => dragEdge(side, f, true)}
+              onPickClose={() => setPick(null)}
+              voice={voice.state}
+              problem={voice.problem}
+              onRecord={() => {
+                setPlaying(false);
+                void voice.record();
+              }}
+              onStop={() => void voice.stop()}
+              onImport={() => {
+                setPlaying(false);
+                void voice.importFile();
+              }}
+              onListen={() => {
+                if (!playing) setFrame(voiceFrom);
+                togglePlay();
+              }}
+              onDelete={deleteVoice}
+              onSync={(text) => void voice.resync(text)}
+              onStart={{ value: voiceFrom + 1, set: (v) => editFace((f) => moveVoice(f, (v - 1) * R)) }}
+              onBlink={(blink) => editFace((f) => ({ ...f, blink }))}
+              onNod={(nod) => editFace((f) => ({ ...f, nod }))}
+              hasRig={!!rig}
+              hasBlink={hasBlink}
+              onPlay={togglePlay}
+              onExport={openExport}
             />
           )}
           {step === 'Animar' && rig && (
@@ -1730,6 +2215,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             onRef={() => void chooseRef()}
             hasRig={!!rig}
             onRig={() => goStep(rig ? 'Animar' : 'Esqueleto')}
+            onFace={() => goStep('Rosto')}
           />
           {(guided || parts.size > 0) && (
             <section className="am-stack" aria-label="Monte seu personagem">
@@ -1761,6 +2247,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               }}
               onColorVisible={(cid, v) => changeTree(setColorVisible(tree, cid, v))}
               onRig={() => goStep('Esqueleto')}
+              onFace={() => goStep('Rosto')}
             />
             <div className="app-layer-add">
               <Button variant="secondary" icon="plus" onClick={addLayer}>Camada</Button>
@@ -1817,6 +2304,13 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           <p className="t-body">Os ossos mudam, então {rig.poses.length === 1 ? 'a pose gravada sai' : `as ${rig.poses.length} poses gravadas saem`} da animação. Dá para desfazer.</p>
         </Dialog>
       )}
+      {asking && (
+        <Dialog title="Qual camada é a boca?" onClose={() => setAsking(false)} actions={<Button variant="secondary" onClick={() => setAsking(false)}>Cancelar</Button>}>
+          <p className="t-body app-muted">Escolha a camada que tem só a boca. Se ela está no mesmo desenho do rosto, separe antes com o Laço.</p>
+          <PropertyList items={faceChoices.map((n) => ({ id: n.id, name: n.name, value: 'É esta', onPick: () => chooseMouth(n) }))} />
+          {!faceChoices.length && <p className="t-body">Nenhuma camada com desenho está livre para ser a boca.</p>}
+        </Dialog>
+      )}
       {binding !== null && (
         <Dialog
           title="Com que parte ela anda?"
@@ -1837,6 +2331,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           format={exp.format}
           onFormat={(format) => setExp({ ...exp, format })}
           mp4Reason={exp.mp4}
+          voice={exp.voice}
           sizes={exportSizes(exp.format)}
           size={exp.scale}
           onSize={(scale) => setExp({ ...exp, scale })}
@@ -1872,6 +2367,7 @@ function Guide({
   onRef,
   hasRig,
   onRig,
+  onFace,
 }: {
   f1: number;
   f2: number;
@@ -1892,6 +2388,7 @@ function Guide({
   onRef: () => void;
   hasRig: boolean;
   onRig: () => void;
+  onFace: () => void;
 }) {
   const full = { width: '100%' };
   if (f1 < 1 && strokes === 0) {
@@ -2023,6 +2520,7 @@ function Guide({
       title={hasRig ? 'O personagem já tem ossos' : 'Partes prontas'}
       text={hasRig ? 'Em Animar, arraste a mão ou o pé e grave as poses: o Animô desenha o meio.' : 'Agora o esqueleto liga tudo: o Animô acha as juntas no desenho e o personagem se mexe inteiro.'}
       action={<Button variant="primary" icon="bone" onClick={onRig} style={full}>{hasRig ? 'Ir para Animar' : 'Montar o esqueleto'}</Button>}
+      secondary={<Button variant="ghost" icon="face" onClick={onFace} style={full}>Fazer ele falar</Button>}
     />
   );
 }

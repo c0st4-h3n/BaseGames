@@ -28,6 +28,8 @@ export interface Project {
   layers?: Tree;
   /** Imagem do personagem original (camada de referência). */
   refImage?: Blob;
+  /** Gravações de voz (WAV), pela chave que o nó Rosto guarda. Sobra mais de uma só para o desfazer; ao abrir, fica a usada. */
+  voices?: Record<string, Blob>;
 }
 
 export interface NewProject {
@@ -69,7 +71,7 @@ export function getProject(id: string): Promise<Project | undefined> {
   return tx<Project | undefined>('readonly', (s) => s.get(id));
 }
 
-export async function createProject(input: NewProject, now = Date.now(), extra: Partial<Pick<Project, 'layers' | 'refImage' | 'thumb' | 'strokes'>> = {}): Promise<Project> {
+export async function createProject(input: NewProject, now = Date.now(), extra: Partial<Pick<Project, 'layers' | 'refImage' | 'voices' | 'thumb' | 'strokes'>> = {}): Promise<Project> {
   const name = cleanName(input.name);
   if (!name) throw new Error('Nome inválido');
   const { width, height } = FORMATS[input.format];
@@ -96,7 +98,7 @@ export async function deleteProject(id: string): Promise<void> {
 }
 
 /** Atualiza miniatura e contagem depois de desenhar. */
-export type ProjectPatch = { [K in 'thumb' | 'strokes' | 'layers' | 'refImage' | 'fps']?: Project[K] | null };
+export type ProjectPatch = { [K in 'thumb' | 'strokes' | 'layers' | 'refImage' | 'voices' | 'fps']?: Project[K] | null };
 
 /** Atualiza miniatura, contagem, camadas ou referência. `undefined` mantém; `null` tira. */
 export async function touchProject(id: string, patch: ProjectPatch, now = Date.now()): Promise<void> {

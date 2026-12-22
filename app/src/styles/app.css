@@ -99,6 +99,11 @@ button:disabled { cursor: not-allowed; }
 .app-timeline-tracks button.am-track-label { border: 0; font-family: inherit; color: inherit; text-align: left; }
 .app-timeline-tracks .am-cell.is-head { touch-action: none; }
 
+/* Etapa Rosto */
+.app-chip-wide { justify-content: space-between; }
+.app-lane-pick { pointer-events: none; }
+.app-panel .am-recorder { width: 100%; }
+
 /* Teste o esqueleto: em telas estreitas a fila rola, sem encolher os cartões. */
 .app-poses-scroll { overflow-x: auto; padding: 2px; margin: -2px; }
 .app-poses-scroll .am-poses { grid-template-columns: repeat(6, minmax(104px, 1fr)); }

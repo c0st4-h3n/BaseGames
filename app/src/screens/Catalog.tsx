@@ -9,9 +9,12 @@ import type { PartId } from '../lib/parts';
 import { BucketOptions, DropLine, LayerGroup, LayerList, LayerOptions, LayerRow } from '../ui/layers';
 import { colors } from '../design/tokens';
 import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
-import { DoubtChip, DoubtMarker, ExportDialog, FrameControls, GuideCard, MotionCard, MouthChart, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend, type CellState, type ExportFormat } from '../ui/animation';
+import { DoubtChip, DoubtMarker, ExportDialog, FrameControls, GuideCard, MotionCard, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend, type CellState, type ExportFormat } from '../ui/animation';
+import { AudioRecorder, MoodChart, MouthChart } from '../ui/face';
 import { PoseCards, PropertyList, SkeletonPicker } from '../ui/rig';
 import type { RigKind } from '../lib/rig';
+
+const WAVE = Array.from({ length: 28 }, (_, i) => (i > 3 && i < 21 ? 0.35 + 0.6 * Math.abs(Math.sin(i * 0.9)) : 0));
 
 const tools: Tool[] = [
   { id: 'lapis', icon: 'pencil', label: 'Lápis' },
@@ -217,7 +220,11 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
               { id: 's', label: 'Sombra', cells: 'khhhhhkhhhhhhe'.split('').map(cellOf) },
               { id: 'c', label: 'Corpo', cells: 'kggggkgggggk  '.split('').map(cellOf) },
             ]}
-            mouths={[{ letter: 'X', span: 2, rest: true }, { letter: 'O', span: 3 }, { letter: 'A', span: 2 }, { letter: 'M', span: 2 }, { letter: 'E', span: 3 }]}
+            lanes={[
+              { id: 'boca', label: 'Boca', selected: { at: 5, len: 3, grips: true }, onEdge: noop, blocks: [{ at: 0, len: 2, text: 'X', kind: 'rest' }, { at: 2, len: 3, text: 'O' }, { at: 5, len: 3, text: 'A' }, { at: 8, len: 2, text: 'F', doubt: true }, { at: 10, len: 4, text: 'repouso', kind: 'rest' }] },
+              { id: 'exp', label: 'Expressão', blocks: [{ at: 0, len: 2, text: 'Neutro', kind: 'gap' }, { at: 2, len: 7, text: 'Feliz', kind: 'mood' }] },
+            ]}
+            wave={{ per: 2, values: WAVE }}
           />
           <TimelineLegend />
         </div>
@@ -276,6 +283,13 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       </Item>
       <Item name="MouthChart">
         <MouthChart done={['A', 'E', 'X']} current="O" />
+        <MoodChart done={['neutro', 'feliz']} current="feliz" />
+      </Item>
+      <Item name="AudioRecorder">
+        <AudioRecorder state={{ kind: 'empty' }} problem="O microfone está bloqueado. Libere em Ajustes do Android › Apps › Animô › Permissões." onRecord={noop} onStop={noop} onImport={noop} onListen={noop} onDelete={noop} />
+        <AudioRecorder state={{ kind: 'recording', level: () => 0.5 + 0.4 * Math.sin(Date.now() / 300), time: () => 3 }} onRecord={noop} onStop={noop} onImport={noop} onListen={noop} onDelete={noop} />
+        <AudioRecorder state={{ kind: 'syncing' }} onRecord={noop} onStop={noop} onImport={noop} onListen={noop} onDelete={noop} />
+        <AudioRecorder state={{ kind: 'ready', name: 'Gravação', dur: 1.6, loud: WAVE.map((v) => v * 9), playing: false }} onRecord={noop} onStop={noop} onImport={noop} onListen={noop} onDelete={noop} />
       </Item>
       <Item name="FrameControls · poses">
         <FrameControls poses frame={6} total={13} time="0,5 s" playing={false} onPrev={noop} onPlay={noop} onNext={noop} onNew={noop} onDelete={noop} hold={gap} onHold={setGap} fps={fps} onFps={setFps} />

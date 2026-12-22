@@ -1,8 +1,7 @@
 // Componentes de animação e guia: Timeline, FrameControls, ExportDialog,
-// OnionSkin, GuideCard, MotionCard, MouthChart, Skeleton, DoubtMarker, Suggestion.
-// Na Fase 0 eles existem para o catálogo e para o esqueleto do editor;
-// cada fase seguinte liga os dados de verdade. As camadas estão em layers.tsx.
-import { useEffect, useRef, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+// OnionSkin, GuideCard, MotionCard, Skeleton, DoubtMarker, Suggestion.
+// As camadas estão em layers.tsx; bocas, expressões e gravador, em face.tsx.
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { Icon } from './icons';
 import { Button, ProgressBar, Segmented } from './controls';
 import { Dialog } from './navigation';
@@ -11,7 +10,6 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 
 /* Timeline --------------------------------------------------------------- */
 export type CellState = 'key' | 'hold' | 'gen' | 'empty';
-export interface MouthBlock { letter: string; span: number; rest?: boolean }
 export interface TimelineTrack {
   id: number | string;
   label: string;
@@ -19,13 +17,118 @@ export interface TimelineTrack {
   selected?: boolean;
 }
 
+/** Um trecho das trilhas Boca e Expressão. */
+export interface LaneBlock {
+  at: number;
+  len: number;
+  /** O que aparece no bloco ("A", "Feliz"). */
+  text: string;
+  /** rest: repouso; mood: expressão; gap: nada ali (toque para escolher). */
+  kind?: 'rest' | 'mood' | 'gap';
+  /** Falta desenhar: o palco usa a parecida. */
+  doubt?: boolean;
+}
+export interface Lane {
+  id: string;
+  label: string;
+  blocks: LaneBlock[];
+  /** Trecho escolhido. `grips`: dá para arrastar as pontas. */
+  selected?: { at: number; len: number; grips: boolean } | null;
+  onPick?: (f: number) => void;
+  /** Arrastou uma ponta até o quadro `f`; `done`: soltou. */
+  onEdge?: (side: 'start' | 'end', f: number, done: boolean) => void;
+}
+
 const CELL_SAY: Record<CellState, string> = { key: 'quadro-chave', hold: 'segurando o anterior', gen: 'gerado', empty: 'vazio' };
 const two = (i: number) => String(i + 1).padStart(2, '0');
+/** Largura de uma coluna com o vão (size-frame-cell + 2 px). */
+const PITCH = 30;
+/** Só as colunas à vista viram botões, com esta folga dos lados. */
+const SPARE = 12;
+
+function Cells({ t, from, to, current, grid, onPick }: { t: TimelineTrack; from: number; to: number; current: number; grid: CSSProperties; onPick: (f: number) => void }) {
+  const cells: ReactNode[] = [];
+  for (let i = from; i < to; i++) {
+    const c = t.cells[i] ?? 'empty';
+    cells.push(
+      <button
+        key={i}
+        type="button"
+        style={{ gridColumn: i + 1 }}
+        className={cx('am-cell', c === 'key' && 'is-key', c === 'hold' && 'is-hold', c === 'gen' && 'is-gen', current === i && (c === 'key' || c === 'gen' ? 'is-current' : 'is-col'))}
+        aria-label={`Quadro ${i + 1}, ${CELL_SAY[c]}`}
+        onClick={() => onPick(i)}
+      >
+        {c === 'key' || c === 'gen' ? two(i) : ''}
+      </button>,
+    );
+  }
+  return (
+    <div className="am-cells is-scroll" style={grid} role="group" aria-label={`Quadros de ${t.label}`}>
+      {cells}
+    </div>
+  );
+}
+
+function LaneRow({ lane, from, to, grid }: { lane: Lane; from: number; to: number; grid: CSSProperties }) {
+  const row = useRef<HTMLDivElement>(null);
+  const frameAt = (x: number, round: (v: number) => number) => Math.max(0, round((x - row.current!.getBoundingClientRect().left) / PITCH));
+  const sel = lane.selected;
+  const grip = (side: 'start' | 'end') => (
+    <span
+      key={side}
+      className={`am-grip is-${side}`}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && lane.onEdge?.(side, frameAt(e.clientX, Math.round), false)}
+      onPointerUp={(e) => lane.onEdge?.(side, frameAt(e.clientX, Math.round), true)}
+      onPointerCancel={(e) => lane.onEdge?.(side, frameAt(e.clientX, Math.round), true)}
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
+  const seen = lane.blocks.filter((b) => b.at < to && b.at + b.len > from);
+  const isSel = (b: LaneBlock) => !!sel && b.at === sel.at && b.len === sel.len;
+  return (
+    <div className="am-track">
+      <span className="am-track-label">{lane.label}</span>
+      <div ref={row} className="am-cells is-scroll" style={grid} role="group" aria-label={`Trilha ${lane.label}`}>
+        {seen.map((b) => (
+          <button
+            key={b.at}
+            type="button"
+            style={{ gridColumn: `${b.at + 1} / span ${b.len}`, gridRow: 1 }}
+            className={cx('am-mouth-block', b.kind && `is-${b.kind}`, b.doubt && 'is-doubt', isSel(b) && 'is-selected')}
+            aria-pressed={isSel(b)}
+            aria-label={`${b.text}${b.doubt ? ', falta desenhar' : ''}, ${b.len === 1 ? `quadro ${b.at + 1}` : `quadros ${b.at + 1} a ${b.at + b.len}`}`}
+            onClick={(e) => lane.onPick?.(e.detail === 0 ? b.at : Math.min(b.at + b.len - 1, frameAt(e.clientX, Math.floor)))}
+          >
+            {b.kind !== 'gap' && <span className="txt">{b.text}{b.doubt ? '?' : ''}</span>}
+            {isSel(b) && sel?.grips && [grip('start'), grip('end')]}
+          </button>
+        ))}
+        {sel && !seen.some(isSel) && <span className="am-mouth-block is-gap is-selected app-lane-pick" style={{ gridColumn: `${sel.at + 1} / span ${sel.len}`, gridRow: 1 }} />}
+      </div>
+    </div>
+  );
+}
+
+/** A onda da voz: barras centradas, `per` por coluna, de 0 a 1. */
+export function wavePath(values: number[], per: number, height: number): string {
+  return values
+    .map((v, i) => {
+      const h = Math.max(height * 0.04, v * height * 0.86);
+      return v > 0 ? `M${(i / per).toFixed(3)} ${((height - h) / 2).toFixed(1)}h${(0.7 / per).toFixed(3)}v${h.toFixed(1)}h-${(0.7 / per).toFixed(3)}z` : '';
+    })
+    .join('');
+}
 
 /**
  * Linha do tempo em trilhas. A fila de cima escolhe o quadro (tocar ou
  * arrastar); tocar numa célula escolhe o quadro e a camada; tocar no rótulo
- * escolhe a camada.
+ * escolhe a camada. A trilha Voz (`wave`) fica logo abaixo dos quadros quando há
+ * camadas; na etapa Rosto, embaixo de Boca e Expressão (`lanes`).
  */
 export function Timeline({
   tracks,
@@ -33,7 +136,8 @@ export function Timeline({
   current,
   onFrame,
   onTrack,
-  mouths,
+  lanes = [],
+  wave,
 }: {
   tracks: TimelineTrack[];
   /** Quantas colunas mostrar. */
@@ -41,47 +145,72 @@ export function Timeline({
   current: number;
   onFrame?: (f: number) => void;
   onTrack?: (id: TimelineTrack['id']) => void;
-  mouths?: MouthBlock[];
+  lanes?: Lane[];
+  /** Volume da voz: `per` valores (0 a 1) por quadro. */
+  wave?: { values: number[]; per: number };
 }) {
   const head = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const scrub = useRef<number | null>(null);
-  const cols = Array.from({ length: count }, (_, i) => i);
+  const [win, setWin] = useState({ from: 0, to: 48 });
+  const see = useCallback(() => {
+    const el = box.current;
+    if (!el) return;
+    const at = Math.floor(el.scrollLeft / PITCH / 8) * 8;
+    const from = Math.max(0, at - SPARE);
+    const to = at + Math.max(36, Math.ceil(el.clientWidth / PITCH)) + 8 + SPARE;
+    setWin((w) => (w.from === from && w.to === to ? w : { from, to }));
+  }, []);
+  useEffect(() => {
+    see();
+    if (typeof ResizeObserver === 'undefined' || !box.current) return;
+    const ro = new ResizeObserver(see);
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [see]);
+  const from = Math.min(win.from, Math.max(0, count - 1));
+  const to = Math.min(count, win.to);
+  const grid = useMemo<CSSProperties>(() => ({ gridTemplateColumns: `repeat(${count}, var(--size-frame-cell))` }), [count]);
+  const path = useMemo(() => (wave ? wavePath(wave.values, wave.per, 28) : ''), [wave]);
 
   // O quadro atual sempre à vista (tocando, andando com as setas).
   useEffect(() => {
-    const el = head.current?.querySelector<HTMLElement>(`[data-f="${current}"]`);
-    const box = el?.closest<HTMLElement>('.am-timeline-scroll');
-    if (!el || !box) return;
-    const label = box.querySelector<HTMLElement>('.am-track-label')?.offsetWidth ?? 0;
-    const er = el.getBoundingClientRect();
-    const br = box.getBoundingClientRect();
-    const left = br.left + label + 8;
-    if (er.left < left) box.scrollLeft -= left - er.left;
-    else if (er.right > br.right - 8) box.scrollLeft += er.right - br.right + 8;
-  }, [current]);
+    const el = box.current;
+    if (!el || !el.clientWidth) return;
+    const label = (el.querySelector<HTMLElement>('.am-track-label')?.offsetWidth ?? 0) + 8;
+    const x = label + current * PITCH;
+    if (x < el.scrollLeft + label) el.scrollLeft = x - label;
+    else if (x + PITCH > el.scrollLeft + el.clientWidth - 8) el.scrollLeft = x + PITCH - el.clientWidth + 8;
+  }, [current, count]);
 
-  const frameAt = (x: number, y: number) => {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-f]');
-    return el ? Number(el.dataset.f) : null;
-  };
+  const frameAt = (x: number) => Math.max(0, Math.min(count - 1, Math.floor((x - head.current!.getBoundingClientRect().left) / PITCH)));
   const down = (e: RPointerEvent<HTMLDivElement>) => {
-    const f = frameAt(e.clientX, e.clientY);
-    if (f === null) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     scrub.current = e.pointerId;
-    onFrame?.(f);
+    onFrame?.(frameAt(e.clientX));
   };
   const move = (e: RPointerEvent<HTMLDivElement>) => {
     if (scrub.current !== e.pointerId) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const f = frameAt(e.clientX, r.top + r.height / 2);
-    if (f !== null && f !== current) onFrame?.(f);
+    const f = frameAt(e.clientX);
+    if (f !== current) onFrame?.(f);
   };
   const up = () => (scrub.current = null);
+  const cols: number[] = [];
+  for (let i = from; i < to; i++) cols.push(i);
 
+  const voiceRow = wave && (
+    <div className="am-track">
+      <span className="am-track-label">Voz</span>
+      <div className="am-cells is-scroll" style={grid}>
+        <svg className="am-wave" style={{ gridColumn: `1 / span ${count}` }} viewBox={`0 0 ${count} 28`} preserveAspectRatio="none" role="img" aria-label="Volume da voz">
+          <path d={path} />
+        </svg>
+      </div>
+    </div>
+  );
   return (
     <div className="am-timeline">
-    <div className="am-timeline-scroll am-stack app-timeline-tracks">
+    <div ref={box} className="am-timeline-scroll am-stack app-timeline-tracks" onScroll={see}>
       <div className="am-track is-head">
         <div className="am-track-label">Quadro</div>
         <div
@@ -93,13 +222,14 @@ export function Timeline({
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
-          style={{ touchAction: 'none' }}
+          style={{ ...grid, touchAction: 'none' }}
         >
           {cols.map((i) => (
             <button
               key={i}
               type="button"
               data-f={i}
+              style={{ gridColumn: i + 1 }}
               className={cx('am-cell is-head', current === i && 'is-current')}
               aria-label={`Ir para o quadro ${i + 1}`}
               aria-current={current === i ? 'true' : undefined}
@@ -110,44 +240,29 @@ export function Timeline({
           ))}
         </div>
       </div>
+      {tracks.length > 0 && voiceRow}
       {tracks.map((t) => (
         <div className={cx('am-track', t.selected && 'is-selected')} key={t.id}>
           <button type="button" className="am-track-label" aria-pressed={!!t.selected} onClick={() => onTrack?.(t.id)} title={t.label}>
             {t.label}
           </button>
-          <div className="am-cells is-scroll" role="group" aria-label={`Quadros de ${t.label}`}>
-            {cols.map((i) => {
-              const c = t.cells[i] ?? 'empty';
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className={cx('am-cell', c === 'key' && 'is-key', c === 'hold' && 'is-hold', c === 'gen' && 'is-gen', current === i && (c === 'key' || c === 'gen' ? 'is-current' : 'is-col'))}
-                  aria-label={`Quadro ${i + 1}, ${CELL_SAY[c]}`}
-                  onClick={() => {
-                    onTrack?.(t.id);
-                    onFrame?.(i);
-                  }}
-                >
-                  {c === 'key' || c === 'gen' ? two(i) : ''}
-                </button>
-              );
-            })}
-          </div>
+          <Cells
+            t={t}
+            from={from}
+            to={to}
+            current={current}
+            grid={grid}
+            onPick={(i) => {
+              onTrack?.(t.id);
+              onFrame?.(i);
+            }}
+          />
         </div>
       ))}
-      {mouths && (
-        <div className="am-track">
-          <span className="am-track-label">Boca</span>
-          <div className="am-cells is-scroll">
-            {mouths.map((m, i) => (
-              <span key={i} className={cx('am-mouth-block', m.rest && 'is-rest')} style={{ gridColumn: `span ${m.span}` }}>
-                {m.rest ? 'repouso' : m.letter}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      {lanes.map((l) => (
+        <LaneRow key={l.id} lane={l} from={from} to={to} grid={grid} />
+      ))}
+      {tracks.length === 0 && voiceRow}
     </div>
     </div>
   );
@@ -191,6 +306,7 @@ export function FrameControls({
   onFps,
   disabled,
   poses,
+  view,
 }: {
   frame: number;
   total: number;
@@ -199,20 +315,22 @@ export function FrameControls({
   onPrev: () => void;
   onPlay: () => void;
   onNext: () => void;
-  onNew: () => void;
+  onNew?: () => void;
   /** Sem desenho no quadro: sem duplicar. */
   onDuplicate?: () => void;
   /** Sem pose no quadro: sem apagar. */
   onDelete?: () => void;
   /** Exposição do desenho atual (sem desenho: sem o controle). */
   hold?: number;
-  onHold: (n: number) => void;
+  onHold?: (n: number) => void;
   fps: 12 | 24;
   onFps: (f: 12 | 24) => void;
   /** Camada travada ou nenhuma camada: só andar e tocar. */
   disabled?: boolean;
   /** Etapa Animar: os botões tratam das poses do esqueleto (`hold` vira o tempo até a próxima). */
   poses?: boolean;
+  /** Etapa Rosto: só andar, tocar e a velocidade. */
+  view?: boolean;
 }) {
   const off = disabled || playing;
   const max = poses ? 120 : 48;
@@ -224,18 +342,18 @@ export function FrameControls({
         <Button variant="plain" icon="next" iconOnly label="Próximo quadro" onClick={onNext} />
       </span>
       <FrameCount frame={frame} total={total} time={time} />
-      <span className="group">
+      {!view && <span className="group">
         <Button variant="secondary" icon="plus" onClick={onNew} disabled={off}>{poses ? 'Pose nova' : 'Quadro novo'}</Button>
         {!poses && <Button variant="plain" icon="copy" iconOnly label="Duplicar o quadro" onClick={onDuplicate} disabled={off || !onDuplicate} />}
         <Button variant="plain" icon="trash" iconOnly label={poses ? 'Apagar a pose' : 'Apagar o quadro'} onClick={onDelete} disabled={off || !onDelete} />
-      </span>
+      </span>}
       {hold !== undefined && (
         <span className="am-chip">
           {poses ? 'Próxima pose em' : 'Segura'}
           <span className="am-stepper">
-            <button type="button" aria-label={poses ? 'Próxima pose mais cedo' : 'Segurar por menos quadros'} disabled={off || hold <= 1} onClick={() => onHold(hold - 1)}>−</button>
+            <button type="button" aria-label={poses ? 'Próxima pose mais cedo' : 'Segurar por menos quadros'} disabled={off || hold <= 1} onClick={() => onHold?.(hold - 1)}>−</button>
             <span className="am-num" aria-live="polite">{hold}</span>
-            <button type="button" aria-label={poses ? 'Próxima pose mais tarde' : 'Segurar por mais quadros'} disabled={off || hold >= max} onClick={() => onHold(hold + 1)}>+</button>
+            <button type="button" aria-label={poses ? 'Próxima pose mais tarde' : 'Segurar por mais quadros'} disabled={off || hold >= max} onClick={() => onHold?.(hold + 1)}>+</button>
           </span>
           {hold === 1 ? 'quadro' : 'quadros'}
         </span>
@@ -261,6 +379,7 @@ export function ExportDialog({
   format,
   onFormat,
   mp4Reason,
+  voice,
   sizes,
   size,
   onSize,
@@ -275,6 +394,8 @@ export function ExportDialog({
   onFormat: (f: ExportFormat) => void;
   /** Por que o MP4 não dá neste aparelho (undefined: dá). */
   mp4Reason?: string;
+  /** O projeto tem voz: o vídeo sai com ela? (undefined: não tem voz) */
+  voice?: boolean;
   sizes: { value: number; label: string }[];
   size: number;
   onSize: (v: number) => void;
@@ -322,11 +443,12 @@ export function ExportDialog({
               value={format}
               onChange={onFormat}
               options={[
-                { value: 'mp4', label: 'Vídeo MP4', detail: mp4Reason ?? 'para a galeria e redes', disabled: !!mp4Reason },
+                { value: 'mp4', label: 'Vídeo MP4', detail: mp4Reason ?? (voice ? 'com a voz' : voice === false ? 'sem som' : 'para a galeria e redes'), disabled: !!mp4Reason },
                 { value: 'gif', label: 'GIF', detail: 'repete sozinho, sem som' },
               ]}
             />
           </div>
+          {voice === false && !mp4Reason && <p className="t-body-sm app-muted">Este aparelho não grava som no vídeo. A animação sai completa, sem a voz.</p>}
           <div className="am-field">
             <span className="label">Tamanho</span>
             <Segmented label="Tamanho" value={size} onChange={onSize} options={sizes} />
@@ -391,33 +513,7 @@ export function MotionCard({ name, meta, selected, onSelect, pose }: { name: str
   );
 }
 
-/* MouthChart ------------------------------------------------------------- */
-export const MOUTHS = [
-  { id: 'A', hint: 'pá' },
-  { id: 'E', hint: 'é' },
-  { id: 'O', hint: 'ó' },
-  { id: 'U', hint: 'u' },
-  { id: 'M', hint: 'm, b, p' },
-  { id: 'F', hint: 'f, v' },
-  { id: 'L', hint: 'l, d, t' },
-  { id: 'X', hint: 'repouso' },
-] as const;
-
-export function MouthChart({ done, current, onPick }: { done: string[]; current?: string; onPick?: (id: string) => void }) {
-  return (
-    <div className="am-mouths" role="list" aria-label="Bocas">
-      {MOUTHS.map((m) => {
-        const has = done.includes(m.id);
-        return (
-          <button key={m.id} type="button" className={cx('am-mouth', !has && 'is-todo', current === m.id && 'is-current')} onClick={() => onPick?.(m.id)} aria-label={`Boca ${m.id}, ${m.hint}${has ? '' : ', falta desenhar'}`}>
-            <b>{m.id}</b>
-            <span>{has ? m.hint : 'desenhar'}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+/* MouthChart: em face.tsx ------------------------------------------------ */
 
 /* Skeleton --------------------------------------------------------------- */
 export interface Joint { id: string; x: number; y: number; label: string }

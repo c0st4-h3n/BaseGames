@@ -19,12 +19,14 @@
 // refeita. O onion skin (desenhos vizinhos da camada em uso, tingidos) fica
 // entre o de baixo e a camada em uso, também guardado.
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { applyMatrix, rotation, translation } from '../lib/parts';
+import { applyMatrix, rotation, translation, type Box } from '../lib/parts';
+import type { Sketch } from '../lib/suggest';
 import { DoubtMarker } from '../ui/animation';
 import { SkeletonOverlay, tagWidth } from '../ui/rig';
 import { engineParams, hexToRgb, type BucketSettings, type BrushId, type BrushSettings } from '../lib/brushes';
 import { layerPixels, pixelsAt, type Engine, type Scene } from '../lib/engine';
-import { find, findRig, targetOf, visibleBottomUp, type LayerId, type Node, type RigLayer, type Tree } from '../lib/layers';
+import { withNod, type LookKey } from '../lib/face';
+import { find, findFace, findRig, stageOf, targetOf, visibleBottomUp, type LayerId, type Node, type RigLayer, type Tree } from '../lib/layers';
 import { RIGS, REST_POSE, dragTo, grab, hit, isRest, jointDef, mirrorPoint, poseAt, shortJoint, solve, turnOf, type Grab, type JointId, type Pose, type Rest } from '../lib/rig';
 import { neighbors } from '../lib/timeline';
 import { colors as tokenColors } from '../design/tokens';
@@ -46,7 +48,17 @@ export type ToolNow =
   | { kind: 'bucket'; color: string; settings: BucketSettings }
   | { kind: 'lasso' }
   | { kind: 'move'; mode: MoveMode }
-  | { kind: 'rig'; mode: RigMode; pin: boolean; mirror: boolean };
+  | { kind: 'rig'; mode: RigMode; pin: boolean; mirror: boolean }
+  /** Só olhar: `say` diz por que não desenha. */
+  | { kind: 'view'; say: string };
+
+/** Velocidade do projeto e, na etapa Rosto, o desenho escolhido (ver Stage em layers.ts). */
+export interface FaceNowProps {
+  fps: number;
+  look?: LookKey | null;
+  track?: LayerId;
+}
+const SEE_FRAME: FaceNowProps = { fps: 12 };
 
 /** Ajustar juntas, mover o esqueleto (sem mexer no desenho), posar, mover o corpo. */
 export type RigMode = 'juntas' | 'esqueleto' | 'posar' | 'corpo';
@@ -123,7 +135,7 @@ export interface SurfaceHandle {
   invalidate(): void;
   thumbnail(maxW: number): Promise<Blob | null>;
   /** Desenha a miniatura de uma camada ou pasta (no quadro atual) num canvas do painel. */
-  paintThumb(node: Node, canvas: HTMLCanvasElement, frame?: number): void;
+  paintThumb(node: Node, canvas: HTMLCanvasElement, frame?: number, box?: Box): void;
   /**
    * Um quadro inteiro para exportar: fundo `sheet` do tema claro, sem o
    * personagem original e sem onion skin, na escala `k`.
@@ -131,6 +143,8 @@ export interface SurfaceHandle {
   renderFrame(frame: number, ctx: CanvasRenderingContext2D, k: number): void;
   /** Leva o ponto (px da folha) para o meio do palco, sem mudar o zoom. */
   centerOn(p: Pt): void;
+  /** Aproxima o palco de um pedaço da folha (a boca, um olho). */
+  zoomTo(box: Box): void;
 }
 
 const PALM_PX = 45;
@@ -227,6 +241,8 @@ export function Surface({
   onMove,
   onPivot,
   rigView = null,
+  faceNow = SEE_FRAME,
+  sketch = null,
   onJoint,
   onRest,
   onPose,
@@ -269,6 +285,10 @@ export function Surface({
   /** Mover: o ponto de giro foi arrastado para `p`. */
   onPivot?: (p: Pt) => void;
   rigView?: RigView | null;
+  /** A boca ou a expressão na tela: a do quadro, ou a que está sendo desenhada. */
+  faceNow?: FaceNowProps;
+  /** Sugestão tracejada da boca ou da expressão. */
+  sketch?: Sketch | null;
   /** Tocou (ou começou a arrastar) uma junta. */
   onJoint?: (id: JointId | null) => void;
   /** Ajustou o lugar das juntas (`moved`: as que saíram do lugar). */
@@ -285,8 +305,8 @@ export function Surface({
   const marksSvg = useRef<SVGSVGElement>(null);
   const rigSvg = useRef<SVGSVGElement>(null);
   // Props que mudam sem recriar os ouvintes.
-  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, onJoint, onRest, onPose, onRigTap });
-  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, onJoint, onRest, onPose, onRigTap };
+  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, onJoint, onRest, onPose, onRigTap });
+  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, onJoint, onRest, onPose, onRigTap };
   const api = useRef<SurfaceHandle | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -294,7 +314,8 @@ export function Surface({
     zoomBy: (f) => api.current?.zoomBy(f),
     invalidate: () => api.current?.invalidate(),
     thumbnail: (w) => api.current?.thumbnail(w) ?? Promise.resolve(null),
-    paintThumb: (n, c, f) => api.current?.paintThumb(n, c, f),
+    paintThumb: (n, c, f, b) => api.current?.paintThumb(n, c, f, b),
+    zoomTo: (b) => api.current?.zoomTo(b),
     renderFrame: (f, c, k) => api.current?.renderFrame(f, c, k),
     centerOn: (p) => api.current?.centerOn(p),
   }));
@@ -317,7 +338,7 @@ export function Surface({
     // O que fica abaixo e acima da camada em uso, já juntos.
     const below = canvas();
     const above = canvas();
-    const cache = { tree: null as Tree | null, frame: -1, active: -2, ref: null as RefImage | null, units: [] as Node[][], belowIds: new Set<LayerId>(), aboveIds: new Set<LayerId>(), belowOk: false, aboveOk: false, pose: undefined as Pose | null | undefined };
+    const cache = { tree: null as Tree | null, now: null as FaceNowProps | null, frame: -1, active: -2, ref: null as RefImage | null, units: [] as Node[][], belowIds: new Set<LayerId>(), aboveIds: new Set<LayerId>(), belowOk: false, aboveOk: false, pose: undefined as Pose | null | undefined };
     const poser = new Poser(engine, scene);
     /** Mudou no motor e ainda não foi para a tela. */
     const stale = new Set<LayerId>();
@@ -438,15 +459,18 @@ export function Surface({
       return changed;
     };
 
+    /** O que decide o desenho de cada camada, com a árvore de agora. */
+    const stageNow = () => stageOf(props.current.tree, props.current.faceNow.fps, props.current.faceNow);
+
     /** A pose na tela agora (a do arraste, se tiver). */
     const poseNow = (): Pose | null => (posing?.mode === 'posar' || posing?.mode === 'corpo' ? posing.pose : null) ?? props.current.rigView?.pose ?? null;
 
-    const sources = (skipRef = false, frame = props.current.frame, moved?: Map<LayerId, HTMLCanvasElement>, pose: Pose | null = null, keep = false, draft = false): Sources => {
+    const sources = (skipRef = false, frame = props.current.frame, moved?: Map<LayerId, HTMLCanvasElement>, pose: Pose | null = null, keep = false, draft = false, stage = stageNow()): Sources => {
       const tree = props.current.tree;
       const rig = findRig(tree);
       const r = props.current.refImage;
       const layer = moved?.size ? (id: LayerId) => moved.get(id) ?? layerCanvas(id)?.cv ?? null : (id: LayerId) => layerCanvas(id)?.cv ?? null;
-      return { layer, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, frame, skipRef, rig, posed: rig && pose ? poser.posing(tree, rig, frame, pose, keep, draft) : undefined };
+      return { layer, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, frame, skipRef, stage, posed: rig && pose ? poser.posing(tree, rig, stage, frame, pose, keep, draft) : undefined };
     };
 
     /** A camada (ou o desenho) em uso agora (para separar o que muda). */
@@ -454,14 +478,14 @@ export function Surface({
       if (live) return live.layer;
       if (fill) return fill.layer;
       if (moving?.ids.length) return moving.ids[0];
-      return targetOf(props.current.tree, props.current.selected, false, props.current.frame)?.track ?? null;
+      return targetOf(props.current.tree, props.current.selected, false, props.current.frame, stageNow())?.track ?? null;
     };
 
     /** Refaz o onion skin se mudou o quadro, a camada, os ajustes ou os desenhos vizinhos. */
     const refreshOnion = (changed: Set<LayerId>) => {
       const { tree, selected, frame: f, onion, rigView: rv } = props.current;
       if (onion && rv?.pose) return refreshPoseOnion(changed, rv.rig, onion);
-      const t = onion && targetOf(tree, selected, false, f);
+      const t = onion && targetOf(tree, selected, false, f, stageNow());
       const found = t ? find(tree, t.track) : null;
       const n = found && found.node.type === 'layer' && found.node.visible ? found.node : null;
       const nb = n && onion ? neighbors(n, f, onion.before, onion.after) : { prev: [], next: [] };
@@ -516,7 +540,7 @@ export function Surface({
       const draw = (list: typeof prev, color: string) => {
         for (let i = list.length - 1; i >= 0; i--) {
           const y = scratch.take();
-          composeList(y, body, sources(true, list[i].at, undefined, list[i].pose, true), scratch);
+          composeList(y, body, sources(true, list[i].at, undefined, list[i].pose, true, false, filmStage()), scratch);
           y.setTransform(1, 0, 0, 1, 0, 0);
           y.globalAlpha = 1;
           y.globalCompositeOperation = 'source-in';
@@ -533,7 +557,7 @@ export function Surface({
     };
 
     const refreshCache = (changed: Set<LayerId>) => {
-      const { tree, refImage: ref, frame: f, rigView: rv } = props.current;
+      const { tree, refImage: ref, frame: f, rigView: rv, faceNow: now } = props.current;
       const us = cache.tree === tree ? cache.units : rootUnits(tree);
       const pose = poseNow();
       // Na pose, o personagem se mexe inteiro: `above` começa na primeira camada
@@ -550,8 +574,9 @@ export function Surface({
         cache.pose = pose;
         cache.aboveOk = false;
       }
-      if (cache.tree !== tree || cache.active !== k || cache.ref !== ref || cache.frame !== f) {
+      if (cache.tree !== tree || cache.now !== now || cache.active !== k || cache.ref !== ref || cache.frame !== f) {
         cache.tree = tree;
+        cache.now = now;
         cache.units = us;
         cache.active = k;
         cache.ref = ref;
@@ -626,6 +651,18 @@ export function Surface({
         }
         ctx.globalAlpha = 1;
       }
+      const guide = props.current.sketch;
+      if (guide && !live) {
+        ctx.beginPath();
+        for (const l of guide.lines) l.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.lineWidth = 3 / view.scale;
+        ctx.setLineDash([7 / view.scale, 6 / view.scale]);
+        ctx.strokeStyle = colors.suggest;
+        ctx.globalAlpha = colors.suggestOpacity;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
       if (lasso && lasso.pts.length >= 4) {
         ctx.beginPath();
         ctx.moveTo(lasso.pts[0], lasso.pts[1]);
@@ -654,7 +691,7 @@ export function Surface({
       if (hover && !busy()) {
         const t = props.current.getTool(false);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (t.kind === 'lasso' || t.kind === 'move' || t.kind === 'rig') {
+        if (t.kind === 'lasso' || t.kind === 'move' || t.kind === 'rig' || t.kind === 'view') {
           // Laço, Mover e esqueleto: sem mira.
         } else if (t.kind === 'brush') {
           const r = Math.max(2, (t.brush.settings.size / 2) * view.scale);
@@ -757,7 +794,7 @@ export function Surface({
       const rv = props.current.rigView;
       if (!rv?.show || !rv.mesh || (posing && !posing.pose)) return;
       ctx.beginPath();
-      for (const m of poser.meshes(props.current.tree, rv.rig, props.current.frame, poseNow() ?? REST_POSE)) {
+      for (const m of poser.meshes(props.current.tree, rv.rig, stageNow(), props.current.frame, poseNow() ?? REST_POSE)) {
         for (let i = 0; i < m.tris.length; i += 3) {
           for (let k = 0; k < 3; k++) {
             const j = m.tris[i + k] * 2;
@@ -853,7 +890,7 @@ export function Surface({
     // --- traço --------------------------------------------------------------
     /** Onde a tinta cai; avisa e devolve null se não dá. */
     const target = (bucket: boolean) => {
-      const t = targetOf(props.current.tree, props.current.selected, bucket, props.current.frame);
+      const t = targetOf(props.current.tree, props.current.selected, bucket, props.current.frame, stageNow());
       if (!t) {
         props.current.onBlocked('Escolha uma camada de desenho no painel de camadas.');
         return null;
@@ -887,6 +924,7 @@ export function Surface({
       if (tool.kind === 'lasso') return beginLasso(e);
       if (tool.kind === 'move') return beginMove(e, tool.mode);
       if (tool.kind === 'rig') return void beginRig(e, tool);
+      if (tool.kind === 'view') return props.current.onBlocked(tool.say);
       prepareFor('stroke');
       const t = target(false);
       if (!t) return;
@@ -1065,7 +1103,7 @@ export function Surface({
       prepareFor('fill');
       const t = target(true);
       if (!t) return;
-      const sample = tool.settings.sample === 'esta' ? [t.line] : visibleBottomUp(props.current.tree, props.current.frame);
+      const sample = tool.settings.sample === 'esta' ? [t.line] : visibleBottomUp(props.current.tree, props.current.frame, stageNow());
       fill = { pointerId: e.pointerId, type: e.pointerType, started: performance.now(), layer: t.layer, color: tool.color, settings: tool.settings, sample: Uint32Array.from(sample), ok: false, border: false };
       hover = null;
       previewFill(toSheet(view, local(e)));
@@ -1349,8 +1387,11 @@ export function Surface({
     /** A pose gravada para o quadro (capa, exportar). */
     const posedAt = (f: number): Pose | null => {
       const rig = findRig(props.current.tree);
-      return rig?.poses.length ? poseAt(rig.poses, f) : null;
+      if (!rig) return null;
+      return withNod(rig.poses.length ? poseAt(rig.poses, f) : null, rig.kind, findFace(props.current.tree), f, props.current.faceNow.fps);
     };
+    /** O que a voz e as expressões pedem em cada quadro (capa, exportar). */
+    const filmStage = () => stageOf(props.current.tree, props.current.faceNow.fps);
 
     api.current = {
       fit: () => {
@@ -1381,7 +1422,7 @@ export function Surface({
         tc.fillStyle = colors.sheet;
         tc.fillRect(0, 0, t.width, t.height);
         tc.setTransform(k, 0, 0, k, 0, 0);
-        composeList(tc, props.current.tree, sources(true, 0, undefined, posedAt(0), true), scratch);
+        composeList(tc, props.current.tree, sources(true, 0, undefined, posedAt(0), true, false, filmStage()), scratch);
         return new Promise((res) => t.toBlob(res, 'image/png'));
       },
       renderFrame: (f, rc, k) => {
@@ -1393,24 +1434,32 @@ export function Surface({
         rc.fillRect(0, 0, rc.canvas.width, rc.canvas.height);
         rc.imageSmoothingQuality = 'high';
         rc.setTransform(k, 0, 0, k, 0, 0);
-        composeList(rc, props.current.tree, sources(true, f, undefined, posedAt(f), true), scratch);
+        composeList(rc, props.current.tree, sources(true, f, undefined, posedAt(f), true, false, filmStage()), scratch);
         rc.setTransform(1, 0, 0, 1, 0, 0);
       },
-      paintThumb: (node, c, f) => {
+      zoomTo: (b) => {
+        const v = fit(W, H, size.w, size.h);
+        // Com folga em volta; nunca menor que a folha inteira.
+        const k = Math.min(4, Math.max(v.scale, Math.min(size.w / (b.w * 1.3), size.h / (b.h * 1.3))));
+        view = { scale: k, rot: 0, tx: size.w / 2 - (b.x + b.w / 2) * k, ty: size.h / 2 - (b.y + b.h / 2) * k };
+        emitView();
+        request();
+      },
+      paintThumb: (node, c, f, b) => {
         if (needColors) readColors();
         flush();
         const tc = c.getContext('2d');
         if (!tc) return;
-        const k = Math.min(c.width / W, c.height / H);
+        const k = b ? Math.min(c.width / b.w, c.height / b.h) : Math.min(c.width / W, c.height / H);
         tc.setTransform(1, 0, 0, 1, 0, 0);
         tc.clearRect(0, 0, c.width, c.height);
         tc.fillStyle = colors.sheet;
-        const ox = (c.width - W * k) / 2;
-        const oy = (c.height - H * k) / 2;
+        const ox = b ? c.width / 2 - (b.x + b.w / 2) * k : (c.width - W * k) / 2;
+        const oy = b ? c.height / 2 - (b.y + b.h / 2) * k : (c.height - H * k) / 2;
         tc.fillRect(ox, oy, W * k, H * k);
         tc.imageSmoothingQuality = 'high';
         tc.setTransform(k, 0, 0, k, ox, oy);
-        composeList(tc, [{ ...node, visible: true } as Node], sources(false, f ?? props.current.frame), scratch);
+        composeList(tc, [{ ...node, visible: true } as Node], sources(false, f ?? props.current.frame, undefined, null, false, false, stageOf(props.current.tree, props.current.faceNow.fps, { look: null })), scratch);
       },
     };
     resize();
@@ -1435,7 +1484,7 @@ export function Surface({
   // Árvore, quadro, seleção, referência ou marcas mudaram: redesenha (o cache percebe sozinho).
   useEffect(() => {
     api.current?.invalidate();
-  }, [tree, frame, onion, selected, refImage, marks, rigView]);
+  }, [tree, frame, onion, selected, refImage, marks, rigView, faceNow, sketch]);
 
   // Liga o medidor: zera as amostras na próxima pintura.
   useEffect(() => {

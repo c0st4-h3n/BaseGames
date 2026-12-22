@@ -15,6 +15,8 @@ export interface ExportJob {
   /** Escala do arquivo (1 = tamanho do projeto). */
   scale: number;
   render: RenderFrame;
+  /** A voz (mono, 16 bits) e o segundo em que ela começa. */
+  sound?: { pcm: Int16Array; rate: number; at: number };
   onProgress: (done: number, total: number) => void;
   signal: AbortSignal;
 }
@@ -61,6 +63,61 @@ export async function mp4Problem(w: number, h: number, fps: number): Promise<str
   return (await avcConfig(w, h, fps)) ? undefined : 'o codificador não aceita esse tamanho';
 }
 
+type SoundCodec = 'aac' | 'opus';
+const SOUND: [SoundCodec, string][] = [
+  ['aac', 'mp4a.40.2'],
+  ['opus', 'opus'],
+];
+
+/** AAC, que toca em qualquer lugar; se o aparelho não tem, Opus. */
+async function soundConfig(rate: number): Promise<{ codec: SoundCodec; cfg: AudioEncoderConfig } | null> {
+  if (typeof AudioEncoder === 'undefined') return null;
+  for (const [codec, id] of SOUND) {
+    const cfg: AudioEncoderConfig = { codec: id, sampleRate: rate, numberOfChannels: 1, bitrate: 128_000 };
+    try {
+      if ((await AudioEncoder.isConfigSupported(cfg)).supported) return { codec, cfg };
+    } catch {
+      // tenta o próximo
+    }
+  }
+  return null;
+}
+
+/** O MP4 deste aparelho sai com som? */
+export async function hasSound(rate: number): Promise<boolean> {
+  return (await soundConfig(rate)) !== null;
+}
+
+/** A trilha do vídeo inteiro: silêncio, a voz no lugar dela, silêncio. */
+export function soundTrack(s: NonNullable<ExportJob['sound']>, seconds: number): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(Math.round(seconds * s.rate));
+  const at = Math.round(s.at * s.rate);
+  for (let i = 0; i < s.pcm.length && at + i < out.length; i++) out[at + i] = s.pcm[i] / 32768;
+  return out;
+}
+
+async function encodeSound(track: Float32Array<ArrayBuffer>, cfg: AudioEncoderConfig, signal: AbortSignal, add: (chunk: EncodedAudioChunk, meta?: EncodedAudioChunkMetadata) => void): Promise<void> {
+  let failed: Error | null = null;
+  const enc = new AudioEncoder({ output: add, error: (e) => (failed = e) });
+  enc.configure(cfg);
+  const size = cfg.sampleRate / 10;
+  try {
+    for (let i = 0; i < track.length; i += size) {
+      if (signal.aborted) throw new Cancelled();
+      if (failed) throw failed;
+      const data = track.slice(i, i + size);
+      const d = new AudioData({ format: 'f32', sampleRate: cfg.sampleRate, numberOfFrames: data.length, numberOfChannels: 1, timestamp: Math.round((i / cfg.sampleRate) * 1e6), data });
+      enc.encode(d);
+      d.close();
+      while (enc.encodeQueueSize > 20) await new Promise((r) => setTimeout(r, 4));
+    }
+    await enc.flush();
+    if (failed) throw failed;
+  } finally {
+    if (enc.state !== 'closed') enc.close();
+  }
+}
+
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 function canvasFor(w: number, h: number) {
@@ -76,7 +133,13 @@ export async function exportMp4(job: ExportJob): Promise<Uint8Array> {
   const cfg = await avcConfig(w, h, job.fps);
   if (!cfg) throw new Error('Este aparelho não tem codificador de vídeo para esse tamanho. Tente o GIF ou a metade do tamanho.');
   const target = new ArrayBufferTarget();
-  const muxer = new Muxer({ target, video: { codec: 'avc', width: w, height: h, frameRate: job.fps }, fastStart: 'in-memory' });
+  const sound = job.sound && (await soundConfig(job.sound.rate));
+  const muxer = new Muxer({
+    target,
+    video: { codec: 'avc', width: w, height: h, frameRate: job.fps },
+    ...(sound ? { audio: { codec: sound.codec, numberOfChannels: 1, sampleRate: sound.cfg.sampleRate } } : {}),
+    fastStart: 'in-memory',
+  });
   let failed: Error | null = null;
   const enc = new VideoEncoder({
     output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
@@ -99,6 +162,7 @@ export async function exportMp4(job: ExportJob): Promise<Uint8Array> {
     }
     await enc.flush();
     if (failed) throw failed;
+    if (sound && job.sound) await encodeSound(soundTrack(job.sound, job.frames / job.fps), sound.cfg, job.signal, (c, m) => muxer.addAudioChunk(c, m));
   } finally {
     if (enc.state !== 'closed') enc.close();
   }

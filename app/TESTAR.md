@@ -1,4 +1,4 @@
-# O que testar no tablet: versão 0.6
+# O que testar no tablet: versão 0.7
 
 Aparelho: Galaxy Tab S9 FE com S Pen.
 
@@ -6,49 +6,48 @@ Aparelho: Galaxy Tab S9 FE com S Pen.
 
 1. No navegador do tablet, abra https://github.com/c0st4-h3n/BaseGames/releases/latest/download/Animo.apk (sempre baixa a versão mais nova).
 2. Toque no arquivo baixado. Na primeira vez, se o Android pedir, permita **instalar apps desconhecidos** para o navegador (Configurações › Aplicativos › Acesso especial › Instalar apps desconhecidos).
-3. A 0.6 instala por cima da 0.5, sem apagar seus projetos.
+3. A 0.7 instala por cima da 0.6, sem apagar seus projetos.
 
-## Lista da 0.6: ossos e poses
+## Lista da 0.7: fazer o personagem falar
 
-Use o boneco em partes da versão passada, ou desenhe um **tudo junto numa camada só** (braços afastados do corpo, pernas separadas). Os dois funcionam; em partes, as juntas saem mais certas.
+Use um personagem com a cabeça desenhada. O melhor é **sem a boca** no desenho do rosto (ou com ela numa camada separada).
 
-### Montar o esqueleto
+### As bocas (etapa Rosto, no alto)
 
-- [ ] **Etapa Esqueleto** (no alto): escolha **Bípede** e toque em **Montar o esqueleto**. As juntas aparecem em cima do desenho.
-- [ ] **Para conferir**: as juntas de que o Animô não teve certeza vêm com anel tracejado. Arraste cada uma para o meio da dobra, ou toque nela e em **Está certa**. **Quantas você precisou corrigir?** A meta é no máximo 3.
-- [ ] **Espelhar no outro lado**: com um cotovelo escolhido, ligue e arraste. O outro cotovelo acompanha.
-- [ ] **O que o esqueleto mexe** (painel da direita): cada camada diz se dobra, se anda inteira ou se fica parada. Toque numa que ficou errada (um chapéu, um acessório) e escolha com que parte ela anda.
+- [ ] **Desenhar a boca**: o palco aproxima do rosto e mostra uma boca tracejada. Desenhe por cima, do seu jeito, ou toque em **Usar a sugestão**. O tracejado caiu no lugar certo do seu personagem?
+- [ ] **As 8 bocas**: toque numa letra e desenhe, ou **Completar as que faltam**. As sugestões combinam com o seu traço?
+- [ ] Se a boca já existe: **Separar com o Laço** ou **Ela já tem uma camada**.
 
-### Teste o esqueleto (rodapé)
+### Expressões
 
-- [ ] Toque nas **6 poses**: Em pé, Braços abertos, Acenar, Agachar, Pular, Chutar. **Alguma coisa quebra?** (braço que afina no cotovelo, pedaço que fica para trás, risco solto). Me mande um print da pose. Nada disso entra na animação.
-- [ ] **Mostrar malha**: mostra os quadradinhos que dobram o desenho.
+- [ ] Toque em **Feliz** e escolha uma parte (olho, sobrancelhas). Se ela ainda não tem camada, o Animô pede primeiro a versão do rosto neutro.
+- [ ] Desenhe **Piscar** nos dois olhos: depois ele pisca sozinho.
 
-### Animar com poses
+### A voz
 
-- [ ] **Etapa Animar**: arraste a **mão**. O cotovelo acompanha. Arraste o **pé**: o joelho acompanha. Se dobrar para o lado errado, toque em **Dobrar para o outro lado**.
-- [ ] **Pés no chão**: ligado, arrastar o **quadril** para baixo dobra os joelhos; desligado, o personagem vai inteiro.
-- [ ] **Aceno com 3 poses**: levante a mão (a pose grava sozinha), toque em **Pose nova**, leve a mão para o lado, **Pose nova**, volte. Toque em **Tocar**: o Animô desenha os quadros do meio (rosa na linha do tempo).
-- [ ] **Próxima pose em**: volte para a primeira pose e aumente ou diminua os quadros. As poses seguintes andam junto.
-- [ ] **Com o dedo**: arrastar em cima de uma junta posa; arrastar fora do personagem move a folha.
-- [ ] **Fluidez**: enquanto você arrasta, o desenho fica menos nítido de propósito e volta ao normal quando solta. Ficou travado mesmo assim? Diga o tamanho do personagem.
-- [ ] **Exportar** o aceno em MP4 e em GIF. Os ossos não podem aparecer no vídeo.
-- [ ] **Salvar**: feche o app de verdade e abra de novo: esqueleto, poses e tempos iguais.
+- [ ] **Gravar a voz**: o Android pergunta sobre o microfone; permita. Fale **"Oi, tudo bem?"** e toque em **Parar**. **Quanto demorou "Ajustando as bocas…"?** A meta é menos de 3 segundos.
+- [ ] Toque em **Tocar**. A boca combina com a sua voz? O som sai junto com a boca, ou um pouco antes ou depois?
+- [ ] **O que ele fala**: escreva a frase e toque em **Ajustar as bocas de novo**. **Melhorou?** Este é o teste que mais me ajuda: eu só pude medir com vozes de computador.
+- [ ] **Importar**: traga um áudio do WhatsApp (compartilhe ou salve o áudio em Arquivos antes).
+- [ ] Com esqueleto: **Balançar a cabeça com a voz** ficou natural ou exagerado?
 
-### Outros esqueletos
+### Ajustar e exportar
 
-- [ ] **Quadrúpede**: desenhe um bicho de lado, com as 4 patas separadas, e teste as 6 poses dele. **Voador**: bípede com asas.
+- [ ] Toque num bloco da trilha **Boca**, troque a letra e **arraste a ponta** dele com a caneta.
+- [ ] Toque na trilha **Expressão** onde ele deve sorrir e escolha **Feliz**.
+- [ ] **Exportar** em MP4. A janela precisa dizer "com a voz". Abra na galeria e mande no WhatsApp: **o som saiu, e no tempo certo?**
+- [ ] **Salvar**: feche o app de verdade e abra de novo. A voz continua lá?
 
-## Ainda não tem na 0.6
+## Ainda não tem na 0.7
 
-Criar ou apagar juntas e pintar quanto cada osso puxa o desenho. As animações prontas (andar, correr) vêm depois.
+Mais de uma gravação no mesmo projeto e cortar o áudio dentro do app. As animações prontas (andar, correr) vêm na próxima.
 
-## O que já vinha da 0.5 (vale conferir de novo)
+## O que já vinha da 0.6 (vale conferir de novo)
 
-- [ ] Projeto da 0.5: abre igual, com partes e pontos de giro.
-- [ ] Laço: tocar e contornar para separar uma parte; **Completar** o escondido; Mover girando no ponto de giro.
-- [ ] Animação quadro a quadro, onion skin, tocar em 12/24 fps, exportar e salvar na galeria.
-- [ ] Balde, camadas, pastas, original a 40%, traço com pressão, gestos.
+- [ ] Projeto da 0.6: abre igual, com esqueleto e poses.
+- [ ] Esqueleto: montar, conferir as juntas, testar as 6 poses. **Quantas juntas você precisou corrigir?**
+- [ ] Animar: puxar a mão e o pé, **Pose nova**, tocar com os quadros do meio gerados.
+- [ ] Laço, partes, Mover, quadro a quadro, onion skin, balde, camadas, traço com pressão, gestos.
 
 ## Como me mandar o retorno
 

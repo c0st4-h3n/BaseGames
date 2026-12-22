@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { celShown, drawLayer, duplicate, findRig, group, rigLayer, sanitizeTree, targetOf, visibleBottomUp, type DrawLayer, type Tree } from './layers';
+import { celShown, drawLayer, duplicate, findRig, group, rigLayer, sanitizeTree, stageOf, targetOf, visibleBottomUp, type DrawLayer, type Tree } from './layers';
 import type { Box } from './parts';
 import { REST_POSE, TEMPLATE } from './rig';
 import { bindings, looseInside, trunkCandidate } from './rigtree';
@@ -43,14 +43,14 @@ describe('poses seguram o desenho', () => {
     const r = rig([0, 6]);
     const tree: Tree = [r, corpo, solta, fundo];
     expect(frameCount(tree)).toBe(7);
-    expect(celShown(corpo, 5, r)?.id).toBe(1);
-    expect(celShown(corpo, 5, rig())).toBeNull();
-    expect(celShown(fundo, 5, r)?.id).toBe(2);
-    expect(celShown(solta, 5, r)).toBeNull();
+    expect(celShown(corpo, 5, stageOf(tree))?.id).toBe(1);
+    expect(celShown(corpo, 5, stageOf([rig()]))).toBeNull();
+    expect(celShown(fundo, 5, stageOf(tree))?.id).toBe(2);
+    expect(celShown(solta, 5, stageOf(tree))).toBeNull();
     expect(visibleBottomUp(tree, 5)).toEqual([2, 1]);
     expect(targetOf(tree, 1, false, 5)?.cel?.id).toBe(1);
     expect(targetOf(tree, 9, false, 0)).toBeNull();
-    expect(cells(corpo, 9, r, 7).join()).toBe('key,hold,hold,hold,hold,hold,hold,empty,empty');
+    expect(cells(corpo, 9, stageOf(tree), 7).join()).toBe('key,hold,hold,hold,hold,hold,hold,empty,empty');
     expect(rigCells(r, 9, 7).join()).toBe('key,gen,gen,gen,gen,gen,key,empty,empty');
   });
 });

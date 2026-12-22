@@ -1,6 +1,7 @@
 // Camadas e pastas de um projeto. A árvore é só a organização (nome, ordem,
 // visibilidade…); os pixels de cada camada ficam no motor, com o mesmo id.
 // A lista vai de cima para baixo, como o painel mostra: a primeira cobre as outras.
+import { faceActive, isLook, lookAt, lookCel, sanitizeFace, type FaceLayer, type FaceNow, type Look, type LookKey } from './face';
 import { isPart, type PartId } from './parts';
 import { isRigKind, jointDef, sanitizeKeys, sanitizeRest, type JointId, type PoseKey, type Rest, type RigKind } from './rig';
 
@@ -22,6 +23,8 @@ export interface Cel {
   len: number;
   id: LayerId;
   color?: LayerId;
+  /** Não é um desenho da linha do tempo, e sim esta boca ou expressão. */
+  look?: LookKey;
 }
 
 export interface DrawLayer {
@@ -39,6 +42,8 @@ export interface DrawLayer {
   color?: ColorSub;
   /** Desenhos na linha do tempo, em ordem e sem sobrepor. */
   cels: Cel[];
+  /** Bocas e expressões: desenhos a mais desta camada, fora da linha do tempo (Fase 6). */
+  looks?: Look[];
   /** Que parte do personagem é (Fase 4). */
   part?: PartId;
   /** Ponto de giro conferido pela pessoa, em px da folha. Sem ele, o app calcula um palpite. */
@@ -84,7 +89,7 @@ export interface RigLayer {
   poses: PoseKey[];
 }
 
-export type Node = DrawLayer | RefLayer | Group | RigLayer;
+export type Node = DrawLayer | RefLayer | Group | RigLayer | FaceLayer;
 export type Tree = Node[];
 
 export const REF_MIN = 0.2;
@@ -125,23 +130,66 @@ export function findRig(tree: Tree): RigLayer | null {
   return null;
 }
 
+/** O rosto do projeto: a voz, as bocas e as expressões (null se não tem). */
+export function findFace(tree: Tree): FaceLayer | null {
+  let r: FaceLayer | null = null;
+  walk(tree, (n) => {
+    if (n.type === 'face') r ??= n;
+  });
+  return r;
+}
+
+/** O que decide que desenho aparece em cada quadro, além da linha do tempo. */
+export interface Stage extends FaceNow {
+  /** Os desenhos parados ficam na tela sem precisar segurar quadro a quadro. */
+  hold: boolean;
+}
+
+export function stageOf(tree: Tree, fps = 12, now: Pick<Stage, 'look' | 'track'> = {}): Stage {
+  const f = findFace(tree);
+  const face = f?.visible ? f : null;
+  return { face, fps, ...now, hold: now.track !== undefined || faceActive(face) || !!findRig(tree)?.poses.length };
+}
+
 /** A parte com que a camada anda no esqueleto (undefined: solta). */
 export function boundPart(n: DrawLayer): PartId | undefined {
   return n.bind === 'solto' ? undefined : (n.bind ?? n.part);
 }
 
 /**
- * O desenho que aparece no quadro `f`. Quando o esqueleto tem poses, o desenho
- * fica na tela sem precisar segurar quadro a quadro: o último de uma parte
- * presa, e o único de uma camada solta (o fundo).
+ * O desenho que aparece no quadro `f`. Com poses ou com voz, o desenho fica na
+ * tela sem precisar segurar quadro a quadro: o último de uma parte presa, e o
+ * único de uma camada solta (o fundo). A boca e os olhos trocam para o desenho
+ * que a fala ou a expressão pede.
  */
-export function celShown(n: DrawLayer, f: number, rig: RigLayer | null): Cel | null {
-  const c = celAt(n, f);
-  if (c || !rig?.poses.length) return c;
+export function celShown(n: DrawLayer, f: number, s: Stage | null): Cel | null {
+  const look = s && lookAt(n, f, s);
+  if (look === 'vazio') return null;
+  const c = celAt(n, f) ?? (s?.hold ? held(n, f) : null);
+  if (!look) return c;
+  return c || !n.cels.length ? lookCel(look, c?.at ?? f) : null;
+}
+
+function held(n: DrawLayer, f: number): Cel | null {
   if (!boundPart(n) && n.cels.length !== 1) return null;
   let last: Cel | null = null;
   for (const x of n.cels) if (x.at <= f) last = x;
   return last ?? (boundPart(n) ? (n.cels[0] ?? null) : null);
+}
+
+/** Desenho novo (vazio) para uma boca ou expressão da camada. */
+export function addLook(tree: Tree, track: LayerId, key: LookKey, id: LayerId): Tree {
+  return mapTree(tree, (n) => (n.id === track && n.type === 'layer' ? { ...n, looks: [...(n.looks ?? []).filter((l) => l.key !== key), { key, id }] } : n));
+}
+
+/** Tira uma boca ou expressão da camada. */
+export function dropLook(tree: Tree, track: LayerId, key: LookKey): Tree {
+  return mapTree(tree, (n) => (n.id === track && n.type === 'layer' ? { ...n, looks: n.looks?.filter((l) => l.key !== key) } : n));
+}
+
+/** Dá uma camada de cor a uma boca ou expressão. */
+export function colorLook(tree: Tree, track: LayerId, key: LookKey, id: LayerId): Tree {
+  return mapTree(tree, (n) => (n.id === track && n.type === 'layer' ? { ...n, looks: n.looks?.map((l) => (l.key === key ? { ...l, color: id } : l)) } : n));
 }
 
 export function defaultTree(): Tree {
@@ -158,6 +206,10 @@ export function allIds(tree: Tree): LayerId[] {
     for (const c of n.cels) {
       out.add(c.id);
       if (c.color) out.add(c.color);
+    }
+    for (const l of n.looks ?? []) {
+      out.add(l.id);
+      if (l.color) out.add(l.color);
     }
   });
   return [...out];
@@ -287,10 +339,13 @@ export function shift(tree: Tree, id: LayerId, dir: -1 | 1): Tree {
 
 /** Ids do motor (linha e cor de cada desenho) dentro de um nó. */
 export function engineIds(n: Node): LayerId[] {
-  if (n.type === 'ref' || n.type === 'rig') return [];
-  if (n.type === 'layer') return n.cels.flatMap((c) => (c.color ? [c.id, c.color] : [c.id]));
+  if (n.type === 'ref' || n.type === 'rig' || n.type === 'face') return [];
+  if (n.type === 'layer') return [...n.cels, ...(n.looks ?? [])].flatMap((c) => (c.color ? [c.id, c.color] : [c.id]));
   return n.children.flatMap(engineIds);
 }
+
+/** O esqueleto e o rosto: um só por projeto, não dá para duplicar. */
+const single = (n: Node) => n.type === 'rig' || n.type === 'face';
 
 /**
  * Duplica um nó. Devolve a árvore nova, o id do nó novo e os pares
@@ -298,13 +353,13 @@ export function engineIds(n: Node): LayerId[] {
  */
 export function duplicate(tree: Tree, id: LayerId, firstId = nextId(tree)): { tree: Tree; id: LayerId; copies: [LayerId, LayerId][]; next: LayerId } | null {
   const f = find(tree, id);
-  if (!f || f.node.type === 'ref' || f.node.type === 'rig') return null;
+  if (!f || f.node.type === 'ref' || single(f.node)) return null;
   let next = firstId;
   const copies: [LayerId, LayerId][] = [];
   const copy = (n: Node): Node => {
     const nid = next++;
-    if (n.type === 'group') return { ...n, id: nid, children: n.children.filter((c) => c.type !== 'rig').map(copy) };
-    if (n.type === 'ref' || n.type === 'rig') return { ...n, id: nid };
+    if (n.type === 'group') return { ...n, id: nid, children: n.children.filter((c) => !single(c)).map(copy) };
+    if (n.type !== 'layer') return { ...n, id: nid };
     const color: ColorSub | undefined = n.color ? { ...n.color, id: next++ } : undefined;
     const cels = n.cels.map((c, i) => {
       // O primeiro desenho usa o id da trilha, como numa camada nova.
@@ -317,7 +372,15 @@ export function duplicate(tree: Tree, id: LayerId, firstId = nextId(tree)): { tr
       }
       return { ...c, id, ...(cc ? { color: cc } : { color: undefined }) };
     });
-    return { ...n, id: nid, color, cels: cels.map(({ color: c, ...rest }) => (c ? { ...rest, color: c } : rest)) };
+    const looks = n.looks?.map((l) => {
+      const id = next++;
+      copies.push([l.id, id]);
+      if (!l.color) return { ...l, id };
+      const cc = next++;
+      copies.push([l.color, cc]);
+      return { ...l, id, color: cc };
+    });
+    return { ...n, id: nid, color, cels: cels.map(({ color: c, ...rest }) => (c ? { ...rest, color: c } : rest)), ...(looks ? { looks } : {}) };
   };
   const dup = copy(f.node);
   dup.name = `${f.node.name} (cópia)`;
@@ -350,16 +413,15 @@ function pathTo(tree: Tree, id: LayerId): Node[] | null {
 }
 
 /** Camadas do motor visíveis no quadro, de baixo para cima (para o balde "enxergar todas"). */
-export function visibleBottomUp(tree: Tree, frame = 0): LayerId[] {
+export function visibleBottomUp(tree: Tree, frame = 0, stage = stageOf(tree)): LayerId[] {
   const out: LayerId[] = [];
-  const rig = findRig(tree);
   const go = (list: Node[]) => {
     for (let i = list.length - 1; i >= 0; i--) {
       const n = list[i];
       if (!n.visible) continue;
       if (n.type === 'group') go(n.children);
       else if (n.type === 'layer') {
-        const c = celShown(n, frame, rig);
+        const c = celShown(n, frame, stage);
         if (!c) continue;
         if (n.color?.visible && c.color) out.push(c.color);
         out.push(c.id);
@@ -386,24 +448,24 @@ export interface Target {
   isColor: boolean;
 }
 
-export function targetOf(tree: Tree, selected: LayerId | null, forBucket: boolean, frame = 0): Target | null {
+export function targetOf(tree: Tree, selected: LayerId | null, forBucket: boolean, frame = 0, stage = stageOf(tree)): Target | null {
   if (selected === null) return null;
   const owner = ownerOfColor(tree, selected);
   if (owner) {
-    const cel = celShown(owner, frame, findRig(tree));
+    const cel = celShown(owner, frame, stage);
     return { layer: cel?.color ?? null, line: cel?.id ?? null, track: owner.id, cel, locked: owner.locked, visible: shown(tree, owner.id) && !!owner.color?.visible, name: `Cor de ${owner.name}`, isColor: true };
   }
   const f = find(tree, selected);
   if (!f || f.node.type !== 'layer') return null;
   const n = f.node;
-  const cel = celShown(n, frame, findRig(tree));
+  const cel = celShown(n, frame, stage);
   // O balde numa camada com cor pinta a cor, sem sujar a linha.
   if (forBucket && n.color) return { layer: cel?.color ?? null, line: cel?.id ?? null, track: n.id, cel, locked: n.locked, visible: shown(tree, n.id) && n.color.visible, name: `Cor de ${n.name}`, isColor: true };
   return { layer: cel?.id ?? null, line: cel?.id ?? null, track: n.id, cel, locked: n.locked, visible: shown(tree, n.id), name: n.name, isColor: false };
 }
 
 export function countLayers(n: Node): number {
-  if (n.type === 'rig') return 0;
+  if (single(n)) return 0;
   if (n.type !== 'group') return 1;
   return n.children.reduce((s, c) => s + countLayers(c), 0);
 }
@@ -422,6 +484,7 @@ export function sanitizeTree(raw: unknown): Tree | null {
   if (!Array.isArray(raw)) return null;
   const seen = new Set<number>();
   let rigs = 0;
+  let faces = 0;
   const okId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0 && !seen.has(v) && (seen.add(v), true);
   const num = (v: unknown, d: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
   const str = (v: unknown, d: string) => (typeof v === 'string' && v.trim() ? v.slice(0, 60) : d);
@@ -445,6 +508,8 @@ export function sanitizeTree(raw: unknown): Tree | null {
         if (!isRigKind(kind) || !rest || rigs++) continue;
         const doubts = Array.isArray(o.doubts) ? o.doubts.filter((j): j is string => typeof j === 'string' && !!jointDef(kind, j)) : [];
         out.push({ ...rigLayer(o.id, kind, rest, doubts, sanitizeKeys(kind, o.poses)), name: str(o.name, 'Esqueleto'), visible });
+      } else if (o.type === 'face') {
+        if (!faces++) out.push(sanitizeFace(o.id, o));
       } else if (o.type === 'layer') {
         const id = o.id;
         const c = o.color as Record<string, unknown> | undefined;
@@ -475,6 +540,14 @@ export function sanitizeTree(raw: unknown): Tree | null {
           cels = [{ at: 0, len: 1, id, ...(color ? { color: color.id } : {}) }];
         }
         const layer: DrawLayer = { type: 'layer', id, name: str(o.name, 'Camada'), visible, locked: o.locked === true, opacity: num(o.opacity, 1, 0, 1), clip: o.clip === true, color, cels };
+        if (Array.isArray(o.looks)) {
+          layer.looks = [];
+          for (const l of o.looks as Record<string, unknown>[]) {
+            if (!l || !isLook(l.key) || layer.looks.some((x) => x.key === l.key) || !okId(l.id)) return null;
+            if (l.color !== undefined && !okId(l.color)) return null;
+            layer.looks.push({ key: l.key, id: l.id, ...(l.color === undefined ? {} : { color: l.color as number }) });
+          }
+        }
         if (isPart(o.part)) layer.part = o.part;
         if (o.bind === 'solto' || isPart(o.bind)) layer.bind = o.bind;
         const pv = o.pivot as Record<string, unknown> | undefined;

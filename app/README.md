@@ -9,8 +9,8 @@ O visual vem só do design system em [`../design`](../design/README.md).
 | --- | --- |
 | `src/ui` | Os componentes do design system em React, com os mesmos nomes |
 | `src/screens` | Telas: Projetos, Editor, Ajustes, Teste da S Pen, Catálogo |
-| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde, onion skin, laço, mover com ponto de giro e o esqueleto; `poser.ts` põe os desenhos na pose; `buildRig.ts` monta o esqueleto das camadas; `RigPanel` são os painéis de Esqueleto e Animar; `compose.ts` junta as camadas no quadro atual; `LayerPanel` é o painel de camadas |
-| `src/lib` | Projetos, camadas (`layers.ts`), linha do tempo (`timeline.ts`: desenhos por camada, exposição), partes do personagem e ponto de giro automático (`parts.ts`), esqueletos, IK e poses (`rig.ts`), juntas automáticas (`rigfit.ts`), camadas presas aos ossos (`rigtree.ts`), malha que dobra (`skin.ts`), traços, baldes, recortes e giros por desenho (`ops.ts`, IndexedDB), exportar MP4/GIF (`exporter.ts`), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
+| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde, onion skin, laço, mover com ponto de giro e o esqueleto; `poser.ts` põe os desenhos na pose; `buildRig.ts` monta o esqueleto das camadas; `RigPanel` são os painéis de Esqueleto e Animar; `FacePanel` é o da etapa Rosto e `useVoice` cuida da gravação; `compose.ts` junta as camadas no quadro atual; `LayerPanel` é o painel de camadas |
+| `src/lib` | Projetos, camadas (`layers.ts`), linha do tempo (`timeline.ts`: desenhos por camada, exposição), partes do personagem e ponto de giro automático (`parts.ts`), esqueletos, IK e poses (`rig.ts`), juntas automáticas (`rigfit.ts`), camadas presas aos ossos (`rigtree.ts`), malha que dobra (`skin.ts`), traços, baldes, recortes e giros por desenho (`ops.ts`, IndexedDB), rosto e voz em tiques de 1/24 s (`face.ts`), bocas a partir do som e do texto (`lipsync.ts`), sugestões de boca e expressão (`suggest.ts`), gravar, abrir e tocar a voz (`voice.ts`), exportar MP4 com som e GIF (`exporter.ts`), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
 | `src/design` | **Gerado** de `design/tokens.json` por `scripts/gen-tokens.mjs`. Não edite |
 | `../engine` | Motor em Rust (camadas, traço, estabilizador, balde com fechar falhas, seleção por área e laço inteligente em `select.rs`, recortar/colar/girar camadas, malha dos ossos em `warp.rs`, desfazer por blocos), compilado com `wasm-pack` para `src/engine/pkg`. `cargo run --release --example bench` mede o traço |
 | `android` | Projeto Android do Capacitor (plugins nativos de tela cheia e de salvar na galeria em `app/src/main/java/app/animo/studio`) |
@@ -26,6 +26,13 @@ npm run dev      # abre em http://localhost:5173 (também no Chrome do tablet, n
 npm test         # testes
 npm run lint:css # recusa cor solta no CSS
 ```
+
+## Sincronia da fala
+
+O Rhubarb Lip Sync (WebAssembly, pacote `lip-sync-engine`) roda num worker, no aparelho. `scripts/gen-lipsync.mjs` copia os
+arquivos dele para `public/fala` (gerado, fora do git) antes de `npm run dev` e `npm run build`.
+Ele foi feito para o inglês: sozinho acerta pouco em português. Por isso o painel tem o campo opcional "O que ele fala";
+com o texto, `lipsync.ts` tira os sons das palavras e usa o áudio só para achar onde cada um cai.
 
 ## APK
 

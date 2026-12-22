@@ -3,5 +3,6 @@ dist/
 src/design/tokens.css
 src/design/tokens.ts
 src/engine/pkg/
+public/fala/
 *.local
 android/app/src/main/res/values*/animo_colors.xml

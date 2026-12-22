@@ -8,4 +8,5 @@ Barra em cima da Timeline: andar pelos quadros, tocar a animação e mexer no qu
 - **Segura N quadros** (am-chip + am-stepper, como o OnionSkin): quantos quadros o desenho atual fica na tela (exposição). 1 = só um quadro; 2 = "animação em dois", o ritmo clássico a 24 fps.
 - **12 / 24 fps** (Segmented): velocidade do projeto.
 - **Na etapa Animar** os mesmos botões tratam de poses: **Pose nova** (vai 6 quadros à frente e grava a pose de lá), Apagar a pose, e o stepper vira **Próxima pose em** N quadros (muda o tempo do meio; as seguintes andam junto).
+- **Na etapa Rosto** ficam só andar, tocar, o contador e a velocidade: os quadros vêm da voz.
 - Quebra em duas linhas quando falta espaço; no celular fica em cima da Timeline, rolando junto.

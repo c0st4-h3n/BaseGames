@@ -40,7 +40,7 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 /* Layer row */
 .am-layers { width: 272px; display: flex; flex-direction: column; gap: 2px; }
 .am-layer { min-height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 2px 0 var(--space-1); border-radius: var(--radius-sm); }
-.am-layer.is-selected { background: var(--surface-hover); box-shadow: inset 3px 0 0 var(--accent); }
+.am-layer.is-selected { background: var(--surface-hover); box-shadow: inset 3px 0 0 var(--accent), 0 0 0 4px var(--paper); }
 .am-layer .thumb { width: 34px; height: 26px; flex: none; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-xs); }
 .am-layer .name { font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .am-layer .sub { font-size: 11px; line-height: 14px; color: var(--ink-muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -51,7 +51,7 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 /* Timeline */
 .am-timeline { display: flex; flex-direction: column; gap: 6px; }
 .am-track { display: flex; align-items: center; gap: var(--space-2); }
-.am-track-label { width: 64px; flex: none; font-size: 12px; font-weight: 600; }
+.am-track-label { width: 76px; flex: none; font-size: 12px; font-weight: 600; }
 .am-cells { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
 .am-cell { height: var(--size-frame-cell); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: var(--radius-xs); border: 1px solid var(--line); background: var(--surface); color: var(--ink-muted); }
 .am-cell.is-key { background: var(--keyframe); border-color: var(--keyframe); color: var(--on-accent); }
@@ -236,7 +236,7 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-timeline .am-cells.is-scroll { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: var(--size-frame-cell); flex: none; }
 .am-timeline-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .am-timeline-scroll > .am-track { width: max-content; min-width: 100%; }
-.am-track .am-track-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: sticky; left: 0; z-index: 1; background: var(--paper); padding: 0 var(--space-1); border-radius: var(--radius-xs); min-height: var(--size-frame-cell); display: flex; align-items: center; cursor: pointer; }
+.am-track .am-track-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: sticky; left: 0; z-index: 1; background: var(--paper); box-shadow: 0 0 0 4px var(--paper); padding: 0 var(--space-1); border-radius: var(--radius-xs); min-height: var(--size-frame-cell); display: flex; align-items: center; cursor: pointer; }
 .am-track.is-selected .am-track-label { background: var(--surface-hover); color: var(--accent-text); box-shadow: inset 3px 0 0 var(--accent); }
 .am-track.is-head .am-track-label { cursor: default; color: var(--ink-muted); font-weight: 500; }
 .am-cell { cursor: pointer; padding: 0; font-family: inherit; }
@@ -325,3 +325,44 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-props button.prop .k { min-width: 0; font-weight: 600; }
 .am-props button.prop .v { color: var(--ink-muted); font-weight: 500; text-align: right; }
 .am-props button.prop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* MouthChart: bocas e expressões com o desenho da pessoa (Fase 6) */
+.am-mouths.is-fluid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.am-mouths.is-moods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.am-mouths.is-fluid .am-mouth, .am-mouths.is-moods .am-mouth { min-width: 0; padding: 0; gap: 2px; position: relative; }
+.am-mouth canvas, .am-mouth svg { width: 48px; height: 36px; flex: none; }
+.am-mouth.is-todo svg { opacity: var(--opacity-suggestion); }
+.am-mouth.is-current.is-todo { border-style: dashed; }
+.am-mouth:disabled { cursor: not-allowed; opacity: var(--opacity-disabled); }
+
+/* Timeline: trilhas Boca, Expressão e Voz (Fase 6) */
+button.am-mouth-block { font: inherit; font-size: 12px; font-weight: 600; color: var(--ink); padding: 0; min-width: 0; cursor: pointer; position: relative; overflow: visible; }
+button.am-mouth-block.is-rest { color: var(--ink-muted); }
+.am-mouth-block .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-mouth-block.is-gap { border-style: dashed; background: none; }
+.am-mouth-block.is-mood { justify-content: flex-start; padding: 0 var(--space-2); }
+.am-mouth-block.is-doubt { border-color: var(--warning); color: var(--warning); }
+.am-mouth-block.is-selected { box-shadow: 0 0 0 2px var(--ink); z-index: 1; }
+.am-mouth-block:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.am-grip { position: absolute; top: -8px; bottom: -8px; width: 24px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: ew-resize; z-index: 2; }
+.am-grip::after { content: ""; width: 6px; height: 22px; border-radius: 3px; background: var(--ink); border: 1px solid var(--paper); }
+.am-grip.is-start { left: -13px; }
+.am-grip.is-end { right: -13px; }
+.am-wave { height: var(--size-frame-cell); width: 100%; display: block; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xs); overflow: hidden; }
+.am-wave path { fill: var(--ink-muted); }
+.am-wave .now { fill: var(--accent); }
+
+/* AudioRecorder (Fase 6) */
+.am-recorder { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.am-recorder .row { display: flex; align-items: center; gap: var(--space-2); }
+.am-recorder .row > .am-btn { flex: 1 1 auto; }
+.am-recorder .row > .am-btn-icon { flex: none; margin-left: calc(var(--space-2) * -1); }
+.am-recorder .time { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; margin-left: auto; }
+.am-recorder .time span { color: var(--ink-muted); font-weight: 500; }
+.am-recorder .state { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 13px; font-weight: 600; min-width: 0; }
+.am-recorder .state .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-recorder .rec { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
+.am-recorder .am-wave { height: 48px; background: var(--surface-sunken); border: 0; border-radius: var(--radius-sm); }
+.am-recorder.is-recording { border-color: var(--accent); }
+.am-recorder.is-recording .am-wave path { fill: var(--accent); }
+.am-recorder .problem { margin: 0; font-size: 13px; line-height: 18px; color: var(--warning); }

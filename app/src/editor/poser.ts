@@ -4,7 +4,7 @@
 // ou as juntas mudarem; as partes dobradas ficam guardadas enquanto a animação
 // toca, para o segundo giro do loop sair de graça.
 import { layerPixels, pixelsAt, type Engine, type Scene } from '../lib/engine';
-import { celShown, walk, type Cel, type DrawLayer, type LayerId, type RigLayer, type Tree } from '../lib/layers';
+import { celShown, engineIds, walk, type Cel, type DrawLayer, type LayerId, type RigLayer, type Stage, type Tree } from '../lib/layers';
 import { ROOT, solve, type BoneId, type Pose, type Solved } from '../lib/rig';
 import { addMask, addPixels, emptyMask, fillInside, type Mask } from '../lib/rigfit';
 import { bindings } from '../lib/rigtree';
@@ -93,7 +93,7 @@ export class Poser {
   /** Camadas presas no esqueleto e os ossos delas. */
   bones(tree: Tree, rig: RigLayer): Map<LayerId, BoneId[]> {
     if (this.bound?.tree !== tree) {
-      const drawn = (n: DrawLayer) => n.cels.some((c) => this.mask(c.id) || (c.color !== undefined && this.mask(c.color)));
+      const drawn = (n: DrawLayer) => engineIds(n).some((id) => this.mask(id));
       this.bound = { tree, map: bindings(tree, rig, drawn) };
     }
     return this.bound.map;
@@ -123,7 +123,7 @@ export class Poser {
   }
 
   /** Como a pose mexe cada camada no quadro `f`. `keep`: guarda as partes dobradas (tocando, exportando). `draft`: rascunho rápido. */
-  posing(tree: Tree, rig: RigLayer, f: number, pose: Pose, keep: boolean, draft = false): Posing {
+  posing(tree: Tree, rig: RigLayer, stage: Stage, f: number, pose: Pose, keep: boolean, draft = false): Posing {
     const map = this.bones(tree, rig);
     const { mats } = this.solve(rig, pose);
     return (n, id) => {
@@ -131,7 +131,7 @@ export class Poser {
       if (!bones?.length) return null;
       const ms = bones.map((b) => mats[b] ?? mats[ROOT]);
       if (sameMats(ms)) return sameMats([ms[0], [1, 0, 0, 1, 0, 0]]) ? null : { m: ms[0] };
-      const cel = celShown(n, f, rig);
+      const cel = celShown(n, f, stage);
       const skin = cel && this.skin(rig, cel, bones);
       if (!skin) return null;
       return this.bendLayer(id, skin, mats, ms.map((m) => m.map((v, i) => (i < 4 ? v.toFixed(3) : v.toFixed(1))).join()).join('/'), keep, draft && !keep ? DRAFT : 1);
@@ -179,14 +179,14 @@ export class Poser {
   }
 
   /** As malhas das partes que dobram, já na pose (para "Mostrar malha"). */
-  meshes(tree: Tree, rig: RigLayer, f: number, pose: Pose): { xy: Float32Array; tris: Uint32Array }[] {
+  meshes(tree: Tree, rig: RigLayer, stage: Stage, f: number, pose: Pose): { xy: Float32Array; tris: Uint32Array }[] {
     const map = this.bones(tree, rig);
     const { mats } = this.solve(rig, pose);
     const out: { xy: Float32Array; tris: Uint32Array }[] = [];
     walk(tree, (n) => {
       if (n.type !== 'layer' || !n.visible) return;
       const bones = map.get(n.id);
-      const cel = bones && bones.length > 1 ? celShown(n, f, rig) : null;
+      const cel = bones && bones.length > 1 ? celShown(n, f, stage) : null;
       const skin = cel && bones && this.skin(rig, cel, bones);
       if (skin) out.push({ xy: bend(skin, mats), tris: skin.tris });
     });

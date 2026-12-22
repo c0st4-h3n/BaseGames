@@ -2,11 +2,12 @@
 // levar para outro aparelho.
 //   animo.json         nome, formato, fps, camadas
 //   camadas/<id>.bin   traços, baldes e recortes de cada camada (binário, ver encodeOps)
+//   voz.wav            a voz do personagem (se tiver)
 //   referencia         imagem do personagem original (se tiver)
 //   capa.png           miniatura
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { BRUSHES, type BrushId } from './brushes';
-import { allIds, findRig, sanitizeTree, type Tree } from './layers';
+import { allIds, findFace, findRig, sanitizeTree, walk, type Tree } from './layers';
 import { loadOps, saveOps, type LayerOps, type Op } from './ops';
 import { FORMATS, cleanName, createProject, getProject, type FormatId, type Project } from './projects';
 import { APP_VERSION } from './version';
@@ -129,8 +130,8 @@ export function decodeOps(bytes: Uint8Array): Op[] {
 
 interface Manifest {
   formato: 'animo';
-  /** 2: tem esqueleto (um app antigo perderia as poses sem avisar). */
-  versao: 1 | 2;
+  /** 2: tem esqueleto; 3: tem voz, bocas ou expressões (um app antigo perderia isso sem avisar). */
+  versao: 1 | 2 | 3;
   app: string;
   nome: string;
   format: FormatId;
@@ -141,12 +142,20 @@ interface Manifest {
   referencia?: string;
 }
 
+function hasFace(tree: Tree): boolean {
+  let yes = !!findFace(tree);
+  walk(tree, (n) => {
+    if (n.type === 'layer' && n.looks?.length) yes = true;
+  });
+  return yes;
+}
+
 export async function buildAnimo(project: Project, ops: LayerOps): Promise<Uint8Array> {
   const tree = project.layers ?? [];
   const files: Zippable = {};
   const manifest: Manifest = {
     formato: 'animo',
-    versao: findRig(tree) ? 2 : 1,
+    versao: hasFace(tree) ? 3 : findRig(tree) ? 2 : 1,
     app: APP_VERSION,
     nome: project.name,
     format: project.format,
@@ -159,6 +168,9 @@ export async function buildAnimo(project: Project, ops: LayerOps): Promise<Uint8
   files['animo.json'] = strToU8(JSON.stringify(manifest, null, 1));
   const keep = new Set(allIds(tree));
   for (const [layer, list] of ops) if (keep.has(layer) && list.length) files[`camadas/${layer}.bin`] = encodeOps(list);
+  const key = findFace(tree)?.voice?.key;
+  const voice = key === undefined ? undefined : project.voices?.[key];
+  if (voice) files['voz.wav'] = new Uint8Array(await voice.arrayBuffer());
   if (project.refImage) files.referencia = [new Uint8Array(await project.refImage.arrayBuffer()), { level: 0 }];
   if (project.thumb) files['capa.png'] = [new Uint8Array(await project.thumb.arrayBuffer()), { level: 0 }];
   return zipSync(files, { level: 6 });
@@ -176,7 +188,7 @@ export async function importAnimo(bytes: Uint8Array): Promise<Project> {
   if (!raw) throw new Error('Esse arquivo não é um projeto do Animô.');
   const m = JSON.parse(strFromU8(raw)) as Partial<Manifest>;
   if (m.formato !== 'animo') throw new Error('Esse arquivo não é um projeto do Animô.');
-  if (typeof m.versao !== 'number' || m.versao > 2) throw new Error('Esse projeto é de uma versão mais nova do Animô. Atualize o app.');
+  if (typeof m.versao !== 'number' || m.versao > 3) throw new Error('Esse projeto é de uma versão mais nova do Animô. Atualize o app.');
   const format: FormatId = m.format && m.format in FORMATS ? m.format : 'paisagem';
   const tree = sanitizeTree(m.camadas) ?? [];
   const ops: LayerOps = new Map();
@@ -186,12 +198,14 @@ export async function importAnimo(bytes: Uint8Array): Promise<Project> {
   }
   const refImage = files.referencia ? new Blob([files.referencia.slice()], { type: m.referencia || 'image/png' }) : undefined;
   const thumb = files['capa.png'] ? new Blob([files['capa.png'].slice()], { type: 'image/png' }) : undefined;
+  const key = findFace(tree)?.voice?.key;
+  const voices = key !== undefined && files['voz.wav'] ? { [key]: new Blob([files['voz.wav'].slice()], { type: 'audio/wav' }) } : undefined;
   let count = 0;
   ops.forEach((l) => (count += l.length));
   const project = await createProject(
     { name: cleanName(m.nome ?? '') ?? 'Projeto importado', format, fps: m.fps === 24 ? 24 : 12 },
     Date.now(),
-    { layers: tree.length ? tree : undefined, refImage, thumb, strokes: count },
+    { layers: tree.length ? tree : undefined, refImage, thumb, voices, strokes: count },
   );
   await saveOps(project.id, [...ops].map(([layer, list]) => ({ layer, ops: list, from: 0 })));
   return project;
