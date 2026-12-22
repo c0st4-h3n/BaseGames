@@ -11,8 +11,9 @@ import { colors } from '../design/tokens';
 import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
 import { DoubtChip, DoubtMarker, ExportDialog, FrameControls, GuideCard, MotionCard, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend, type CellState, type ExportFormat } from '../ui/animation';
 import { AudioRecorder, MoodChart, MouthChart } from '../ui/face';
-import { PoseCards, PropertyList, SkeletonPicker } from '../ui/rig';
-import type { RigKind } from '../lib/rig';
+import { PoseCards, PropertyList, RigFigure, SkeletonPicker, ViewPicker } from '../ui/rig';
+import { motionMeta, motionPose, motionsOf } from '../lib/motion';
+import { VIEW_TEMPLATE, type RigKind, type View } from '../lib/rig';
 
 const WAVE = Array.from({ length: 28 }, (_, i) => (i > 3 && i < 21 ? 0.35 + 0.6 * Math.abs(Math.sin(i * 0.9)) : 0));
 
@@ -58,6 +59,7 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
   const [fps, setFps] = useState<12 | 24>(12);
   const [gap, setGap] = useState(6);
   const [rigKind, setRigKind] = useState<RigKind>('bipede');
+  const [rigSeen, setRigSeen] = useState<View>('frente');
   const [poseId, setPoseId] = useState('em-pe');
   const [ref, setRef] = useState(true);
   const [onion, setOnion] = useState([1, 1]);
@@ -276,9 +278,16 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       </Item>
       <Item name="MotionCard">
         <div className="am-motions">
-          <MotionCard name="Andar" meta="16 quadros · loop" pose="M32 10v22M32 18l-8 10M32 18l8 10M32 32l-7 16M32 32l8 16" selected={motion === 'andar'} onSelect={() => setMotion('andar')} />
-          <MotionCard name="Acenar" meta="12 quadros" pose="M32 10v22M32 18l-9 10M32 18l9-8M32 32l-6 16M32 32l6 16" selected={motion === 'acenar'} onSelect={() => setMotion('acenar')} />
-          <MotionCard name="Pular" meta="10 quadros" pose="M32 8v20M32 14l-10-4M32 14l10-4M32 28l-8 10M32 28l8 10" selected={motion === 'pular'} onSelect={() => setMotion('pular')} />
+          {motionsOf(rigKind).map((m) => (
+            <MotionCard
+              key={m.id}
+              name={m.name}
+              meta={motionMeta(m)}
+              figure={<RigFigure kind={rigKind} view={rigSeen} pose={motionPose({ kind: rigKind, view: rigSeen, face: 1, rest: VIEW_TEMPLATE[rigKind][rigSeen] }, m)} />}
+              selected={motion === m.id}
+              onSelect={() => setMotion(m.id)}
+            />
+          ))}
         </div>
       </Item>
       <Item name="MouthChart">
@@ -297,8 +306,11 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       <Item name="SkeletonPicker">
         <SkeletonPicker value={rigKind} onChange={(k) => { setRigKind(k); setPoseId('em-pe'); }} />
       </Item>
+      <Item name="ViewPicker">
+        <ViewPicker kind={rigKind} value={rigSeen} onChange={setRigSeen} />
+      </Item>
       <Item name="PoseCard">
-        <PoseCards kind={rigKind} value={poseId} onPick={setPoseId} />
+        <PoseCards kind={rigKind} view={rigSeen} value={poseId} onPick={setPoseId} />
       </Item>
       <Item name="PropertyList">
         <PropertyList items={[{ id: 1, name: 'Dobra no desenho', value: '13°' }, { id: 2, name: 'Osso até o pulso', value: '88 px' }]} />

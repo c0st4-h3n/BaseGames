@@ -2,10 +2,10 @@
 import type { ReactNode } from 'react';
 import { withArticle } from '../lib/parts';
 import { boundPart, type DrawLayer, type LayerId, type RigLayer } from '../lib/layers';
-import { ROOT, jointDef, jointFacts, limbOf, turnOf, type BoneId, type JointId, type Pose, type RigKind } from '../lib/rig';
+import { ROOT, jointDef, jointFacts, limbOf, turnOf, type BoneId, type JointId, type Pose, type RigKind, type View } from '../lib/rig';
 import { Button, Toggle } from '../ui/controls';
 import { GuideCard } from '../ui/animation';
-import { PropertyList, SkeletonPicker } from '../ui/rig';
+import { PropertyList, SkeletonPicker, ViewPicker } from '../ui/rig';
 
 const full = { width: '100%' };
 
@@ -22,6 +22,9 @@ export function SkeletonPanel({
   rig,
   kind,
   onKind,
+  view,
+  onView,
+  onTurn,
   onBuild,
   onOk,
   joint,
@@ -36,6 +39,11 @@ export function SkeletonPanel({
   /** Tipo escolhido antes de montar. */
   kind: RigKind;
   onKind: (k: RigKind) => void;
+  /** Vista escolhida antes de montar (null: o Animô descobre). */
+  view: View | null;
+  onView: (v: View) => void;
+  /** Virar para o outro lado (de lado). */
+  onTurn: () => void;
   /** Reconhecer (de novo) as juntas no desenho. */
   onBuild: () => void;
   onOk: () => void;
@@ -55,6 +63,17 @@ export function SkeletonPanel({
       <SkeletonPicker value={rig?.kind ?? kind} onChange={onKind} />
     </section>
   );
+  const seen = (
+    <section className="am-stack">
+      <h2 className="t-title-sm">Como ele foi desenhado</h2>
+      <ViewPicker kind={rig?.kind ?? kind} value={rig?.view ?? view} onChange={onView} />
+      {rig?.view === 'lado' && <Button variant="secondary" icon="flip" onClick={onTurn}>Virar para a {rig.face > 0 ? 'esquerda' : 'direita'}</Button>}
+      <p className="t-body-sm app-muted">
+        {rig?.view === 'lado' && `Ele olha para a ${rig.face > 0 ? 'direita' : 'esquerda'}. `}
+        {rig ? 'Os movimentos prontos seguem esta vista. Se não é ela, toque na certa.' : view ? 'As juntas e os movimentos prontos seguem esta vista.' : 'Se não souber, deixe assim: o Animô descobre. Só as costas ele não adivinha.'}
+      </p>
+    </section>
+  );
   if (!rig) {
     return (
       <>
@@ -66,6 +85,7 @@ export function SkeletonPanel({
           action={<Button variant="primary" icon="bone" onClick={onBuild} style={full}>Montar o esqueleto</Button>}
         />
         {picker}
+        {seen}
       </>
     );
   }
@@ -98,6 +118,7 @@ export function SkeletonPanel({
         </section>
       )}
       {picker}
+      {seen}
       <section className="am-stack">
         <h2 className="t-title-sm">O que o esqueleto mexe</h2>
         <PropertyList items={layers.map((n) => ({ id: n.id, name: n.name, value: describeBind(n, bones.get(n.id)), onPick: () => onLayer(n) }))} />

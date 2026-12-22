@@ -1,4 +1,4 @@
-# O que testar no tablet: versão 0.7
+# O que testar no tablet: versão 0.8
 
 Aparelho: Galaxy Tab S9 FE com S Pen.
 
@@ -6,47 +6,42 @@ Aparelho: Galaxy Tab S9 FE com S Pen.
 
 1. No navegador do tablet, abra https://github.com/c0st4-h3n/BaseGames/releases/latest/download/Animo.apk (sempre baixa a versão mais nova).
 2. Toque no arquivo baixado. Na primeira vez, se o Android pedir, permita **instalar apps desconhecidos** para o navegador (Configurações › Aplicativos › Acesso especial › Instalar apps desconhecidos).
-3. A 0.7 instala por cima da 0.6, sem apagar seus projetos.
+3. A 0.8 instala por cima da 0.7, sem apagar seus projetos.
 
-## Lista da 0.7: fazer o personagem falar
+## Lista da 0.8: movimentos prontos
 
-Use um personagem com a cabeça desenhada. O melhor é **sem a boca** no desenho do rosto (ou com ela numa camada separada).
+O melhor é um personagem com **cada braço e cada perna numa camada** (Monte seu personagem, ou separe com o Laço). De lado isso importa mais: se as duas pernas estão no mesmo desenho, elas não têm como passar uma pela outra.
 
-### As bocas (etapa Rosto, no alto)
+### A vista do personagem (etapa Esqueleto)
 
-- [ ] **Desenhar a boca**: o palco aproxima do rosto e mostra uma boca tracejada. Desenhe por cima, do seu jeito, ou toque em **Usar a sugestão**. O tracejado caiu no lugar certo do seu personagem?
-- [ ] **As 8 bocas**: toque numa letra e desenhe, ou **Completar as que faltam**. As sugestões combinam com o seu traço?
-- [ ] Se a boca já existe: **Separar com o Laço** ou **Ela já tem uma camada**.
+- [ ] **Montar o esqueleto** num personagem **de frente**, num **de lado** e num **de costas**. O aviso diz a vista que o Animô achou. **Ele acertou de frente e de lado?** As costas ele não adivinha: toque em **De costas**.
+- [ ] De lado: a legenda "Ele olha para a direita" está certa? Se não, **Virar para a esquerda**.
+- [ ] As poses de teste embaixo mudam com a vista. O desenho dobra bem?
 
-### Expressões
+### Escolher e aplicar (etapa Animar, aba Movimentos)
 
-- [ ] Toque em **Feliz** e escolha uma parte (olho, sobrancelhas). Se ela ainda não tem camada, o Animô pede primeiro a versão do rosto neutro.
-- [ ] Desenhe **Piscar** nos dois olhos: depois ele pisca sozinho.
+- [ ] Toque em **Andar**: a prévia roda no seu personagem. Toque de novo para parar.
+- [ ] **Aplicar “Andar”** num boneco **baixinho** e num **alto**. O passo combina com o tamanho da perna?
+- [ ] De lado, ligue **Sair do lugar**: ele atravessa a folha. **O pé fica preso no chão ou escorrega?**
+- [ ] De frente e de costas: **o andar convence?** A perna encurta em vez de girar.
+- [ ] Teste os outros: Correr, Pular, Acenar, Sentar, Dançar. Bicho: Andar, Trotar, Correr, Sentar. Com asas: Bater asas, Planar, Pousar. **Qual ficou estranho, e em qual vista?**
 
-### A voz
+### Deixar do seu jeito
 
-- [ ] **Gravar a voz**: o Android pergunta sobre o microfone; permita. Fale **"Oi, tudo bem?"** e toque em **Parar**. **Quanto demorou "Ajustando as bocas…"?** A meta é menos de 3 segundos.
-- [ ] Toque em **Tocar**. A boca combina com a sua voz? O som sai junto com a boca, ou um pouco antes ou depois?
-- [ ] **O que ele fala**: escreva a frase e toque em **Ajustar as bocas de novo**. **Melhorou?** Este é o teste que mais me ajuda: eu só pude medir com vozes de computador.
-- [ ] **Importar**: traga um áudio do WhatsApp (compartilhe ou salve o áudio em Arquivos antes).
-- [ ] Com esqueleto: **Balançar a cabeça com a voz** ficou natural ou exagerado?
+- [ ] Depois de aplicar, vá até um quadro e arraste a cabeça ou a mão. Só aquele pedaço muda?
+- [ ] **Depois do fim**: aplique Andar e, em seguida, Sentar. A passagem de um para o outro ficou boa?
+- [ ] **Desfazer** tira o movimento inteiro de uma vez.
+- [ ] Com voz e bocas da 0.7: ele anda e fala ao mesmo tempo? Exporte em MP4.
 
-### Ajustar e exportar
+## Ainda não tem na 0.8
 
-- [ ] Toque num bloco da trilha **Boca**, troque a letra e **arraste a ponta** dele com a caneta.
-- [ ] Toque na trilha **Expressão** onde ele deve sorrir e escolha **Feliz**.
-- [ ] **Exportar** em MP4. A janela precisa dizer "com a voz". Abra na galeria e mande no WhatsApp: **o som saiu, e no tempo certo?**
-- [ ] **Salvar**: feche o app de verdade e abra de novo. A voz continua lá?
+De frente ele anda no mesmo lugar (não cresce vindo para a câmera). Virar de frente para de lado no meio da animação pede dois desenhos: ainda não dá. Movimentos salvos por você também não.
 
-## Ainda não tem na 0.7
+## O que já vinha da 0.7 (vale conferir de novo)
 
-Mais de uma gravação no mesmo projeto e cortar o áudio dentro do app. As animações prontas (andar, correr) vêm na próxima.
-
-## O que já vinha da 0.6 (vale conferir de novo)
-
-- [ ] Projeto da 0.6: abre igual, com esqueleto e poses.
-- [ ] Esqueleto: montar, conferir as juntas, testar as 6 poses. **Quantas juntas você precisou corrigir?**
-- [ ] Animar: puxar a mão e o pé, **Pose nova**, tocar com os quadros do meio gerados.
+- [ ] Projeto antigo com poses: abre igual, em **Animar › Poses**.
+- [ ] Gravar a voz, tocar, trocar uma boca e exportar com som. **A boca combina com a sua voz?** Ainda não recebi este retorno e só medi com vozes de computador.
+- [ ] Puxar a mão e o pé, **Pose nova**, tocar com os quadros do meio gerados.
 - [ ] Laço, partes, Mover, quadro a quadro, onion skin, balde, camadas, traço com pressão, gestos.
 
 ## Como me mandar o retorno

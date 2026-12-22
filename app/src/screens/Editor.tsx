@@ -80,11 +80,13 @@ import { FacePanel, LookThumb, type FaceDraw, type PartState, type Pick } from '
 import { useVoice } from '../editor/useVoice';
 import { FACES, MOUTHS, lookName, type Mood } from '../ui/face';
 import { Surface, type FaceNowProps, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type RigMode, type RigView, type SurfaceHandle, type ToolNow } from '../editor/Surface';
-import { REST_POSE, RIGS, TEST_POSES, addPose, flip, gapAfter, isRest, limbOf, mix, poseAt, poseKeyAt, removeKey, setGap, setKey, testPose, type JointId, type Pose, type Rest, type RigKind } from '../lib/rig';
+import { REST_POSE, RIGS, addPose, facingOf, flip, gapAfter, isRest, limbOf, mix, poseAt, poseKeyAt, removeKey, setGap, setKey, type JointId, type Pose, type Rest, type RigKind, type Facing, type View as Seen } from '../lib/rig';
 import { bindings } from '../lib/rigtree';
 import { buildRig } from '../editor/buildRig';
+import { MotionPanel, type MotionOptions } from '../editor/MotionPanel';
 import { PosePanel, SkeletonPanel } from '../editor/RigPanel';
-import { PoseCards, PropertyList } from '../ui/rig';
+import { applyMotion, canTravel, motionsOf, previewMotion, testsOf, viewTestPose } from '../lib/motion';
+import { PoseCards, PropertyList, VIEW_NAMES } from '../ui/rig';
 import type { Pt } from '../lib/view';
 import { LayerPanel, type Counts } from '../editor/LayerPanel';
 import { Button, ModeTabs, Segmented, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
@@ -258,6 +260,14 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const sketchCache = useRef<{ key: string; sketch: Sketch | null }>({ key: '', sketch: null });
   const [rigMode, setRigMode] = useState<RigMode>('juntas');
   const [rigKind, setRigKind] = useState<RigKind>('bipede');
+  /** Vista escolhida antes de montar o esqueleto (null: o Animô descobre). */
+  const [saidView, setSaidView] = useState<Seen | null>(null);
+  const [animTab, setAnimTab] = useState<'movimentos' | 'poses'>('movimentos');
+  /** Movimento pronto escolhido; `on`: a prévia está rodando no palco. */
+  const [moving, setMoving] = useState<{ id: string; on: boolean } | null>(null);
+  const [motionOpts, setMotionOpts] = useState<MotionOptions>({ times: 2, travel: false, from: 'aqui' });
+  const [previewAt, setPreviewAt] = useState(0);
+  const previewOn = useRef(false);
   const [joint, setJoint] = useState<JointId | null>(null);
   const [mirror, setMirror] = useState(false);
   const [pin, setPin] = useState(true);
@@ -633,6 +643,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   );
   const onBlocked = useCallback(
     (msg: string) => {
+      if (previewOn.current) setMoving((m) => m && { ...m, on: false });
       const now = Date.now();
       if (lastBlocked.current.msg === msg && now - lastBlocked.current.at < 2500) return;
       lastBlocked.current = { msg, at: now };
@@ -681,6 +692,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   rigTool.current = step === 'Desenhar' || step === 'Rosto' ? null : { mode: rigMode, pin, mirror };
 
   const getTool = useCallback((eraser: boolean): ToolNow => {
+    if (previewOn.current) return { kind: 'view', say: 'Prévia parada. Toque em “Aplicar” para gravar o movimento, ou arraste uma junta para fazer a sua pose.' };
     if (rigTool.current) return { kind: 'rig', ...rigTool.current };
     if (stepRef.current === 'Rosto' && faceNowRef.current.track === undefined) return { kind: 'view', say: 'Escolha no painel a boca ou a expressão que você quer desenhar.' };
     if (modeRef.current === 'laco') return { kind: 'lasso' };
@@ -729,8 +741,10 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       });
       if (!here && first < Infinity) setFrame(first);
     }
+    setMoving(null);
     if (s === 'Animar') {
       setMode('paint');
+      setAnimTab(findRig(hist.tree)?.poses.some((k) => !k.move) ? 'poses' : 'movimentos');
       setRigMode('posar');
     }
     setStep(s);
@@ -1004,28 +1018,49 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const rigKindNow = rig?.kind;
   // A pose na tela. Em Desenhar o personagem fica como foi desenhado (o traço
   // cai no lugar certo); ao tocar, as poses aparecem.
+  const motion = (step === 'Animar' && animTab === 'movimentos' && rig && moving && motionsOf(rig.kind).find((m) => m.id === moving.id)) || null;
+  const travels = !!motion && !!rig && motionOpts.travel && canTravel(motion, rig.view);
+  const preview = useMemo(
+    () => (motion && moving?.on && rig && !playing ? previewMotion(rig, motion, { fps, times: motionOpts.times, travel: travels }) : null),
+    [motion, moving?.on, rig, playing, fps, motionOpts.times, travels],
+  );
+  previewOn.current = !!preview;
+  useEffect(() => {
+    if (!preview) return;
+    setPreviewAt(0);
+    // Sem movimento: fica na pose do meio, parada.
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setPreviewAt(Math.floor(preview.frames / 2));
+    const t0 = performance.now();
+    let raf = requestAnimationFrame(function tick(now) {
+      setPreviewAt(Math.floor((Math.max(0, now - t0) / 1000) * fps) % preview.frames);
+      raf = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [preview, fps]);
+  const previewPose = preview && poseAt(preview.keys, previewAt);
   const pose = useMemo<Pose | null>(() => {
     if (!poses || !rigKindNow) return null;
     if (step === 'Esqueleto') return test?.pose ?? null;
+    if (previewPose) return previewPose;
     if (step === 'Animar' && !playing) return poseAt(poses, frame);
     // A cabeça balança com a voz ao tocar e em Rosto; nunca enquanto posa (o balanço entraria na pose).
     if (!playing && (step !== 'Rosto' || drawTrack !== null)) return null;
     return withNod(poses.length || step === 'Animar' ? poseAt(poses, frame) : null, rigKindNow, face, frame, fps);
-  }, [poses, rigKindNow, step, test, frame, playing, face, fps, drawTrack]);
+  }, [poses, rigKindNow, step, test, frame, playing, face, fps, drawTrack, previewPose]);
   const rigView = useMemo<RigView | null>(
     () =>
       rig && {
         rig,
         pose,
-        keep: playing,
+        keep: playing || !!preview,
         moving: !!test?.moving,
-        show: !playing && (step === 'Desenhar' ? rig.visible : step !== 'Rosto'),
+        show: !playing && !preview && (step === 'Desenhar' ? rig.visible : step !== 'Rosto'),
         joint: step === 'Desenhar' || step === 'Rosto' ? null : joint,
         doubts: step === 'Esqueleto' && !test,
         turn: step === 'Animar',
         mesh: mesh && step === 'Esqueleto',
       },
-    [rig, pose, playing, step, joint, test, mesh],
+    [rig, pose, playing, step, joint, test, mesh, preview],
   );
   const swatches = useMemo(() => [...PALETTE, ...tools.recentColors.map((hex) => ({ hex, name: hex.toUpperCase() }))], [tools.recentColors]);
 
@@ -1350,17 +1385,35 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const makeRig = (kind: RigKind) => {
     settle();
     clearTest();
-    const built = buildRig(doc.engine, scene, hist.tree, kind, frame, pivotOf);
+    const had = findRig(hist.tree);
+    // A vista que a pessoa já escolheu (ou confirmou) vale; com outro tipo de esqueleto, o palpite recomeça.
+    const said = had ? (had.kind === kind ? { view: had.view, face: had.face } : {}) : { view: saidView ?? undefined };
+    const built = buildRig(doc.engine, scene, hist.tree, kind, frame, pivotOf, said);
     if (!built) return toast('Ainda não tem desenho. Desenhe o personagem na etapa Desenhar e volte aqui.');
     const old = findRig(built.tree);
-    const next = rigLayer(old?.id ?? hist.newId(), kind, built.rest, built.doubts, old && old.kind === kind ? old.poses : []);
+    const next = rigLayer(old?.id ?? hist.newId(), kind, built.rest, built.doubts, old && old.kind === kind ? old.poses : [], built.view, built.face);
     const at = built.tree[0]?.type === 'ref' ? 1 : 0;
     changeTree(old ? update(built.tree, old.id, { ...next, visible: old.visible }) : insert(built.tree, next, null, at));
     setRigKind(kind);
     setRigMode('juntas');
     setJoint(null);
     const k = built.doubts.length;
-    toast(k ? `Esqueleto pronto. ${k === 1 ? '1 junta para conferir' : `${k} juntas para conferir`}: arraste para o lugar certo.` : 'Esqueleto pronto. Teste as poses embaixo.');
+    const seen = had ? '' : ` Desenho ${VIEW_NAMES[built.view].toLowerCase()}.`;
+    toast(k ? `Esqueleto pronto.${seen} ${k === 1 ? '1 junta para conferir' : `${k} juntas para conferir`}: arraste para o lugar certo.` : `Esqueleto pronto.${seen} Teste as poses embaixo.`);
+  };
+  /** Outra vista (ou outro sentido). As juntas são achadas de novo, a não ser que a pessoa já tenha mexido nelas. */
+  const changeView = (view: Seen, turn = false) => {
+    if (!rig) return setSaidView(view === saidView ? null : view);
+    if (view === rig.view && !turn) return;
+    settle();
+    clearTest();
+    const find = (said: { view: Seen; face?: Facing }) => buildRig(doc.engine, scene, hist.tree, rig.kind, frame, pivotOf, said);
+    const face = turn ? ((-rig.face) as Facing) : undefined;
+    const was = find({ view: rig.view, face: rig.face });
+    const now = was && RIGS[rig.kind].joints.every((j) => was.rest[j.id].x === rig.rest[j.id].x && was.rest[j.id].y === rig.rest[j.id].y) ? find({ view, face }) : null;
+    changeTree(update(tree, rig.id, now ? { view: now.view, face: now.face, rest: now.rest, doubts: now.doubts } : { view, face: face ?? facingOf(rig.kind, rig.rest) }));
+    setJoint(null);
+    if (!now) toast('Vista trocada. As juntas que você ajustou ficaram no lugar.');
   };
   const pickKind = (kind: RigKind) => {
     if (!rig) return setRigKind(kind);
@@ -1385,10 +1438,10 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     goStep('Animar');
   };
   const runTest = (tid: string) => {
-    const t = rig && TEST_POSES[rig.kind].find((x) => x.id === tid);
+    const t = rig && testsOf(rig.kind, rig.view).find((x) => x.id === tid);
     if (!rig || !t) return;
     cancelAnimationFrame(testRaf.current);
-    const to = testPose(rig.kind, rig.rest, t);
+    const to = viewTestPose(rig, t);
     const from = test?.pose ?? REST_POSE;
     const end = () => setTest(isRest(to) ? null : { id: tid, pose: to });
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
@@ -1437,6 +1490,19 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     if (!rig) return;
     setPoses(removeKey(rig.poses, frame));
     toast('Pose apagada. Toque em desfazer para trazer de volta.');
+  };
+  // --- movimentos prontos (Fase 7) ----------------------------------------------
+  const motionAt = rig && motionOpts.from === 'fim' && rig.poses.length ? rig.poses[rig.poses.length - 1].at + 1 : frame;
+  const motionNext = keep('movimento', [rig, motion, motionAt, fps, motionOpts.times, travels], () => (rig && motion ? applyMotion(rig.poses, motionAt, rig, motion, { fps, times: motionOpts.times, travel: travels }) : null));
+  /** Poses feitas pela pessoa que o movimento tira do caminho. */
+  const motionLost = rig && motionNext ? rig.poses.filter((k) => !k.move && k.at >= motionAt && k.at <= motionNext.to).length : 0;
+  const applyNow = () => {
+    if (!motion || !motionNext) return;
+    setPoses(motionNext.keys);
+    setMoving(null);
+    setFrame(motionNext.from);
+    setMotionOpts((o) => ({ ...o, from: 'aqui' }));
+    toast(`“${motion.name}” gravado nos quadros ${motionNext.from + 1} a ${motionNext.to + 1}. Toque em tocar para ver.`);
   };
   const flipJoint = () => {
     const l = rig && joint ? limbOf(rig.kind, joint) : null;
@@ -2031,7 +2097,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               <span className="t-body-sm app-muted">Toque numa pose para ver se o desenho dobra bem. Nada disso entra na animação.</span>
             </div>
             <div className="app-poses-scroll">
-              <PoseCards kind={rig.kind} value={test?.id ?? 'em-pe'} onPick={runTest} />
+              <PoseCards kind={rig.kind} view={rig.view} value={test?.id ?? 'em-pe'} onPick={runTest} />
             </div>
           </section>
         )}
@@ -2102,6 +2168,9 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               rig={rig}
               kind={rigKind}
               onKind={pickKind}
+              view={saidView}
+              onView={changeView}
+              onTurn={() => rig && changeView(rig.view, true)}
               onBuild={() => makeRig(rig?.kind ?? rigKind)}
               onOk={rigOk}
               joint={joint}
@@ -2170,6 +2239,39 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             />
           )}
           {step === 'Animar' && rig && (
+            <Segmented
+              label="Como animar"
+              value={animTab}
+              onChange={(v) => {
+                setAnimTab(v);
+                setMoving(null);
+              }}
+              options={[{ value: 'movimentos', label: 'Movimentos' }, { value: 'poses', label: 'Poses' }]}
+            />
+          )}
+          {step === 'Animar' && rig && animTab === 'movimentos' && (
+            <MotionPanel
+              rig={rig}
+              motion={motion}
+              onPick={(m) => {
+                setPlaying(false);
+                setMoving((was) => (was?.id === m.id && was.on ? { id: m.id, on: false } : { id: m.id, on: true }));
+              }}
+              options={motionOpts}
+              onOptions={(o) => {
+                setMotionOpts((was) => ({ ...was, ...o }));
+                setMoving((m) => m && { ...m, on: true });
+              }}
+              frame={frame}
+              span={motionNext}
+              lost={motionLost}
+              onApply={applyNow}
+              onView={() => goStep('Esqueleto')}
+              onPoses={() => setAnimTab('poses')}
+              onPlay={togglePlay}
+            />
+          )}
+          {step === 'Animar' && rig && animTab === 'poses' && (
             <PosePanel
               rig={rig}
               guide={guide5}

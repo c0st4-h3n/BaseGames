@@ -55,7 +55,18 @@ export interface Pose {
   dx: number;
   dy: number;
   rot: Record<BoneId, number>;
+  /**
+   * Quanto cada osso aparece do tamanho dele (1: inteiro). De frente e de
+   * costas, a perna que vem para a câmera não gira no papel: ela encurta.
+   */
+  len?: Record<BoneId, number>;
 }
+
+/** Como o personagem foi desenhado. */
+export type View = 'frente' | 'lado' | 'costas';
+export const VIEWS: View[] = ['frente', 'lado', 'costas'];
+/** De lado, para que lado da tela ele olha: 1 direita, −1 esquerda. */
+export type Facing = 1 | -1;
 
 export const REST_POSE: Pose = { dx: 0, dy: 0, rot: {} };
 
@@ -63,6 +74,11 @@ export const REST_POSE: Pose = { dx: 0, dy: 0, rot: {} };
 export interface PoseKey {
   at: number;
   pose: Pose;
+  /**
+   * Veio de um movimento pronto (`id`): a animação passa por esta pose sem parar
+   * nela. `x`: quanto o personagem já andou na folha, sem o balanço do corpo.
+   */
+  move?: { id: number; x: number };
 }
 
 export type Rest = Record<JointId, Pt>;
@@ -254,7 +270,17 @@ export function solve(kind: RigKind, rest: Rest, pose: Pose): Solved {
     const t = world[b.parent] + (pose.rot[b.id] ?? 0);
     const c = Math.cos(t);
     const s = Math.sin(t);
-    const m: Mat = [c, s, -s, c, o.x - c * r.x + s * r.y, o.y - s * r.x - c * r.y];
+    const k = pose.len?.[b.id] ?? 1;
+    let [xx, xy, yy] = [1, 0, 1];
+    if (k !== 1) {
+      // Encurta só no sentido do osso: a grossura fica.
+      const l = dist(r, rest[b.b]) || 1;
+      const ux = (rest[b.b].x - r.x) / l;
+      const uy = (rest[b.b].y - r.y) / l;
+      [xx, xy, yy] = [1 + (k - 1) * ux * ux, (k - 1) * ux * uy, 1 + (k - 1) * uy * uy];
+    }
+    const [m0, m1, m2, m3] = [c * xx - s * xy, s * xx + c * xy, c * xy - s * yy, s * xy + c * yy];
+    const m: Mat = [m0, m1, m2, m3, o.x - m0 * r.x - m2 * r.y, o.y - m1 * r.x - m3 * r.y];
     mats[b.id] = m;
     world[b.id] = t;
     at[b.a] ??= o;
@@ -305,8 +331,8 @@ export function reach(kind: RigKind, rest: Rest, pose: Pose, upper: BoneId, lowe
   if (!u || !l) return pose;
   const now = solve(kind, rest, pose);
   const o = now.at[u.a];
-  const la = dist(rest[u.a], rest[u.b]);
-  const lb = dist(rest[l.a], rest[l.b]);
+  const la = dist(rest[u.a], rest[u.b]) * (pose.len?.[upper] ?? 1);
+  const lb = dist(rest[l.a], rest[l.b]) * (pose.len?.[lower] ?? 1);
   if (la < 1e-3 || lb < 1e-3) return pose;
   const d = Math.min(la + lb - 1e-3, Math.max(Math.abs(la - lb) + 1e-3, dist(o, target)));
   const dir = dist(o, target) < 1e-6 ? angle(o, now.at[l.b]) : angle(o, target);
@@ -450,7 +476,7 @@ export function jointFacts(kind: RigKind, rest: Rest, id: JointId): { bend: numb
 // --- poses na linha do tempo ---------------------------------------------------
 
 export function isRest(p: Pose): boolean {
-  return Math.abs(p.dx) < 0.01 && Math.abs(p.dy) < 0.01 && Object.values(p.rot).every((r) => Math.abs(r) < 1e-4);
+  return Math.abs(p.dx) < 0.01 && Math.abs(p.dy) < 0.01 && Object.values(p.rot).every((r) => Math.abs(r) < 1e-4) && Object.values(p.len ?? {}).every((k) => Math.abs(k - 1) < 1e-3);
 }
 
 /** O meio entre duas poses (0..1). */
@@ -459,7 +485,30 @@ export function mix(a: Pose, b: Pose, t: number): Pose {
   if (t >= 1) return b;
   const rot: Pose['rot'] = {};
   for (const k of new Set([...Object.keys(a.rot), ...Object.keys(b.rot)])) rot[k] = (a.rot[k] ?? 0) * (1 - t) + (b.rot[k] ?? 0) * t;
-  return { dx: a.dx * (1 - t) + b.dx * t, dy: a.dy * (1 - t) + b.dy * t, rot };
+  return { dx: a.dx * (1 - t) + b.dx * t, dy: a.dy * (1 - t) + b.dy * t, rot, ...lens([a, b], (g) => g(a) * (1 - t) + g(b) * t) };
+}
+
+/** Junta o encurtamento de várias poses (nada, se nenhuma encurta). */
+function lens(ps: Pose[], f: (get: (p: Pose) => number) => number): Pick<Pose, 'len'> {
+  const ids = new Set(ps.flatMap((p) => Object.keys(p.len ?? {})));
+  return ids.size ? { len: Object.fromEntries([...ids].map((id) => [id, f((p) => p.len?.[id] ?? 1)])) } : {};
+}
+
+/** O meio entre `b` e `c` sem parar em nenhuma: a curva leva em conta a pose de antes e a de depois. */
+function glide(a: PoseKey, b: PoseKey, c: PoseKey, d: PoseKey, f: number): Pose {
+  const T = c.at - b.at;
+  const t = (f - b.at) / T;
+  const curve = (g: (p: Pose) => number) => {
+    const [pa, pb, pc, pd] = [g(a.pose), g(b.pose), g(c.pose), g(d.pose)];
+    const vb = a === b ? pc - pb : ((pc - pa) / (c.at - a.at)) * T;
+    const vc = c === d ? pc - pb : ((pd - pb) / (d.at - b.at)) * T;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * pb + (t3 - 2 * t2 + t) * vb + (3 * t2 - 2 * t3) * pc + (t3 - t2) * vc;
+  };
+  const ps = [a, b, c, d].map((k) => k.pose);
+  const rot = Object.fromEntries([...new Set(ps.flatMap((p) => Object.keys(p.rot)))].map((id) => [id, curve((p) => p.rot[id] ?? 0)]));
+  return { dx: curve((p) => p.dx), dy: curve((p) => p.dy), rot, ...lens(ps, curve) };
 }
 
 /** Sai devagar e chega devagar (o meio do movimento é o mais rápido). */
@@ -474,6 +523,7 @@ export function poseAt(keys: PoseKey[], f: number): Pose {
   for (let i = 1; i < keys.length; i++) {
     const a = keys[i - 1];
     const b = keys[i];
+    if (f < b.at && a.move && f > a.at) return glide(keys[i - 2]?.move ? keys[i - 2] : a, a, b, b.move && keys[i + 1] ? keys[i + 1] : b, f);
     if (f < b.at) return mix(a.pose, b.pose, ease((f - a.at) / (b.at - a.at)));
   }
   return keys[keys.length - 1].pose;
@@ -483,7 +533,9 @@ export function poseAt(keys: PoseKey[], f: number): Pose {
 export function setKey(keys: PoseKey[], at: number, pose: Pose): PoseKey[] {
   const prev = [...keys].reverse().find((k) => k.at < at) ?? keys.find((k) => k.at > at);
   const rot = Object.fromEntries(Object.entries(pose.rot).map(([k, v]) => [k, prev ? near(v, prev.pose.rot[k] ?? 0) : near(v, 0)]));
-  return [...keys.filter((k) => k.at !== at), { at, pose: { ...pose, rot } }].sort((a, b) => a.at - b.at);
+  // Mexer num quadro de um movimento pronto não quebra o embalo dele.
+  const old = keys.find((k) => k.at === at) ?? (keys.some((k) => k.at > at) ? [...keys].reverse().find((k) => k.at < at) : undefined);
+  return [...keys.filter((k) => k.at !== at), { at, pose: { ...pose, rot }, ...(old?.move ? { move: old.move } : {}) }].sort((a, b) => a.at - b.at);
 }
 
 export const removeKey = (keys: PoseKey[], at: number) => keys.filter((k) => k.at !== at);
@@ -659,27 +711,87 @@ export const TEMPLATE: Record<RigKind, Rest> = (() => {
   };
 })();
 
+/** O esqueleto de costume em cada vista. De lado, olha para a direita. */
+export const VIEW_TEMPLATE: Record<RigKind, Record<View, Rest>> = (() => {
+  const pair = (r: Rest, list: [string, number, number, number, number][]) => {
+    for (const [id, ax, ay, bx, by] of list) {
+      r[`${id}-esq`] = { x: ax, y: ay };
+      r[`${id}-dir`] = { x: bx, y: by };
+    }
+    return r;
+  };
+  const same = (id: string, x: number, y: number): [string, number, number, number, number] => [id, x, y, x, y];
+  const two = (id: string, dx: number, y: number): [string, number, number, number, number] => [id, 50 + dx, y, 50 - dx, y];
+  const side = pair({ quadril: { x: 49, y: 56 }, peito: { x: 49, y: 42 }, pescoco: { x: 50, y: 28 }, topo: { x: 51, y: 3 } }, [
+    same('ombro', 50, 32), same('cotovelo', 48, 44), same('pulso', 51, 55), same('dedos', 53, 61),
+    same('perna', 49, 57), same('joelho', 51, 74), same('tornozelo', 49, 91), same('ponta', 58, 96),
+  ]);
+  const wings = pair({ ...side }, [['asa', 47, 34, 47, 34], ['dobra', 27, 24, 24, 29], ['pena', 10, 33, 8, 40]]);
+  const spine = (hip: number, neck: number, nape: number, nose: number): Rest => ({
+    quadril: { x: 50, y: hip }, peito: { x: 50, y: (hip + neck) / 2 }, pescoco: { x: 50, y: neck }, nuca: { x: 50, y: nape }, topo: { x: 50, y: nose },
+  });
+  const quadFront = pair({ ...spine(38, 44, 14, 36), 'rabo-1': { x: 57, y: 33 }, 'rabo-2': { x: 65, y: 28 }, 'rabo-3': { x: 71, y: 20 } }, [
+    two('ombro', 11, 48), two('cotovelo', 12, 68), two('pulso', 12, 88), two('dedos', 13, 95),
+    two('perna', 6, 48), two('joelho', 6, 66), two('tornozelo', 6, 82), two('ponta', 6, 88),
+  ]);
+  const quadBack = pair({ ...spine(44, 36, 27, 7), 'rabo-1': { x: 53, y: 52 }, 'rabo-2': { x: 58, y: 60 }, 'rabo-3': { x: 60, y: 70 } }, [
+    two('perna', 11, 48), two('joelho', 12, 68), two('tornozelo', 12, 88), two('ponta', 13, 95),
+    two('ombro', 6, 48), two('cotovelo', 6, 66), two('pulso', 6, 82), two('dedos', 6, 88),
+  ]);
+  return {
+    bipede: { frente: TEMPLATE.bipede, lado: side, costas: TEMPLATE.bipede },
+    voador: { frente: TEMPLATE.voador, lado: wings, costas: TEMPLATE.voador },
+    quadrupede: { frente: quadFront, lado: TEMPLATE.quadrupede, costas: quadBack },
+  };
+})();
+
+/** A vista de costume de cada tipo: bicho de quatro patas quase sempre é desenhado de lado. */
+export const usualView = (kind: RigKind): View => (kind === 'quadrupede' ? 'lado' : 'frente');
+
+/** Para que lado o esqueleto olha, pelas juntas: o pescoço do bicho, os pés de quem anda em dois. */
+export function facingOf(kind: RigKind, rest: Rest): Facing {
+  if (kind === 'quadrupede') return rest.pescoco.x < rest.quadril.x ? -1 : 1;
+  return rest['ponta-esq'].x - rest['tornozelo-esq'].x + rest['ponta-dir'].x - rest['tornozelo-dir'].x < 0 ? -1 : 1;
+}
+
 export interface Figure {
   lines: [Pt, Pt][];
   joints: Pt[];
   head: { x: number; y: number; r: number };
+  /** De frente: os olhos. De lado: o nariz. De costas: nada (a cabeça vai cheia, só cabelo). */
+  eyes: Pt[];
+  nose: [Pt, Pt] | null;
+  back: boolean;
 }
 
 /** A pose como figura de palitos numa caixa `size`×`size` (cartões "Teste o esqueleto" e tipos). */
-export function figure(kind: RigKind, pose: Pose = REST_POSE, size = 80): Figure {
+export function figure(kind: RigKind, pose: Pose = REST_POSE, size = 80, view: View = usualView(kind)): Figure {
   const k = (size * 0.88) / 100;
   const pad = size * 0.06;
-  const at = solve(kind, TEMPLATE[kind], pose).at;
+  const { at, world } = solve(kind, VIEW_TEMPLATE[kind][view], pose);
   const q = (p: Pt): Pt => ({ x: Math.round((pad + p.x * k) * 10) / 10, y: Math.round((pad + p.y * k) * 10) / 10 });
   const def = RIGS[kind];
   const lines: [Pt, Pt][] = [];
   for (const l of def.links) lines.push([q(at[l.a]), q(at[l.b])]);
-  for (const b of def.bones) if (b.id !== 'cabeca' && !/^(mao|pe)-/.test(b.id)) lines.push([q(at[b.a]), q(at[b.b])]);
+  // De frente, o focinho do bicho fica por cima do pescoço.
+  const under = kind === 'quadrupede' && view === 'frente' ? ['cabeca', 'pescoco'] : ['cabeca'];
+  for (const b of def.bones) if (!under.includes(b.id) && !/^(mao|pe)-/.test(b.id)) lines.push([q(at[b.a]), q(at[b.b])]);
   const cab = def.bones.find((b) => b.id === 'cabeca')!;
   const a = q(at[cab.a]);
   const b = q(at[cab.b]);
   const joints = def.joints.filter((j) => /^(cotovelo|joelho|dobra)-/.test(j.id)).map((j) => q(at[j.id]));
-  return { lines, joints, head: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: Math.round(dist(a, b) * 4.4) / 10 } };
+  const head = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: Math.round(dist(a, b) * 4.4) / 10 };
+  const c = Math.cos(world.cabeca);
+  const s = Math.sin(world.cabeca);
+  const on = (x: number, y: number): Pt => ({ x: Math.round((head.x + (x * c - y * s) * head.r) * 10) / 10, y: Math.round((head.y + (x * s + y * c) * head.r) * 10) / 10 });
+  return {
+    lines,
+    joints,
+    head,
+    eyes: view === 'frente' ? [on(-0.36, -0.05), on(0.36, -0.05)] : [],
+    nose: view === 'lado' && kind !== 'quadrupede' ? [on(1, 0.05), on(1.35, 0.2)] : null,
+    back: view === 'costas',
+  };
 }
 
 // --- partes e ossos --------------------------------------------------------------
@@ -793,7 +905,10 @@ export function sanitizeKeys(kind: RigKind, raw: unknown): PoseKey[] {
     const p = (r.pose ?? {}) as Record<string, unknown>;
     const rot: Pose['rot'] = {};
     for (const [k, v] of Object.entries((p.rot ?? {}) as Record<string, unknown>)) if (defs[kind].bone.has(k)) rot[k] = n(v);
-    out.push({ at, pose: { dx: n(p.dx), dy: n(p.dy), rot } });
+    const mv = r.move as Record<string, unknown> | undefined;
+    const len: Record<BoneId, number> = {};
+    for (const [k, v] of Object.entries((p.len ?? {}) as Record<string, unknown>)) if (defs[kind].bone.has(k) && typeof v === 'number' && v > 0.05 && v < 4) len[k] = v;
+    out.push({ at, pose: { dx: n(p.dx), dy: n(p.dy), rot, ...(Object.keys(len).length ? { len } : {}) }, ...(mv && Number.isInteger(mv.id) ? { move: { id: mv.id as number, x: n(mv.x) } } : {}) });
   }
   return out.sort((a, b) => a.at - b.at);
 }

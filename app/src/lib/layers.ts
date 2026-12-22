@@ -3,7 +3,7 @@
 // A lista vai de cima para baixo, como o painel mostra: a primeira cobre as outras.
 import { faceActive, isLook, lookAt, lookCel, sanitizeFace, type FaceLayer, type FaceNow, type Look, type LookKey } from './face';
 import { isPart, type PartId } from './parts';
-import { isRigKind, jointDef, sanitizeKeys, sanitizeRest, type JointId, type PoseKey, type Rest, type RigKind } from './rig';
+import { VIEWS, facingOf, isRigKind, jointDef, sanitizeKeys, sanitizeRest, usualView, type Facing, type JointId, type PoseKey, type Rest, type RigKind, type View } from './rig';
 
 export type LayerId = number;
 
@@ -81,6 +81,10 @@ export interface RigLayer {
   visible: boolean;
   opacity: number;
   kind: RigKind;
+  /** Como o personagem foi desenhado (muda os movimentos prontos). */
+  view: View;
+  /** De lado, para onde ele olha: 1 direita, −1 esquerda. */
+  face: Facing;
   /** Onde as juntas ficam no desenho. */
   rest: Rest;
   /** Juntas para conferir. */
@@ -114,8 +118,8 @@ export function refLayer(id: LayerId): RefLayer {
   return { type: 'ref', id, name: 'Personagem original', visible: true, opacity: 0.4 };
 }
 
-export function rigLayer(id: LayerId, kind: RigKind, rest: Rest, doubts: JointId[] = [], poses: PoseKey[] = []): RigLayer {
-  return { type: 'rig', id, name: 'Esqueleto', visible: false, opacity: 1, kind, rest, doubts, poses };
+export function rigLayer(id: LayerId, kind: RigKind, rest: Rest, doubts: JointId[] = [], poses: PoseKey[] = [], view: View = usualView(kind), face: Facing = facingOf(kind, rest)): RigLayer {
+  return { type: 'rig', id, name: 'Esqueleto', visible: false, opacity: 1, kind, view, face, rest, doubts, poses };
 }
 
 /** O esqueleto do projeto (null se não tem). */
@@ -507,7 +511,7 @@ export function sanitizeTree(raw: unknown): Tree | null {
         const rest = isRigKind(kind) ? sanitizeRest(kind, o.rest) : null;
         if (!isRigKind(kind) || !rest || rigs++) continue;
         const doubts = Array.isArray(o.doubts) ? o.doubts.filter((j): j is string => typeof j === 'string' && !!jointDef(kind, j)) : [];
-        out.push({ ...rigLayer(o.id, kind, rest, doubts, sanitizeKeys(kind, o.poses)), name: str(o.name, 'Esqueleto'), visible });
+        out.push({ ...rigLayer(o.id, kind, rest, doubts, sanitizeKeys(kind, o.poses), VIEWS.find((v) => v === o.view), o.face === 1 || o.face === -1 ? o.face : undefined), name: str(o.name, 'Esqueleto'), visible });
       } else if (o.type === 'face') {
         if (!faces++) out.push(sanitizeFace(o.id, o));
       } else if (o.type === 'layer') {

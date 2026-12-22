@@ -3,7 +3,7 @@
 // dos pontos de giro das partes, da ponta mais longe de cada membro e do meio
 // da mancha no caminho. O que veio de pouca pista fica "Para conferir".
 import type { Box, PartId } from './parts';
-import { RIGS, TEMPLATE, type JointId, type Pt, type Rest, type RigKind } from './rig';
+import { RIGS, TEMPLATE, VIEW_TEMPLATE, type Facing, type JointId, type Pt, type Rest, type RigKind, type View } from './rig';
 
 export interface Mask {
   /** Tamanho em blocos. */
@@ -121,11 +121,18 @@ export interface FitInput {
   /** Tamanho da folha. */
   W: number;
   H: number;
+  /** Olhos, nariz e boca desenhados em camadas próprias. */
+  marks?: { eyes: Box[]; other: Box[] };
+  /** Como o personagem foi desenhado, se a pessoa já disse. */
+  view?: View;
+  face?: Facing;
 }
 
 export interface Fit {
   rest: Rest;
   doubts: JointId[];
+  view: View;
+  face: Facing;
 }
 
 /** Trechos cheios de uma linha de blocos: [começo, fim) em blocos. */
@@ -219,7 +226,7 @@ function readBody(m: Mask, has: { head: boolean; arms: boolean; legs: boolean })
 }
 
 /** Acha as juntas de um bípede (ou voador). */
-function fitBiped(input: FitInput): Fit {
+function fitBiped(input: FitInput, view: View, face: Facing): Fit {
   const { parts, pivots, kind } = input;
   const all = emptyMask(input.W, input.H, 4);
   for (const m of parts.values()) addMask(all, m);
@@ -397,7 +404,49 @@ function fitBiped(input: FitInput): Fit {
       doubt.add(`dobra-${s}`);
     }
   }
-  return finish(kind, rest, doubt, input);
+  if (view === 'lado') sideways();
+  return finish(kind, rest, doubt, input, view, face);
+
+  /**
+   * De perfil os dois ombros ficam um atrás do outro, no meio do corpo, e os
+   * dois quadris também; os pés apontam para onde ele olha.
+   */
+  function sideways() {
+    const h = rest.quadril.y - rest.pescoco.y;
+    const mass = (y: number, wide1: number): number | null => {
+      // O meio da perna nesta altura (as duas juntas numa mancha só).
+      const rr = runs(all, Math.round(y / all.step)).filter(([a, c]) => Math.abs(((a + c) / 2) * all.step - rest.quadril.x) < wide1);
+      return rr.length ? ((rr[0][0] + rr[rr.length - 1][1]) / 2) * all.step : null;
+    };
+    const floor = C.y + C.h;
+    for (const s of SIDES) {
+      if (!pv(`braco-${s}`)) {
+        const to = { x: rest.pescoco.x, y: rest.pescoco.y + h * 0.16 };
+        rest[`ombro-${s}`] = to;
+        // Sem mão à vista: o braço está caído na frente do corpo.
+        if (doubt.has(`pulso-${s}`)) {
+          for (const [j, dx, dy] of [['cotovelo', 0, 0.42], ['pulso', 0.06, 0.8], ['dedos', 0.09, 1]] as const) rest[`${j}-${s}`] = { x: to.x + face * h * dx, y: to.y + h * 1.15 * dy };
+        }
+      }
+      const own = has(`coxa-${s}`) || has(`canela-${s}`) || has(`pe-${s}`);
+      if (!pv(`coxa-${s}`)) rest[`perna-${s}`] = { x: rest.quadril.x, y: rest[`perna-${s}`].y };
+      if (!own && !body?.sureLegs) {
+        const K = rest[`joelho-${s}`];
+        const A = rest[`tornozelo-${s}`];
+        rest[`joelho-${s}`] = { x: mass(K.y, wide) ?? rest.quadril.x, y: K.y };
+        rest[`tornozelo-${s}`] = { x: mass(A.y - C.h * 0.02, wide) ?? rest.quadril.x, y: A.y };
+      }
+      if (!own) {
+        // A ponta do pé: até onde o desenho vai, do lado para onde ele olha.
+        const A = rest[`tornozelo-${s}`];
+        const len = Math.max(k * 8, floor - rest[`perna-${s}`].y);
+        const y = floor - len * 0.05;
+        const run = runs(all, Math.round(y / all.step)).map(([a, c]) => [a * all.step, c * all.step]).find(([a, c]) => A.x >= a - k * 3 && A.x <= c + k * 3);
+        const edge = run ? (face > 0 ? run[1] : run[0]) - face * k : A.x + face * len * 0.16;
+        rest[`ponta-${s}`] = { x: (edge - A.x) * face > len * 0.05 ? edge : A.x + face * len * 0.12, y: floor - len * 0.03 };
+      }
+    }
+  }
 }
 
 /** O trecho cheio da coluna `x` que passa por `y` (em blocos): [topo, fim). */
@@ -490,7 +539,7 @@ function readQuad(m: Mask, out: Rest, legs: Record<string, number>, face: number
 }
 
 /** Acha as juntas de um bicho de quatro patas, de lado. */
-function fitQuad(input: FitInput): Fit {
+function fitQuad(input: FitInput, view: View, want?: Facing): Fit {
   const { parts, pivots } = input;
   const all = emptyMask(input.W, input.H, 4);
   for (const m of parts.values()) addMask(all, m);
@@ -499,32 +548,44 @@ function fitQuad(input: FitInput): Fit {
   // Para onde ele olha: a cabeça separada diz; senão, o lado com mais desenho no alto.
   const head = parts.get('cabeca');
   const hb = head && maskBox(head);
-  let face = 1;
-  if (hb) face = hb.x + hb.w / 2 >= C.x + C.w / 2 ? 1 : -1;
+  let face: Facing = 1;
+  if (want) face = want;
+  else if (hb) face = hb.x + hb.w / 2 >= C.x + C.w / 2 ? 1 : -1;
   else {
     let sum = 0;
     for (const p of points(all)) if (p.y < C.y + C.h * 0.35) sum += p.x - (C.x + C.w / 2);
     face = sum >= 0 ? 1 : -1;
   }
-  const T = TEMPLATE.quadrupede;
+  const side = view === 'lado';
+  const T = VIEW_TEMPLATE.quadrupede[view];
   const rest: Rest = {};
+  const [x0, x1, y0, y1] = side ? [4, 94, 18, 96] : [32, 68, view === 'frente' ? 8 : 5, 96];
   for (const j of RIGS.quadrupede.joints) {
     const t = T[j.id];
-    const u = (t.x - 4) / 90;
-    rest[j.id] = { x: face > 0 ? C.x + C.w * u : C.x + C.w * (1 - u), y: C.y + (C.h * (t.y - 18)) / 78 };
+    const u = Math.min(1, Math.max(0, (t.x - x0) / (x1 - x0)));
+    rest[j.id] = { x: !side || face > 0 ? C.x + C.w * u : C.x + C.w * (1 - u), y: C.y + (C.h * (t.y - y0)) / (y1 - y0) };
   }
   // Patas: as manchas de baixo, da frente para trás.
   const cuts = runs(all, Math.round((C.y + C.h * 0.86) / all.step)).map(([a, b]) => ((a + b) / 2) * all.step);
   const front = cuts.length ? (face > 0 ? [...cuts].sort((a, b) => b - a) : [...cuts].sort((a, b) => a - b)) : [];
   const use: Partial<Record<string, number>> = {};
-  if (front.length >= 4) [use['pulso-esq'], use['pulso-dir'], use['tornozelo-esq'], use['tornozelo-dir']] = front;
+  if (!side) {
+    // De frente e de costas: as patas de perto ficam por fora; as de longe, no meio (ou escondidas).
+    const [far, close] = view === 'frente' ? ['tornozelo', 'pulso'] : ['pulso', 'tornozelo'];
+    const xs = [...cuts].sort((a, b) => b - a);
+    if (xs.length >= 2) {
+      use[`${close}-esq`] = xs[0];
+      use[`${close}-dir`] = xs[xs.length - 1];
+      if (xs.length >= 4) [use[`${far}-esq`], use[`${far}-dir`]] = [xs[1], xs[xs.length - 2]];
+    }
+  } else if (front.length >= 4) [use['pulso-esq'], use['pulso-dir'], use['tornozelo-esq'], use['tornozelo-dir']] = front;
   else if (front.length >= 2) {
     use['pulso-esq'] = use['pulso-dir'] = front[0];
     use['tornozelo-esq'] = use['tornozelo-dir'] = front[front.length - 1];
   }
   // Patas ainda no desenho do corpo: dá para subir por elas.
   const whole = parts.get('tronco');
-  const read = !!whole && front.length >= 4 && !SIDES.some((s) => parts.has(`braco-${s}`) || parts.has(`coxa-${s}`)) && readQuad(whole, rest, use as Record<string, number>, face, C.y + C.h * 0.86);
+  const read = side && !!whole && front.length >= 4 && !SIDES.some((s) => parts.has(`braco-${s}`) || parts.has(`coxa-${s}`)) && readQuad(whole, rest, use as Record<string, number>, face, C.y + C.h * 0.86);
   const LIMBS: [JointId[], PartId[]][] = SIDES.flatMap((s): [JointId[], PartId[]][] => [
     [[`ombro-${s}`, `cotovelo-${s}`, `pulso-${s}`, `dedos-${s}`], [`braco-${s}`, `antebraco-${s}`, `mao-${s}`]],
     [[`perna-${s}`, `joelho-${s}`, `tornozelo-${s}`, `ponta-${s}`], [`coxa-${s}`, `canela-${s}`, `pe-${s}`]],
@@ -571,10 +632,16 @@ function fitQuad(input: FitInput): Fit {
   else doubt.add('pescoco');
   const hp = pivots.get('cabeca');
   if (hb && hp) {
-    // A nuca é a ponta da cabeça mais perto do corpo.
+    // A nuca é a ponta da cabeça mais perto do corpo; de frente é o alto dela, e de costas o começo.
+    if (!side) {
+      const [a, b] = view === 'frente' ? [0.15, 0.85] : [0.9, 0.05];
+      rest.nuca = { x: hb.x + hb.w / 2, y: hb.y + hb.h * a };
+      rest.topo = { x: hb.x + hb.w / 2, y: hb.y + hb.h * b };
+    } else {
     rest.nuca = { x: face > 0 ? hb.x + hb.w * 0.2 : hb.x + hb.w * 0.8, y: hb.y + hb.h * 0.6 };
     if (hp.sure) rest.nuca = { x: hp.x, y: hp.y };
     rest.topo = { x: face > 0 ? hb.x + hb.w * 0.95 : hb.x + hb.w * 0.05, y: hb.y + hb.h * 0.6 };
+    }
   } else {
     doubt.add('nuca');
     if (!read) doubt.add('topo');
@@ -590,11 +657,11 @@ function fitQuad(input: FitInput): Fit {
     doubt.add('rabo-1');
     if (!read) doubt.add('rabo-3');
   }
-  return finish('quadrupede', rest, doubt, input);
+  return finish('quadrupede', rest, doubt, input, view, side ? face : (want ?? 1));
 }
 
 /** Juntas dentro da folha, arredondadas e sem duas no mesmo lugar (um osso de tamanho zero não gira). */
-function finish(kind: RigKind, rest: Rest, doubt: Set<JointId>, input: FitInput): Fit {
+function finish(kind: RigKind, rest: Rest, doubt: Set<JointId>, input: FitInput, view: View, face: Facing): Fit {
   const out: Rest = {};
   for (const j of RIGS[kind].joints) {
     const p = rest[j.id];
@@ -608,7 +675,7 @@ function finish(kind: RigKind, rest: Rest, doubt: Set<JointId>, input: FitInput)
     out[b.b] = { x: Math.round(out[b.a].x + Math.cos(a) * 16), y: Math.round(out[b.a].y + Math.sin(a) * 16) };
     doubt.add(b.b);
   }
-  return { rest: out, doubts: RIGS[kind].joints.filter((j) => doubt.has(j.id)).map((j) => j.id) };
+  return { rest: out, doubts: RIGS[kind].joints.filter((j) => doubt.has(j.id)).map((j) => j.id), view, face };
 }
 
 /** A parte em que cada uma se prende, para achar onde elas se encontram. */
@@ -700,5 +767,59 @@ export function fitRig(raw: FitInput): Fit {
     if (at) pivots.set(p, { ...at, sure: false });
   }
   const input = { ...raw, pivots };
-  return input.kind === 'quadrupede' ? fitQuad(input) : fitBiped(input);
+  const guess = guessView(input);
+  const view = raw.view ?? guess.view;
+  const face = raw.face ?? guess.face;
+  return input.kind === 'quadrupede' ? fitQuad(input, view, raw.face) : fitBiped(input, view, face);
+}
+
+/**
+ * Palpite de como o personagem foi desenhado. De perfil, os pés e o rosto
+ * apontam para o mesmo lado; de frente, cada pé vai para o seu. As costas não
+ * dão para adivinhar pela silhueta: aí a pessoa escolhe.
+ */
+export function guessView(input: FitInput): { view: View; face: Facing } {
+  const all = emptyMask(input.W, input.H, 4);
+  for (const m of input.parts.values()) addMask(all, m);
+  const C = maskBox(all);
+  if (!C) return { view: input.kind === 'quadrupede' ? 'lado' : 'frente', face: 1 };
+  if (input.kind === 'quadrupede') return { view: C.w >= C.h * 0.85 ? 'lado' : 'frente', face: 1 };
+  // Quanto o pé passa do tornozelo, somando os dois lados.
+  const mean = (from: number, to: number) => {
+    let n = 0;
+    let x = 0;
+    let rows = 0;
+    let parts = 0;
+    for (let y = Math.round((C.y + C.h * from) / all.step); y < (C.y + C.h * to) / all.step; y++) {
+      const rr = runs(all, y);
+      if (!rr.length) continue;
+      rows++;
+      parts += rr.length;
+      for (const [a, b] of rr) {
+        n += b - a;
+        x += ((a + b) / 2) * (b - a);
+      }
+    }
+    return n ? { x: (x / n) * all.step, w: (n / parts) * all.step, rows } : null;
+  };
+  const shin = mean(0.84, 0.9);
+  const foot = mean(0.95, 1);
+  const shift = shin && foot ? (foot.x - shin.x) / Math.max(shin.w, C.h * 0.02) : 0;
+  const head = input.parts.get('cabeca');
+  const hb = head && maskBox(head);
+  const marks = [...(input.marks?.eyes ?? []), ...(input.marks?.other ?? [])];
+  let look = 0;
+  if (hb && marks.length) look = marks.reduce((s, m) => s + (m.x + m.w / 2 - hb.x - hb.w / 2) / (hb.w / 2), 0) / marks.length;
+  const face: Facing = (Math.abs(look) > 0.12 ? look : shift) < 0 ? -1 : 1;
+  // Ombros ou quadris bem separados: dá para ver os dois lados do corpo.
+  const trunk = input.parts.get('tronco');
+  const tb = trunk && maskBox(trunk);
+  const apart = (p: 'braco' | 'coxa', k: number) => {
+    const a = input.parts.has(`${p}-esq`) && input.pivots.get(`${p}-esq`);
+    const b = input.parts.has(`${p}-dir`) && input.pivots.get(`${p}-dir`);
+    return !!a && !!b && !!tb && Math.abs(a.x - b.x) > tb.w * k;
+  };
+  if (apart('braco', 0.5) || apart('coxa', 0.4)) return { view: 'frente', face };
+  if (hb && marks.length) return { view: Math.abs(look) > 0.28 ? 'lado' : 'frente', face };
+  return { view: Math.abs(shift) > 0.22 ? 'lado' : 'frente', face };
 }

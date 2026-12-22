@@ -1,7 +1,8 @@
 // Componentes da Fase 5 (design system): Skeleton na folha, SkeletonPicker,
 // PoseCard e PropertyList.
 import { type KeyboardEvent, type ReactNode } from 'react';
-import { RIGS, RIG_KINDS, TEMPLATE, TEST_POSES, figure, shortJoint, testPose, type JointId, type Pose, type Rest, type RigKind } from '../lib/rig';
+import { testsOf, viewTestPose } from '../lib/motion';
+import { RIGS, RIG_KINDS, VIEWS, VIEW_TEMPLATE, figure, shortJoint, usualView, type JointId, type Pose, type Rest, type RigKind, type View } from '../lib/rig';
 import { DoubtMarker } from './animation';
 
 export const tagWidth = (text: string) => text.length * 7 + 16;
@@ -49,16 +50,20 @@ export function SkeletonOverlay({ kind, rest, doubts, joint }: { kind: RigKind; 
 }
 
 /** Figura de palitos dos cartões. */
-export function RigFigure({ kind, pose, size = 64 }: { kind: RigKind; pose?: Pose; size?: number }) {
-  const f = figure(kind, pose);
+export function RigFigure({ kind, pose, size = 64, view }: { kind: RigKind; pose?: Pose; size?: number; view?: View }) {
+  const f = figure(kind, pose, 80, view);
   return (
     <svg viewBox="0 0 80 80" width={size} height={size} aria-hidden="true">
       <g className="fig">
-        <circle cx={f.head.x} cy={f.head.y} r={f.head.r} />
+        <circle className={f.back ? 'hair' : undefined} cx={f.head.x} cy={f.head.y} r={f.head.r} />
         {f.lines.map(([a, b], i) => (
           <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
         ))}
+        {f.nose && <line x1={f.nose[0].x} y1={f.nose[0].y} x2={f.nose[1].x} y2={f.nose[1].y} />}
       </g>
+      {f.eyes.map((p, i) => (
+        <circle key={`o${i}`} className="eye" cx={p.x} cy={p.y} r="1.4" />
+      ))}
       {f.joints.map((p, i) => (
         <circle key={i} className="joint" cx={p.x} cy={p.y} r="2.6" />
       ))}
@@ -66,17 +71,35 @@ export function RigFigure({ kind, pose, size = 64 }: { kind: RigKind; pose?: Pos
   );
 }
 
-export function SkeletonPicker({ value, onChange }: { value: RigKind; onChange: (k: RigKind) => void }) {
-  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const by = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!by) return;
-    e.preventDefault();
-    const at = Array.from(e.currentTarget.children).indexOf(document.activeElement as Element);
-    const to = e.currentTarget.children[(at + by + RIG_KINDS.length) % RIG_KINDS.length] as HTMLElement | undefined;
-    to?.focus();
-  };
+/** As setas andam entre os cartões (Enter ou espaço escolhe: trocar monta o esqueleto de novo). */
+function arrows(e: KeyboardEvent<HTMLDivElement>) {
+  const by = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+  if (!by) return;
+  e.preventDefault();
+  const all = e.currentTarget.children;
+  const at = Array.from(all).indexOf(document.activeElement as Element);
+  (all[(at + by + all.length) % all.length] as HTMLElement | undefined)?.focus();
+}
+
+export const VIEW_NAMES: Record<View, string> = { frente: 'De frente', lado: 'De lado', costas: 'De costas' };
+
+/** Em que vista o personagem foi desenhado (`value` null: o Animô descobre). */
+export function ViewPicker({ kind, value, onChange }: { kind: RigKind; value: View | null; onChange: (v: View) => void }) {
   return (
-    <div className="am-rigs" role="radiogroup" aria-label="Tipo de esqueleto" onKeyDown={keys}>
+    <div className="am-rigs is-views" role="radiogroup" aria-label="Como ele foi desenhado" onKeyDown={arrows}>
+      {VIEWS.map((v, i) => (
+        <button key={v} type="button" role="radio" aria-checked={v === value} tabIndex={v === value || (!value && !i) ? 0 : -1} className={`am-rig${v === value ? ' is-selected' : ''}`} onClick={() => onChange(v)}>
+          <RigFigure kind={kind} view={v} />
+          <span className="name">{VIEW_NAMES[v]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SkeletonPicker({ value, onChange }: { value: RigKind; onChange: (k: RigKind) => void }) {
+  return (
+    <div className="am-rigs" role="radiogroup" aria-label="Tipo de esqueleto" onKeyDown={arrows}>
       {RIG_KINDS.map((k) => (
         <button key={k} type="button" role="radio" aria-checked={k === value} tabIndex={k === value ? 0 : -1} className={`am-rig${k === value ? ' is-selected' : ''}`} onClick={() => onChange(k)}>
           <RigFigure kind={k} />
@@ -89,12 +112,12 @@ export function SkeletonPicker({ value, onChange }: { value: RigKind; onChange: 
 }
 
 /** Rodapé "Teste o esqueleto": 6 poses que não entram na animação. */
-export function PoseCards({ kind, value, onPick }: { kind: RigKind; value: string; onPick: (id: string) => void }) {
+export function PoseCards({ kind, view = usualView(kind), value, onPick }: { kind: RigKind; view?: View; value: string; onPick: (id: string) => void }) {
   return (
     <div className="am-poses" role="group" aria-label="Poses de teste">
-      {TEST_POSES[kind].map((t) => (
+      {testsOf(kind, view).map((t) => (
         <button key={t.id} type="button" className={`am-pose${t.id === value ? ' is-selected' : ''}`} aria-pressed={t.id === value} onClick={() => onPick(t.id)}>
-          <RigFigure kind={kind} pose={testPose(kind, TEMPLATE[kind], t)} size={52} />
+          <RigFigure kind={kind} view={view} pose={viewTestPose({ kind, view, face: 1, rest: VIEW_TEMPLATE[kind][view] }, t)} size={52} />
           {t.name}
         </button>
       ))}

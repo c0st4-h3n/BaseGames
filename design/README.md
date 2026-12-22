@@ -88,7 +88,7 @@ Raios: `radius-xs` 6 (células, miniaturas) · `radius-sm` 8 (chips) · `radius-
 O movimento do app é a animação do usuário; a interface se mexe pouco.
 - Durações: 120 ms (toque/estado), 200 ms (painéis, sheets), 320 ms (troca de etapa). Curva ease-out; nada de bounce.
 - A reprodução da animação usa o fps do projeto, nunca curvas da interface.
-- Com **Reduzir movimento** ligado: transições viram corte seco, prévias de MotionCard mostram só a pose-chave e nada toca sozinho.
+- Com **Reduzir movimento** ligado: transições viram corte seco, a prévia dos movimentos prontos fica na pose do cartão e nada toca sozinho.
 
 ## Acessibilidade
 
@@ -130,7 +130,8 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | Skeleton | Animação | Ossos, juntas e etiquetas na folha |
 | SkeletonPicker | Animação | Tipo de esqueleto: bípede, quadrúpede, voador |
 | PoseCard | Animação | Teste o esqueleto: 6 poses que não entram na animação |
-| MotionCard | Animação | Movimentos prontos (bípede, quadrúpede, voador) |
+| ViewPicker | Animação | A vista em que o personagem foi desenhado: frente, lado, costas |
+| MotionCard | Animação | Movimentos prontos (bípede, quadrúpede, voador), em cada vista |
 | GuideCard | Guia | O passo a passo |
 | MouthChart | Guia | Bocas e expressões para lip sync |
 | PartPicker | Guia | As partes do personagem: o que já foi desenhado, a vez, que parte é |

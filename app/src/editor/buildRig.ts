@@ -3,7 +3,7 @@
 import type { Engine, Scene } from '../lib/engine';
 import { boundPart, celAt, update, walk, type DrawLayer, type LayerId, type Tree } from '../lib/layers';
 import type { Box, PartId } from '../lib/parts';
-import type { RigKind } from '../lib/rig';
+import type { Facing, RigKind, View } from '../lib/rig';
 import { addMask, emptyMask, fillInside, fitRig, maskBox, type Fit, type Mask } from '../lib/rigfit';
 import { looseInside, trunkCandidate } from '../lib/rigtree';
 import { MASK_STEP, celMask } from './poser';
@@ -20,6 +20,8 @@ export function buildRig(
   kind: RigKind,
   frame: number,
   pivotOf: (n: DrawLayer, f: number) => { x: number; y: number; auto: boolean } | null,
+  /** O que a pessoa já disse sobre a vista. */
+  said: { view?: View; face?: Facing } = {},
 ): BuiltRig | null {
   const W = scene.width();
   const H = scene.height();
@@ -73,10 +75,16 @@ export function buildRig(
     }
   }
   if (!parts.size) return null;
+  const marks: { eyes: Box[]; other: Box[] } = { eyes: [], other: [] };
+  walk(tree, (n) => {
+    if (n.type !== 'layer' || !n.part || !/^(olho-|nariz|boca)/.test(n.part)) return;
+    const b = bounds(n);
+    if (b) (n.part.startsWith('olho') ? marks.eyes : marks.other).push(b);
+  });
   const boxes = new Map([...parts].flatMap(([p, m]): [PartId, Box][] => {
     const b = maskBox(m);
     return b ? [[p, b]] : [];
   }));
   for (const [id, part] of looseInside(out, f, bounds, boxes)) out = update(out, id, { bind: part });
-  return { ...fitRig({ kind, parts, pivots, W, H }), tree: out };
+  return { ...fitRig({ kind, parts, pivots, W, H, marks, ...said }), tree: out };
 }

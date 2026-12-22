@@ -501,12 +501,10 @@ export function GuideCard({ step, of, title, text, action, secondary }: { step: 
 }
 
 /* MotionCard ------------------------------------------------------------- */
-export function MotionCard({ name, meta, selected, onSelect, pose }: { name: string; meta: string; selected?: boolean; onSelect?: () => void; pose: string }) {
+export function MotionCard({ name, meta, selected, onSelect, figure }: { name: string; meta: string; selected?: boolean; onSelect?: () => void; figure: ReactNode }) {
   return (
     <button type="button" className={cx('am-motion', selected && 'is-selected')} aria-pressed={selected} onClick={onSelect}>
-      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
-        <path className="fig" d={pose} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      {figure}
       <span className="name">{name}</span>
       <span className="meta">{meta}</span>
     </button>

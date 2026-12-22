@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PartId } from './parts';
 import { autoPivot } from './parts';
 import { RIGS, solve, testPose, TEST_POSES, type Pt } from './rig';
-import { emptyMask, fillInside, fitRig, maskBox, type Mask } from './rigfit';
+import { emptyMask, fillInside, fitRig, guessView, maskBox, type Mask } from './rigfit';
 import { bend, buildSkin, sameMats } from './skin';
 
 const W = 800;
@@ -133,5 +133,64 @@ describe('malha', () => {
     expect(legs).toBeLessThan(0.5);
     expect(sameMats([s.mats['coxa-esq'], s.mats['canela-esq']])).toBe(true);
     expect(sameMats([s.mats['braco-esq'], s.mats['antebraco-esq']])).toBe(false);
+  });
+});
+
+describe('a vista do personagem', () => {
+  // De perfil, olhando para a direita: um braço na frente do corpo, pés para o mesmo lado.
+  const side = (f: 1 | -1) => {
+    const x = (v: number) => 400 + (v - 400) * f;
+    return draw([400, 140, 400, 141, 70], [400, 200, 400, 260, 18], [400, 290, 400, 420, 45], [x(396), 440, x(400), 720, 24], [x(400), 730, x(460), 732, 12]);
+  };
+  const front = draw(HEAD, NECK, TRUNK, ...ARM_R, ...ARM_L, ...LEGS, [440, 730, 480, 732, 11], [360, 730, 320, 732, 11]);
+  const one = (m: Mask) => ({ kind: 'bipede' as const, parts: new Map<PartId, Mask>([['tronco', m]]), pivots: new Map(), W, H });
+
+  it('descobre de lado e para onde olha; na dúvida, de frente', () => {
+    expect(guessView(one(side(1)))).toEqual({ view: 'lado', face: 1 });
+    expect(guessView(one(side(-1)))).toEqual({ view: 'lado', face: -1 });
+    expect(guessView(one(front)).view).toBe('frente');
+  });
+
+  it('um olho só não engana: com os ombros separados, é de frente', () => {
+    const parts = new Map<PartId, Mask>([['tronco', draw(TRUNK)], ['cabeca', draw(HEAD)], ['braco-esq', draw(...ARM_R)], ['braco-dir', draw(...ARM_L)]]);
+    const pivots = new Map([['braco-esq', { x: 440, y: 280, sure: false }], ['braco-dir', { x: 360, y: 280, sure: false }]] as [PartId, { x: number; y: number; sure: boolean }][]);
+    const eyes = [{ x: 430, y: 120, w: 20, h: 20 }];
+    expect(guessView({ kind: 'bipede', parts, pivots, W, H, marks: { eyes, other: [] } }).view).toBe('frente');
+    // Os dois braços saindo do mesmo lugar, e o rosto virado: de lado.
+    const same = new Map([['braco-esq', { x: 402, y: 280, sure: false }], ['braco-dir', { x: 398, y: 280, sure: false }]] as [PartId, { x: number; y: number; sure: boolean }][]);
+    expect(guessView({ kind: 'bipede', parts, pivots: same, W, H, marks: { eyes, other: [] } })).toEqual({ view: 'lado', face: 1 });
+  });
+
+  it('de lado, ombros e quadris ficam no meio do corpo e os pés apontam para onde ele olha', () => {
+    for (const f of [1, -1] as const) {
+      const { rest, view, face } = fitRig(one(side(f)));
+      expect([view, face]).toEqual(['lado', f]);
+      for (const s of ['esq', 'dir']) {
+        near(rest[`ombro-${s}`], 400, 290, 40);
+        near(rest[`perna-${s}`], 400, 460, 45);
+        near(rest[`joelho-${s}`], 400, 580, 40);
+        near(rest[`tornozelo-${s}`], 400, 700, 45);
+        expect((rest[`ponta-${s}`].x - rest[`tornozelo-${s}`].x) * f).toBeGreaterThan(35);
+      }
+    }
+  });
+
+  it('o que a pessoa disse vale mais que o palpite', () => {
+    const r = fitRig({ ...one(front), view: 'costas' });
+    expect(r.view).toBe('costas');
+    expect(r.rest['dedos-esq'].x).toBeGreaterThan(r.rest['dedos-dir'].x);
+  });
+
+  it('bicho de frente: quatro patas, focinho embaixo do alto da cabeça', () => {
+    const cat = draw([400, 200, 400, 260, 70], [400, 380, 400, 460, 80], ...[330, 375, 425, 470].map((x): [number, number, number, number, number] => [x, 460, x, x === 330 || x === 470 ? 700 : 690, 13]));
+    const input = { kind: 'quadrupede' as const, parts: new Map<PartId, Mask>([['tronco', cat]]), pivots: new Map(), W, H };
+    const { rest, view } = fitRig(input);
+    expect(view).toBe('frente');
+    near(rest['pulso-esq'], 470, 640, 60);
+    near(rest['pulso-dir'], 330, 640, 60);
+    near(rest['tornozelo-esq'], 425, 620, 70);
+    expect(rest.topo.y).toBeGreaterThan(rest.nuca.y);
+    expect(Math.abs(rest.topo.x - 400)).toBeLessThan(15);
+    expect(fitRig({ ...input, view: 'costas' }).rest['tornozelo-esq'].x).toBeGreaterThan(450);
   });
 });
