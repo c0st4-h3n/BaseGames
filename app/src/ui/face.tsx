@@ -11,13 +11,13 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 
 /* MouthChart ------------------------------------------------------------- */
 export const MOUTHS: { id: MouthId; hint: string; d: string }[] = [
-  { id: 'A', hint: 'pá', d: 'M10 13q10 -2 20 0q-2 13 -10 13t-10 -13z' },
-  { id: 'E', hint: 'é', d: 'M9 14q11 -2 22 0q-3 7 -11 7t-11 -7z' },
-  { id: 'O', hint: 'ó', d: 'M20 8a6 8 0 1 0 .01 0z' },
-  { id: 'U', hint: 'u', d: 'M20 11a4 5 0 1 0 .01 0z' },
-  { id: 'M', hint: 'm, b, p', d: 'M10 16h20' },
-  { id: 'F', hint: 'f, v', d: 'M10 13h20M12 17q8 4 16 0' },
-  { id: 'L', hint: 'l, d, t', d: 'M10 13q10 -2 20 0q-2 10 -10 10t-10 -10zM15 20q5 -4 10 0' },
+  { id: 'A', hint: 'Ah', d: 'M10 13q10 -2 20 0q-2 13 -10 13t-10 -13z' },
+  { id: 'E', hint: 'Eh', d: 'M9 14q11 -2 22 0q-3 7 -11 7t-11 -7z' },
+  { id: 'O', hint: 'Oh', d: 'M20 8a6 8 0 1 0 .01 0z' },
+  { id: 'U', hint: 'Uu', d: 'M20 11a4 5 0 1 0 .01 0z' },
+  { id: 'M', hint: 'M B P', d: 'M10 16h20' },
+  { id: 'F', hint: 'F V', d: 'M10 13h20M12 17q8 4 16 0' },
+  { id: 'L', hint: 'L D T', d: 'M10 13q10 -2 20 0q-2 10 -10 10t-10 -10zM15 20q5 -4 10 0' },
   { id: 'X', hint: 'repouso', d: 'M12 15q8 4 16 0' },
 ];
 
