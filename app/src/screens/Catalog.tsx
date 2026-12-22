@@ -9,7 +9,7 @@ import type { PartId } from '../lib/parts';
 import { BucketOptions, DropLine, LayerGroup, LayerList, LayerOptions, LayerRow } from '../ui/layers';
 import { colors } from '../design/tokens';
 import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
-import { DoubtChip, DoubtMarker, ExportDialog, FrameControls, GuideCard, MotionCard, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend, type CellState, type ExportFormat } from '../ui/animation';
+import { DoubtChip, DoubtMarker, ExportDialog, FrameControls, GuideCard, MotionCard, OnionSkin, PairCard, PairKey, Skeleton, Suggestion, Timeline, TimelineLegend, type CellState, type ExportFormat } from '../ui/animation';
 import { AudioRecorder, MoodChart, MouthChart } from '../ui/face';
 import { PoseCards, PropertyList, RigFigure, SkeletonPicker, ViewPicker } from '../ui/rig';
 import { motionMeta, motionPose, motionsOf } from '../lib/motion';
@@ -243,6 +243,7 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
           onNew={noop}
           onDuplicate={noop}
           onDelete={noop}
+          onBetween={noop}
           hold={hold}
           onHold={setHold}
           fps={fps}
@@ -272,6 +273,12 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       </Item>
       <Item name="OnionSkin">
         <OnionSkin before={onion[0]} after={onion[1]} onChange={(b, a) => setOnion([b, a])} />
+      </Item>
+      <Item name="PairCard">
+        <PairKey />
+        <PairCard name="Traço 3 de 6" note="O laranja vira o azul." a={PAIR.arm} b={PAIR.up} rest={PAIR.body} onSwap={noop} onAlone={noop} />
+        <PairCard name="Traço 5 de 6" note="Outro traço também serve aqui." doubt a={PAIR.leg} b={PAIR.step} rest={PAIR.body} onOk={noop} onSwap={noop} onAlone={noop} />
+        <PairCard name="Traço sem par" note="Só existe no primeiro desenho: some na metade do caminho." a={PAIR.arm} rest={PAIR.body} onSwap={noop} />
       </Item>
       <Item name="GuideCard">
         <GuideCard step={3} of={6} title="Faça o boneco acenar" text="Mova o pulso nos quadros 1, 6 e 12. O Animô desenha os quadros do meio para você." action={<Button variant="primary" style={{ width: '100%' }}>Gerar intermediários</Button>} />
@@ -342,6 +349,16 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
     </section>
   );
 }
+
+const xy = (...p: [number, number][]) => p.map(([x, y]) => ({ x, y }));
+/** Um boneco simples para o PairCard. */
+const PAIR = {
+  body: [xy(...Array.from({ length: 17 }, (_, i): [number, number] => [30 + 7 * Math.cos(i / 2.55), 21 + 7 * Math.sin(i / 2.55)])), xy([30, 28], [30, 48]), xy([30, 48], [37, 60])],
+  arm: xy([30, 32], [52, 46]),
+  up: xy([30, 32], [54, 18]),
+  leg: xy([30, 48], [23, 60]),
+  step: xy([34, 48], [42, 59]),
+};
 
 export function Catalog() {
   return (

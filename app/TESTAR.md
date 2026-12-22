@@ -1,4 +1,4 @@
-# O que testar no tablet: versão 0.8
+# O que testar no tablet: versão 0.9
 
 Aparelho: Galaxy Tab S9 FE com S Pen.
 
@@ -6,43 +6,50 @@ Aparelho: Galaxy Tab S9 FE com S Pen.
 
 1. No navegador do tablet, abra https://github.com/c0st4-h3n/BaseGames/releases/latest/download/Animo.apk (sempre baixa a versão mais nova).
 2. Toque no arquivo baixado. Na primeira vez, se o Android pedir, permita **instalar apps desconhecidos** para o navegador (Configurações › Aplicativos › Acesso especial › Instalar apps desconhecidos).
-3. A 0.8 instala por cima da 0.7, sem apagar seus projetos.
+3. A 0.9 instala por cima da 0.8, sem apagar seus projetos.
 
-## Lista da 0.8: movimentos prontos
+## Lista da 0.9: gerar o meio
 
-O melhor é um personagem com **cada braço e cada perna numa camada** (Monte seu personagem, ou separe com o Laço). De lado isso importa mais: se as duas pernas estão no mesmo desenho, elas não têm como passar uma pela outra.
+Você desenha o começo e o fim de um movimento, e o Animô desenha os quadros entre eles.
 
-### A vista do personagem (etapa Esqueleto)
+### O teste do braço
 
-- [ ] **Montar o esqueleto** num personagem **de frente**, num **de lado** e num **de costas**. O aviso diz a vista que o Animô achou. **Ele acertou de frente e de lado?** As costas ele não adivinha: toque em **De costas**.
-- [ ] De lado: a legenda "Ele olha para a direita" está certa? Se não, **Virar para a esquerda**.
-- [ ] As poses de teste embaixo mudam com a vista. O desenho dobra bem?
+- [ ] Num projeto novo, desenhe um boneco simples, com **cada parte num traço** (cabeça, tronco, cada braço, cada perna).
+- [ ] **Quadro novo** e desenhe o mesmo boneco com um braço levantado. Pode ser em outra ordem e um pouco torto.
+- [ ] Toque em **Gerar o meio**. Laranja é o primeiro desenho, azul é o segundo, preto é o meio.
+- [ ] Arraste **Ver o meio** e toque em **Prévia**. **O braço sobe em arco, sem encolher?**
+- [ ] **Gerar 4 quadros** e **Tocar**. Os gerados aparecem em vermelho claro na linha do tempo.
 
-### Escolher e aplicar (etapa Animar, aba Movimentos)
+### Corrigir um par
 
-- [ ] Toque em **Andar**: a prévia roda no seu personagem. Toque de novo para parar.
-- [ ] **Aplicar “Andar”** num boneco **baixinho** e num **alto**. O passo combina com o tamanho da perna?
-- [ ] De lado, ligue **Sair do lugar**: ele atravessa a folha. **O pé fica preso no chão ou escorrega?**
-- [ ] De frente e de costas: **o andar convence?** A perna encurta em vez de girar.
-- [ ] Teste os outros: Correr, Pular, Acenar, Sentar, Dançar. Bicho: Andar, Trotar, Correr, Sentar. Com asas: Bater asas, Planar, Pousar. **Qual ficou estranho, e em qual vista?**
+- [ ] Toque num traço da folha: o cartão mostra qual laranja vira qual azul.
+- [ ] **Trocar o par** e toque num traço azul errado de propósito. Veja o estrago na prévia e troque de volta.
+- [ ] Se aparecer **"1 para conferir"**, toque nele. **A dúvida fazia sentido?** Teve par errado que ele **não** avisou?
+- [ ] **Sem par**: o traço some na metade do caminho.
 
-### Deixar do seu jeito
+### Pintura e retoque
 
-- [ ] Depois de aplicar, vá até um quadro e arraste a cabeça ou a mão. Só aquele pedaço muda?
-- [ ] **Depois do fim**: aplique Andar e, em seguida, Sentar. A passagem de um para o outro ficou boa?
-- [ ] **Desfazer** tira o movimento inteiro de uma vez.
-- [ ] Com voz e bocas da 0.7: ele anda e fala ao mesmo tempo? Exporte em MP4.
+- [ ] Repita com o boneco pintado com o balde. **A tinta acompanha a linha no meio, ou vaza?**
+- [ ] Vá até um quadro gerado e risque, apague ou pinte: ele vira vermelho cheio (agora é desenho seu).
+- [ ] **Gerar o meio** de novo com outra quantidade ou outro **Ritmo** (Suave, Acelera, Freia). O quadro que você retocou fica.
+- [ ] **Desfazer** tira todos os gerados de uma vez.
+- [ ] Teste com um desenho seu de verdade, com muitos traços. **Demorou para abrir? Onde ele errou mais?**
 
-## Ainda não tem na 0.8
+## Onde funciona melhor
 
-De frente ele anda no mesmo lugar (não cresce vindo para a câmera). Virar de frente para de lado no meio da animação pede dois desenhos: ainda não dá. Movimentos salvos por você também não.
+Traços separados por parte e desenhos parecidos: braço que sobe, cabeça que vira um pouco, bola que cai. Quando o personagem muda de vista (de frente para de lado) ou quando uma parte aparece do nada, desenhe um quadro a mais no caminho.
 
-## O que já vinha da 0.7 (vale conferir de novo)
+## Ainda não tem na 0.9
 
-- [ ] Projeto antigo com poses: abre igual, em **Animar › Poses**.
-- [ ] Gravar a voz, tocar, trocar uma boca e exportar com som. **A boca combina com a sua voz?** Ainda não recebi este retorno e só medi com vozes de computador.
-- [ ] Puxar a mão e o pé, **Pose nova**, tocar com os quadros do meio gerados.
-- [ ] Laço, partes, Mover, quadro a quadro, onion skin, balde, camadas, traço com pressão, gestos.
+- Gerar em várias camadas de uma vez: por enquanto é a camada escolhida, uma por vez.
+- Interpolação por inteligência artificial para quadros pintados: só entra se rodar bem no seu tablet, e isso ainda não foi medido.
+
+## O que já vinha da 0.8 (ainda sem retorno seu)
+
+- [ ] **Movimentos**: Andar num personagem de lado, com **Sair do lugar** ligado. O pé fica preso no chão? De frente e de costas, o andar convence?
+- [ ] **Vista**: o Animô acertou se o personagem está de frente ou de lado?
+- [ ] **Voz**: gravar, tocar, trocar uma boca e exportar com som. A boca combina com a sua voz? Só medi com vozes de computador.
+- [ ] Puxar a mão e o pé, **Pose nova**, laço, partes, Mover, onion skin, balde, camadas, gestos.
 
 ## Como me mandar o retorno
 

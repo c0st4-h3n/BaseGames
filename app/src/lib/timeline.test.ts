@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { celAt, drawLayer, find, type DrawLayer, type Tree } from './layers';
-import { addCel, cells, celHere, colorHere, deleteCel, duplicateCel, frameCount, neighbors, seconds, setHold } from './timeline';
+import { celAt, drawLayer, duplicate, find, sanitizeTree, type DrawLayer, type Tree } from './layers';
+import { addCel, cells, celHere, colorHere, deleteCel, duplicateCel, frameCount, neighbors, ownCel, placeTween, seconds, setHold, tweenEnds } from './timeline';
 
 const L = (t: Tree, id = 1) => find(t, id)!.node as DrawLayer;
 const at = (t: Tree, id = 1) => L(t, id).cels.map((c) => `${c.id}@${c.at}+${c.len}`).join(' ');
@@ -104,5 +104,53 @@ describe('tamanho do arquivo exportado', () => {
     expect(fileName('Bolinha que cai!', 'mp4')).toBe('Bolinha-que-cai.mp4');
     expect(fileName('Ação', 'gif')).toBe('Acao.gif');
     expect(fileName('???', 'gif')).toBe('animacao.gif');
+  });
+});
+
+describe('intermediários na linha do tempo', () => {
+  const base: Tree = [drawLayer(1, 'Bola', { cels: [{ at: 0, len: 1, id: 1 }, { at: 1, len: 1, id: 2 }, { at: 2, len: 2, id: 3 }] }), drawLayer(9, 'Fundo')];
+  const ids = (from = 20) => () => from++;
+
+  it('sem espaço, o segundo desenho e os seguintes andam', () => {
+    const e = placeTween(base, 1, 1, 2, 4, ids())!;
+    expect(at(e.tree)).toBe('1@0+1 20@1+1 21@2+1 22@3+1 23@4+1 2@5+1 3@6+2');
+    expect(e.made.map((c) => c.id)).toEqual([20, 21, 22, 23]);
+    expect(at(e.tree, 9)).toBe('9@0+1');
+    expect(cells(L(e.tree), 8).slice(0, 7)).toEqual(['key', 'gen', 'gen', 'gen', 'gen', 'key', 'key']);
+  });
+
+  it('com espaço, o segundo desenho fica onde está', () => {
+    const held = setHold(base, 1, 0, 6)!.tree;
+    expect(at(held)).toBe('1@0+6 2@6+1 3@7+2');
+    expect(at(placeTween(held, 1, 1, 2, 5, ids())!.tree)).toBe('1@0+1 20@1+1 21@2+1 22@3+1 23@4+1 24@5+1 2@6+1 3@7+2');
+    expect(at(placeTween(held, 1, 1, 2, 2, ids())!.tree)).toBe('1@0+2 20@2+2 21@4+2 2@6+1 3@7+2');
+    expect(at(placeTween(held, 1, 1, 2, 7, ids())!.tree)).toBe('1@0+1 20@1+1 21@2+1 22@3+1 23@4+1 24@5+1 25@6+1 26@7+1 2@8+1 3@9+2');
+  });
+
+  it('refazer troca os gerados; os desenhos da pessoa ficam', () => {
+    const one = placeTween(base, 1, 1, 2, 4, ids())!.tree;
+    expect(at(placeTween(one, 1, 1, 2, 2, ids(40))!.tree)).toBe('1@0+2 40@2+1 41@3+2 2@5+1 3@6+2');
+    // De qualquer quadro do meio, as pontas são os desenhos dela.
+    expect(tweenEnds(L(one), 3)).toMatchObject({ a: { id: 1 }, b: { id: 2 } });
+    expect(tweenEnds(L(one), 5)).toMatchObject({ a: { id: 2 }, b: { id: 3 } });
+    expect(tweenEnds(L(one), 40)).toMatchObject({ a: { id: 2 }, b: { id: 3 } });
+    expect(tweenEnds(L(base, 9), 0)).toBeNull();
+  });
+
+  it('mexer num gerado vira desenho; o salvo volta igual', () => {
+    const e = placeTween(base, 1, 1, 2, 2, ids(), { to: 2, n: 2, ease: 'suave', links: [['l0', 'l1'], ['l2', null]] })!.tree;
+    const own = ownCel(e, 20);
+    expect(L(own).cels.map((c) => !!c.gen)).toEqual([false, false, true, false, false]);
+    expect(ownCel(own, 1)).toBe(own);
+    const back = sanitizeTree(JSON.parse(JSON.stringify(own)))!;
+    expect(L(back).cels[2].gen).toBe(true);
+    expect(L(back).cels[0].tween).toEqual({ to: 2, n: 2, ease: 'suave', links: [['l0', 'l1'], ['l2', null]] });
+    const bad = JSON.parse(JSON.stringify(own));
+    bad[0].cels[0].tween = { to: 2, n: 900, ease: 'x', links: [[1, 2], 'a'] };
+    expect(L(sanitizeTree(bad)!).cels[0].tween).toEqual({ to: 2, n: 24, ease: 'igual', links: [] });
+    // Camada duplicada: os ajustes apontam para a cópia.
+    const d = duplicate(e, 1, 50)!;
+    const c = L(d.tree, d.id).cels;
+    expect(c[0].tween!.to).toBe(c[3].id);
   });
 });

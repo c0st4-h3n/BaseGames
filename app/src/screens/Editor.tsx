@@ -14,7 +14,7 @@ import { useFullscreen } from '../lib/fullscreen';
 import { layerPixels, loadEngine, type Engine, type Scene } from '../lib/engine';
 import { History, type Done } from '../lib/history';
 import { GUIDE_ORDER, PARTS, autoPivot, applyMatrix, guidedTree, partLayers, withArticle, type Box, type PartId } from '../lib/parts';
-import { loadOps, purgeLayers, saveOps } from '../lib/ops';
+import { loadOps, purgeLayers, saveOps, type PutOp } from '../lib/ops';
 import {
   REF_MAX,
   REF_MIN,
@@ -56,7 +56,8 @@ import { MOOD_PARTS, TICKS, faceLayer, loudAt, mouthAt, moodAt, moodUses, moveEd
 import type { MouthId } from '../lib/lipsync';
 import { defaultBox, polygonRuns, sketch, type Sketch } from '../lib/suggest';
 import { RATE, loadTake } from '../lib/voice';
-import { addCel, cells, celHere, colorHere, deleteCel, duplicateCel, frameCount, seconds, rigCells, setHold, tracks, type FrameEdit } from '../lib/timeline';
+import { lineNear, planTween, setLink, steps, tweenAt, unsure, type Ease, type Line, type Link, type Tween, type TweenArea } from '../lib/inbetween';
+import { addCel, cells, celHere, colorHere, deleteCel, duplicateCel, frameCount, ownCel, placeTween, roomBetween, seconds, rigCells, setHold, tracks, tweenEnds, type FrameEdit } from '../lib/timeline';
 import { Cancelled, exportGif, gifSize, exportMp4, fileName, hasSound, mp4Problem, outSize, saveToGallery } from '../lib/exporter';
 import {
   BRUSHES,
@@ -79,12 +80,13 @@ import { colors as tokenColors } from '../design/tokens';
 import { FacePanel, LookThumb, type FaceDraw, type PartState, type Pick } from '../editor/FacePanel';
 import { useVoice } from '../editor/useVoice';
 import { FACES, MOUTHS, lookName, type Mood } from '../ui/face';
-import { Surface, type FaceNowProps, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type RigMode, type RigView, type SurfaceHandle, type ToolNow } from '../editor/Surface';
+import { Surface, type FaceNowProps, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type RigMode, type RigView, type SurfaceHandle, type ToolNow, type TweenView } from '../editor/Surface';
 import { REST_POSE, RIGS, addPose, facingOf, flip, gapAfter, isRest, limbOf, mix, poseAt, poseKeyAt, removeKey, setGap, setKey, type JointId, type Pose, type Rest, type RigKind, type Facing, type View as Seen } from '../lib/rig';
 import { bindings } from '../lib/rigtree';
 import { buildRig } from '../editor/buildRig';
 import { MotionPanel, type MotionOptions } from '../editor/MotionPanel';
 import { PosePanel, SkeletonPanel } from '../editor/RigPanel';
+import { MAX_BETWEEN, TweenPanel, pairList, resolvePick, type PairPick } from '../editor/TweenPanel';
 import { applyMotion, canTravel, motionsOf, previewMotion, testsOf, viewTestPose } from '../lib/motion';
 import { PoseCards, PropertyList, VIEW_NAMES } from '../ui/rig';
 import type { Pt } from '../lib/view';
@@ -181,6 +183,26 @@ interface Suggest {
   runs: Uint32Array;
 }
 
+const NO_TWEEN: Tween = { a: { lines: [], areas: [], stamps: [] }, b: { lines: [], areas: [], stamps: [] }, pairs: [], loneA: [], loneB: [], moves: [], areas: [] };
+
+/** Pixels colados já girados e movidos por `m`, cortados na folha. */
+function bakeStamp(op: PutOp, m: number[], W: number, H: number): Omit<PutOp, 'kind' | 'seq'> | null {
+  const xs = [op.x, op.x + op.w].flatMap((x) => [op.y, op.y + op.h].map((y) => applyMatrix(m, { x, y })));
+  const x = Math.max(0, Math.floor(Math.min(...xs.map((p) => p.x))));
+  const y = Math.max(0, Math.floor(Math.min(...xs.map((p) => p.y))));
+  const w = Math.min(W, Math.ceil(Math.max(...xs.map((p) => p.x)))) - x;
+  const h = Math.min(H, Math.ceil(Math.max(...xs.map((p) => p.y)))) - y;
+  if (w <= 0 || h <= 0) return null;
+  const canvas = (cw: number, ch: number) => Object.assign(document.createElement('canvas'), { width: cw, height: ch }).getContext('2d')!;
+  const from = canvas(op.w, op.h);
+  from.putImageData(new ImageData(new Uint8ClampedArray(op.px), op.w, op.h), 0, 0);
+  const to = canvas(w, h);
+  to.imageSmoothingQuality = 'high';
+  to.setTransform(m[0], m[1], m[2], m[3], m[4] - x, m[5] - y);
+  to.drawImage(from.canvas, op.x, op.y);
+  return { x, y, w, h, px: new Uint8Array(to.getImageData(0, 0, w, h).data.buffer) };
+}
+
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Retângulo [x, y, w, h] do motor → Box (null se vazio). */
@@ -191,6 +213,25 @@ const union = (a: Box | null, b: Box | null): Box | null => {
   const y = Math.min(a.y, b.y);
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 };
+
+/** "Gerar o meio" aberto: entre quais desenhos, os ajustes e o que a folha mostra. */
+interface Tweening {
+  track: LayerId;
+  a: LayerId;
+  b: LayerId;
+  links: Link[];
+  /** Pares em dúvida que a pessoa confirmou ("a|b"). */
+  ok: string[];
+  n: number;
+  ease: Ease;
+  pick: PairPick | null;
+  /** Esperando o toque no par certo. */
+  swap: boolean;
+  /** 0..100 */
+  at: number;
+  playing: boolean;
+  done: boolean;
+}
 
 interface Exporting {
   format: ExportFormat;
@@ -279,6 +320,11 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const [askKind, setAskKind] = useState<RigKind | null>(null);
   /** Escolhendo com que parte a camada anda. */
   const [binding, setBinding] = useState<LayerId | null>(null);
+  const [tweening, setTweening] = useState<Tweening | null>(null);
+  /** Quadro da prévia do meio (0: o primeiro desenho). */
+  const [tweenStep, setTweenStep] = useState(0);
+  const tweenPick = useRef(false);
+  tweenPick.current = !!tweening && !tweening.done;
   const [mode, setMode] = useState<Mode>('paint');
   const [moveMode, setMoveMode] = useState<MoveMode>('girar');
   const [sel, setSel] = useState<SelState | null>(null);
@@ -585,6 +631,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       if (!t || t.locked || !t.visible) return;
       let tree = hist.tree;
       const look = t.cel?.look ?? (now.track === t.track ? now.look : undefined);
+      // Mexer num quadro gerado: ele vira um desenho da pessoa.
+      if (t.cel) tree = ownCel(tree, t.cel.id);
       if (!t.cel) tree = look ? addLook(tree, t.track, look, hist.newId()) : (celHere(tree, t.track, f, hist.newId()) ?? tree);
       const found = find(tree, t.track);
       if (!found || found.node.type !== 'layer') return;
@@ -692,6 +740,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   rigTool.current = step === 'Desenhar' || step === 'Rosto' ? null : { mode: rigMode, pin, mirror };
 
   const getTool = useCallback((eraser: boolean): ToolNow => {
+    if (tweenPick.current) return { kind: 'pick' };
     if (previewOn.current) return { kind: 'view', say: 'Prévia parada. Toque em “Aplicar” para gravar o movimento, ou arraste uma junta para fazer a sua pose.' };
     if (rigTool.current) return { kind: 'rig', ...rigTool.current };
     if (stepRef.current === 'Rosto' && faceNowRef.current.track === undefined) return { kind: 'view', say: 'Escolha no painel a boca ou a expressão que você quer desenhar.' };
@@ -742,6 +791,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       if (!here && first < Infinity) setFrame(first);
     }
     setMoving(null);
+    setTweening(null);
     if (s === 'Animar') {
       setMode('paint');
       setAnimTab(findRig(hist.tree)?.poses.some((k) => !k.move) ? 'poses' : 'movimentos');
@@ -756,6 +806,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   }, [hasRig]);
 
   const selectTool = (tid: string) => {
+    setTweening((t) => (t && !t.done ? null : t));
     if (tid === 'esqueleto') return goStep('Esqueleto');
     if (tid === 'rosto') return goStep('Rosto');
     if (tid === 'laco' || tid === 'mover') {
@@ -809,6 +860,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
 
   // --- modo foco -------------------------------------------------------------
   const enterFocus = () => {
+    setTweening(null);
     setOpen(false);
     closeOptions();
     setFocus(true);
@@ -994,6 +1046,25 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   useEffect(() => {
     if (mode !== 'laco') setSuggest(null);
   }, [mode]);
+  useBackHandler(tweening !== null, () => setTweening(null));
+  // Prévia do meio: passa os quadros no ritmo do projeto e segura um pouco no fim.
+  const tweenPlays = !!tweening?.playing;
+  const tweenN = tweening?.n ?? 0;
+  useEffect(() => {
+    if (!tweenPlays) return;
+    setTweenStep(0);
+    const timer = window.setInterval(() => setTweenStep((s) => (s + 1) % (tweenN + 2 + Math.round(fps / 3))), 1000 / fps);
+    return () => clearInterval(timer);
+  }, [tweenPlays, tweenN, fps]);
+  // Um dos dois desenhos sumiu (desfazer, apagar): não tem mais meio.
+  const tweenLost = !!tweening && !!hist && (() => {
+    const f = find(hist.tree, tweening.track)?.node;
+    return f?.type !== 'layer' || !f.cels.some((c) => c.id === tweening.a) || !f.cels.some((c) => c.id === tweening.b);
+  })();
+  const tweenAway = !!tweening && (selected !== tweening.track || (playing && !tweening.done));
+  useEffect(() => {
+    if (tweenLost || tweenAway) setTweening(null);
+  }, [tweenLost, tweenAway]);
   useBackHandler(picking, () => setPicking(false));
   useBackHandler(askKind !== null, () => setAskKind(null));
   useBackHandler(binding !== null, () => setBinding(null));
@@ -1139,6 +1210,184 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     frameEdit(setHold(tree, t.id, frame, len));
     if (len >= 2) advance3(4);
   };
+  // --- gerar o meio (Fase 8) --------------------------------------------------
+  const ends = (tw: Tweening) => {
+    const f = find(hist.tree, tw.track)?.node;
+    if (f?.type !== 'layer') return null;
+    const a = f.cels.find((c) => c.id === tw.a);
+    const b = f.cels.find((c) => c.id === tw.b);
+    return a && b ? { node: f, a, b } : null;
+  };
+  const opsFor = (c: { id: LayerId; color?: LayerId }) => ({ line: hist.opsOf(c.id), color: c.color === undefined ? [] : hist.opsOf(c.color) });
+  /** Entre o desenho que está na tela e o próximo da mesma camada. */
+  const openTween = () => {
+    const t = needTrack();
+    if (!t) return;
+    const e = tweenEnds(t, frame);
+    if (!e) return toast('Desenhe o começo e o fim do movimento, em dois quadros desta camada. O Animô faz os do meio.');
+    const blank = [e.a, e.b].find((c) => !opsFor(c).line.length && !opsFor(c).color.length);
+    if (blank) return toast(`O quadro ${blank.at + 1} está vazio nesta camada. Desenhe nele primeiro.`);
+    const note = e.a.tween?.to === e.b.id ? e.a.tween : null;
+    const room = roomBetween(e.a, e.b);
+    closeOptions();
+    setOpen(false);
+    setMode('paint');
+    setPlaying(false);
+    setSelected(t.id);
+    setFrame(e.a.at);
+    setTweening({ track: t.id, a: e.a.id, b: e.b.id, links: note?.links ?? [], ok: [], n: note?.n ?? (room > 0 ? Math.min(room, MAX_BETWEEN) : 4), ease: note?.ease ?? 'igual', pick: null, swap: false, at: 50, playing: false, done: false });
+  };
+  const tw = step === 'Desenhar' && tweening ? tweening : null;
+  const twEnds = tw && ends(tw);
+  const plan = tw && twEnds && !tw.done ? keep('meio', [tw.links, ...[twEnds.a, twEnds.b].flatMap((c) => [c.id, ...Object.values(opsFor(c)).flatMap((l) => [l.length, l[l.length - 1]])])], () => planTween(opsFor(twEnds.a), opsFor(twEnds.b), project.width, project.height, tw.links)) : null;
+  const doubtful = plan && tw ? unsure(plan.pairs, tw.ok) : [];
+  const pickNow = plan && tw ? resolvePick(pairList(plan), tw.pick) : null;
+  const editTween = (patch: Partial<Tweening>) => setTweening((t) => t && { ...t, ...patch });
+  const midT = !tw ? 0 : tw.playing ? [0, ...steps(tw.n, tw.ease), 1][Math.min(tweenStep, tw.n + 1)] : tw.at / 100;
+  const tweenView: TweenView | null = plan && tw && twEnds
+    ? keep('meio-folha', [plan, midT, tw.playing, tw.pick, twEnds.node], () => ({
+        a: plan.a.lines,
+        b: plan.b.lines,
+        mid: tweenAt(plan, midT),
+        ends: !tw.playing,
+        pick: pickNow,
+        hide: new Set(twEnds.node.cels.flatMap((c) => (c.color === undefined ? [c.id] : [c.id, c.color]))),
+      }))
+    : null;
+  const midOf = (p: PairPick): Pt => {
+    const q = (list: Line[], id?: string) => {
+      const l = list.find((x) => x.id === id);
+      return l && l.pts[l.pts.length >> 1];
+    };
+    const a = q(plan!.a.lines, p.a);
+    const b = q(plan!.b.lines, p.b);
+    return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : (a ?? b ?? { x: 0, y: 0 });
+  };
+  const pairMarks = plan && tw && !tw.playing
+    ? keep('meio-duvidas', [plan, tw.ok, tw.pick], () => {
+        const list = pairList(plan);
+        return doubtful.map((p) => ({ ...midOf(p), name: doubtful.length > 6 && p.a !== pickNow?.a ? '' : `Traço ${list.findIndex((x) => x.a === p.a) + 1}` }));
+      })
+    : null;
+  const onPickLine = (p: Pt, reach: number) => {
+    if (!plan || !tw) return;
+    if (tw.playing) return editTween({ playing: false });
+    const a = lineNear(plan.a.lines, p, reach);
+    const b = lineNear(plan.b.lines, p, reach);
+    if (tw.swap && pickNow) {
+      const wantB = pickNow.a !== undefined;
+      const hitLine = wantB ? b : a;
+      if (!hitLine) return toast(wantB ? 'Toque num traço azul.' : 'Toque num traço laranja.');
+      const pick = wantB ? { a: pickNow.a!, b: hitLine.id } : { a: hitLine.id, b: pickNow.b! };
+      return editTween({ links: setLink(tw.links, pick.a, pick.b), pick: { a: pick.a }, swap: false });
+    }
+    const near = a && (!b || a.d <= b.d) ? { a: a.id } : b ? { b: b.id } : null;
+    const pair = near && plan.pairs.find((x) => ('a' in near ? x.a === near.a : x.b === near.b));
+    editTween({ pick: pair ? { a: pair.a, b: pair.b } : near });
+  };
+  const nextPair = () => {
+    const p = doubtful[(doubtful.findIndex((x) => x.a === pickNow?.a) + 1) % Math.max(1, doubtful.length)];
+    return p ? { a: p.a, b: p.b } : null;
+  };
+  const pairOk = () => {
+    const p = doubtful.find((x) => x.a === pickNow?.a);
+    if (!p || !tw) return;
+    const ok = [...tw.ok, `${p.a}|${p.b}`];
+    const next = unsure(plan!.pairs, ok)[0];
+    editTween({ ok, pick: next ? { a: next.a, b: next.b } : null });
+  };
+  const pairAlone = () => {
+    if (!tw || !pickNow?.a) return;
+    editTween({ links: setLink(tw.links, pickNow.a, null), pick: { a: pickNow.a }, swap: false });
+  };
+
+  /** A área pintada do meio: o balde de novo dentro da linha gerada; se vazar, o contorno que veio junto. */
+  const paintedRuns = (r: TweenArea, line: LayerId): Uint32Array => {
+    const [W, H] = [project.width, project.height];
+    const poly = polygonRuns(r.poly, W, H);
+    const rows: [number, number, number][] = [];
+    let want = 0;
+    for (let i = 0; i + 2 < poly.length; i += 3) {
+      rows.push([poly[i], poly[i + 1], poly[i + 2]]);
+      want += poly[i + 2] - poly[i + 1];
+    }
+    if (!rows.length) return poly;
+    for (const at of [0.5, 0.3, 0.7]) {
+      const y = rows[Math.floor(rows.length * at)][0];
+      const [, x0, x1] = rows.filter((q) => q[0] === y).reduce((m, q) => (q[2] - q[1] > m[2] - m[1] ? q : m));
+      if (scene.fill_preview(Uint32Array.of(line), (x0 + x1) / 2, y, tools.bucket.tolerance / 100, Math.max(4, tools.bucket.gap), tools.bucket.expand).length !== 6) continue;
+      const runs = Uint32Array.from(scene.fill_runs());
+      let got = 0;
+      let both = 0;
+      const byRow = new Map<number, [number, number][]>();
+      rows.forEach(([yy, a, b]) => byRow.set(yy, [...(byRow.get(yy) ?? []), [a, b]]));
+      for (let i = 0; i + 2 < runs.length; i += 3) {
+        got += runs[i + 2] - runs[i + 1];
+        for (const [a, b] of byRow.get(runs[i]) ?? []) both += Math.max(0, Math.min(b, runs[i + 2]) - Math.max(a, runs[i + 1]));
+      }
+      if (both / Math.max(1, got + want - both) > 0.75) return runs;
+    }
+    return poly;
+  };
+  const generate = () => {
+    if (!plan || !tw || !twEnds) return;
+    settle();
+    const e = placeTween(hist.tree, tw.track, tw.a, tw.b, tw.n, () => hist.newId(), { to: tw.b, n: tw.n, ease: tw.ease, links: tw.links });
+    if (!e) return;
+    const seq = hist.nextSeq();
+    const items: Done[] = [];
+    const ts = steps(tw.n, tw.ease);
+    const work = e.made.map((cel, i) => {
+      const f = tweenAt(plan, ts[i]);
+      // Camada de cor no desenho só quando tem o que pintar nela.
+      if ([...f.lines, ...f.areas, ...f.stamps].some((x) => x.sub === 'c')) cel.color = hist.newId();
+      return { cel, f };
+    });
+    // O registro do passo antes dos traços: desfazer tira tudo de uma vez.
+    hist.prepare(e.tree);
+    for (const { cel, f } of work) {
+      const lineOps = items.length;
+      for (const sub of ['l', 'c'] as const) {
+        const layer = sub === 'l' ? cel.id : cel.color;
+        if (layer === undefined) continue;
+        hist.ensure(layer);
+        const parts: { z: number; go: () => void }[] = [];
+        for (const l of f.lines) {
+          if (l.sub !== sub) continue;
+          parts.push({ z: l.z, go: () => {
+            const points = Float32Array.from(l.pts.flatMap((p) => [p.x, p.y, p.p]));
+            const [r, g, b] = hexToRgb(l.color);
+            items.push({ layer, op: { kind: 'stroke', seq, brush: l.brush, color: l.color, erase: false, params: l.params, points }, record: scene.draw_stroke(layer, r, g, b, false, Float32Array.from(l.params), points) });
+          } });
+        }
+        for (const s of f.stamps) {
+          if (s.sub !== sub) continue;
+          parts.push({ z: s.z, go: () => {
+            const q = bakeStamp(s.op, s.m, project.width, project.height);
+            if (q) items.push({ layer, op: { kind: 'put', seq, ...q }, record: scene.put_pixels(layer, q.x, q.y, q.w, q.h, q.px) });
+          } });
+        }
+        for (const r of f.areas) {
+          if (r.sub !== sub) continue;
+          parts.push({ z: r.z, go: () => {
+            const runs = sub === 'c' && items.length > lineOps ? paintedRuns(r, cel.id) : polygonRuns(r.poly, project.width, project.height);
+            const [cr, cg, cb] = hexToRgb(r.color);
+            if (runs.length) items.push({ layer, op: { kind: 'fill', seq, color: r.color, runs }, record: scene.apply_runs(layer, cr, cg, cb, runs) });
+          } });
+        }
+        parts.sort((x, y) => x.z - y.z).forEach((x) => x.go());
+      }
+    }
+    hist.commitMany(items);
+    surface.current?.invalidate();
+    setThumbRev((r) => r + 1);
+    setFrame(twEnds.a.at);
+    editTween({ done: true, playing: false, swap: false, pick: null });
+    bump();
+    scheduleSave();
+    toast(`${tw.n === 1 ? '1 quadro gerado' : `${tw.n} quadros gerados`} na camada “${twEnds.node.name}”. Toque em Tocar para ver.`);
+  };
+
   const timelineTracks = step === 'Rosto' ? [] : [
     ...(rig ? [{ id: rig.id, label: 'Esqueleto', cells: keep('rig', [rig, cols, total], () => rigCells(rig, cols, total)), selected: step === 'Animar' }] : []),
     ...tracks(tree).map((t) => ({ id: t.id, label: t.name, cells: keep(`t${t.id}`, [tree, cols, total, fps], () => cells(t, cols, { ...stage, look: null, track: undefined }, total)), selected: step !== 'Animar' && t.id === target?.track })),
@@ -1236,7 +1485,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       ...(cid !== undefined ? { color: { id: cid, visible: true } } : {}),
     });
     settle();
-    hist.prepare(insert(hist.tree, node, f.parent?.id ?? null, f.index));
+    hist.prepare(insert(ownCel(hist.tree, t.cel.id), node, f.parent?.id ?? null, f.index));
     const seq = hist.nextSeq();
     const [x, y, w, h] = [b[0], b[1], b[2], b[3]];
     const items: Done[] = [{ layer: line, op: { kind: 'cut', seq, runs }, record: scene.cut_runs(line, runs) }];
@@ -1315,11 +1564,12 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     const ids = [t.cel, ...(track.looks ?? [])].flatMap((c) => [c.id, c.color]).filter((id): id is LayerId => id !== undefined && scene.has_layer(id));
     if (!ids.length) return;
     settle();
+    const own = ownCel(hist.tree, t.cel.id);
     // Mexer na parte confirma o ponto de giro (e ele vai junto quando arrasta).
     if (pivotNow) {
       const pv = how === 'arrastar' ? applyMatrix(m, pivotNow) : pivotNow;
-      hist.prepare(update(hist.tree, track.id, { pivot: { x: Math.round(pv.x), y: Math.round(pv.y) } }));
-    }
+      hist.prepare(update(own, track.id, { pivot: { x: Math.round(pv.x), y: Math.round(pv.y) } }));
+    } else if (own !== hist.tree) hist.prepare(own);
     const seq = hist.nextSeq();
     hist.commitMany(ids.map((id) => ({ layer: id, op: { kind: 'xform', seq, m }, record: scene.transform_layer(id, Float32Array.from(m)) })));
     advance4(3);
@@ -1331,7 +1581,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     if (!track) return;
     changeTree(update(tree, track.id, { pivot: { x: Math.round(p.x), y: Math.round(p.y) } }));
   };
-  const marks: Marks | undefined = step !== 'Desenhar' ? undefined : {
+  const marks: Marks | undefined = step !== 'Desenhar' ? undefined : pairMarks ? keep('meio-marcas', [pairMarks], () => ({ sel: 0, seam: null, doubts: pairMarks, pivot: null })) : {
     sel: mode === 'laco' && sel ? sel.rev : 0,
     seam: mode === 'laco' ? (suggest?.runs ?? null) : null,
     doubts: mode === 'laco' && sel ? sel.doubts : [],
@@ -1930,7 +2180,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   );
 
   return (
-    <div className={`app-editor ${focus ? 'is-full' : 'app-safe'}`}>
+    <div className={`app-editor ${focus ? 'is-full' : 'app-safe'}${tw && !tw.done ? ' is-between' : ''}`}>
       <header className="app-topbar">
         <div className="left">
           <Button variant="plain" icon="back" iconOnly label="Voltar para Projetos" onClick={() => void leave()} />
@@ -1972,7 +2222,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             scene={doc.scene}
             tree={tree}
             frame={frame}
-            onion={step === 'Esqueleto' || step === 'Rosto' ? null : onionNow}
+            onion={step === 'Esqueleto' || step === 'Rosto' || tweenView ? null : onionNow}
             selected={selected}
             refImage={refImg}
             getTool={getTool}
@@ -1994,6 +2244,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             rigView={rigView}
             faceNow={faceNow}
             sketch={sketchNow}
+            tween={tweenView}
+            onPick={onPickLine}
             onJoint={setJoint}
             onRest={onRest}
             onPose={onPose}
@@ -2024,7 +2276,17 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               )}
             </div>
           )}
-          {!focus && mode === 'paint' && step !== 'Esqueleto' && step !== 'Rosto' && (
+          {tweenView && tw && (
+            <div className="app-stage-chips">
+              {tw.swap ? <span className="am-chip">{pickNow?.a !== undefined ? 'Toque no traço azul certo' : 'Toque no traço laranja certo'}</span> : tw.playing ? <span className="am-chip">Prévia</span> : <DoubtChip count={doubtful.length} onNext={() => {
+                const p = nextPair();
+                if (!p) return;
+                editTween({ pick: p });
+                surface.current?.centerOn(midOf(p));
+              }} />}
+            </div>
+          )}
+          {!focus && mode === 'paint' && step !== 'Esqueleto' && step !== 'Rosto' && !tweenView && (
             <div className="app-stage-chips">
               <OnionSkin before={onion[0]} after={onion[1]} onChange={changeOnion} />
             </div>
@@ -2134,6 +2396,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               onNew={newFrame}
               onDuplicate={celNow ? duplicateFrame : undefined}
               onDelete={deleteFrame}
+              onBetween={openTween}
               hold={celNow?.len}
               onHold={holdFrame}
               fps={fps}
@@ -2286,7 +2549,40 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               onPlay={togglePlay}
             />
           )}
-          {step === 'Desenhar' && (
+          {tw && twEnds && (plan || tw.done) && (
+            <TweenPanel
+              tween={plan ?? NO_TWEEN}
+              from={twEnds.a.at}
+              to={twEnds.b.at}
+              room={roomBetween(twEnds.a, twEnds.b)}
+              pick={tw.pick}
+              doubts={{ count: doubtful.length, now: doubtful.some((p) => p.a === pickNow?.a) }}
+              swapping={tw.swap}
+              onOk={pairOk}
+              onSwap={() => editTween({ swap: true, playing: false })}
+              onAlone={pairAlone}
+              onCancelSwap={() => editTween({ swap: false })}
+              at={tw.at}
+              onAt={(at) => editTween({ at, playing: false })}
+              playing={tw.playing}
+              onPreview={() => editTween({ playing: !tw.playing, swap: false })}
+              n={tw.n}
+              onN={(k) => editTween({ n: k })}
+              ease={tw.ease}
+              onEase={(k) => editTween({ ease: k })}
+              onGenerate={generate}
+              again={twEnds.node.cels.some((c) => c.gen && c.at > twEnds.a.at && c.at < twEnds.b.at)}
+              done={tw.done}
+              onPlay={togglePlay}
+              onFix={() => {
+                setPlaying(false);
+                // Um gerado que virou desenho da pessoa é o novo vizinho: abre de novo a partir do quadro atual.
+                openTween();
+              }}
+              onClose={() => setTweening(null)}
+            />
+          )}
+          {step === 'Desenhar' && !tw && (
           <>
           <Guide
             f1={guide1}
@@ -2571,7 +2867,7 @@ function Guide({
     },
     {
       title: 'Faça mais quadros',
-      text: `Repita até a bolinha chegar no chão: “Quadro novo” e desenhe. Com 4 quadros ela já cai (agora: ${Math.min(frames, 4)} de 4).`,
+      text: `Repita até a bolinha chegar no chão: “Quadro novo” e desenhe. Com 4 quadros ela já cai (agora: ${Math.min(frames, 4)} de 4). Atalho: com só dois desenhos, “Gerar o meio” faz os outros.`,
       action: <Button variant="primary" icon="plus" onClick={onNewFrame} style={full}>Quadro novo</Button>,
     },
     {

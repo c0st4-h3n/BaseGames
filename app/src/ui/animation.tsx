@@ -300,6 +300,7 @@ export function FrameControls({
   onNew,
   onDuplicate,
   onDelete,
+  onBetween,
   hold,
   onHold,
   fps,
@@ -320,6 +321,8 @@ export function FrameControls({
   onDuplicate?: () => void;
   /** Sem pose no quadro: sem apagar. */
   onDelete?: () => void;
+  /** Desenhar os quadros entre este desenho e o seguinte (Fase 8). */
+  onBetween?: () => void;
   /** Exposição do desenho atual (sem desenho: sem o controle). */
   hold?: number;
   onHold?: (n: number) => void;
@@ -346,6 +349,7 @@ export function FrameControls({
         <Button variant="secondary" icon="plus" onClick={onNew} disabled={off}>{poses ? 'Pose nova' : 'Quadro novo'}</Button>
         {!poses && <Button variant="plain" icon="copy" iconOnly label="Duplicar o quadro" onClick={onDuplicate} disabled={off || !onDuplicate} />}
         <Button variant="plain" icon="trash" iconOnly label={poses ? 'Apagar a pose' : 'Apagar o quadro'} onClick={onDelete} disabled={off || !onDelete} />
+        {onBetween && <Button variant="secondary" icon="frames" onClick={onBetween} disabled={off}>Gerar o meio</Button>}
       </span>}
       {hold !== undefined && (
         <span className="am-chip">
@@ -534,6 +538,90 @@ export function Skeleton({ joints, bones, selected }: { joints: Joint[]; bones: 
         </g>
       )}
     </g>
+  );
+}
+
+/* PairCard --------------------------------------------------------------- */
+type XY = { x: number; y: number };
+/** Os dois traços do par (e o resto do desenho, clarinho) no tamanho do cartão. */
+function PairFigure({ a, b, rest }: { a?: XY[]; b?: XY[]; rest: XY[][] }) {
+  const all = [...rest, a ?? [], b ?? []].flat();
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const p of all) {
+    x0 = Math.min(x0, p.x);
+    y0 = Math.min(y0, p.y);
+    x1 = Math.max(x1, p.x);
+    y1 = Math.max(y1, p.y);
+  }
+  const k = Math.min(76 / Math.max(1, x1 - x0), 54 / Math.max(1, y1 - y0));
+  const ox = 44 - ((x0 + x1) / 2) * k;
+  const oy = 33 - ((y0 + y1) / 2) * k;
+  const d = (l: XY[]) => {
+    const step = Math.max(1, Math.floor(l.length / 24));
+    const q = l.filter((_, i) => i % step === 0 || i === l.length - 1);
+    return `M${q.map((p) => `${(p.x * k + ox).toFixed(1)} ${(p.y * k + oy).toFixed(1)}`).join('L')}${q.length === 1 ? 'h0' : ''}`;
+  };
+  return (
+    <svg className="fig" viewBox="0 0 88 66" aria-hidden="true">
+      {rest.length > 0 && <path className="rest" d={rest.map(d).join('')} />}
+      {a && <path className="a" d={d(a)} />}
+      {b && <path className="b" d={d(b)} />}
+    </svg>
+  );
+}
+
+export function PairCard({
+  name,
+  note,
+  doubt,
+  a,
+  b,
+  rest = [],
+  onOk,
+  onSwap,
+  onAlone,
+}: {
+  /** "Traço 3 de 6" */
+  name: string;
+  /** O que acontece com ele no meio. */
+  note: string;
+  doubt?: boolean;
+  /** O traço no primeiro e no segundo desenho (falta um: sem par). */
+  a?: XY[];
+  b?: XY[];
+  /** O resto do primeiro desenho. */
+  rest?: XY[][];
+  onOk?: () => void;
+  onSwap: () => void;
+  onAlone?: () => void;
+}) {
+  return (
+    <div className={cx('am-pair', doubt && 'is-doubt')}>
+      <div className="head">
+        <PairFigure a={a} b={b} rest={rest} />
+        <div className="text" aria-live="polite">
+          <span className="name">{name}</span>
+          {doubt && <span className="state">Confira</span>}
+          <span className="note">{note}</span>
+        </div>
+      </div>
+      <div className="actions">
+        {doubt && <Button variant="primary" icon="check" onClick={onOk}>Está certo</Button>}
+        <Button variant="secondary" onClick={onSwap}>{a && b ? 'Trocar o par' : 'Escolher o par'}</Button>
+        {a && b && <Button variant="ghost" onClick={onAlone}>Sem par</Button>}
+      </div>
+    </div>
+  );
+}
+
+/** O que é cada cor da folha em "Gerar o meio". */
+export function PairKey() {
+  return (
+    <div className="am-pair-key">
+      <span><i />primeiro desenho</span>
+      <span><i className="is-next" />segundo desenho</span>
+      <span><i className="is-mid" />o meio, na cor do desenho</span>
+    </div>
   );
 }
 

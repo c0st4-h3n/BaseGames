@@ -21,6 +21,7 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { applyMatrix, rotation, translation, type Box } from '../lib/parts';
 import type { Sketch } from '../lib/suggest';
+import type { Line, TP, TweenFrame } from '../lib/inbetween';
 import { DoubtMarker } from '../ui/animation';
 import { SkeletonOverlay, tagWidth } from '../ui/rig';
 import { engineParams, hexToRgb, type BucketSettings, type BrushId, type BrushSettings } from '../lib/brushes';
@@ -49,6 +50,8 @@ export type ToolNow =
   | { kind: 'lasso' }
   | { kind: 'move'; mode: MoveMode }
   | { kind: 'rig'; mode: RigMode; pin: boolean; mirror: boolean }
+  /** Tocar num traço (Gerar o meio). */
+  | { kind: 'pick' }
   /** Só olhar: `say` diz por que não desenha. */
   | { kind: 'view'; say: string };
 
@@ -88,10 +91,23 @@ export interface Marks {
   sel: number;
   /** Linha que a Sugestão do Animô quer completar (trechos [y, x0, x1, …]). */
   seam: Uint32Array | null;
-  /** Áreas que o laço deixou em dúvida (px da folha). */
-  doubts: Pt[];
+  /** O que ficou em dúvida (px da folha): áreas do laço, pares de traços. Sem `name`: "Esta área"; vazio: só o anel. */
+  doubts: (Pt & { name?: string })[];
   /** Ponto de giro da parte selecionada (com a ferramenta Mover). */
   pivot: { x: number; y: number; label: string; auto: boolean } | null;
+}
+
+/** "Gerar o meio" na folha: os dois desenhos com as cores do onion skin e o meio por cima. */
+export interface TweenView {
+  a: Line[];
+  b: Line[];
+  mid: TweenFrame;
+  /** Mostrar os dois desenhos (na prévia, só o meio). */
+  ends: boolean;
+  /** Traços do par escolhido. */
+  pick: { a?: string; b?: string } | null;
+  /** Camadas do motor que dão lugar a eles. */
+  hide: Set<LayerId>;
 }
 
 /** Raio (px da tela) para pegar uma junta e um osso. */
@@ -243,6 +259,8 @@ export function Surface({
   rigView = null,
   faceNow = SEE_FRAME,
   sketch = null,
+  tween = null,
+  onPick,
   onJoint,
   onRest,
   onPose,
@@ -289,6 +307,9 @@ export function Surface({
   faceNow?: FaceNowProps;
   /** Sugestão tracejada da boca ou da expressão. */
   sketch?: Sketch | null;
+  tween?: TweenView | null;
+  /** Tocou na folha com a ferramenta `pick`: o ponto e o alcance, em px da folha. */
+  onPick?: (p: Pt, reach: number) => void;
   /** Tocou (ou começou a arrastar) uma junta. */
   onJoint?: (id: JointId | null) => void;
   /** Ajustou o lugar das juntas (`moved`: as que saíram do lugar). */
@@ -305,8 +326,8 @@ export function Surface({
   const marksSvg = useRef<SVGSVGElement>(null);
   const rigSvg = useRef<SVGSVGElement>(null);
   // Props que mudam sem recriar os ouvintes.
-  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, onJoint, onRest, onPose, onRigTap });
-  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, onJoint, onRest, onPose, onRigTap };
+  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, tween, onPick, onJoint, onRest, onPose, onRigTap });
+  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, tween, onPick, onJoint, onRest, onPose, onRigTap };
   const api = useRef<SurfaceHandle | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -590,6 +611,11 @@ export function Surface({
         if (cache.aboveIds.has(id)) cache.aboveOk = false;
       }
       const src = sources(false, f, undefined, pose, rv?.keep && !posing, !!posing?.pose || !!rv?.moving);
+      const hide = props.current.tween?.hide;
+      if (hide) {
+        const all = src.layer;
+        src.layer = (id) => (hide.has(id) ? null : all(id));
+      }
       const build = (cv: HTMLCanvasElement, list: Node[][]) => {
         const x = cv.getContext('2d')!;
         x.setTransform(1, 0, 0, 1, 0, 0);
@@ -630,6 +656,7 @@ export function Surface({
       if (onionCache.on && props.current.onion) ctx.drawImage(onionCv, 0, 0);
       if (cache.active >= 0) composeUnit(ctx, cache.units[cache.active], movedCv.size ? sources(false, props.current.frame, movedCv) : src, scratch);
       ctx.drawImage(above, 0, 0);
+      drawTween();
       drawMesh();
       if (overlayOn) {
         ctx.globalAlpha = 0.6;
@@ -691,7 +718,7 @@ export function Surface({
       if (hover && !busy()) {
         const t = props.current.getTool(false);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (t.kind === 'lasso' || t.kind === 'move' || t.kind === 'rig' || t.kind === 'view') {
+        if (t.kind === 'lasso' || t.kind === 'move' || t.kind === 'rig' || t.kind === 'view' || t.kind === 'pick') {
           // Laço, Mover e esqueleto: sem mira.
         } else if (t.kind === 'brush') {
           const r = Math.max(2, (t.brush.settings.size / 2) * view.scale);
@@ -787,6 +814,85 @@ export function Surface({
         const q = toScreen(view, p);
         g.setAttribute('transform', `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})`);
       }
+    };
+
+    /** Pixels colados que entram no meio, prontos para girar. */
+    const stamps = new WeakMap<object, HTMLCanvasElement>();
+    const stampCanvas = (op: { w: number; h: number; px: Uint8Array }) => {
+      let c = stamps.get(op);
+      if (!c) {
+        c = document.createElement('canvas');
+        c.width = op.w;
+        c.height = op.h;
+        c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(op.px), op.w, op.h), 0, 0);
+        stamps.set(op, c);
+      }
+      return c;
+    };
+    /** Gerar o meio: laranja (primeiro), azul (segundo) e o meio na cor dele. */
+    const drawTween = () => {
+      const tw = props.current.tween;
+      if (!tw) return;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const line = (pts: TP[], params: number[], color: string, alpha: number) => {
+        let sum = 0;
+        for (const p of pts) sum += p.p;
+        const min = params[3] ?? 1;
+        ctx.beginPath();
+        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        if (pts.length === 1) ctx.lineTo(pts[0].x + 0.01, pts[0].y);
+        ctx.lineWidth = Math.max(1, 2 * (params[0] ?? 2) * (min + (1 - min) * (sum / Math.max(1, pts.length))));
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = alpha;
+        ctx.stroke();
+      };
+      const shape = (poly: TP[], color: string) => {
+        ctx.beginPath();
+        poly.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 1;
+        ctx.fill();
+      };
+      const pick = tw.pick;
+      const ends = () => {
+        for (const l of tw.b) if (l.id !== pick?.b) line(l.pts, l.params, colors.next, colors.onion);
+        for (const l of tw.a) if (l.id !== pick?.a) line(l.pts, l.params, colors.prev, colors.onion);
+      };
+      for (const sub of ['c', 'l'] as const) {
+        // Os dois desenhos ficam entre a pintura e a linha do meio.
+        if (sub === 'l' && tw.ends) ends();
+        const list = [...tw.mid.areas.map((r) => ({ z: r.z, sub: r.sub, go: () => shape(r.poly, r.color) })), ...tw.mid.lines.map((l) => ({ z: l.z, sub: l.sub, go: () => line(l.pts, l.params, l.color, l.params[2] ?? 1) })), ...tw.mid.stamps.map((s) => ({ z: s.z, sub: s.sub, go: () => {
+          ctx.save();
+          ctx.globalAlpha = 1;
+          ctx.transform(s.m[0], s.m[1], s.m[2], s.m[3], s.m[4], s.m[5]);
+          ctx.drawImage(stampCanvas(s.op), s.op.x, s.op.y);
+          ctx.restore();
+        } }))];
+        list.filter((x) => x.sub === sub).sort((x, y) => x.z - y.z).forEach((x) => x.go());
+      }
+      if (tw.ends && pick) {
+        const a = tw.a.find((l) => l.id === pick.a);
+        const b = tw.b.find((l) => l.id === pick.b);
+        if (b) line(b.pts, b.params, colors.next, 1);
+        if (a) line(a.pts, a.params, colors.prev, 1);
+        if (a && b) {
+          const p = a.pts[a.pts.length >> 1];
+          const q = b.pts[b.pts.length >> 1];
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.lineWidth = 2 / view.scale;
+          ctx.setLineDash([6 / view.scale, 4 / view.scale]);
+          ctx.strokeStyle = colors.muted;
+          ctx.globalAlpha = 1;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
     };
 
     /** "Mostrar malha": os triângulos das partes que dobram. */
@@ -925,6 +1031,7 @@ export function Surface({
       if (tool.kind === 'move') return beginMove(e, tool.mode);
       if (tool.kind === 'rig') return void beginRig(e, tool);
       if (tool.kind === 'view') return props.current.onBlocked(tool.say);
+      if (tool.kind === 'pick') return pickAt(local(e), e.pointerType);
       prepareFor('stroke');
       const t = target(false);
       if (!t) return;
@@ -938,6 +1045,10 @@ export function Surface({
     };
 
     // --- laço ---------------------------------------------------------------
+    const pickAt = (p: Pt, type: string) => props.current.onPick?.(toSheet(view, p), (type === 'touch' ? JOINT_PX.touch : JOINT_PX.pen) / view.scale);
+    /** Dedo na folha com a ferramenta `pick`: só conta se soltar no lugar, sem virar gesto. */
+    let pickTap: { id: number; at: Pt; when: number } | null = null;
+
     const beginLasso = (e: PointerEvent) => {
       const p = toSheet(view, local(e));
       lasso = { pointerId: e.pointerId, type: e.pointerType, start: local(e), far: 0, pts: [p.x, p.y] };
@@ -1232,13 +1343,17 @@ export function Surface({
       if (touches.size === 1) {
         // Laço e Mover respondem ao dedo mesmo quando o dedo não desenha.
         const k = props.current.getTool(false).kind;
-        if (k === 'rig') {
+        if (k === 'pick') {
+          pickTap = { id: e.pointerId, at: p, when: now };
+          panning = { id: e.pointerId, last: p };
+        } else if (k === 'rig') {
           // Fora das juntas, o dedo move a folha.
           const tool = props.current.getTool(false);
           if (busy() || tool.kind !== 'rig' || !beginRig(e, tool)) panning = { id: e.pointerId, last: p };
         } else if ((props.current.fingerDraws || k === 'lasso' || k === 'move') && !busy()) begin(e, false);
         else panning = { id: e.pointerId, last: p };
       } else if (touches.size === 2) {
+        pickTap = null;
         if (live && live.type === 'touch') finish(now - live.started > FINGER_STROKE_GRACE_MS);
         // O balde só pinta ao soltar: o segundo dedo vira gesto e não pinta nada.
         if (fill && fill.type === 'touch') finishFill(false);
@@ -1300,6 +1415,11 @@ export function Surface({
 
     const onUp = (e: PointerEvent) => {
       const now = performance.now();
+      if (pickTap && pickTap.id === e.pointerId) {
+        const p = local(e);
+        if (e.type === 'pointerup' && now - pickTap.when < 500 && Math.hypot(p.x - pickTap.at.x, p.y - pickTap.at.y) < LASSO_TAP_PX) pickAt(p, 'touch');
+        pickTap = null;
+      }
       if (live && e.pointerId === live.pointerId) {
         if (e.pointerType === 'pen') lastPen = now;
         finish(e.type !== 'pointercancel' || e.pointerType !== 'touch');
@@ -1407,6 +1527,8 @@ export function Surface({
       invalidate: request,
       centerOn: (p) => {
         const q = toScreen(view, p);
+        // Já dá para ver: não tira a folha do lugar.
+        if (q.x > 72 && q.y > 72 && q.x < size.w - 72 && q.y < size.h - 72) return;
         view = pan(view, size.w / 2 - q.x, size.h / 2 - q.y);
         emitView();
         request();
@@ -1484,7 +1606,7 @@ export function Surface({
   // Árvore, quadro, seleção, referência ou marcas mudaram: redesenha (o cache percebe sozinho).
   useEffect(() => {
     api.current?.invalidate();
-  }, [tree, frame, onion, selected, refImage, marks, rigView, faceNow, sketch]);
+  }, [tree, frame, onion, selected, refImage, marks, rigView, faceNow, sketch, tween]);
 
   // Liga o medidor: zera as amostras na próxima pintura.
   useEffect(() => {
@@ -1497,7 +1619,7 @@ export function Surface({
       <svg ref={marksSvg} className="app-surface-marks" aria-hidden={!marks.doubts.length && !marks.pivot}>
         {marks.doubts.map((d, i) => (
           <g key={`d${i}`} data-x={d.x} data-y={d.y}>
-            <DoubtMarker x={0} y={0} r={16} label="Esta área" />
+            <DoubtMarker x={0} y={0} r={16} label={d.name ?? 'Esta área'} />
           </g>
         ))}
         {marks.pivot && (

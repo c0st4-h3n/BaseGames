@@ -5,7 +5,7 @@ Linha do tempo em trilhas, uma por camada de desenho, mais Esqueleto, Boca, Expr
 - Fila de cima (`is-head`): o número de cada quadro. Tocar ou arrastar nela escolhe o quadro (o palco mostra na hora); o atual fica em `ink` com número em `paper`.
 - **Desenho** (`is-key`, `keyframe` + `on-accent`): começo de um desenho. O número aparece.
 - **Segurando** (`is-hold`): o desenho anterior continua aparecendo nesse quadro (exposição 2, 3…). Borda `keyframe` e um fio de 2 px ligando ao quadro anterior; sem número.
-- **Gerado** (`is-gen`, `frame-generated`, borda `frame-generated-line`): criado pela interpolação (Fase 8). Editar promove a desenho.
+- **Gerado** (`is-gen`, `frame-generated`, borda `frame-generated-line`): criado por **Gerar o meio** (entre dois desenhos) ou entre duas poses. Riscar, pintar ou mover um gerado promove a desenho (`is-key`); gerar de novo troca só os que continuam gerados.
 - **Vazio** (`surface`, borda `line`): nada nessa camada nesse quadro. Desenhar num vazio cria um desenho novo ali.
 - **Atual**: anel de 2 px em `ink` na célula de desenho; nas células segurando ou vazias da coluna atual, contorno interno de 1 px (`is-col`). Nunca usa cor, para funcionar sobre todos os estados.
 - **Trilha selecionada** (`is-selected`): o rótulo ganha `surface-hover`, a marca de 3 px em `accent` e o nome em `accent-text`, como o LayerRow. Tocar no rótulo seleciona a camada.

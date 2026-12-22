@@ -308,6 +308,26 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-rig.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .am-rig .fig .hair, .am-pose .fig .hair, .am-motion .fig .hair { fill: var(--ink); }
 .am-rig .eye, .am-pose .eye, .am-motion .eye { fill: var(--ink); }
+
+/* PairCard */
+.am-pair { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); }
+.am-pair.is-doubt { border: 1.5px dashed var(--warning); }
+.am-pair .head { display: flex; align-items: center; gap: var(--space-3); }
+.am-pair .fig { flex: none; width: 88px; height: 66px; background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: var(--radius-sm); }
+.am-pair .fig path { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.am-pair .fig .a { stroke: var(--onion-prev); }
+.am-pair .fig .b { stroke: var(--onion-next); }
+.am-pair .fig .rest { stroke: var(--overlay-label); opacity: 0.16; stroke-width: 2; }
+.am-pair .text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.am-pair .name { font-size: 15px; line-height: 20px; font-weight: 600; }
+.am-pair .note { font-size: 13px; line-height: 18px; color: var(--ink-muted); font-weight: 500; }
+.am-pair .state { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--warning); }
+.am-pair .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.am-pair-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.am-pair-key span { display: inline-flex; align-items: center; gap: 6px; }
+.am-pair-key i { width: 16px; height: 0; border-top: 3px solid var(--onion-prev); border-radius: var(--radius-full); }
+.am-pair-key i.is-next { border-color: var(--onion-next); }
+.am-pair-key i.is-mid { border-color: var(--ink); }
 .am-rig:focus-visible, .am-pose:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .am-rig .fig, .am-pose .fig { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .am-rig .joint, .am-pose .joint { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }

@@ -22,7 +22,7 @@ export function frameCount(tree: Tree, fps = 12): number {
 export function cells(n: DrawLayer, count: number, stage: Stage | null = null, total = 0): CellState[] {
   const out: CellState[] = Array(count).fill('empty');
   for (const c of n.cels) {
-    for (let f = c.at; f < Math.min(count, c.at + c.len); f++) out[f] = f === c.at ? 'key' : 'hold';
+    for (let f = c.at; f < Math.min(count, c.at + c.len); f++) out[f] = f === c.at ? (c.gen ? 'gen' : 'key') : 'hold';
   }
   if (stage?.hold) for (let f = 0; f < Math.min(count, total); f++) if (out[f] === 'empty' && celShown(n, f, stage)) out[f] = 'hold';
   return out;
@@ -127,6 +127,54 @@ export function setHold(tree: Tree, track: LayerId, f: number, len: number): Fra
   const by = want - cover.len;
   const cels = shiftFrom(n.cels, cover.at + cover.len, by).map((c) => (c === cover ? { ...c, len: want } : c));
   return { tree: mapLayer(tree, track, (x) => ({ ...x, cels })), frame: Math.min(f, cover.at + want - 1), copies: [] };
+}
+
+/** Os dois desenhos feitos pela pessoa em volta do quadro `f`: o de antes (ou o próprio) e o seguinte; no fim, os dois últimos. */
+export function tweenEnds(n: DrawLayer, f: number): { a: Cel; b: Cel } | null {
+  const own = n.cels.filter((c) => !c.gen);
+  if (own.length < 2) return null;
+  let i = 0;
+  own.forEach((c, k) => c.at <= f && (i = k));
+  i = Math.min(i, own.length - 2);
+  return { a: own[i], b: own[i + 1] };
+}
+
+/** Quadros livres entre `a` e `b` (segurando, vazios ou já gerados). */
+export const roomBetween = (a: Cel, b: Cel): number => b.at - a.at - 1;
+
+export interface TweenEdit extends FrameEdit {
+  /** Os desenhos novos, em ordem. */
+  made: Cel[];
+}
+
+/**
+ * Põe `count` desenhos gerados entre `a` e `b`, no lugar dos que já estavam
+ * lá. Cabendo no espaço que existe, `b` não sai do quadro dele (os do meio
+ * dividem os quadros que sobram); não cabendo, `b` e os seguintes andam.
+ */
+export function placeTween(tree: Tree, track: LayerId, a: LayerId, b: LayerId, count: number, newId: () => LayerId, note?: Cel['tween']): TweenEdit | null {
+  const n = layerOf(tree, track);
+  const ca = n?.cels.find((c) => c.id === a);
+  const cb = n?.cels.find((c) => c.id === b);
+  if (!n || !ca || !cb || cb.at <= ca.at || count < 1) return null;
+  const room = roomBetween(ca, cb);
+  const push = Math.max(0, count - room);
+  // Espaço dividido igual entre o primeiro desenho e os do meio.
+  const span = room + push + 1;
+  const start = (i: number) => ca.at + Math.round((i * span) / (count + 1));
+  const made = Array.from({ length: count }, (_, i): Cel => ({ at: start(i + 1), len: start(i + 2) - start(i + 1), id: newId(), gen: true }));
+  const cels = shiftFrom(n.cels.filter((c) => c === ca || c === cb || c.at < ca.at || c.at > cb.at), cb.at, push).map((c) => (c.id === a ? { ...c, len: made[0].at - c.at, tween: note } : c));
+  return { tree: mapLayer(tree, track, (x) => ({ ...x, cels: [...cels, ...made].sort((p, q) => p.at - q.at) })), frame: ca.at, copies: [], made };
+}
+
+/** Um quadro gerado em que a pessoa mexeu vira desenho dela. */
+export function ownCel(tree: Tree, id: LayerId | undefined): Tree {
+  let track: LayerId | null = null;
+  walk(tree, (x) => {
+    if (x.type === 'layer' && x.cels.some((c) => c.gen && (c.id === id || c.color === id))) track = x.id;
+  });
+  if (track === null || id === undefined) return tree;
+  return mapLayer(tree, track, (x) => ({ ...x, cels: x.cels.map(({ gen, ...c }) => (gen && c.id !== id && c.color !== id ? { ...c, gen } : c)) }));
 }
 
 /** Desenho novo no quadro vazio `f` (desenhar num quadro vazio cria o desenho ali). */

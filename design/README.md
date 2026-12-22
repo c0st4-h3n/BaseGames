@@ -132,6 +132,7 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | PoseCard | Animação | Teste o esqueleto: 6 poses que não entram na animação |
 | ViewPicker | Animação | A vista em que o personagem foi desenhado: frente, lado, costas |
 | MotionCard | Animação | Movimentos prontos (bípede, quadrúpede, voador), em cada vista |
+| PairCard | Animação | Gerar o meio: qual traço vira qual, conferir e trocar |
 | GuideCard | Guia | O passo a passo |
 | MouthChart | Guia | Bocas e expressões para lip sync |
 | PartPicker | Guia | As partes do personagem: o que já foi desenhado, a vez, que parte é |

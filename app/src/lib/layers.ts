@@ -2,6 +2,7 @@
 // visibilidade…); os pixels de cada camada ficam no motor, com o mesmo id.
 // A lista vai de cima para baixo, como o painel mostra: a primeira cobre as outras.
 import { faceActive, isLook, lookAt, lookCel, sanitizeFace, type FaceLayer, type FaceNow, type Look, type LookKey } from './face';
+import type { Ease, Link } from './inbetween';
 import { isPart, type PartId } from './parts';
 import { VIEWS, facingOf, isRigKind, jointDef, sanitizeKeys, sanitizeRest, usualView, type Facing, type JointId, type PoseKey, type Rest, type RigKind, type View } from './rig';
 
@@ -25,6 +26,20 @@ export interface Cel {
   color?: LayerId;
   /** Não é um desenho da linha do tempo, e sim esta boca ou expressão. */
   look?: LookKey;
+  /** Desenhado pelo Animô (intermediário). Mexer nele vira um desenho comum. */
+  gen?: boolean;
+  /** Os ajustes do meio que sai deste desenho, para refazer depois. */
+  tween?: TweenNote;
+}
+
+/** Como a pessoa pediu os intermediários entre este desenho e o `to`. */
+export interface TweenNote {
+  /** Id do desenho seguinte. */
+  to: LayerId;
+  n: number;
+  ease: Ease;
+  /** Pares que ela corrigiu. */
+  links: Link[];
 }
 
 export interface DrawLayer {
@@ -351,6 +366,15 @@ export function engineIds(n: Node): LayerId[] {
 /** O esqueleto e o rosto: um só por projeto, não dá para duplicar. */
 const single = (n: Node) => n.type === 'rig' || n.type === 'face';
 
+function sanitizeNote(raw: unknown): TweenNote | null {
+  const o = raw as Record<string, unknown> | undefined;
+  if (!o || typeof o !== 'object' || typeof o.to !== 'number' || typeof o.n !== 'number') return null;
+  const id = (v: unknown): v is string | null => v === null || (typeof v === 'string' && v.length < 40);
+  const links = Array.isArray(o.links) ? o.links.filter((l): l is Link => Array.isArray(l) && l.length === 2 && id(l[0]) && id(l[1])) : [];
+  const ease = (['igual', 'suave', 'acelera', 'freia'] as const).find((e) => e === o.ease) ?? 'igual';
+  return { to: o.to, n: Math.min(24, Math.max(1, Math.round(o.n))), ease, links };
+}
+
 /**
  * Duplica um nó. Devolve a árvore nova, o id do nó novo e os pares
  * [origem, destino] de camadas do motor para copiar os pixels.
@@ -375,6 +399,11 @@ export function duplicate(tree: Tree, id: LayerId, firstId = nextId(tree)): { tr
         copies.push([c.color, cc]);
       }
       return { ...c, id, ...(cc ? { color: cc } : { color: undefined }) };
+    });
+    // Os ajustes do meio apontam para o desenho seguinte: agora é a cópia dele.
+    cels.forEach((c) => {
+      const i = c.tween ? n.cels.findIndex((x) => x.id === c.tween!.to) : -1;
+      if (c.tween) c.tween = i < 0 ? undefined : { ...c.tween, to: cels[i].id };
     });
     const looks = n.looks?.map((l) => {
       const id = next++;
@@ -536,7 +565,8 @@ export function sanitizeTree(raw: unknown): Tree | null {
             if (!(cid === id && !cels.some((x) => x.id === id)) && !okId(cid)) return null;
             const cc = k.color;
             if (cc !== undefined && !(color && cc === color.id && !cels.some((x) => x.color === cc)) && !okId(cc)) return null;
-            cels.push({ at, len, id: cid as number, ...(cc !== undefined ? { color: cc as number } : {}) });
+            const tween = sanitizeNote(k.tween);
+            cels.push({ at, len, id: cid as number, ...(cc !== undefined ? { color: cc as number } : {}), ...(k.gen === true ? { gen: true } : {}), ...(tween ? { tween } : {}) });
             end = at + len;
           }
         } else {

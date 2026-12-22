@@ -140,6 +140,12 @@ button:disabled { cursor: not-allowed; }
   .app-panel { border-left: 0; border-top: 1px solid var(--line); max-height: 30vh; }
   .app-timeline { max-height: 34vh; padding: var(--space-2) var(--space-3); gap: var(--space-2); }
   .app-timeline .am-timeline-scroll { max-height: 120px; }
+  /* Conferindo os pares: o painel fica com o lugar da linha do tempo. */
+  .is-between .app-timeline { display: none; }
+  .is-between .app-panel { max-height: 48vh; }
+  .app-pair-section { scroll-margin-bottom: 84px; }
+  .app-tween-foot { display: grid; grid-template-columns: 1fr auto; }
+  .app-tween-foot p { grid-column: 1 / -1; }
   .app-topbar { grid-template-columns: 1fr auto; }
   .app-topbar .am-tabs { grid-column: 1 / -1; grid-row: 2; justify-self: center; margin-bottom: var(--space-2); overflow-x: auto; max-width: 100%; }
   .app-topbar .right { gap: 0; }
@@ -180,6 +186,7 @@ body:has(.app-timeline) .app-toast { bottom: calc(var(--size-timeline) + var(--s
 /* Celular: o palco precisa de espaço; a legenda e o painel encolhem. */
 @media (max-width: 599px) {
   .app-panel { max-height: 22vh; }
+  .is-between .app-panel { max-height: 46vh; }
   body:has(.app-timeline) .app-toast { bottom: 46vh; }
   .app-timeline .am-legend { display: none; }
   .app-timeline .am-frames { gap: var(--space-1) var(--space-2); }

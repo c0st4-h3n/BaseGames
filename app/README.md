@@ -9,8 +9,8 @@ O visual vem só do design system em [`../design`](../design/README.md).
 | --- | --- |
 | `src/ui` | Os componentes do design system em React, com os mesmos nomes |
 | `src/screens` | Telas: Projetos, Editor, Ajustes, Teste da S Pen, Catálogo |
-| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde, onion skin, laço, mover com ponto de giro e o esqueleto; `poser.ts` põe os desenhos na pose; `buildRig.ts` monta o esqueleto das camadas; `RigPanel` são os painéis de Esqueleto e das poses; `MotionPanel` é a aba Movimentos; `FacePanel` é o da etapa Rosto e `useVoice` cuida da gravação; `compose.ts` junta as camadas no quadro atual; `LayerPanel` é o painel de camadas |
-| `src/lib` | Projetos, camadas (`layers.ts`), linha do tempo (`timeline.ts`: desenhos por camada, exposição), partes do personagem e ponto de giro automático (`parts.ts`), esqueletos, IK e poses (`rig.ts`), movimentos prontos nas três vistas (`motion.ts`), juntas automáticas e palpite da vista (`rigfit.ts`), camadas presas aos ossos (`rigtree.ts`), malha que dobra (`skin.ts`), traços, baldes, recortes e giros por desenho (`ops.ts`, IndexedDB), rosto e voz em tiques de 1/24 s (`face.ts`), bocas a partir do som e do texto (`lipsync.ts`), sugestões de boca e expressão (`suggest.ts`), gravar, abrir e tocar a voz (`voice.ts`), exportar MP4 com som e GIF (`exporter.ts`), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
+| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde, onion skin, laço, mover com ponto de giro e o esqueleto; `poser.ts` põe os desenhos na pose; `buildRig.ts` monta o esqueleto das camadas; `RigPanel` são os painéis de Esqueleto e das poses; `MotionPanel` é a aba Movimentos; `TweenPanel` é o painel de Gerar o meio; `FacePanel` é o da etapa Rosto e `useVoice` cuida da gravação; `compose.ts` junta as camadas no quadro atual; `LayerPanel` é o painel de camadas |
+| `src/lib` | Projetos, camadas (`layers.ts`), linha do tempo (`timeline.ts`: desenhos por camada, exposição), partes do personagem e ponto de giro automático (`parts.ts`), esqueletos, IK e poses (`rig.ts`), movimentos prontos nas três vistas (`motion.ts`), casar os traços de dois desenhos e desenhar o meio (`inbetween.ts`), juntas automáticas e palpite da vista (`rigfit.ts`), camadas presas aos ossos (`rigtree.ts`), malha que dobra (`skin.ts`), traços, baldes, recortes e giros por desenho (`ops.ts`, IndexedDB), rosto e voz em tiques de 1/24 s (`face.ts`), bocas a partir do som e do texto (`lipsync.ts`), sugestões de boca e expressão (`suggest.ts`), gravar, abrir e tocar a voz (`voice.ts`), exportar MP4 com som e GIF (`exporter.ts`), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
 | `src/design` | **Gerado** de `design/tokens.json` por `scripts/gen-tokens.mjs`. Não edite |
 | `../engine` | Motor em Rust (camadas, traço, estabilizador, balde com fechar falhas, seleção por área e laço inteligente em `select.rs`, recortar/colar/girar camadas, malha dos ossos em `warp.rs`, desfazer por blocos), compilado com `wasm-pack` para `src/engine/pkg`. `cargo run --release --example bench` mede o traço |
 | `android` | Projeto Android do Capacitor (plugins nativos de tela cheia e de salvar na galeria em `app/src/main/java/app/animo/studio`) |
@@ -55,3 +55,16 @@ Todos os APKs de teste são assinados com a mesma chave de teste (`android/app/a
 então um instala por cima do outro. A versão para a loja vai usar outra chave, guardada nos segredos do GitHub.
 
 O que testar em cada versão: [`TESTAR.md`](TESTAR.md).
+
+## Gerar o meio
+
+`inbetween.ts` não mistura pixels: lê os traços e os baldes dos dois desenhos e devolve traços e baldes novos.
+
+1. **Casar** (`planTween`): cada par de traços tem um custo (forma, tamanho, lugar, cor, pincel, ordem). O método húngaro acha a
+   combinação mais barata, e os pares já casados dizem para onde os vizinhos foram. Quando trocar dois pares custa quase o mesmo, o par fica
+   em dúvida e o app pergunta (`unsure`). Um traço que no outro desenho foi feito em dois é cortado no lugar certo.
+2. **Desenhar** (`tweenAt`): cada pedacinho do traço gira e muda de tamanho aos poucos, então um braço passa em arco e não encolhe. Contorno
+   fechado é fechado de verdade antes (`seal`). Pontas que se encostam continuam encostadas.
+3. **Pintura**: o contorno da área vai junto; ao gerar, o app joga o balde de novo dentro da linha nova e usa o resultado se ele combinar.
+
+Cada quadro gerado é um desenho comum com `gen` ligado. Mexer nele (`ownCel`) desliga o `gen`; gerar de novo só troca os que ainda têm.
