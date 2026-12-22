@@ -1,4 +1,6 @@
-// Editor, versão 0.5: separar o personagem em partes. "Monte seu personagem"
+// Editor, versão 0.6: o personagem ganha ossos. A etapa Esqueleto acha as
+// juntas no desenho e testa as dobras; a etapa Animar grava poses e gera o
+// meio. Da 0.5 vêm as partes: "Monte seu personagem"
 // cria uma camada para cada parte; o Laço separa as partes de um desenho
 // pronto (e sugere completar a linha que ficou aberta); o Mover gira cada
 // parte no ponto de giro dela. Quadros, onion skin e exportar vêm da 0.4.
@@ -16,10 +18,12 @@ import {
   REF_MIN,
   allIds,
   celAt,
+  celShown,
   defaultTree,
   drawLayer,
   duplicate,
   find,
+  findRig,
   firstDrawLayer,
   group,
   hasRef,
@@ -27,6 +31,7 @@ import {
   insertNear,
   ownerOfColor,
   refLayer,
+  rigLayer,
   remove,
   sanitizeTree,
   setColorVisible,
@@ -39,7 +44,7 @@ import {
   type Node,
   type Tree,
 } from '../lib/layers';
-import { addCel, cells, celHere, colorHere, deleteCel, duplicateCel, frameCount, seconds, setHold, tracks, type FrameEdit } from '../lib/timeline';
+import { addCel, cells, celHere, colorHere, deleteCel, duplicateCel, frameCount, seconds, rigCells, setHold, tracks, type FrameEdit } from '../lib/timeline';
 import { Cancelled, exportGif, gifSize, exportMp4, fileName, mp4Problem, outSize, saveToGallery } from '../lib/exporter';
 import {
   BRUSHES,
@@ -59,13 +64,18 @@ import { fingerDraws, useInputPrefs, writeInput } from '../lib/input';
 import { pickFile, shareFile } from '../lib/share';
 import type { View } from '../lib/view';
 import { colors as tokenColors } from '../design/tokens';
-import { Surface, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type SurfaceHandle, type ToolNow } from '../editor/Surface';
+import { Surface, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type RigMode, type RigView, type SurfaceHandle, type ToolNow } from '../editor/Surface';
+import { REST_POSE, RIGS, TEST_POSES, addPose, flip, gapAfter, isRest, limbOf, mix, poseAt, poseKeyAt, removeKey, setGap, setKey, testPose, type JointId, type Pose, type Rest, type RigKind } from '../lib/rig';
+import { bindings } from '../lib/rigtree';
+import { buildRig } from '../editor/buildRig';
+import { PosePanel, SkeletonPanel } from '../editor/RigPanel';
+import { PoseCards } from '../ui/rig';
 import type { Pt } from '../lib/view';
 import { LayerPanel, type Counts } from '../editor/LayerPanel';
-import { Button, ModeTabs, Segmented, ToolRail, type Step, type Tool } from '../ui/controls';
+import { Button, ModeTabs, Segmented, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
 import { PartPicker, SelectionBar } from '../ui/parts';
 import { Dialog } from '../ui/navigation';
-import { ExportDialog, FrameControls, GuideCard, OnionSkin, Timeline, TimelineLegend, type ExportFormat, type ExportPhase } from '../ui/animation';
+import { DoubtChip, ExportDialog, FrameControls, GuideCard, OnionSkin, Timeline, TimelineLegend, type ExportFormat, type ExportPhase } from '../ui/animation';
 import { BucketOptions, LayerOptions } from '../ui/layers';
 import { BrushSettings, ColorTool, FocusBar, type BarPos } from '../ui/drawing';
 
@@ -78,15 +88,29 @@ const TOOLS: Tool[] = [
   { id: 'balde', icon: 'bucket', label: 'Balde' },
   { id: 'laco', icon: 'lasso', label: 'Laço' },
   { id: 'mover', icon: 'move', label: 'Mover' },
-  { id: 'esqueleto', icon: 'bone', label: 'Esqueleto (chega na versão 0.6)', disabled: true },
+  { id: 'esqueleto', icon: 'bone', label: 'Esqueleto' },
   { id: 'rosto', icon: 'face', label: 'Rosto (chega na versão 0.7)', disabled: true },
 ];
 const FOCUS_TOOLS = TOOLS.slice(0, 4);
+
+const RIG_TOOLS: Record<'Esqueleto' | 'Animar', { id: RigMode; icon: Tool['icon']; label: string }[]> = {
+  Esqueleto: [
+    { id: 'juntas', icon: 'pointer', label: 'Ajustar juntas' },
+    { id: 'esqueleto', icon: 'move', label: 'Mover o esqueleto' },
+  ],
+  Animar: [
+    { id: 'posar', icon: 'pointer', label: 'Posar' },
+    { id: 'corpo', icon: 'move', label: 'Mover o corpo' },
+  ],
+};
+/** Quanto leva para ir de uma pose de teste para outra. */
+const TEST_MS = 320;
 
 const GUIDE_F1 = 'animo.guia.f1';
 const GUIDE_F2 = 'animo.guia.f2';
 const GUIDE_F3 = 'animo.guia.f3';
 const GUIDE_F4 = 'animo.guia.f4';
+const GUIDE_F5 = 'animo.guia.f5';
 const BAR_KEY = 'animo.foco.barra';
 const ONION_KEY = 'animo.onion';
 /** Colunas mínimas da linha do tempo (dá para desenhar num quadro vazio mais à frente). */
@@ -203,6 +227,20 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const [guide2, setGuide2] = useState(() => Number(localStorage.getItem(GUIDE_F2)) || 0);
   const [guide3, setGuide3] = useState(() => Number(localStorage.getItem(GUIDE_F3)) || 0);
   const [guide4, setGuide4] = useState(() => Number(localStorage.getItem(GUIDE_F4)) || 0);
+  const [guide5, setGuide5] = useState(() => Number(localStorage.getItem(GUIDE_F5)) || 0);
+  const [rigMode, setRigMode] = useState<RigMode>('juntas');
+  const [rigKind, setRigKind] = useState<RigKind>('bipede');
+  const [joint, setJoint] = useState<JointId | null>(null);
+  const [mirror, setMirror] = useState(false);
+  const [pin, setPin] = useState(true);
+  const [mesh, setMesh] = useState(false);
+  /** Pose do "Teste o esqueleto" (não entra na animação). */
+  const [test, setTest] = useState<{ id: string; pose: Pose; moving?: boolean } | null>(null);
+  const testRaf = useRef(0);
+  /** Trocar o tipo com poses gravadas: pergunta antes. */
+  const [askKind, setAskKind] = useState<RigKind | null>(null);
+  /** Escolhendo com que parte a camada anda. */
+  const [binding, setBinding] = useState<LayerId | null>(null);
   const [mode, setMode] = useState<Mode>('paint');
   const [moveMode, setMoveMode] = useState<MoveMode>('girar');
   const [sel, setSel] = useState<SelState | null>(null);
@@ -307,6 +345,14 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setGuide4((g) => {
       if (g >= to) return g;
       localStorage.setItem(GUIDE_F4, String(to));
+      return to;
+    });
+  }, []);
+
+  const advance5 = useCallback((to: number) => {
+    setGuide5((g) => {
+      if (g >= to) return g;
+      localStorage.setItem(GUIDE_F5, String(to));
       return to;
     });
   }, []);
@@ -445,13 +491,15 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       if (!found || found.node.type !== 'layer') return;
       const node: DrawLayer = found.node;
       let made = false;
+      // O desenho pode estar na tela por causa das poses: a cor vai no quadro dele.
+      const at = t.cel?.at ?? f;
       if (kind === 'fill' && !node.color) {
         const cid = hist.newId();
         tree = update(tree, t.track, { color: { id: cid, visible: true } });
-        tree = colorHere(tree, t.track, f, cid) ?? tree;
+        tree = colorHere(tree, t.track, at, cid) ?? tree;
         made = true;
-      } else if (t.isColor && !celAt(node, f)?.color) {
-        tree = colorHere(tree, t.track, f, hist.newId()) ?? tree;
+      } else if (t.isColor && !celAt(node, at)?.color) {
+        tree = colorHere(tree, t.track, at, hist.newId()) ?? tree;
       }
       if (tree === hist.tree) return;
       settle();
@@ -537,7 +585,11 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const moveModeRef = useRef(moveMode);
   moveModeRef.current = moveMode;
 
+  const rigTool = useRef<{ mode: RigMode; pin: boolean; mirror: boolean } | null>(null);
+  rigTool.current = step === 'Desenhar' ? null : { mode: rigMode, pin, mirror };
+
   const getTool = useCallback((eraser: boolean): ToolNow => {
+    if (rigTool.current) return { kind: 'rig', ...rigTool.current };
     if (modeRef.current === 'laco') return { kind: 'lasso' };
     if (modeRef.current === 'mover') return { kind: 'move', mode: moveModeRef.current };
     const t = toolsRef.current;
@@ -551,7 +603,46 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setOptions(null);
   }, [settle]);
 
+  // --- etapas ------------------------------------------------------------------
+  const clearTest = useCallback(() => {
+    cancelAnimationFrame(testRaf.current);
+    setTest(null);
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(testRaf.current), []);
+  const goStep = (s: Step) => {
+    if (s === step || !hist) return;
+    closeOptions();
+    setOpen(false);
+    setPlaying(false);
+    clearTest();
+    if (s === 'Esqueleto') {
+      setMode('paint');
+      setRigMode('juntas');
+      // Num quadro vazio não tem o que ajustar: vai para o primeiro desenho.
+      const rig = findRig(hist.tree);
+      let here = false;
+      let first = Infinity;
+      walk(hist.tree, (x) => {
+        if (x.type !== 'layer') return;
+        if (celShown(x, frameRef.current, rig)) here = true;
+        if (x.cels[0]) first = Math.min(first, x.cels[0].at);
+      });
+      if (!here && first < Infinity) setFrame(first);
+    }
+    if (s === 'Animar') {
+      setMode('paint');
+      setRigMode('posar');
+    }
+    setStep(s);
+  };
+  // O esqueleto sumiu (desfazer): Animar não tem o que mostrar.
+  const hasRig = !!hist && !!findRig(hist.tree);
+  useEffect(() => {
+    if (!hasRig) setStep((s) => (s === 'Animar' ? 'Esqueleto' : s));
+  }, [hasRig]);
+
   const selectTool = (tid: string) => {
+    if (tid === 'esqueleto') return goStep('Esqueleto');
     if (tid === 'laco' || tid === 'mover') {
       closeOptions();
       setOpen(false);
@@ -652,7 +743,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       const owner = ownerOfColor(hist.tree, layer);
       const f = find(hist.tree, layer);
       const node = owner ?? (f?.node.type === 'layer' ? f.node : null);
-      const cel = node && celAt(node, pf);
+      const cel = node && celShown(node, pf, findRig(hist.tree));
       const id = owner ? cel?.color : cel?.id;
       const c2: Counts = { ...c, other: 0 };
       for (const op of id === undefined ? [] : hist.opsOf(id)) {
@@ -681,11 +772,16 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setPlaying(false);
     setFrame((f) => (f <= 0 ? Math.max(0, totalRef.current - 1) : f - 1));
   }, []);
+  const stepRef = useRef(step);
+  stepRef.current = step;
   const togglePlay = useCallback(() => {
+    // Em Esqueleto não tem linha do tempo: só o teste das poses.
+    if (stepRef.current === 'Esqueleto') return;
     setPlaying((p) => {
       if (!p) {
         setOpen(false);
         advance3(5);
+        if (stepRef.current === 'Animar') setGuide5((g) => (g === 3 ? (localStorage.setItem(GUIDE_F5, '4'), 4) : g));
       }
       return !p;
     });
@@ -762,12 +858,39 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     if (mode !== 'laco') setSuggest(null);
   }, [mode]);
   useBackHandler(picking, () => setPicking(false));
+  useBackHandler(askKind !== null, () => setAskKind(null));
+  useBackHandler(binding !== null, () => setBinding(null));
 
   // As miniaturas da primeira vez (depois que a folha montou).
   useEffect(() => {
     if (doc) requestAnimationFrame(() => setThumbRev((r) => r + 1));
   }, [doc]);
   const tree = hist?.tree;
+  const rig = tree ? findRig(tree) : null;
+  const poses = rig?.poses;
+  // A pose na tela. Em Desenhar o personagem fica como foi desenhado (o traço
+  // cai no lugar certo); ao tocar, as poses aparecem.
+  const pose = useMemo<Pose | null>(() => {
+    if (!poses) return null;
+    if (step === 'Esqueleto') return test?.pose ?? null;
+    if (step === 'Animar') return poseAt(poses, frame);
+    return playing && poses.length ? poseAt(poses, frame) : null;
+  }, [poses, step, test, frame, playing]);
+  const rigView = useMemo<RigView | null>(
+    () =>
+      rig && {
+        rig,
+        pose,
+        keep: playing,
+        moving: !!test?.moving,
+        show: !playing && (step !== 'Desenhar' || rig.visible),
+        joint: step === 'Desenhar' ? null : joint,
+        doubts: step === 'Esqueleto' && !test,
+        turn: step === 'Animar',
+        mesh: mesh && step === 'Esqueleto',
+      },
+    [rig, pose, playing, step, joint, test, mesh],
+  );
   const swatches = useMemo(() => [...PALETTE, ...tools.recentColors.map((hex) => ({ hex, name: hex.toUpperCase() }))], [tools.recentColors]);
 
   if (doc === undefined || !tree || !hist) {
@@ -797,6 +920,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const trackNode = target ? find(tree, target.track)?.node : undefined;
   const track = trackNode?.type === 'layer' ? trackNode : null;
   const celNow = track ? celAt(track, frame) : null;
+  /** O desenho na tela (as poses podem segurar ele além da duração). */
+  const celSeen = track ? celShown(track, frame, rig) : null;
   const canEdit = !!track && !track.locked;
   const shownTotal = Math.max(total, frame + 1);
   const cols = Math.max(MIN_COLS, total + 1, frame + 1);
@@ -834,7 +959,10 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     frameEdit(setHold(tree, t.id, frame, len));
     if (len >= 2) advance3(4);
   };
-  const timelineTracks = tracks(tree).map((t) => ({ id: t.id, label: t.name, cells: cells(t, cols), selected: t.id === target?.track }));
+  const timelineTracks = [
+    ...(rig ? [{ id: rig.id, label: 'Esqueleto', cells: rigCells(rig, cols, total), selected: step === 'Animar' }] : []),
+    ...tracks(tree).map((t) => ({ id: t.id, label: t.name, cells: cells(t, cols, poses?.length ? rig : null, total), selected: step !== 'Animar' && t.id === target?.track })),
+  ];
 
   // --- partes (Fase 4) ------------------------------------------------------
   const scene = doc.scene;
@@ -983,7 +1111,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     const label = n.part ? PARTS[n.part].joint : 'Ponto de giro';
     if (n.pivot) return { ...n.pivot, label, auto: false };
     const bounds = (l: DrawLayer | undefined) => {
-      const c = l && celAt(l, f);
+      const c = l && celShown(l, f, rig);
       return c ? union(engineBounds(c.id), engineBounds(c.color)) : null;
     };
     const own = bounds(n);
@@ -999,7 +1127,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     const p = autoPivot(n.part, own, parent);
     return { x: Math.round(p.x), y: Math.round(p.y), label, auto: true };
   };
-  const pivotNow = mode === 'mover' && track && celNow ? pivotOf(track, frame) : null;
+  const pivotNow = mode === 'mover' && track && celSeen ? pivotOf(track, frame) : null;
   const onMove = (m: number[], how: MoveMode) => {
     const t = partTarget('mexer');
     if (!t || !track) return;
@@ -1022,7 +1150,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     if (!track) return;
     changeTree(update(tree, track.id, { pivot: { x: Math.round(p.x), y: Math.round(p.y) } }));
   };
-  const marks: Marks = {
+  const marks: Marks | undefined = step !== 'Desenhar' ? undefined : {
     sel: mode === 'laco' && sel ? sel.rev : 0,
     seam: mode === 'laco' ? (suggest?.runs ?? null) : null,
     doubts: mode === 'laco' && sel ? sel.doubts : [],
@@ -1066,6 +1194,109 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     pickPart(p);
   };
 
+
+  // --- esqueleto (Fase 5) -----------------------------------------------------
+  const drawn = (x: DrawLayer) => x.cels.some((c) => hist.countOf(c.id) > 0 || (c.color !== undefined && hist.countOf(c.color) > 0));
+  const drawnLayers: DrawLayer[] = [];
+  if (rig && step === 'Esqueleto') walk(tree, (x) => x.type === 'layer' && drawn(x) && drawnLayers.push(x));
+  const rigBones = rig ? bindings(tree, rig, drawn) : new Map<LayerId, string[]>();
+  /** Acha as juntas no desenho. Com esqueleto, só muda ele de lugar (e guarda as poses, se o tipo é o mesmo). */
+  const makeRig = (kind: RigKind) => {
+    settle();
+    clearTest();
+    const built = buildRig(doc.engine, scene, hist.tree, kind, frame, pivotOf);
+    if (!built) return toast('Ainda não tem desenho. Desenhe o personagem na etapa Desenhar e volte aqui.');
+    const old = findRig(built.tree);
+    const next = rigLayer(old?.id ?? hist.newId(), kind, built.rest, built.doubts, old && old.kind === kind ? old.poses : []);
+    const at = built.tree[0]?.type === 'ref' ? 1 : 0;
+    changeTree(old ? update(built.tree, old.id, { ...next, visible: old.visible }) : insert(built.tree, next, null, at));
+    setRigKind(kind);
+    setRigMode('juntas');
+    setJoint(null);
+    const k = built.doubts.length;
+    toast(k ? `Esqueleto pronto. ${k === 1 ? '1 junta para conferir' : `${k} juntas para conferir`}: arraste para o lugar certo.` : 'Esqueleto pronto. Teste as poses embaixo.');
+  };
+  const pickKind = (kind: RigKind) => {
+    if (!rig) return setRigKind(kind);
+    if (kind === rig.kind) return;
+    if (rig.poses.length) setAskKind(kind);
+    else makeRig(kind);
+  };
+  const onRest = (rest: Rest, moved: JointId[]) => {
+    if (!rig) return;
+    changeTree(update(tree, rig.id, { rest, doubts: rig.doubts.filter((d) => !moved.includes(d)) }));
+  };
+  const sureJoint = (id: JointId) => rig && changeTree(update(tree, rig.id, { doubts: rig.doubts.filter((d) => d !== id) }));
+  const nextRigDoubt = () => {
+    if (!rig?.doubts.length) return;
+    clearTest();
+    const id = rig.doubts[(joint ? rig.doubts.indexOf(joint) + 1 : 0) % rig.doubts.length];
+    setJoint(id);
+    surface.current?.centerOn(rig.rest[id]);
+  };
+  const rigOk = () => {
+    if (rig?.doubts.length) changeTree(update(tree, rig.id, { doubts: [] }));
+    goStep('Animar');
+  };
+  const runTest = (tid: string) => {
+    const t = rig && TEST_POSES[rig.kind].find((x) => x.id === tid);
+    if (!rig || !t) return;
+    cancelAnimationFrame(testRaf.current);
+    const to = testPose(rig.kind, rig.rest, t);
+    const from = test?.pose ?? REST_POSE;
+    const end = () => setTest(isRest(to) ? null : { id: tid, pose: to });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / TEST_MS));
+      if (k >= 1) return end();
+      setTest({ id: tid, pose: mix(from, to, 1 - (1 - k) ** 3), moving: true });
+      testRaf.current = requestAnimationFrame(tick);
+    };
+    tick(t0);
+  };
+  const bindTo = (part: PartId | 'solto') => {
+    const n = binding === null ? null : find(tree, binding)?.node;
+    setBinding(null);
+    if (n?.type !== 'layer') return;
+    changeTree(update(tree, n.id, { bind: part === n.part ? undefined : part }));
+  };
+  const deleteRig = () => {
+    if (!rig) return;
+    clearTest();
+    setJoint(null);
+    changeTree(remove(tree, rig.id));
+    toast('Esqueleto apagado. Toque em desfazer para trazer de volta.');
+  };
+
+  // --- poses ------------------------------------------------------------------
+  const setPoses = (keys: typeof poses) => rig && keys && changeTree(update(tree, rig.id, { poses: keys }));
+  const guidePoses = (n: number) => guide5 < 3 && n > guide5 && advance5(Math.min(n, 3));
+  const onPose = (p: Pose) => {
+    if (!rig) return;
+    const keys = setKey(rig.poses, frame, p);
+    if (!rig.poses.length) toast(`Pose gravada no quadro ${frame + 1}. Toque em “Pose nova” para gravar a próxima.`);
+    setPoses(keys);
+    if (guide5 < 1) advance5(1);
+    else guidePoses(keys.length);
+  };
+  const newPose = () => {
+    if (!rig) return;
+    const r = addPose(rig.poses, frame);
+    setPoses(r.keys);
+    setFrame(r.at);
+    if (guide5 >= 1) guidePoses(r.keys.length);
+  };
+  const deletePose = () => {
+    if (!rig) return;
+    setPoses(removeKey(rig.poses, frame));
+    toast('Pose apagada. Toque em desfazer para trazer de volta.');
+  };
+  const flipJoint = () => {
+    const l = rig && joint ? limbOf(rig.kind, joint) : null;
+    if (rig && l) onPose(flip(rig.kind, rig.rest, pose ?? REST_POSE, l.upper, l.lower, l.end));
+  };
+  const poseHere = !!poses && !!poseKeyAt(poses, frame);
 
   // --- exportar ---------------------------------------------------------------
   const W = project.width;
@@ -1171,7 +1402,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       />
     ));
 
-  const optNode = options === null ? null : find(tree, options);
+  const optFound = options === null ? null : find(tree, options);
+  const optNode = optFound && optFound.node.type !== 'rig' ? { ...optFound, node: optFound.node } : null;
   const optionsPop = optNode && (
     <LayerOptions
       className="app-layer-pop"
@@ -1228,7 +1460,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           <Button variant="plain" icon="back" iconOnly label="Voltar para Projetos" onClick={() => void leave()} />
           <span className="t-title-sm title">{project.name}</span>
         </div>
-        <ModeTabs value={step} onChange={setStep} available={['Desenhar']} />
+        <ModeTabs value={step} onChange={goStep} available={rig ? ['Desenhar', 'Esqueleto', 'Animar'] : ['Desenhar', 'Esqueleto']} />
         <div className="right">
           <Button variant="plain" icon="undo" iconOnly label="Desfazer" disabled={!hist.canUndo} onClick={undo} />
           <Button variant="plain" icon="redo" iconOnly label="Refazer" disabled={!hist.canRedo} onClick={redo} />
@@ -1236,10 +1468,13 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           <Button variant="plain" className="app-zoom am-num" label="Ajustar a folha à tela" title="Ajustar a folha à tela" onClick={() => surface.current?.fit()}>
             {Math.round(scale * 100)}%
           </Button>
-          <Button variant="secondary" icon="fullscreen" iconOnly label="Modo foco" onClick={enterFocus} />
+          <Button variant="secondary" icon="fullscreen" iconOnly label="Modo foco" onClick={enterFocus} disabled={step !== 'Desenhar'} />
         </div>
       </header>
       <div className="app-body">
+        {step !== 'Desenhar' ? (
+          <ToolRail tools={RIG_TOOLS[step === 'Animar' ? 'Animar' : 'Esqueleto'].map((t) => ({ ...t, disabled: !rig }))} active={rigMode} onSelect={(m) => setRigMode(m as RigMode)} />
+        ) : (
         <ToolRail
           tools={TOOLS}
           active={mode === 'paint' ? tools.tool : mode}
@@ -1252,6 +1487,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             </>
           }
         />
+        )}
         <div className="app-center">
         <main className="app-stage" aria-label="Palco">
           <Surface
@@ -1260,7 +1496,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             scene={doc.scene}
             tree={tree}
             frame={frame}
-            onion={onionNow}
+            onion={step === 'Esqueleto' ? null : onionNow}
             selected={selected}
             refImage={refImg}
             getTool={getTool}
@@ -1279,13 +1515,31 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             onLasso={onLasso}
             onMove={onMove}
             onPivot={setPivot}
+            rigView={rigView}
+            onJoint={setJoint}
+            onRest={onRest}
+            onPose={onPose}
+            onRigTap={clearTest}
           />
-          {!focus && mode === 'paint' && (
+          {step === 'Esqueleto' && rig && (
+            <div className="app-stage-chips">
+              {joint && rig.doubts.includes(joint) ? (
+                <span className="am-chip am-doubt-chip">
+                  {rig.doubts.length} para conferir
+                  <Button variant="ghost" icon="check" onClick={() => sureJoint(joint)}>Está certa</Button>
+                </span>
+              ) : (
+                <DoubtChip count={rig.doubts.length} onNext={nextRigDoubt} />
+              )}
+              <Toggle checked={mesh} onChange={setMesh}>Mostrar malha</Toggle>
+            </div>
+          )}
+          {!focus && mode === 'paint' && step !== 'Esqueleto' && (
             <div className="app-stage-chips">
               <OnionSkin before={onion[0]} after={onion[1]} onChange={changeOnion} />
             </div>
           )}
-          {mode === 'laco' && (
+          {step === 'Desenhar' && mode === 'laco' && (
             <div className="app-stage-chips app-stage-bar">
               {suggest ? (
                 <SelectionBar kind="suggest" text={suggest.text} onDismiss={() => setSuggest(null)} onComplete={completeSeam} />
@@ -1303,7 +1557,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               )}
             </div>
           )}
-          {mode === 'mover' && (
+          {step === 'Desenhar' && mode === 'mover' && (
             <div className="app-stage-chips">
               <Segmented
                 label="Como o Mover mexe"
@@ -1346,8 +1600,37 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             />
           )}
         </main>
-        {!focus && (
+        {step === 'Esqueleto' && rig && (
+          <section className="app-timeline" aria-label="Teste o esqueleto">
+            <div className="am-row">
+              <h2 className="t-title-sm">Teste o esqueleto</h2>
+              <span className="t-body-sm app-muted">Toque numa pose para ver se o desenho dobra bem. Nada disso entra na animação.</span>
+            </div>
+            <div className="app-poses-scroll">
+              <PoseCards kind={rig.kind} value={test?.id ?? 'em-pe'} onPick={runTest} />
+            </div>
+          </section>
+        )}
+        {!focus && step !== 'Esqueleto' && (
           <section className="app-timeline" aria-label="Linha do tempo">
+            {step === 'Animar' && rig ? (
+              <FrameControls
+                poses
+                frame={frame}
+                total={shownTotal}
+                time={seconds(frame, fps)}
+                playing={playing}
+                onPrev={prevFrame}
+                onPlay={togglePlay}
+                onNext={nextFrame}
+                onNew={newPose}
+                onDelete={poseHere ? deletePose : undefined}
+                hold={gapAfter(rig.poses, frame) ?? undefined}
+                onHold={(n) => setPoses(setGap(rig.poses, frame, n))}
+                fps={fps}
+                onFps={changeFps}
+              />
+            ) : (
             <FrameControls
               frame={frame}
               total={shownTotal}
@@ -1365,6 +1648,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               onFps={changeFps}
               disabled={!canEdit}
             />
+            )}
             <Timeline
               tracks={timelineTracks}
               count={cols}
@@ -1375,6 +1659,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               }}
               onTrack={(tid) => {
                 closeOptions();
+                if (Number(tid) === rig?.id) return goStep('Animar');
                 setSelected(Number(tid));
               }}
             />
@@ -1383,6 +1668,39 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
         )}
         </div>
         <aside className="app-panel" aria-label="Painel">
+          {step === 'Esqueleto' && (
+            <SkeletonPanel
+              rig={rig}
+              kind={rigKind}
+              onKind={pickKind}
+              onBuild={() => makeRig(rig?.kind ?? rigKind)}
+              onOk={rigOk}
+              joint={joint}
+              mirror={mirror}
+              onMirror={setMirror}
+              layers={drawnLayers}
+              bones={rigBones}
+              onLayer={(l) => setBinding(l.id)}
+              onDelete={deleteRig}
+            />
+          )}
+          {step === 'Animar' && rig && (
+            <PosePanel
+              rig={rig}
+              guide={guide5}
+              pose={pose ?? REST_POSE}
+              joint={joint}
+              hasKey={poseHere}
+              pin={pin}
+              onPin={setPin}
+              onFlip={flipJoint}
+              onReset={() => onPose(REST_POSE)}
+              onNew={newPose}
+              onPlay={togglePlay}
+            />
+          )}
+          {step === 'Desenhar' && (
+          <>
           <Guide
             f1={guide1}
             f2={guide2}
@@ -1410,6 +1728,8 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
             onBucket={() => selectTool('balde')}
             onLayer={addLayer}
             onRef={() => void chooseRef()}
+            hasRig={!!rig}
+            onRig={() => goStep(rig ? 'Animar' : 'Esqueleto')}
           />
           {(guided || parts.size > 0) && (
             <section className="am-stack" aria-label="Monte seu personagem">
@@ -1440,6 +1760,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
                 setOptions((o) => (o === lid ? null : lid));
               }}
               onColorVisible={(cid, v) => changeTree(setColorVisible(tree, cid, v))}
+              onRig={() => goStep('Esqueleto')}
             />
             <div className="app-layer-add">
               <Button variant="secondary" icon="plus" onClick={addLayer}>Camada</Button>
@@ -1464,12 +1785,51 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               <dd>segure para ver a área, solte para pintar</dd>
             </dl>
           </section>
+          </>
+          )}
         </aside>
       </div>
       {picking && (
         <Dialog title="Que parte é essa?" onClose={() => setPicking(false)} actions={<Button variant="secondary" onClick={() => setPicking(false)}>Cancelar</Button>}>
           <p className="t-body app-muted">A parte vai para uma camada própria, acima desta, com o ponto de giro no lugar certo.</p>
           <PartPicker onPick={separate} label="Escolha a parte" />
+        </Dialog>
+      )}
+      {askKind && rig && (
+        <Dialog
+          title={`Trocar para ${RIGS[askKind].name}?`}
+          onClose={() => setAskKind(null)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setAskKind(null)}>Cancelar</Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setAskKind(null);
+                  makeRig(askKind);
+                }}
+              >
+                Trocar o esqueleto
+              </Button>
+            </>
+          }
+        >
+          <p className="t-body">Os ossos mudam, então {rig.poses.length === 1 ? 'a pose gravada sai' : `as ${rig.poses.length} poses gravadas saem`} da animação. Dá para desfazer.</p>
+        </Dialog>
+      )}
+      {binding !== null && (
+        <Dialog
+          title="Com que parte ela anda?"
+          onClose={() => setBinding(null)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => bindTo('solto')}>Deixar parada</Button>
+              <Button variant="secondary" onClick={() => setBinding(null)}>Cancelar</Button>
+            </>
+          }
+        >
+          <p className="t-body app-muted">“{find(tree, binding)?.node.name}” vai junto quando essa parte se mexe: um chapéu com a cabeça, uma espada com a mão.</p>
+          <PartPicker onPick={bindTo} label="Escolha a parte" />
         </Dialog>
       )}
       {exp && (
@@ -1510,6 +1870,8 @@ function Guide({
   onBucket,
   onLayer,
   onRef,
+  hasRig,
+  onRig,
 }: {
   f1: number;
   f2: number;
@@ -1528,6 +1890,8 @@ function Guide({
   onBucket: () => void;
   onLayer: () => void;
   onRef: () => void;
+  hasRig: boolean;
+  onRig: () => void;
 }) {
   const full = { width: '100%' };
   if (f1 < 1 && strokes === 0) {
@@ -1656,8 +2020,9 @@ function Guide({
     <GuideCard
       step={4}
       of={4}
-      title="Partes prontas"
-      text="Na próxima versão, as partes ganham ossos: o esqueleto liga tudo e o personagem se mexe inteiro. O projeto se salva sozinho no tablet."
+      title={hasRig ? 'O personagem já tem ossos' : 'Partes prontas'}
+      text={hasRig ? 'Em Animar, arraste a mão ou o pé e grave as poses: o Animô desenha o meio.' : 'Agora o esqueleto liga tudo: o Animô acha as juntas no desenho e o personagem se mexe inteiro.'}
+      action={<Button variant="primary" icon="bone" onClick={onRig} style={full}>{hasRig ? 'Ir para Animar' : 'Montar o esqueleto'}</Button>}
     />
   );
 }

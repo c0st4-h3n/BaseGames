@@ -99,6 +99,11 @@ button:disabled { cursor: not-allowed; }
 .app-timeline-tracks button.am-track-label { border: 0; font-family: inherit; color: inherit; text-align: left; }
 .app-timeline-tracks .am-cell.is-head { touch-action: none; }
 
+/* Teste o esqueleto: em telas estreitas a fila rola, sem encolher os cartões. */
+.app-poses-scroll { overflow-x: auto; padding: 2px; margin: -2px; }
+.app-poses-scroll .am-poses { grid-template-columns: repeat(6, minmax(104px, 1fr)); }
+.app-stage-chips .am-switch { min-height: 32px; }
+
 /* Tela cheia: só a folha e uma barra mínima. */
 .app-editor.is-full { grid-template-rows: 1fr; }
 .app-editor.is-full .app-topbar, .app-editor.is-full .app-body > .am-rail, .app-editor.is-full .app-panel { display: none; }
@@ -159,12 +164,15 @@ button:disabled { cursor: not-allowed; }
 .app-tag-text { fill: var(--on-accent); font-size: 12px; font-weight: 700; }
 .app-chip-button { font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .app-chip-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.app-toast { position: fixed; left: 50%; bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--paper); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-popover); }
+.app-toast { position: fixed; left: 50%; bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; width: max-content; max-width: min(520px, calc(100% - 2 * var(--space-4))); background: var(--ink); color: var(--paper); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-popover); }
+/* No editor o aviso fica no pé do palco, sem tapar a linha do tempo nem as poses. */
+body:has(.app-timeline) .app-toast { bottom: calc(var(--size-timeline) + var(--space-12)); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Celular: o palco precisa de espaço; a legenda e o painel encolhem. */
 @media (max-width: 599px) {
   .app-panel { max-height: 22vh; }
+  body:has(.app-timeline) .app-toast { bottom: 46vh; }
   .app-timeline .am-legend { display: none; }
   .app-timeline .am-frames { gap: var(--space-1) var(--space-2); }
 }

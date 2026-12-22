@@ -6,7 +6,7 @@
 //   capa.png           miniatura
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { BRUSHES, type BrushId } from './brushes';
-import { allIds, sanitizeTree, type Tree } from './layers';
+import { allIds, findRig, sanitizeTree, type Tree } from './layers';
 import { loadOps, saveOps, type LayerOps, type Op } from './ops';
 import { FORMATS, cleanName, createProject, getProject, type FormatId, type Project } from './projects';
 import { APP_VERSION } from './version';
@@ -129,7 +129,8 @@ export function decodeOps(bytes: Uint8Array): Op[] {
 
 interface Manifest {
   formato: 'animo';
-  versao: 1;
+  /** 2: tem esqueleto (um app antigo perderia as poses sem avisar). */
+  versao: 1 | 2;
   app: string;
   nome: string;
   format: FormatId;
@@ -145,7 +146,7 @@ export async function buildAnimo(project: Project, ops: LayerOps): Promise<Uint8
   const files: Zippable = {};
   const manifest: Manifest = {
     formato: 'animo',
-    versao: 1,
+    versao: findRig(tree) ? 2 : 1,
     app: APP_VERSION,
     nome: project.name,
     format: project.format,
@@ -175,7 +176,7 @@ export async function importAnimo(bytes: Uint8Array): Promise<Project> {
   if (!raw) throw new Error('Esse arquivo não é um projeto do Animô.');
   const m = JSON.parse(strFromU8(raw)) as Partial<Manifest>;
   if (m.formato !== 'animo') throw new Error('Esse arquivo não é um projeto do Animô.');
-  if (typeof m.versao !== 'number' || m.versao > 1) throw new Error('Esse projeto é de uma versão mais nova do Animô. Atualize o app.');
+  if (typeof m.versao !== 'number' || m.versao > 2) throw new Error('Esse projeto é de uma versão mais nova do Animô. Atualize o app.');
   const format: FormatId = m.format && m.format in FORMATS ? m.format : 'paisagem';
   const tree = sanitizeTree(m.camadas) ?? [];
   const ops: LayerOps = new Map();

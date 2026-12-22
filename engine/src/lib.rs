@@ -4,15 +4,17 @@
 //! - `raster`: carimbo e mistura de cor num pixel;
 //! - `doc`: as camadas, o traço ao vivo e o desfazer por blocos;
 //! - `fill`: o balde (tolerância, fechar falhas, expandir);
-//! - `select`: a seleção do Laço, para separar o personagem em partes.
+//! - `select`: a seleção do Laço, para separar o personagem em partes;
+//! - `warp`: a malha dos ossos (o desenho que dobra no cotovelo).
 //!
-//! Próximas fases: a malha dos ossos (F5) e o lip sync (F6).
+//! Próxima fase: o lip sync (F6).
 
 pub mod doc;
 pub mod fill;
 pub mod raster;
 pub mod select;
 pub mod stroke;
+pub mod warp;
 
 use doc::Doc;
 use fill::{FillOpts, from_runs, region, to_runs};
@@ -74,6 +76,8 @@ pub struct Scene {
     sample: Vec<u8>,
     /// Seleção do Laço (as áreas do desenho que foi olhado).
     sel: Option<Selector>,
+    /// Última parte dobrada pela malha dos ossos (RGBA da área dela).
+    warped: Vec<u8>,
 }
 
 #[wasm_bindgen]
@@ -81,7 +85,7 @@ impl Scene {
     #[wasm_bindgen(constructor)]
     pub fn new(width: u32, height: u32) -> Scene {
         let (w, h) = (width.clamp(1, 8192) as usize, height.clamp(1, 8192) as usize);
-        Scene { doc: Doc::new(w, h), builder: None, points: Vec::new(), dabs: Vec::new(), fill: Vec::new(), fill_rect: Rect::EMPTY, overlay: Vec::new(), sample: Vec::new(), sel: None }
+        Scene { doc: Doc::new(w, h), builder: None, points: Vec::new(), dabs: Vec::new(), fill: Vec::new(), fill_rect: Rect::EMPTY, overlay: Vec::new(), sample: Vec::new(), sel: None, warped: Vec::new() }
     }
 
     pub fn width(&self) -> u32 {
@@ -417,6 +421,22 @@ impl Scene {
             return 0;
         }
         self.doc.transform(layer, [m[0], m[1], m[2], m[3], m[4], m[5]])
+    }
+
+    /* --- malha dos ossos --- */
+
+    /// Pinta a camada esticada pela malha (cantos `from` → `to`, triângulos `tris`)
+    /// numa imagem à parte (a camada não muda). Devolve [x, y, largura, altura] da
+    /// imagem, em `warp_ptr`, ou vazio.
+    pub fn warp_layer(&mut self, layer: u32, from: &[f32], to: &[f32], tris: &[u32]) -> Vec<i32> {
+        let Some(i) = self.doc.index(layer) else { return Vec::new() };
+        let r = warp::warp(&self.doc.layers[i].px, self.doc.w, self.doc.h, from, to, tris, &mut self.warped);
+        if r.is_empty() { Vec::new() } else { vec![r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0] }
+    }
+
+    /// Endereço dos pixels RGBA da última `warp_layer`.
+    pub fn warp_ptr(&self) -> u32 {
+        self.warped.as_ptr() as u32
     }
 
     /* --- desfazer --- */

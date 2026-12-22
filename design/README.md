@@ -27,7 +27,7 @@ Português do Brasil, "você", frases curtas, verbo na frente. Explica o resulta
 | "Faltam 3 bocas para o lip sync ficar completo." | "Erro: visemas insuficientes!" |
 | "Apagar cena?" + "Isso não pode ser desfeito." | "Tem certeza???" |
 
-Termos fixos: **quadro** (não frame), **quadro-chave**, **gerado** (quadro interpolado), **camada**, **esqueleto**, **junta**, **osso**, **boca** (não visema), **expressão**, **onion skin** (termo de mercado, mantido), **personagem original** (a referência a 40%), **movimento pronto**.
+Termos fixos: **quadro** (não frame), **quadro-chave**, **gerado** (quadro interpolado), **camada**, **esqueleto**, **junta**, **osso**, **boca** (não visema), **expressão**, **onion skin** (termo de mercado, mantido), **personagem original** (a referência a 40%), **movimento pronto**, **pose** (o personagem num quadro, com o esqueleto).
 
 ## Cor
 
@@ -109,6 +109,7 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | SideNav | Navegação | Barra lateral da tela inicial no tablet |
 | ProjectCard | Telas | Projetos na tela inicial |
 | Segmented | Controles | Escolha única: tema, formato, fps |
+| PropertyList | Controles | Nome e valor: a junta selecionada, o que o esqueleto mexe |
 | TextField | Controles | Campo de texto com rótulo e erro |
 | Dialog | Controles | Decisões e formulários curtos |
 | Toggle | Controles | Referência, interpolação automática, esqueleto visível |
@@ -126,6 +127,8 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | ProgressBar | Controles | Progresso do que demora (exportar) |
 | OnionSkin | Animação | Quantos quadros vizinhos aparecem |
 | Skeleton | Animação | Ossos, juntas e etiquetas na folha |
+| SkeletonPicker | Animação | Tipo de esqueleto: bípede, quadrúpede, voador |
+| PoseCard | Animação | Teste o esqueleto: 6 poses que não entram na animação |
 | MotionCard | Animação | Movimentos prontos (bípede, quadrúpede, voador) |
 | GuideCard | Guia | O passo a passo |
 | MouthChart | Guia | Bocas e expressões para lip sync |

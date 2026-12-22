@@ -5,7 +5,7 @@
 // Uma "unidade" é uma camada mais as recortadas logo acima dela: elas só
 // aparecem onde a de baixo tem desenho. Cada camada mostra o desenho do
 // quadro `frame` (ou nada, se o quadro está vazio nela).
-import { celAt, engineIds, type DrawLayer, type LayerId, type Node, type Tree } from '../lib/layers';
+import { celShown, engineIds, type DrawLayer, type LayerId, type Node, type RigLayer, type Tree } from '../lib/layers';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -18,8 +18,21 @@ export interface Sources {
   H: number;
   /** Quadro da animação. */
   frame: number;
+  /** O esqueleto: as poses dele seguram os desenhos na tela. */
+  rig?: RigLayer | null;
+  /** Como a pose mexe a camada (null: parada). */
+  posed?(n: DrawLayer, id: LayerId): Posed | null;
   /** Pula o personagem original (miniatura, exportar). */
   skipRef?: boolean;
+}
+
+/** O desenho na pose: inteiro com uma matriz, ou já dobrado num canvas próprio, em (x, y), `k` vezes menor que na folha (o rascunho do arraste). */
+export type Posed = { m: number[] } | { cv: HTMLCanvasElement | null; x: number; y: number; k: number };
+
+/** Uma camada do motor pronta para pintar. */
+interface Pic {
+  cv: HTMLCanvasElement;
+  posed: Posed | null;
 }
 
 /** Canvases de rascunho do tamanho da folha, reaproveitados. */
@@ -53,17 +66,34 @@ export class Scratch {
   }
 }
 
-/** Canvas da linha da camada no quadro atual. */
-function lineOf(n: DrawLayer, src: Sources): HTMLCanvasElement | null {
-  const c = celAt(n, src.frame);
-  return c ? src.layer(c.id) : null;
+function pic(n: DrawLayer, id: LayerId, src: Sources): Pic | null {
+  const cv = src.layer(id);
+  return cv && { cv, posed: src.posed?.(n, id) ?? null };
 }
 
-/** Canvas da cor da camada no quadro atual (null se escondida ou sem cor). */
-function colorOf(n: DrawLayer, src: Sources): HTMLCanvasElement | null {
+/** A linha da camada no quadro atual. */
+function lineOf(n: DrawLayer, src: Sources): Pic | null {
+  const c = celShown(n, src.frame, src.rig ?? null);
+  return c ? pic(n, c.id, src) : null;
+}
+
+/** A cor da camada no quadro atual (null se escondida ou sem cor). */
+function colorOf(n: DrawLayer, src: Sources): Pic | null {
   if (!n.color?.visible) return null;
-  const c = celAt(n, src.frame);
-  return c?.color ? src.layer(c.color) : null;
+  const c = celShown(n, src.frame, src.rig ?? null);
+  return c?.color ? pic(n, c.color, src) : null;
+}
+
+/** Pinta a camada no lugar da pose. */
+function put(ctx: Ctx, p: Pic): void {
+  const q = p.posed;
+  if (!q) ctx.drawImage(p.cv, 0, 0);
+  else if ('m' in q) {
+    ctx.save();
+    ctx.transform(q.m[0], q.m[1], q.m[2], q.m[3], q.m[4], q.m[5]);
+    ctx.drawImage(p.cv, 0, 0);
+    ctx.restore();
+  } else if (q.cv) ctx.drawImage(q.cv, q.x * q.k, q.y * q.k, q.cv.width * q.k, q.cv.height * q.k);
 }
 
 /** Unidades de uma lista (de cima para baixo), devolvidas de baixo para cima. */
@@ -71,6 +101,7 @@ export function units(list: Node[]): Node[][] {
   const out: Node[][] = [];
   for (let i = list.length - 1; i >= 0; i--) {
     const n = list[i];
+    if (n.type === 'rig') continue;
     const cur = out[out.length - 1];
     if (n.type === 'layer' && n.clip && cur && cur[0].type === 'layer') cur.push(n);
     else out.push([n]);
@@ -100,7 +131,7 @@ export function composeUnit(ctx: Ctx, unit: Node[], src: Sources, s: Scratch): v
       drawLayerStack(y, c, src);
       x.drawImage(y.canvas, 0, 0);
       s.give();
-    } else if (line) x.drawImage(line, 0, 0);
+    } else if (line) put(x, line);
   }
   paint(ctx, x.canvas, base.opacity);
   s.give();
@@ -110,8 +141,8 @@ export function composeUnit(ctx: Ctx, unit: Node[], src: Sources, s: Scratch): v
 function drawLayerStack(x: Ctx, n: DrawLayer, src: Sources) {
   const colorCv = colorOf(n, src);
   const line = lineOf(n, src);
-  if (colorCv) x.drawImage(colorCv, 0, 0);
-  if (line) x.drawImage(line, 0, 0);
+  if (colorCv) put(x, colorCv);
+  if (line) put(x, line);
 }
 
 function paint(ctx: Ctx, img: CanvasImageSource, alpha: number) {
@@ -135,10 +166,14 @@ export function drawNode(ctx: Ctx, n: Node, src: Sources, s: Scratch): void {
       s.give();
       return;
     }
-    if (colorCv) paint(ctx, colorCv, n.opacity);
-    if (line) paint(ctx, line, n.opacity);
+    const a = ctx.globalAlpha;
+    ctx.globalAlpha = a * n.opacity;
+    if (colorCv) put(ctx, colorCv);
+    if (line) put(ctx, line);
+    ctx.globalAlpha = a;
     return;
   }
+  if (n.type === 'rig') return;
   if (n.type === 'ref') {
     if (src.skipRef || !src.ref || !src.refSize) return;
     const r = containRect(src.refSize.w, src.refSize.h, src.W, src.H);
@@ -167,7 +202,7 @@ export function containRect(iw: number, ih: number, W: number, H: number) {
 export function idsOf(us: Node[][]): Set<LayerId> {
   const out = new Set<LayerId>();
   const add = (n: Node) => {
-    if (n.type === 'ref') return;
+    if (n.type === 'ref' || n.type === 'rig') return;
     out.add(n.id);
     engineIds(n).forEach((id) => out.add(id));
     if (n.type === 'group') n.children.forEach(add);

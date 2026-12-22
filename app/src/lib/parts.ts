@@ -23,9 +23,13 @@ export type PartId =
   | 'pe-esq'
   | 'coxa-dir'
   | 'canela-dir'
-  | 'pe-dir';
+  | 'pe-dir'
+  | 'pescoco'
+  | 'rabo'
+  | 'asa-esq'
+  | 'asa-dir';
 
-export type GroupId = 'cabeca' | 'tronco' | 'braco-esq' | 'braco-dir' | 'perna-esq' | 'perna-dir';
+export type GroupId = 'cabeca' | 'tronco' | 'braco-esq' | 'braco-dir' | 'perna-esq' | 'perna-dir' | 'bichos';
 
 export interface Part {
   id: PartId;
@@ -66,6 +70,10 @@ export const PARTS: Record<PartId, Part> = {
   'coxa-dir': P('coxa-dir', 'Coxa direita', 'Coxa', 'a', 'perna-dir', 'tronco', 'Quadril'),
   'canela-dir': P('canela-dir', 'Canela direita', 'Canela', 'a', 'perna-dir', 'coxa-dir', 'Joelho'),
   'pe-dir': P('pe-dir', 'Pé direito', 'Pé', 'o', 'perna-dir', 'canela-dir', 'Tornozelo'),
+  pescoco: P('pescoco', 'Pescoço', 'Pescoço', 'o', 'bichos', 'tronco', 'Base do pescoço'),
+  rabo: P('rabo', 'Rabo', 'Rabo', 'o', 'bichos', 'tronco', 'Começo do rabo'),
+  'asa-esq': P('asa-esq', 'Asa esquerda', 'Asa esq.', 'a', 'bichos', 'tronco', 'Começo da asa'),
+  'asa-dir': P('asa-dir', 'Asa direita', 'Asa dir.', 'a', 'bichos', 'tronco', 'Começo da asa'),
 };
 
 export const PART_IDS = Object.keys(PARTS) as PartId[];
@@ -82,10 +90,12 @@ export const GROUPS: { id: GroupId; name: string; parts: PartId[] }[] = [
   { id: 'braco-dir', name: 'Braço direito', parts: ['braco-dir', 'antebraco-dir', 'mao-dir'] },
   { id: 'perna-esq', name: 'Perna esquerda', parts: ['coxa-esq', 'canela-esq', 'pe-esq'] },
   { id: 'perna-dir', name: 'Perna direita', parts: ['coxa-dir', 'canela-dir', 'pe-dir'] },
+  // Só aparecem ao separar uma parte; o guiado não pede (o personagem mais comum não tem).
+  { id: 'bichos', name: 'Bichos e asas', parts: ['pescoco', 'rabo', 'asa-esq', 'asa-dir'] },
 ];
 
 /** A ordem em que o guiado pede as partes: o tronco antes (o ponto de giro das outras acha onde encosta). */
-export const GUIDE_ORDER: PartId[] = ['tronco', ...GROUPS.filter((g) => g.id !== 'tronco').flatMap((g) => g.parts)];
+export const GUIDE_ORDER: PartId[] = ['tronco', ...GROUPS.filter((g) => g.id !== 'tronco' && g.id !== 'bichos').flatMap((g) => g.parts)];
 
 /** "o braço esquerdo" */
 export function withArticle(p: PartId): string {
@@ -160,7 +170,8 @@ export function autoPivot(part: PartId | undefined, box: Box, parent: Box | null
       // Presas no tronco: a cabeça no meio de cima, os braços no alto do lado, as pernas embaixo.
       const g = PARTS[part].group;
       const ax = g === 'cabeca' ? parent.x + parent.w / 2 : Math.min(parent.x + parent.w, Math.max(parent.x, cx));
-      const ay = g === 'cabeca' ? parent.y : g.startsWith('braco') ? parent.y + parent.h * 0.15 : parent.y + parent.h;
+      // Pescoço, rabo e asas: a ponta mais perto do tronco, na altura em que estiverem.
+      const ay = g === 'cabeca' ? parent.y : g === 'bichos' ? Math.min(parent.y + parent.h, Math.max(parent.y, cy)) : g.startsWith('braco') ? parent.y + parent.h * 0.15 : parent.y + parent.h;
       score = (p) => (p.x - ax) ** 2 + (p.y - ay) ** 2;
     } else {
       // Presas noutra parte do membro: a ponta que encosta nela (a de dentro do retângulo dela ganha).

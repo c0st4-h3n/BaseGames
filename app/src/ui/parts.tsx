@@ -10,7 +10,8 @@ const SAY: Record<PartState, string> = { done: 'desenhada', current: 'desenhando
 
 /**
  * As partes do personagem em grupos. `state` diz como cada uma está (no
- * guiado); sem `state`, todas aparecem como escolha simples (separar uma parte).
+ * guiado, que só pede as 19 de costume); sem `state`, todas aparecem como
+ * escolha simples (separar uma parte), com pescoço, rabo e asas.
  */
 export function PartPicker({
   state,
@@ -28,7 +29,7 @@ export function PartPicker({
 }) {
   return (
     <div className="am-parts" role="group" aria-label={label}>
-      {GROUPS.map((g) => (
+      {(state ? GROUPS.filter((g) => g.id !== 'bichos') : GROUPS).map((g) => (
         <div key={g.id} className="group" role="group" aria-label={g.name}>
           <h4>{g.name}</h4>
           <div className="row">

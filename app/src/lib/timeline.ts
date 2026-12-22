@@ -2,7 +2,7 @@
 // atrás do outro. Um desenho aparece do quadro `at` por `len` quadros; o que
 // não tem desenho fica vazio. Todas as operações mexem só na camada escolhida
 // e empurram ou puxam os desenhos seguintes dela.
-import { celAt, find, walk, type Cel, type DrawLayer, type LayerId, type Node, type Tree } from './layers';
+import { celAt, celShown, find, walk, type Cel, type DrawLayer, type LayerId, type Node, type RigLayer, type Tree } from './layers';
 
 export type CellState = 'key' | 'hold' | 'gen' | 'empty';
 
@@ -11,17 +11,29 @@ export function frameCount(tree: Tree): number {
   let n = 1;
   walk(tree, (x) => {
     if (x.type === 'layer') for (const c of x.cels) n = Math.max(n, c.at + c.len);
+    if (x.type === 'rig') for (const k of x.poses) n = Math.max(n, k.at + 1);
   });
   return n;
 }
 
-/** Estado de cada quadro de uma camada, para a Timeline. */
-export function cells(n: DrawLayer, count: number): CellState[] {
+/** Estado de cada quadro de uma camada, para a Timeline. Com `rig`, conta o desenho que as poses seguram na tela até `total`. */
+export function cells(n: DrawLayer, count: number, rig: RigLayer | null = null, total = 0): CellState[] {
   const out: CellState[] = Array(count).fill('empty');
   for (const c of n.cels) {
     for (let f = c.at; f < Math.min(count, c.at + c.len); f++) out[f] = f === c.at ? 'key' : 'hold';
   }
+  if (rig) for (let f = 0; f < Math.min(count, total); f++) if (out[f] === 'empty' && celShown(n, f, rig)) out[f] = 'hold';
   return out;
+}
+
+/** A trilha do esqueleto: poses gravadas, o meio gerado e a última pose segurando. */
+export function rigCells(rig: RigLayer, count: number, total: number): CellState[] {
+  const ks = rig.poses;
+  return Array.from({ length: count }, (_, f): CellState => {
+    if (!ks.length || f >= total) return 'empty';
+    if (ks.some((k) => k.at === f)) return 'key';
+    return f > ks[0].at && f < ks[ks.length - 1].at ? 'gen' : 'hold';
+  });
 }
 
 /** Camadas de desenho de cima para baixo (as trilhas da Timeline). */

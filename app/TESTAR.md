@@ -1,4 +1,4 @@
-# O que testar no tablet: versão 0.5
+# O que testar no tablet: versão 0.6
 
 Aparelho: Galaxy Tab S9 FE com S Pen.
 
@@ -6,40 +6,49 @@ Aparelho: Galaxy Tab S9 FE com S Pen.
 
 1. No navegador do tablet, abra https://github.com/c0st4-h3n/BaseGames/releases/latest/download/Animo.apk (sempre baixa a versão mais nova).
 2. Toque no arquivo baixado. Na primeira vez, se o Android pedir, permita **instalar apps desconhecidos** para o navegador (Configurações › Aplicativos › Acesso especial › Instalar apps desconhecidos).
-3. A 0.5 instala por cima da 0.4, sem apagar seus projetos.
+3. A 0.6 instala por cima da 0.5, sem apagar seus projetos.
 
-## Lista da 0.5: separar o personagem em partes
+## Lista da 0.6: ossos e poses
 
-Para os testes abaixo, desenhe um boneco simples **tudo junto numa camada só**: cabeça, tronco e um braço colado no tronco, com contorno fechado. Pinte com o balde se quiser.
+Use o boneco em partes da versão passada, ou desenhe um **tudo junto numa camada só** (braços afastados do corpo, pernas separadas). Os dois funcionam; em partes, as juntas saem mais certas.
 
-### Montar do zero (guiado)
+### Montar o esqueleto
 
-- [ ] **Guia "Separe o personagem em partes"** (painel da direita, depois do guia de animação): toque em **Montar do zero**. Aparece a pasta **Personagem** com as subpastas (Cabeça, Tronco, Braços, Pernas) e uma camada para cada parte.
-- [ ] **Monte seu personagem**: no painel, a fila de partes marca a atual (**Tronco** primeiro). Desenhe, toque em **Próxima parte**: o tronco fica marcado como desenhado e vem a **Cabeça**. Tocar numa parte da fila pula direto para ela.
-- [ ] **Painel de camadas**: cada parte mostra "falta desenhar" até ter traço, e depois "Gira no pescoço", "Gira no ombro" etc.
+- [ ] **Etapa Esqueleto** (no alto): escolha **Bípede** e toque em **Montar o esqueleto**. As juntas aparecem em cima do desenho.
+- [ ] **Para conferir**: as juntas de que o Animô não teve certeza vêm com anel tracejado. Arraste cada uma para o meio da dobra, ou toque nela e em **Está certa**. **Quantas você precisou corrigir?** A meta é no máximo 3.
+- [ ] **Espelhar no outro lado**: com um cotovelo escolhido, ligue e arraste. O outro cotovelo acompanha.
+- [ ] **O que o esqueleto mexe** (painel da direita): cada camada diz se dobra, se anda inteira ou se fica parada. Toque numa que ficou errada (um chapéu, um acessório) e escolha com que parte ela anda.
 
-### Separar um desenho pronto (assistido)
+### Teste o esqueleto (rodapé)
 
-- [ ] **Tocar para selecionar**: no **Laço** (barra da esquerda), toque dentro do braço. Ele fica **roxo** com o contorno junto, e a barra de cima diz "Seleção · 1 área". Tocar de novo tira; tocar em outra área soma.
-- [ ] **Laço**: arraste uma volta em torno da cabeça. Pega só o que está dentro, ajustado ao traço. Se a volta cortar uma área pela metade, ela aparece marcada com **Para conferir**, e a barra mostra "1 para conferir": toque ali para ir até ela. Tocar na área decide se entra ou não.
-- [ ] **Separar como parte**: escolha **Braço esquerdo** no "Que parte é essa?". O braço vai para uma camada nova "Braço esquerdo" (com a cor junto) logo acima do desenho, e some do original.
-- [ ] **Completar o escondido**: depois de separar o braço, aparece a **Sugestão do Animô** em tracejado onde o braço encostava ("o desenho ficou aberto onde estava o braço"). **Completar** fecha o contorno no desenho original; o X dispensa.
-- [ ] **Desfazer**: um desfazer junta o braço de volta no desenho original de uma vez (as duas camadas), refazer separa de novo.
-- [ ] Separe também a **cabeça**. A cabeça e o braço precisam sair inteiros, sem pedaço de traço esquecido no tronco. Me mande um print se sobrar algum risquinho.
+- [ ] Toque nas **6 poses**: Em pé, Braços abertos, Acenar, Agachar, Pular, Chutar. **Alguma coisa quebra?** (braço que afina no cotovelo, pedaço que fica para trás, risco solto). Me mande um print da pose. Nada disso entra na animação.
+- [ ] **Mostrar malha**: mostra os quadradinhos que dobram o desenho.
 
-### Girar pelo ponto de giro
+### Animar com poses
 
-- [ ] **Mover** (barra da esquerda), com o braço selecionado: aparece o **ponto de giro** no ombro com **Para conferir** (foi colocado sozinho). Arraste o braço: ele gira em volta do ombro.
-- [ ] **Ajustar o ponto**: arraste o próprio ponto para outro lugar e gire de novo. Ou toque em **Está certo**: a marca de dúvida some.
-- [ ] **Arrastar**: troque **Girar** por **Arrastar** no alto e mova o braço inteiro. O ponto de giro vai junto.
-- [ ] **Qualidade**: depois de girar algumas vezes, o traço ficou borrado ou serrilhado demais?
-- [ ] **Salvar**: feche o app de verdade e abra de novo: as partes, os pontos de giro e os giros continuam iguais.
+- [ ] **Etapa Animar**: arraste a **mão**. O cotovelo acompanha. Arraste o **pé**: o joelho acompanha. Se dobrar para o lado errado, toque em **Dobrar para o outro lado**.
+- [ ] **Pés no chão**: ligado, arrastar o **quadril** para baixo dobra os joelhos; desligado, o personagem vai inteiro.
+- [ ] **Aceno com 3 poses**: levante a mão (a pose grava sozinha), toque em **Pose nova**, leve a mão para o lado, **Pose nova**, volte. Toque em **Tocar**: o Animô desenha os quadros do meio (rosa na linha do tempo).
+- [ ] **Próxima pose em**: volte para a primeira pose e aumente ou diminua os quadros. As poses seguintes andam junto.
+- [ ] **Com o dedo**: arrastar em cima de uma junta posa; arrastar fora do personagem move a folha.
+- [ ] **Fluidez**: enquanto você arrasta, o desenho fica menos nítido de propósito e volta ao normal quando solta. Ficou travado mesmo assim? Diga o tamanho do personagem.
+- [ ] **Exportar** o aceno em MP4 e em GIF. Os ossos não podem aparecer no vídeo.
+- [ ] **Salvar**: feche o app de verdade e abra de novo: esqueleto, poses e tempos iguais.
 
-## O que já vinha da 0.4 (vale conferir de novo)
+### Outros esqueletos
 
-- [ ] Projeto da 0.4: abre igual, com os quadros e a animação.
-- [ ] Animação quadro a quadro, onion skin, tocar em 12/24 fps, exportar MP4/GIF e salvar na galeria.
-- [ ] Balde com prévia e fechar falhas, camadas, pastas, original a 40%, traço com pressão, gestos.
+- [ ] **Quadrúpede**: desenhe um bicho de lado, com as 4 patas separadas, e teste as 6 poses dele. **Voador**: bípede com asas.
+
+## Ainda não tem na 0.6
+
+Criar ou apagar juntas e pintar quanto cada osso puxa o desenho. As animações prontas (andar, correr) vêm depois.
+
+## O que já vinha da 0.5 (vale conferir de novo)
+
+- [ ] Projeto da 0.5: abre igual, com partes e pontos de giro.
+- [ ] Laço: tocar e contornar para separar uma parte; **Completar** o escondido; Mover girando no ponto de giro.
+- [ ] Animação quadro a quadro, onion skin, tocar em 12/24 fps, exportar e salvar na galeria.
+- [ ] Balde, camadas, pastas, original a 40%, traço com pressão, gestos.
 
 ## Como me mandar o retorno
 

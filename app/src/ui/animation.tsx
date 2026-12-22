@@ -190,6 +190,7 @@ export function FrameControls({
   fps,
   onFps,
   disabled,
+  poses,
 }: {
   frame: number;
   total: number;
@@ -201,7 +202,8 @@ export function FrameControls({
   onNew: () => void;
   /** Sem desenho no quadro: sem duplicar. */
   onDuplicate?: () => void;
-  onDelete: () => void;
+  /** Sem pose no quadro: sem apagar. */
+  onDelete?: () => void;
   /** Exposição do desenho atual (sem desenho: sem o controle). */
   hold?: number;
   onHold: (n: number) => void;
@@ -209,8 +211,11 @@ export function FrameControls({
   onFps: (f: 12 | 24) => void;
   /** Camada travada ou nenhuma camada: só andar e tocar. */
   disabled?: boolean;
+  /** Etapa Animar: os botões tratam das poses do esqueleto (`hold` vira o tempo até a próxima). */
+  poses?: boolean;
 }) {
   const off = disabled || playing;
+  const max = poses ? 120 : 48;
   return (
     <div className="am-frames" role="toolbar" aria-label="Quadros">
       <span className="group">
@@ -220,17 +225,17 @@ export function FrameControls({
       </span>
       <FrameCount frame={frame} total={total} time={time} />
       <span className="group">
-        <Button variant="secondary" icon="plus" onClick={onNew} disabled={off}>Quadro novo</Button>
-        <Button variant="plain" icon="copy" iconOnly label="Duplicar o quadro" onClick={onDuplicate} disabled={off || !onDuplicate} />
-        <Button variant="plain" icon="trash" iconOnly label="Apagar o quadro" onClick={onDelete} disabled={off} />
+        <Button variant="secondary" icon="plus" onClick={onNew} disabled={off}>{poses ? 'Pose nova' : 'Quadro novo'}</Button>
+        {!poses && <Button variant="plain" icon="copy" iconOnly label="Duplicar o quadro" onClick={onDuplicate} disabled={off || !onDuplicate} />}
+        <Button variant="plain" icon="trash" iconOnly label={poses ? 'Apagar a pose' : 'Apagar o quadro'} onClick={onDelete} disabled={off || !onDelete} />
       </span>
       {hold !== undefined && (
         <span className="am-chip">
-          Segura
+          {poses ? 'Próxima pose em' : 'Segura'}
           <span className="am-stepper">
-            <button type="button" aria-label="Segurar por menos quadros" disabled={off || hold <= 1} onClick={() => onHold(hold - 1)}>−</button>
+            <button type="button" aria-label={poses ? 'Próxima pose mais cedo' : 'Segurar por menos quadros'} disabled={off || hold <= 1} onClick={() => onHold(hold - 1)}>−</button>
             <span className="am-num" aria-live="polite">{hold}</span>
-            <button type="button" aria-label="Segurar por mais quadros" disabled={off || hold >= 48} onClick={() => onHold(hold + 1)}>+</button>
+            <button type="button" aria-label={poses ? 'Próxima pose mais tarde' : 'Segurar por mais quadros'} disabled={off || hold >= max} onClick={() => onHold(hold + 1)}>+</button>
           </span>
           {hold === 1 ? 'quadro' : 'quadros'}
         </span>
@@ -439,14 +444,20 @@ export function Skeleton({ joints, bones, selected }: { joints: Joint[]; bones: 
 }
 
 /* DoubtMarker ------------------------------------------------------------ */
-export function DoubtMarker({ x, y, r = 14, label }: { x: number; y: number; r?: number; label: string }) {
+/** Sem `label`: só o anel. `side`: de que lado do anel fica a etiqueta (para não cobrir o desenho). */
+export function DoubtMarker({ x, y, r = 14, label, side = 'right' }: { x: number; y: number; r?: number; label: string; side?: 'left' | 'right' }) {
   const text = `${label} · Confira`;
   const w = text.length * 6.6 + 16;
+  const left = side === 'right' ? x + r + 6 : x - r - 6 - w;
   return (
     <g>
       <circle className="am-doubt" cx={x} cy={y} r={r} />
-      <rect className="am-doubt-tag" x={x + r + 6} y={y - 11} width={w} height="22" rx="6" />
-      <text className="am-doubt-text" x={x + r + 14} y={y + 4} fontSize="12">{text}</text>
+      {label && (
+        <>
+          <rect className="am-doubt-tag" x={left} y={y - 11} width={w} height="22" rx="6" />
+          <text className="am-doubt-text" x={left + 8} y={y + 4} fontSize="12">{text}</text>
+        </>
+      )}
     </g>
   );
 }

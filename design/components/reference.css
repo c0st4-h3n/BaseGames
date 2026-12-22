@@ -116,7 +116,7 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-doubt { fill: none; stroke: var(--doubt); stroke-width: 2; stroke-dasharray: 4 3; }
 .am-doubt-tag { fill: var(--sheet); stroke: var(--doubt); stroke-width: 1.5; }
 .am-doubt-text { fill: var(--doubt); font-weight: 700; }
-.am-doubt-chip { color: var(--doubt); }
+.am-doubt-chip { color: var(--warning); }
 .am-suggest { fill: none; stroke: var(--suggestion-ink); stroke-width: 3; stroke-dasharray: 7 6; opacity: var(--opacity-suggestion); }
 
 /* SideNav (tela inicial no tablet) */
@@ -290,3 +290,38 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 .am-sel { fill: var(--selection); fill-opacity: var(--opacity-selection); stroke: var(--selection); stroke-width: 2; }
 .am-pivot { fill: var(--sheet); stroke: var(--skeleton); stroke-width: 2.5; }
 .am-pivot-cross { stroke: var(--skeleton); stroke-width: 2; }
+
+/* Skeleton: ligação e malha (Fase 5) */
+.am-bone.is-link { stroke-width: 1.5; stroke-dasharray: 2 4; }
+.am-bone.is-selected { stroke-width: 4; }
+.am-mesh { fill: none; stroke: var(--skeleton); stroke-width: 0.75; opacity: var(--opacity-selection); }
+
+/* SkeletonPicker (Fase 5) */
+.am-rigs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.am-rig { font: inherit; min-width: 0; min-height: 116px; padding: var(--space-2); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); cursor: pointer; }
+.am-rig svg { align-self: center; }
+.am-rig .name { font-size: 12px; line-height: 16px; font-weight: 600; }
+.am-rig .meta { font-size: 11px; line-height: 14px; font-weight: 500; color: var(--ink-muted); }
+.am-rig.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.am-rig:focus-visible, .am-pose:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.am-rig .fig, .am-pose .fig { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.am-rig .joint, .am-pose .joint { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+
+/* PoseCard (Fase 5) */
+.am-poses { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); }
+.am-pose { font: inherit; min-width: 0; min-height: 80px; padding: 0 var(--space-3); display: flex; align-items: center; gap: var(--space-2); text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 14px; line-height: 18px; font-weight: 600; cursor: pointer; }
+.am-pose svg { flex: none; overflow: visible; }
+.am-pose.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+@media (max-width: 1240px) { .am-pose { flex-direction: column; justify-content: center; gap: 0; padding: var(--space-1); text-align: center; } }
+
+/* PropertyList (Fase 5) */
+.am-props { display: flex; flex-direction: column; margin: 0; }
+.am-props .prop { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: 13px; line-height: 18px; }
+.am-props .prop + .prop { border-top: 1px solid var(--line); }
+.am-props dt { min-width: 0; font-weight: 500; color: var(--ink-muted); }
+.am-props dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.am-props button.prop { font: inherit; width: 100%; min-height: var(--size-touch); padding: 0; border-width: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font-size: 13px; }
+.am-props button.prop + button.prop { border-top: 1px solid var(--line); }
+.am-props button.prop .k { min-width: 0; font-weight: 600; }
+.am-props button.prop .v { color: var(--ink-muted); font-weight: 500; text-align: right; }
+.am-props button.prop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

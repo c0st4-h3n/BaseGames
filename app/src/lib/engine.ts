@@ -30,7 +30,7 @@ export function layerPixels(engine: Engine, s: Scene, layer: number): Uint8Clamp
   return new Uint8ClampedArray(engine.memory.buffer, ptr, s.width() * s.height() * 4);
 }
 
-/** Pixels RGBA num endereço qualquer do motor (a prévia do balde). */
-export function pixelsAt(engine: Engine, s: Scene, ptr: number): Uint8ClampedArray<ArrayBuffer> {
-  return new Uint8ClampedArray(engine.memory.buffer, ptr, s.width() * s.height() * 4);
+/** Pixels RGBA num endereço qualquer do motor (a prévia do balde, a parte dobrada). */
+export function pixelsAt(engine: Engine, s: Scene, ptr: number, len = s.width() * s.height() * 4): Uint8ClampedArray<ArrayBuffer> {
+  return new Uint8ClampedArray(engine.memory.buffer, ptr, len);
 }

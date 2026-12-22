@@ -12,4 +12,5 @@ Linha do tempo em trilhas, uma por camada de desenho (e, na Fase 6, Boca e Voz).
 - Células de `size-frame-cell` (28 px) com 2 px de gap e raio `radius-xs`; números `tabular-nums`. Com muitos quadros a linha rola na horizontal (`am-timeline-scroll`) e os rótulos ficam presos à esquerda.
 - Leitor de tela: cada célula diz "Quadro 6, quadro-chave" / "segurando o anterior" / "vazio".
 - Trilha Boca: blocos com a letra do formato (A, E, O, U, M, F, L, X); "repouso" em borda tracejada. Arrastar a borda de um bloco ajusta a duração.
+- **Trilha Esqueleto** (Fase 5): a primeira, quando existe um esqueleto. Pose gravada é `is-key`, o meio é `is-gen`, depois da última pose segura. Mexer num quadro do meio grava uma pose ali.
 - A legenda aparece até o usuário ter feito 3 animações; depois some.

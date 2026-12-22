@@ -10,6 +10,8 @@ import { BucketOptions, DropLine, LayerGroup, LayerList, LayerOptions, LayerRow 
 import { colors } from '../design/tokens';
 import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
 import { DoubtChip, DoubtMarker, ExportDialog, FrameControls, GuideCard, MotionCard, MouthChart, OnionSkin, Skeleton, Suggestion, Timeline, TimelineLegend, type CellState, type ExportFormat } from '../ui/animation';
+import { PoseCards, PropertyList, SkeletonPicker } from '../ui/rig';
+import type { RigKind } from '../lib/rig';
 
 const tools: Tool[] = [
   { id: 'lapis', icon: 'pencil', label: 'Lápis' },
@@ -51,6 +53,9 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
   const [step, setStep] = useState<Step>('Esqueleto');
   const [tool, setTool] = useState('esqueleto');
   const [fps, setFps] = useState<12 | 24>(12);
+  const [gap, setGap] = useState(6);
+  const [rigKind, setRigKind] = useState<RigKind>('bipede');
+  const [poseId, setPoseId] = useState('em-pe');
   const [ref, setRef] = useState(true);
   const [onion, setOnion] = useState([1, 1]);
   const [motion, setMotion] = useState('acenar');
@@ -271,6 +276,19 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       </Item>
       <Item name="MouthChart">
         <MouthChart done={['A', 'E', 'X']} current="O" />
+      </Item>
+      <Item name="FrameControls · poses">
+        <FrameControls poses frame={6} total={13} time="0,5 s" playing={false} onPrev={noop} onPlay={noop} onNext={noop} onNew={noop} onDelete={noop} hold={gap} onHold={setGap} fps={fps} onFps={setFps} />
+      </Item>
+      <Item name="SkeletonPicker">
+        <SkeletonPicker value={rigKind} onChange={(k) => { setRigKind(k); setPoseId('em-pe'); }} />
+      </Item>
+      <Item name="PoseCard">
+        <PoseCards kind={rigKind} value={poseId} onPick={setPoseId} />
+      </Item>
+      <Item name="PropertyList">
+        <PropertyList items={[{ id: 1, name: 'Dobra no desenho', value: '13°' }, { id: 2, name: 'Osso até o pulso', value: '88 px' }]} />
+        <PropertyList items={[{ id: 1, name: 'Braço esquerdo', value: 'Dobra em 3 ossos', onPick: noop }, { id: 2, name: 'Chapéu', value: 'Anda com a cabeça', onPick: noop }]} />
       </Item>
       <Item name="PartPicker">
         <PartPicker state={(p: PartId) => (['cabeca', 'olho-esq', 'tronco'].includes(p) ? 'done' : 'todo')} current="olho-dir" onPick={noop} />

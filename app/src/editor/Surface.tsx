@@ -10,6 +10,9 @@
 // Laço: tocar escolhe uma área (o motor decide o que entra); arrastar desenha o laço.
 // Mover: arrastar gira em volta do ponto de giro (ou move); arrastar o ponto muda ele de lugar.
 //
+// Esqueleto: arrastar uma junta muda o lugar dela (ajustar) ou mexe o personagem
+// (posar). Um dedo fora das juntas move a folha.
+//
 // Cada camada do motor tem um canvas com os pixels dela. Na tela juntamos tudo
 // (compose.ts) no quadro atual. O que fica abaixo e acima da camada em uso vai
 // para dois canvases guardados, então durante o traço só a camada em uso é
@@ -18,12 +21,15 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { applyMatrix, rotation, translation } from '../lib/parts';
 import { DoubtMarker } from '../ui/animation';
+import { SkeletonOverlay, tagWidth } from '../ui/rig';
 import { engineParams, hexToRgb, type BucketSettings, type BrushId, type BrushSettings } from '../lib/brushes';
 import { layerPixels, pixelsAt, type Engine, type Scene } from '../lib/engine';
-import { find, targetOf, visibleBottomUp, type LayerId, type Node, type Tree } from '../lib/layers';
+import { find, findRig, targetOf, visibleBottomUp, type LayerId, type Node, type RigLayer, type Tree } from '../lib/layers';
+import { RIGS, REST_POSE, dragTo, grab, hit, isRest, jointDef, mirrorPoint, poseAt, shortJoint, solve, turnOf, type Grab, type JointId, type Pose, type Rest } from '../lib/rig';
 import { neighbors } from '../lib/timeline';
 import { colors as tokenColors } from '../design/tokens';
 import { fit, pan, pinch, snapRotation, tapEnd, tapMove, tapStart, toScreen, toSheet, zoomAt, type Pt, type TapTracker, type View } from '../lib/view';
+import { Poser } from './poser';
 import { Scratch, composeList, composeUnit, idsOf, rootUnits, unitOf, type Sources } from './compose';
 
 export interface BrushNow {
@@ -39,7 +45,30 @@ export type ToolNow =
   | { kind: 'brush'; brush: BrushNow }
   | { kind: 'bucket'; color: string; settings: BucketSettings }
   | { kind: 'lasso' }
-  | { kind: 'move'; mode: MoveMode };
+  | { kind: 'move'; mode: MoveMode }
+  | { kind: 'rig'; mode: RigMode; pin: boolean; mirror: boolean };
+
+/** Ajustar juntas, mover o esqueleto (sem mexer no desenho), posar, mover o corpo. */
+export type RigMode = 'juntas' | 'esqueleto' | 'posar' | 'corpo';
+
+/** O esqueleto na folha. */
+export interface RigView {
+  rig: RigLayer;
+  /** Desenhar os ossos por cima. */
+  show: boolean;
+  /** A pose na tela (null: o desenho como foi feito). */
+  pose: Pose | null;
+  /** Tocando: guarda as partes dobradas. */
+  keep: boolean;
+  /** A pose está passando (teste): basta o rascunho. */
+  moving: boolean;
+  joint: JointId | null;
+  /** Mostrar as dúvidas (na etapa Esqueleto). */
+  doubts: boolean;
+  /** Mostrar o giro na etiqueta. */
+  turn: boolean;
+  mesh: boolean;
+}
 
 /** O que o Laço e o Mover mostram por cima da folha. */
 export interface Marks {
@@ -52,6 +81,12 @@ export interface Marks {
   /** Ponto de giro da parte selecionada (com a ferramenta Mover). */
   pivot: { x: number; y: number; label: string; auto: boolean } | null;
 }
+
+/** Raio (px da tela) para pegar uma junta e um osso. */
+const JOINT_PX = { pen: 24, touch: 30 };
+const BONE_PX = { pen: 12, touch: 16 };
+/** Até isso (px da tela) é um toque na junta, não um arraste. */
+const RIG_TAP_PX = 5;
 
 const NO_MARKS: Marks = { sel: 0, seam: null, doubts: [], pivot: null };
 
@@ -139,6 +174,21 @@ interface Moving {
   ids: LayerId[];
 }
 
+interface Posing {
+  pointerId: number;
+  type: string;
+  mode: RigMode;
+  joint: JointId | null;
+  grab: Grab;
+  at0: Pt;
+  start: Pt;
+  moved: boolean;
+  pin: boolean;
+  mirror: boolean;
+  rest: Rest;
+  pose: Pose | null;
+}
+
 interface Fill {
   pointerId: number;
   type: string;
@@ -176,6 +226,11 @@ export function Surface({
   onLasso,
   onMove,
   onPivot,
+  rigView = null,
+  onJoint,
+  onRest,
+  onPose,
+  onRigTap,
   ref,
 }: {
   engine: Engine;
@@ -213,15 +268,25 @@ export function Surface({
   onMove?: (m: number[], mode: MoveMode) => void;
   /** Mover: o ponto de giro foi arrastado para `p`. */
   onPivot?: (p: Pt) => void;
+  rigView?: RigView | null;
+  /** Tocou (ou começou a arrastar) uma junta. */
+  onJoint?: (id: JointId | null) => void;
+  /** Ajustou o lugar das juntas (`moved`: as que saíram do lugar). */
+  onRest?: (rest: Rest, moved: JointId[]) => void;
+  /** Soltou o personagem numa pose nova. */
+  onPose?: (pose: Pose) => void;
+  /** Tentou ajustar com uma pose de teste na tela: volta para o desenho. */
+  onRigTap?: () => void;
   ref?: Ref<SurfaceHandle>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const meter = useRef<HTMLDivElement>(null);
   const marksSvg = useRef<SVGSVGElement>(null);
+  const rigSvg = useRef<SVGSVGElement>(null);
   // Props que mudam sem recriar os ouvintes.
-  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot });
-  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot };
+  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, onJoint, onRest, onPose, onRigTap });
+  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, onJoint, onRest, onPose, onRigTap };
   const api = useRef<SurfaceHandle | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -252,7 +317,11 @@ export function Surface({
     // O que fica abaixo e acima da camada em uso, já juntos.
     const below = canvas();
     const above = canvas();
-    const cache = { tree: null as Tree | null, frame: -1, active: -2, ref: null as RefImage | null, units: [] as Node[][], belowIds: new Set<LayerId>(), aboveIds: new Set<LayerId>(), belowOk: false, aboveOk: false };
+    const cache = { tree: null as Tree | null, frame: -1, active: -2, ref: null as RefImage | null, units: [] as Node[][], belowIds: new Set<LayerId>(), aboveIds: new Set<LayerId>(), belowOk: false, aboveOk: false, pose: undefined as Pose | null | undefined };
+    const poser = new Poser(engine, scene);
+    /** Mudou no motor e ainda não foi para a tela. */
+    const stale = new Set<LayerId>();
+    let posing: Posing | null = null;
     // Onion skin já tingido.
     const onionCv = canvas();
     const onionCache = { key: '', tree: null as Tree | null, ids: new Set<LayerId>(), on: false };
@@ -270,13 +339,14 @@ export function Surface({
     let view: View = { tx: 0, ty: 0, scale: 1, rot: 0 };
     let fitted = false;
     let raf = 0;
-    let colors: { sheet: string; line: string; muted: string; accent: string; prev: string; next: string; onion: number; selection: string; selOpacity: number; suggest: string; suggestOpacity: number } = {
+    let colors: { sheet: string; line: string; muted: string; accent: string; prev: string; next: string; skeleton: string; onion: number; selection: string; selOpacity: number; suggest: string; suggestOpacity: number } = {
       sheet: tokenColors.light.sheet,
       line: tokenColors.light['sheet-line'],
       muted: tokenColors.light['ink-muted'],
       accent: tokenColors.light.accent,
       prev: tokenColors.light['onion-prev'],
       next: tokenColors.light['onion-next'],
+      skeleton: tokenColors.light.skeleton,
       onion: 0.45,
       selection: tokenColors.light.selection,
       selOpacity: 0.3,
@@ -289,7 +359,7 @@ export function Surface({
     let fill: Fill | null = null;
     let lasso: Lasso | null = null;
     let moving: Moving | null = null;
-    const busy = () => !!(live || fill || lasso || moving);
+    const busy = () => !!(live || fill || lasso || moving || posing);
     let predicted: Pt[] = [];
     let hover: Pt | null = null;
     let rect = el.getBoundingClientRect();
@@ -317,6 +387,7 @@ export function Surface({
         accent: v('--accent', colors.accent),
         prev: v('--onion-prev', colors.prev),
         next: v('--onion-next', colors.next),
+        skeleton: v('--skeleton', colors.skeleton),
         onion: Number(v('--opacity-onion', String(colors.onion))) || 0.45,
         selection: v('--selection', colors.selection),
         selOpacity: Number(v('--opacity-selection', String(colors.selOpacity))) || 0.3,
@@ -362,13 +433,20 @@ export function Surface({
         changed.add(id);
         if (layers.has(id)) upload(id, d[i + 1], d[i + 2], d[i + 3], d[i + 4]);
       }
+      if (changed.size) poser.forget(changed);
+      changed.forEach((id) => stale.add(id));
       return changed;
     };
 
-    const sources = (skipRef = false, frame = props.current.frame, moved?: Map<LayerId, HTMLCanvasElement>): Sources => {
+    /** A pose na tela agora (a do arraste, se tiver). */
+    const poseNow = (): Pose | null => (posing?.mode === 'posar' || posing?.mode === 'corpo' ? posing.pose : null) ?? props.current.rigView?.pose ?? null;
+
+    const sources = (skipRef = false, frame = props.current.frame, moved?: Map<LayerId, HTMLCanvasElement>, pose: Pose | null = null, keep = false, draft = false): Sources => {
+      const tree = props.current.tree;
+      const rig = findRig(tree);
       const r = props.current.refImage;
       const layer = moved?.size ? (id: LayerId) => moved.get(id) ?? layerCanvas(id)?.cv ?? null : (id: LayerId) => layerCanvas(id)?.cv ?? null;
-      return { layer, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, frame, skipRef };
+      return { layer, ref: r?.img ?? null, refSize: r ? { w: r.w, h: r.h } : null, W, H, frame, skipRef, rig, posed: rig && pose ? poser.posing(tree, rig, frame, pose, keep, draft) : undefined };
     };
 
     /** A camada (ou o desenho) em uso agora (para separar o que muda). */
@@ -381,7 +459,8 @@ export function Surface({
 
     /** Refaz o onion skin se mudou o quadro, a camada, os ajustes ou os desenhos vizinhos. */
     const refreshOnion = (changed: Set<LayerId>) => {
-      const { tree, selected, frame: f, onion } = props.current;
+      const { tree, selected, frame: f, onion, rigView: rv } = props.current;
+      if (onion && rv?.pose) return refreshPoseOnion(changed, rv.rig, onion);
       const t = onion && targetOf(tree, selected, false, f);
       const found = t ? find(tree, t.track) : null;
       const n = found && found.node.type === 'layer' && found.node.visible ? found.node : null;
@@ -417,25 +496,75 @@ export function Surface({
       x.globalAlpha = 1;
     };
 
+    /** Onion skin das poses: o personagem nas poses gravadas vizinhas. */
+    const refreshPoseOnion = (changed: Set<LayerId>, rig: RigLayer, o: Onion) => {
+      const { tree, frame: f } = props.current;
+      const prev = rig.poses.filter((k) => k.at < f).reverse().slice(0, o.before);
+      const next = rig.poses.filter((k) => k.at > f).slice(0, o.after);
+      const key = ['pose', ...[...prev, ...next].map((k) => k.at), prev.length, colors.prev, colors.next, colors.onion].join('|');
+      if (key === onionCache.key && onionCache.tree === tree && !changed.size) return;
+      onionCache.key = key;
+      onionCache.tree = tree;
+      onionCache.ids = new Set();
+      onionCache.on = prev.length + next.length > 0;
+      const x = onionCv.getContext('2d')!;
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.clearRect(0, 0, W, H);
+      const bones = poser.bones(tree, rig);
+      const only = (list: Node[]): Node[] => list.flatMap((n): Node[] => (n.type === 'group' ? [{ ...n, children: only(n.children) }] : bones.get(n.id)?.length ? [n] : []));
+      const body = only(tree);
+      const draw = (list: typeof prev, color: string) => {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const y = scratch.take();
+          composeList(y, body, sources(true, list[i].at, undefined, list[i].pose, true), scratch);
+          y.setTransform(1, 0, 0, 1, 0, 0);
+          y.globalAlpha = 1;
+          y.globalCompositeOperation = 'source-in';
+          y.fillStyle = color;
+          y.fillRect(0, 0, W, H);
+          x.globalAlpha = Math.max(0.05, colors.onion - 0.15 * i);
+          x.drawImage(y.canvas, 0, 0);
+          scratch.give();
+        }
+      };
+      draw(next, colors.next);
+      draw(prev, colors.prev);
+      x.globalAlpha = 1;
+    };
+
     const refreshCache = (changed: Set<LayerId>) => {
-      const { tree, refImage: ref, frame: f } = props.current;
+      const { tree, refImage: ref, frame: f, rigView: rv } = props.current;
       const us = cache.tree === tree ? cache.units : rootUnits(tree);
-      const k = unitOf(us, activeLayer());
+      const pose = poseNow();
+      // Na pose, o personagem se mexe inteiro: `above` começa na primeira camada
+      // presa no esqueleto, e o fundo embaixo dela fica guardado.
+      let k = pose ? -2 : unitOf(us, activeLayer());
+      let cut = k < 0 ? us.length : k;
+      if (pose && rv) {
+        const bones = poser.bones(tree, rv.rig);
+        const at = us.findIndex((u) => [...idsOf([u])].some((id) => bones.get(id)?.length));
+        cut = at < 0 ? us.length : at;
+        k = -2 - cut;
+      }
+      if (cache.pose !== pose) {
+        cache.pose = pose;
+        cache.aboveOk = false;
+      }
       if (cache.tree !== tree || cache.active !== k || cache.ref !== ref || cache.frame !== f) {
         cache.tree = tree;
         cache.units = us;
         cache.active = k;
         cache.ref = ref;
         cache.frame = f;
-        cache.belowIds = idsOf(k < 0 ? us : us.slice(0, k));
-        cache.aboveIds = idsOf(k < 0 ? [] : us.slice(k + 1));
+        cache.belowIds = idsOf(us.slice(0, cut));
+        cache.aboveIds = idsOf(us.slice(k < 0 ? cut : k + 1));
         cache.belowOk = cache.aboveOk = false;
       }
       for (const id of changed) {
         if (cache.belowIds.has(id)) cache.belowOk = false;
         if (cache.aboveIds.has(id)) cache.aboveOk = false;
       }
-      const src = sources();
+      const src = sources(false, f, undefined, pose, rv?.keep && !posing, !!posing?.pose || !!rv?.moving);
       const build = (cv: HTMLCanvasElement, list: Node[][]) => {
         const x = cv.getContext('2d')!;
         x.setTransform(1, 0, 0, 1, 0, 0);
@@ -443,11 +572,11 @@ export function Surface({
         for (const u of list) composeUnit(x, u, src, scratch);
       };
       if (!cache.belowOk) {
-        build(below, k < 0 ? us : us.slice(0, k));
+        build(below, us.slice(0, cut));
         cache.belowOk = true;
       }
       if (!cache.aboveOk) {
-        build(above, k < 0 ? [] : us.slice(k + 1));
+        build(above, us.slice(k < 0 ? cut : k + 1));
         cache.aboveOk = true;
       }
       return src;
@@ -456,7 +585,9 @@ export function Surface({
     const render = () => {
       raf = 0;
       if (needColors) readColors();
-      const changed = flush();
+      flush();
+      const changed = new Set(stale);
+      stale.clear();
       const src = refreshCache(changed);
       refreshOnion(changed);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -474,6 +605,7 @@ export function Surface({
       if (onionCache.on && props.current.onion) ctx.drawImage(onionCv, 0, 0);
       if (cache.active >= 0) composeUnit(ctx, cache.units[cache.active], movedCv.size ? sources(false, props.current.frame, movedCv) : src, scratch);
       ctx.drawImage(above, 0, 0);
+      drawMesh();
       if (overlayOn) {
         ctx.globalAlpha = 0.6;
         ctx.drawImage(overlay, 0, 0);
@@ -522,8 +654,8 @@ export function Surface({
       if (hover && !busy()) {
         const t = props.current.getTool(false);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (t.kind === 'lasso' || t.kind === 'move') {
-          // Laço e Mover: sem mira.
+        if (t.kind === 'lasso' || t.kind === 'move' || t.kind === 'rig') {
+          // Laço, Mover e esqueleto: sem mira.
         } else if (t.kind === 'brush') {
           const r = Math.max(2, (t.brush.settings.size / 2) * view.scale);
           ctx.beginPath();
@@ -548,6 +680,7 @@ export function Surface({
         }
       }
       placeMarks();
+      placeRig();
       if (lat.pending) {
         lat.samples.push(performance.now() - lat.pending);
         if (lat.samples.length > 240) lat.samples.shift();
@@ -616,6 +749,61 @@ export function Surface({
         if (g.dataset.pivot && moving) p = moving.what === 'pivot' ? moving.now : moving.mode === 'arrastar' ? applyMatrix(moving.m, moving.pivot) : moving.pivot;
         const q = toScreen(view, p);
         g.setAttribute('transform', `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})`);
+      }
+    };
+
+    /** "Mostrar malha": os triângulos das partes que dobram. */
+    const drawMesh = () => {
+      const rv = props.current.rigView;
+      if (!rv?.show || !rv.mesh || (posing && !posing.pose)) return;
+      ctx.beginPath();
+      for (const m of poser.meshes(props.current.tree, rv.rig, props.current.frame, poseNow() ?? REST_POSE)) {
+        for (let i = 0; i < m.tris.length; i += 3) {
+          for (let k = 0; k < 3; k++) {
+            const j = m.tris[i + k] * 2;
+            if (k) ctx.lineTo(m.xy[j], m.xy[j + 1]);
+            else ctx.moveTo(m.xy[j], m.xy[j + 1]);
+          }
+          ctx.closePath();
+        }
+      }
+      ctx.lineWidth = 0.75 / view.scale;
+      ctx.strokeStyle = colors.skeleton;
+      ctx.globalAlpha = colors.selOpacity;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+
+    /** Põe os ossos, as juntas e as etiquetas do SVG no lugar (sem passar pelo React). */
+    const placeRig = () => {
+      const svg = rigSvg.current;
+      const rv = props.current.rigView;
+      if (!svg || !rv?.show) return;
+      const pose = poseNow() ?? REST_POSE;
+      const at = solve(rv.rig.kind, posing?.rest ?? rv.rig.rest, pose).at;
+      const q: Rest = {};
+      for (const id in at) q[id] = toScreen(view, at[id]);
+      for (const l of svg.querySelectorAll<SVGLineElement>('[data-a]')) {
+        const a = q[l.dataset.a!];
+        const b = q[l.dataset.b!];
+        if (!a || !b) continue;
+        l.setAttribute('x1', a.x.toFixed(1));
+        l.setAttribute('y1', a.y.toFixed(1));
+        l.setAttribute('x2', b.x.toFixed(1));
+        l.setAttribute('y2', b.y.toFixed(1));
+      }
+      for (const g of svg.querySelectorAll<SVGGElement>('[data-j]')) {
+        const p = q[g.dataset.j!];
+        if (p) g.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      }
+      const text = svg.querySelector<SVGTextElement>('[data-tag] text');
+      if (text && rv.joint) {
+        const turn = rv.turn ? turnOf(rv.rig.kind, pose, rv.joint) : null;
+        const say = shortJoint(rv.rig.kind, rv.joint) + (turn ? ` · ${turn}°` : '');
+        if (text.textContent !== say) {
+          text.textContent = say;
+          svg.querySelector('[data-tag] rect')?.setAttribute('width', String(tagWidth(say)));
+        }
       }
     };
 
@@ -698,6 +886,7 @@ export function Surface({
       if (tool.kind === 'bucket') return beginFill(e, tool);
       if (tool.kind === 'lasso') return beginLasso(e);
       if (tool.kind === 'move') return beginMove(e, tool.mode);
+      if (tool.kind === 'rig') return void beginRig(e, tool);
       prepareFor('stroke');
       const t = target(false);
       if (!t) return;
@@ -808,6 +997,69 @@ export function Surface({
       if (!still) props.current.onMove?.(m, mv.mode);
     };
 
+    // --- esqueleto ----------------------------------------------------------
+    /** Pega a junta (ou o osso) debaixo do dedo. Devolve false se não tinha nada ali. */
+    const beginRig = (e: PointerEvent, tool: Extract<ToolNow, { kind: 'rig' }>): boolean => {
+      const rv = props.current.rigView;
+      if (!rv?.show) return false;
+      const { rig } = rv;
+      const pose = rv.pose ?? REST_POSE;
+      const q = local(e);
+      const p = toSheet(view, q);
+      const how = e.pointerType === 'touch' ? 'touch' : 'pen';
+      const at = solve(rig.kind, rig.rest, pose).at;
+      const adjust = tool.mode === 'juntas' || tool.mode === 'esqueleto';
+      const whole = tool.mode === 'corpo' || tool.mode === 'esqueleto';
+      const h = whole ? null : hit(rig.kind, at, p, JOINT_PX[how] / view.scale, adjust ? 0 : BONE_PX[how] / view.scale);
+      hover = null;
+      if (!h && !whole) {
+        if (how === 'pen') props.current.onJoint?.(null);
+        return false;
+      }
+      if (adjust && !isRest(pose)) {
+        // Com uma pose de teste na tela, o primeiro toque volta para o desenho.
+        props.current.onRigTap?.();
+        if (h?.joint) props.current.onJoint?.(h.joint);
+        return true;
+      }
+      const joint = h?.joint ?? (h?.bone ? (RIGS[rig.kind].bones.find((b) => b.id === h.bone)?.a ?? null) : null);
+      if (joint) props.current.onJoint?.(joint);
+      posing = { pointerId: e.pointerId, type: e.pointerType, mode: tool.mode, joint, grab: grab(rig.kind, rig.rest, pose, h ?? {}, p), at0: q, start: p, moved: false, pin: tool.pin, mirror: tool.mirror, rest: rig.rest, pose: null };
+      request();
+      return true;
+    };
+
+    const updateRig = (e: PointerEvent) => {
+      const rv = props.current.rigView;
+      if (!posing || !rv) return;
+      const q = local(e);
+      if (!posing.moved && Math.hypot(q.x - posing.at0.x, q.y - posing.at0.y) < RIG_TAP_PX) return;
+      posing.moved = true;
+      const { rig } = rv;
+      const p = toSheet(view, q);
+      const dx = p.x - posing.start.x;
+      const dy = p.y - posing.start.y;
+      if (posing.mode === 'esqueleto') posing.rest = Object.fromEntries(Object.entries(rig.rest).map(([k, v]) => [k, { x: v.x + dx, y: v.y + dy }]));
+      else if (posing.mode === 'juntas' && posing.joint) {
+        const was = rig.rest[posing.joint];
+        const to = { x: Math.min(W, Math.max(0, was.x + dx)), y: Math.min(H, Math.max(0, was.y + dy)) };
+        const twin = posing.mirror ? jointDef(rig.kind, posing.joint)?.mirror : undefined;
+        posing.rest = { ...rig.rest, [posing.joint]: to, ...(twin ? { [twin]: mirrorPoint(rig.rest, to) } : {}) };
+      } else posing.pose = dragTo(rig.kind, rig.rest, posing.grab, p, { pin: posing.pin, body: posing.mode === 'corpo' });
+      request();
+    };
+
+    const finishRig = (keep: boolean) => {
+      if (!posing) return;
+      const s = posing;
+      posing = null;
+      request();
+      const rig = props.current.rigView?.rig;
+      if (!keep || !s.moved || !rig) return;
+      if (s.pose) props.current.onPose?.(s.pose);
+      else if (s.rest !== rig.rest) props.current.onRest?.(s.rest, RIGS[rig.kind].joints.map((j) => j.id).filter((id) => s.rest[id].x !== rig.rest[id].x || s.rest[id].y !== rig.rest[id].y));
+    };
+
     // --- balde --------------------------------------------------------------
     const beginFill = (e: PointerEvent, tool: Extract<ToolNow, { kind: 'bucket' }>) => {
       prepareFor('fill');
@@ -915,6 +1167,7 @@ export function Surface({
         if (fill && fill.type === 'touch') finishFill(false);
         if (lasso && lasso.type === 'touch') finishLasso(false);
         if (moving && moving.type === 'touch') finishMove(false);
+        if (posing && posing.type === 'touch') finishRig(false);
         gesture = null;
         panning = null;
         if (!busy()) begin(e, (e.buttons & 32) !== 0 || (e.buttons & 2) !== 0);
@@ -928,7 +1181,7 @@ export function Surface({
       }
 
       // Dedo.
-      const penNear = (live && live.type === 'pen') || (fill && fill.type === 'pen') || (lasso && lasso.type === 'pen') || (moving && moving.type === 'pen') || now - lastPen < PEN_GRACE_MS;
+      const penNear = (live && live.type === 'pen') || (fill && fill.type === 'pen') || (lasso && lasso.type === 'pen') || (moving && moving.type === 'pen') || (posing && posing.type === 'pen') || now - lastPen < PEN_GRACE_MS;
       if (penNear || e.width > PALM_PX || e.height > PALM_PX) {
         ignored.add(e.pointerId);
         return;
@@ -941,7 +1194,11 @@ export function Surface({
       if (touches.size === 1) {
         // Laço e Mover respondem ao dedo mesmo quando o dedo não desenha.
         const k = props.current.getTool(false).kind;
-        if ((props.current.fingerDraws || k === 'lasso' || k === 'move') && !busy()) begin(e, false);
+        if (k === 'rig') {
+          // Fora das juntas, o dedo move a folha.
+          const tool = props.current.getTool(false);
+          if (busy() || tool.kind !== 'rig' || !beginRig(e, tool)) panning = { id: e.pointerId, last: p };
+        } else if ((props.current.fingerDraws || k === 'lasso' || k === 'move') && !busy()) begin(e, false);
         else panning = { id: e.pointerId, last: p };
       } else if (touches.size === 2) {
         if (live && live.type === 'touch') finish(now - live.started > FINGER_STROKE_GRACE_MS);
@@ -949,6 +1206,7 @@ export function Surface({
         if (fill && fill.type === 'touch') finishFill(false);
         if (lasso && lasso.type === 'touch') finishLasso(false);
         if (moving && moving.type === 'touch') finishMove(false);
+        if (posing && posing.type === 'touch') finishRig(false);
         startGesture();
       }
     };
@@ -969,6 +1227,10 @@ export function Surface({
       }
       if (moving && e.pointerId === moving.pointerId) {
         updateMove(e);
+        if (e.pointerType !== 'touch') return;
+      }
+      if (posing && e.pointerId === posing.pointerId) {
+        updateRig(e);
         if (e.pointerType !== 'touch') return;
       }
       if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) {
@@ -1015,6 +1277,10 @@ export function Surface({
       if (moving && e.pointerId === moving.pointerId) {
         if (e.pointerType === 'pen') lastPen = now;
         finishMove(e.type !== 'pointercancel');
+      }
+      if (posing && e.pointerId === posing.pointerId) {
+        if (e.pointerType === 'pen') lastPen = now;
+        finishRig(e.type !== 'pointercancel');
       }
       if (ignored.delete(e.pointerId)) return;
       if (panning && panning.id === e.pointerId) panning = null;
@@ -1080,6 +1346,12 @@ export function Surface({
     const mo = new MutationObserver(theme);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+    /** A pose gravada para o quadro (capa, exportar). */
+    const posedAt = (f: number): Pose | null => {
+      const rig = findRig(props.current.tree);
+      return rig?.poses.length ? poseAt(rig.poses, f) : null;
+    };
+
     api.current = {
       fit: () => {
         view = fit(W, H, size.w, size.h);
@@ -1109,7 +1381,7 @@ export function Surface({
         tc.fillStyle = colors.sheet;
         tc.fillRect(0, 0, t.width, t.height);
         tc.setTransform(k, 0, 0, k, 0, 0);
-        composeList(tc, props.current.tree, sources(true, 0), scratch);
+        composeList(tc, props.current.tree, sources(true, 0, undefined, posedAt(0), true), scratch);
         return new Promise((res) => t.toBlob(res, 'image/png'));
       },
       renderFrame: (f, rc, k) => {
@@ -1121,7 +1393,7 @@ export function Surface({
         rc.fillRect(0, 0, rc.canvas.width, rc.canvas.height);
         rc.imageSmoothingQuality = 'high';
         rc.setTransform(k, 0, 0, k, 0, 0);
-        composeList(rc, props.current.tree, sources(true, f), scratch);
+        composeList(rc, props.current.tree, sources(true, f, undefined, posedAt(f), true), scratch);
         rc.setTransform(1, 0, 0, 1, 0, 0);
       },
       paintThumb: (node, c, f) => {
@@ -1163,7 +1435,7 @@ export function Surface({
   // Árvore, quadro, seleção, referência ou marcas mudaram: redesenha (o cache percebe sozinho).
   useEffect(() => {
     api.current?.invalidate();
-  }, [tree, frame, onion, selected, refImage, marks]);
+  }, [tree, frame, onion, selected, refImage, marks, rigView]);
 
   // Liga o medidor: zera as amostras na próxima pintura.
   useEffect(() => {
@@ -1194,6 +1466,11 @@ export function Surface({
           </g>
         )}
       </svg>
+      {rigView?.show && (
+        <svg ref={rigSvg} className="app-surface-marks" aria-label="Esqueleto" role="img">
+          <SkeletonOverlay kind={rigView.rig.kind} rest={rigView.rig.rest} doubts={rigView.doubts ? rigView.rig.doubts : []} joint={rigView.joint} />
+        </svg>
+      )}
       {latency && <div ref={meter} className="app-latency t-label-sm" aria-live="off" />}
     </div>
   );

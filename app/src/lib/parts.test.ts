@@ -3,8 +3,8 @@ import { allIds, drawLayer, sanitizeTree, walk, type DrawLayer } from './layers'
 import { GROUPS, GUIDE_ORDER, PARTS, PART_IDS, applyMatrix, autoPivot, guidedTree, partLayers, rotation, translation, withArticle } from './parts';
 
 describe('partes do personagem', () => {
-  it('19 partes, cada uma num grupo só, e o guiado pede todas começando pelo tronco', () => {
-    expect(PART_IDS.length).toBe(19);
+  it('19 partes no guiado (mais 4 de bichos e asas), cada uma num grupo só, começando pelo tronco', () => {
+    expect(PART_IDS.length).toBe(23);
     expect(GROUPS.flatMap((g) => g.parts).sort()).toEqual([...PART_IDS].sort());
     expect(GUIDE_ORDER[0]).toBe('tronco');
     expect(new Set(GUIDE_ORDER).size).toBe(19);

@@ -200,7 +200,7 @@ footer{border-top:1px solid var(--line)}
 <p>Você pediu React com exportação para mobile, com Tauri como opção. A escolha abaixo mantém React em tudo e põe o desempenho onde ele importa: no motor de desenho.</p>
 <div class="stack-flow" aria-label="Camadas da tecnologia">
 <span class="chip">React + TypeScript + Vite</span><span class="arrow">+</span>
-<span class="chip">Desenho em Canvas 2D, WebGL2 na F5</span><span class="arrow">+</span>
+<span class="chip">Desenho em Canvas 2D, malha dos ossos em Rust</span><span class="arrow">+</span>
 <span class="chip">Motor em Rust → WebAssembly</span><span class="arrow">→</span>
 <span class="chip a">Capacitor → APK Android</span>
 </div>
@@ -283,7 +283,7 @@ footer{border-top:1px solid var(--line)}
 <article class="phase" id="f1">
 <div><div class="ph-name">Fase 1 · APK 0.2</div><h3>Traço com S Pen, suavização e tela cheia</h3><div class="size" aria-label="Tamanho G"><i class="f"></i><i class="f"></i><i class="f"></i></div><span class="small">Tamanho G</span></div>
 <div><ul>
-<li>Motor de traço: cada traço é guardado como dados (pontos, pressão e pincel) e pintado em Rust. Pressão, pontos intermediários e previstos, rejeição da palma. Na tela, Canvas 2D; o WebGL2 chega com as malhas na F5.</li>
+<li>Motor de traço: cada traço é guardado como dados (pontos, pressão e pincel) e pintado em Rust. Pressão, pontos intermediários e previstos, rejeição da palma. Na tela, Canvas 2D.</li>
 <li><b>Suavização</b> (0–100) por pincel: estabilizador de "corda" mais suavização de curva; afinamento nas pontas.</li>
 <li>Pincéis: lápis, caneta, pincel e borracha; tamanho e opacidade ligados à pressão.</li>
 <li>Zoom, mover e girar com dois dedos; toque com dois dedos desfaz, com três refaz.</li>
@@ -369,7 +369,7 @@ footer{border-top:1px solid var(--line)}
 <li>Posar e gravar pose como quadro-chave; quadros do meio gerados pelo rig.</li>
 <li>Rodapé "Teste o esqueleto" com 6 poses.</li>
 </ul>
-<p class="ds">Design system: <b>Skeleton, DoubtMarker, ModeTabs</b> (etapa Esqueleto, já desenhada)</p></div>
+<p class="ds">Design system: <b>Skeleton, DoubtMarker, ModeTabs</b> · novos: <span class="new">SkeletonPicker, PoseCard, PropertyList</span></p></div>
 <div class="test"><h4>Você testa no tablet</h4><ul><li>Rigar o boneco da fase 4 com até 3 correções</li><li>Fazer um aceno com 3 poses e ver o meio gerado</li><li>Testar as 6 poses e ver se algo "quebra"</li></ul></div>
 </article>
 
@@ -494,7 +494,7 @@ footer{border-top:1px solid var(--line)}
 
 <footer class="band">
 <div class="wrap">
-<p class="small">Design system: tokens e guias em <code>design/</code> no repositório. Este plano substitui a versão anterior, que previa Flutter. Fase 0 entregue (APK 0.1), Fase 1 (APK 0.2), Fase 2 (APK 0.3) e Fase 3 (APK 0.4) entregues. Fase 4 em teste: o APK 0.5 sai a cada envio em Releases (<code>Animo.apk</code>).</p>
+<p class="small">Design system: tokens e guias em <code>design/</code> no repositório. Este plano substitui a versão anterior, que previa Flutter. Fase 0 entregue (APK 0.1), Fase 1 (APK 0.2), Fase 2 (APK 0.3), Fase 3 (APK 0.4) e Fase 4 (APK 0.5) entregues. Fase 5 em teste: o APK 0.6 sai a cada envio em Releases (<code>Animo.apk</code>).</p>
 </div>
 </footer>
 

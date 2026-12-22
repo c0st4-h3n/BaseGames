@@ -11,3 +11,4 @@ Linha da lista de camadas: alça para arrastar, miniatura, nome, estado em lingu
 - **Arrastar**: segurar a alça e mover. Uma linha de 2 px em `accent` (`am-drop`) mostra onde ela vai cair; soltar sobre uma pasta põe a camada dentro.
 - O botão de opções (três pontos) abre o LayerOptions.
 - **Parte do personagem** (Fase 4): o subtítulo diz a parte e onde ela gira ("Braço esquerdo · gira no ombro"); enquanto o ponto de giro for palpite do app, termina com "confira".
+- **Esqueleto** (Fase 5): uma linha com o ícone de osso no lugar da miniatura e "Bípede · 15 ossos"; o olho mostra ou esconde os ossos na etapa Desenhar (em Esqueleto e Animar eles sempre aparecem). Tocar nela abre a etapa Esqueleto. No máximo uma por projeto.
