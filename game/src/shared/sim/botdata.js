@@ -1,0 +1,67 @@
+// Falas, nomes e equipamentos dos bots (PT-BR).
+export const BOT_NAMES = [
+  'xKaelBR', 'Luninha', 'ZeDoMachado', 'Thorgal77', 'DonaMorte', 'Pedrin_', 'SirGuga', 'Valquiria.S', 'Biel Sombrio', 'Mari Corvo',
+  'Tio Faísca99', 'Lord Farofa', 'AnaBruma', 'Rafa_Tank', 'Kayke zk', 'Morgana RJ', 'PaoDeAlho', 'Duda Cinzas', 'Vitu07', 'Drama_X',
+  'Isa Lamina', 'Cavaleiro Tonho', 'Seu Madruga BR', 'Jhow Sul', 'Freya do Agreste', 'Caio Noturno', 'Bruxa do 71', 'GuiMontante', 'Leozera', 'Nanda Vesper',
+  'Dom Capivara', 'Akira MG', 'Theo Vazio', 'Carol.exe', 'Bode Astral', 'Marquin do Gelo', 'Lara Umbra', 'Sombra 021', 'Tati Aço', 'Uirapuru',
+];
+/** Melhor peça "típica" por nível: [nível mínimo, item] */
+export const BOT_GEAR = {
+  weapon: [[1, 'sword_rusty'], [2, 'sword_iron'], [4, 'axe_bone'], [5, 'sword_knight'], [7, 'greatsword_ember'], [9, 'blade_morvak']],
+  helm: [[1, null], [1, 'helm_leather'], [3, 'helm_iron'], [6, 'helm_knight']],
+  chest: [[1, 'chest_cloth'], [1, 'chest_leather'], [3, 'chest_iron'], [6, 'chest_knight']],
+};
+
+export const LINES = {
+  world: [
+    'alguém vendendo seda sombria?', 'lobo dropa capuz de couro mesmo? tô há 1h nisso', 'esse bosque de noite dá um medo real', 'quem inventou o ent devia levar um círculo na cara',
+    'dica: sai do vermelho no chão. de nada', 'compro lasca de osso, pago bem', 'qual o melhor lugar pra upar no 4?', 'cemitério tá vazio, bora aproveitar',
+    'morri pro ent de novo kkkkk', 'juro que ouvi a névoa falar meu nome', 'a Mirela me vendeu poção ou veneno? tô verde', 'acabou minhas poções no meio do pull, que beleza',
+    'alguém sabe onde dropa o machado de ossos?', 'os fátuo dropa essência com que frequência? 0 de 5 aqui', 'internet caiu bem na hora do loot', 'trabalho amanhã cedo e eu aqui caçando lobo',
+    'Brann devia dar desconto pra quem morre muito', 'só mais uma missão e eu vou dormir (mentira)', 'aquela Lâmina do Juramento é linda demais', 'como faz pra sentar? /sentar né',
+    'investida + redemoinho é bom demais pra grupo de mob', 'guardem o julgamento final pra quando o bicho tiver abaixo de 30%', 'tem gente dormindo na praça já', 'o velho corvo conta umas histórias boas, vale ouvir',
+    'charco das luzes é perigoso sozinho, avisado', 'vi alguém solar o ent agora, respeito', 'quanto tá a cota de placas no ferreiro?', 'quem tá no bosque me espera que tô indo',
+    'meu gato pisou no teclado e eu dei brado no meio da praça', 'cinzas pra todo lado, vou precisar lavar a capa',
+  ],
+  worldHigh: ['falta só o coração pra fechar a Cinzalâmina', 'Morvak renasceu? alguém viu?', 'preciso de tank pro colosso, tô cansado de morrer', 'na fúria do Morvak corre pra trás dele, sério', 'faltando pouco pro próximo nível, partiu farmar'],
+  sayHub: ['alguém indo pro bosque?', 'deixa eu ver o que o ferreiro tem hoje', 'essa chama nunca apaga né', 'só vim vender umas peles', 'bonita a armadura', 'descansar um pouco que tá osso', 'treinar um combo aqui', 'já volto, vou pegar poção', 'essa cidade é bonita demais', 'opa, com licença',
+    'a Ysolde me olhou feio de novo', 'alguém mais acha o Velho Corvo suspeito?', 'tô juntando ouro pro machado', 'que capa bonita, onde pegou?', 'o espantalho tá invicto ainda', 'bora fazer algo?', 'deixa eu organizar a mochila',
+    'quem for no bosque leva poção', 'hoje a névoa tá grossa hein', 'cheguei agora, perdi alguma coisa?', 'Brann tá de mau humor hoje', 'dois minutinhos e eu volto pra caça', 'silêncio na praça hoje', 'tô esperando um amigo'],
+  sayHunt: ['mais um', 'esse é meu', 'cuidado atrás', 'essa névoa...', 'pega esse aí que eu pego o outro', 'tá nascendo rápido aqui', 'quase', 'ufa', 'ouviu isso?', 'nada de drop de novo', 'mais dois e eu volto', 'vem pro pai', 'falta pouco aqui', 'tem mais ali na frente', 'alguém quer fazer junto?', 'cansei de andar'],
+  low: ['aiaiai', 'recuando!', 'preciso de poção', 'vou recuar, sem vida', 'eita eita eita'],
+  death: ['morri kkkk', 'nãããão', 'ah pronto', 'foi lag, certeza', 'já volto', 'que isso, me pegou'],
+  levelMe: ['uppei! nível {n}', 'nível {n}!!', 'finalmente {n}', 'mais um nível, bora'],
+  gz: ['gz!', 'parabéns!', 'boaaa', 'gz {name}', 'aí sim', 'subiu hein'],
+  drop: ['dropou {item}!!', 'caiu {item} pra mim, tô feliz', 'olha o que veio: {item}', 'finalmente veio: {item}'],
+  gratz: ['que sorte', 'inveja', 'vende?', 'caraca', 'boa demais'],
+  thanksHelp: ['valeu a ajuda!', 'valeu!', 'salvou, obrigado', 'tmj'],
+  greetNew: ['opa {name}, bem-vindo!', 'salve {name}', 'mais um pra Vigília, boa {name}', 'e aí {name}, beleza?'],
+  raidCall: { boss: ['lf grupo pro Morvak, quem vem?', 'juntando gente pro Colosso, encontro na trilha perto do ent', 'bora Morvak? falta gente, nível 6+', 'grupo pro boss saindo, cola na trilha do norte'], elite: ['bora derrubar um ent? preciso de 1 ou 2', 'alguém pro ent? sozinho tá difícil', 'indo no ent apodrecido, quem quiser cola'] },
+  raidYes: ['bora', 'tô indo', 'eu vou', 'cola eu', 'partiu', 'conta comigo', 'me espera, só pegar poção', '+1'],
+  raidGo: ['todo mundo aí? bora', 'vamo que vamo', 'puxando em 3, 2, 1', 'saiam do vermelho e bate, partiu'],
+  raidWin: { boss: ['GG!!', 'caiu! gg demais', 'até que enfim, gg', 'que luta, gg galera', 'morreu o bicho!'], elite: ['gg', 'caiu a árvore', 'boa time', 'madeira!'] },
+  raidLose: ['wipamos kkkkk', 'faltou dps', 'ok, de novo com mais gente', 'a culpa foi do lag', 'da próxima vai'],
+  enrage: ['FÚRIA! cuidado', 'enraivou, gasta tudo', 'agora é dps!'],
+  // respostas ao que o jogador fala
+  rHello: ['opa', 'e aí {name}', 'salve', 'oi oi', 'fala {name}', 'opa, beleza?', 'eae'],
+  rHow: ['tudo certo, e tu?', 'de boa, upando', 'cansado mas firme', 'tudo sussa'],
+  rBossYes: ['bora! te espero na trilha antes do Trono', 'eu vou, junta geral', 'partiu Morvak, encontro perto do ent', 'tô dentro'],
+  rBossDead: ['acabaram de matar, espera renascer', 'tá morto agora, daqui a pouco volta', 'renasce em uns minutinhos'],
+  rBossLow: ['upa mais um pouco antes, ele bate muito', 'eu vou mas pega nível 6 primeiro hein'],
+  rEnt: ['bora, te ajudo no ent', 'tô indo pro ent, cola lá', 'ent? partiu'],
+  rHelp: ['onde vc tá? tô indo', 'segura aí que eu ajudo', 'calma que chego já', 'opa, já vou'],
+  rWhere: {
+    lobo: 'lobo é logo na saída do portal do bosque, dos dois lados da estrada', aranha: 'aranha fica no Vale das Teias, segue a estrada do bosque', esqueleto: 'cemitério, a oeste da trilha, passando o vale',
+    fatuo: 'fogo-fátuo é no charco, bem a nordeste. leva poção', ent: 'tem um ent na trilha do norte e outro mais a leste', boss: 'Morvak fica no Trono de Raízes, bem ao norte do bosque', ferreiro: 'Brann fica a oeste da praça, segue o barulho do martelo',
+    pocao: 'poção é com a Mirela, a leste da praça. a Lin vende também', portal: 'portal é saindo pelo portão norte, reto toda vida', missao: 'fala com a Capitã Ysolde na praça, ela que passa as missões', generic: 'abre o mapa no M, ajuda bastante',
+  },
+  rThanks: ['tmj', 'nada', 'disponha', 'é nóis'],
+  rLaugh: ['kkkkk', 'kkk né', 'hahaha'],
+  rBye: ['falou!', 'até mais', 'flw {name}', 'boa noite'],
+  rBot: ['sou sim, bot da Vigília com muito orgulho kkk', 'bot e honesto: tô aqui pra encher o Bastião enquanto a galera não chega', 'bip bop. mas eu tanko direitinho'],
+  rRude: ['calma aí parceiro', 'eita', 'que isso, vamo jogar'],
+  rGg: ['gg', 'gg!', 'boa'],
+  rTrade: ['ainda não dá pra trocar item, vende no ferreiro', 'eu até comprava mas tô liso'],
+  rLevel: ['nível {n} e contando', 'tô no {n}', '{n}, quase subindo'],
+  rGeneric: ['pois é', 'será?', 'também acho', 'hmm', 'verdade', 'tô ligado'],
+};

@@ -1,2 +1,2 @@
-// PROVISÓRIO: reexporta a simulação de teste. A simulação real substitui este arquivo.
-export { createSim } from '../../../dev/stub-sim.js';
+// Simulação autoritativa (a provisória continua em game/dev/stub-sim.js).
+export { createSim } from './sim.js';

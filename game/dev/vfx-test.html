@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste de VFX</title>
+<style>html,body{margin:0;height:100%;background:#0b0c11;overflow:hidden}canvas{display:block}#i{position:fixed;left:8px;top:8px;color:#cfd3dc;font:12px monospace;white-space:pre;text-shadow:0 1px 2px #000}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script></head>
+<body><div id="i"></div><script type="module">
+// ?fx=cleave&t=300        dispara o efeito e congela t ms depois (tempo simulado em passos de 1/60 s, determinístico)
+// ?fx=cleave&t=80,160,300,600   várias capturas lado a lado (grade)   ?fx=all  todos em grade   ?fx=all2  segunda página   ?fx=live&play=cleave  em loop
+// yaw, pitch, dist, look=x,y,z  câmera | bloom=0 | fog=0 | q=low|medium|high | hills=1 relevo | w/h da célula automáticos
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as vfx from '../src/client/vfx/index.js';
+import { createBus } from '../src/client/bus.js';
+import { createState } from '../src/client/state.js';
+import { MONSTERS } from '../src/shared/data/monsters.js';
+import { SKILLS } from '../src/shared/data/classes.js';
+const q = new URLSearchParams(location.search), hills = q.has('hills');
+const heightAt = (x, z) => (hills ? Math.sin(x * 0.35) * 0.7 + Math.cos(z * 0.28 + 1) * 0.8 : 0);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.autoClear = false; renderer.info.autoReset = false;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x141822); if (q.get('fog') !== '0') scene.fog = new THREE.FogExp2(0x141822, 0.022);
+scene.add(new THREE.HemisphereLight(0x8fa0c8, 0x2a2420, 1.3)); const sun = new THREE.DirectionalLight(0xbfcfff, 1.4); sun.position.set(-4, 8, 3); scene.add(sun);
+const g = new THREE.PlaneGeometry(90, 90, 120, 120).rotateX(-Math.PI / 2); { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { p.setY(i, heightAt(p.getX(i), p.getZ(i))); const n = 0.75 + Math.random() * 0.35; c[i * 3] = 0.15 * n; c[i * 3 + 1] = 0.17 * n; c[i * 3 + 2] = 0.19 * n; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); } scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
+const bus = createBus(), state = createState(); state.quality = q.get('q') || 'high'; state.selfId = 1; state.self = { maxHp: 180, hp: 180 };
+const objs = new Map(); let shakes = 0;
+const ctx = { bus, state, params: q, scene, camera, renderer, world: { heightAt }, cam: { shake: () => shakes++ } }; ctx.uiRoot = document.body;
+const add = (id, kind, def, x, z, rot, name = '') => { const m = MONSTERS[def], h = m?.height || 1.8, r = Math.min(m?.radius || 0.32, h * 0.45); const e = { id, kind, def, name, x, z, rot, hp: 100, maxHp: 100, level: 1, buffs: {} }; state.ents.set(id, e); const o = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.8, Math.max(0.1, h - r * 1.6), 4, 10).translate(0, h / 2, 0), new THREE.MeshLambertMaterial({ color: kind === 'mob' ? 0x4a5560 : 0x7a4a45, flatShading: true })); o.position.set(x, heightAt(x, z), z); o.rotation.y = rot; scene.add(o); objs.set(id, o); return e; };
+const sync = () => { for (const [id, o] of objs) { const e = state.ents.get(id); o.visible = !!e; if (e) { o.position.set(e.x, heightAt(e.x, e.z), e.z); } } };
+await vfx.init(ctx);
+const emit = (t, m) => { state.apply({ t, ...m }); bus.emit('s:' + t, { t, ...m }); };
+const cast = (skill, dst = 2, src = 1) => { const e = state.ents.get(src); emit('cast', { src, skill, dst, x: e.x, z: e.z, ms: SKILLS[skill]?.windup ?? (skill === 'attack' ? MONSTERS[e.def].attack.windup : 1500) }); };
+let dash = null, timers = [], clock = 0; const later = (ms, f) => timers.push([clock + ms, f]);
+const V = { dist: 9, pitch: 0.42, yaw: 2.6, look: [0, 1, 1] }; // câmera padrão: atrás e ao lado do jogador, como no jogo
+const setup = (mob = 'skeleton', dist = 2.2, x = 0) => { add(1, 'player', null, 0, 0, 0); add(2, 'mob', mob, x, dist, Math.PI); };
+const hit = (dst, dmg, o = {}) => emit('hit', { src: 1, dst, skill: 'basic', dmg, crit: false, kind: 'phys', hp: 50, ...o });
+const FX = {
+  basic: { t: 330, run() { setup('wolf', 1.9); cast('basic'); later(280, () => hit(2, 18)); } },
+  crit: { t: 360, run() { setup('skeleton', 1.8); cast('basic'); later(280, () => hit(2, 47, { crit: true })); } },
+  cleave: { t: 330, run() { setup('skeleton', 2.3); add(3, 'mob', 'wolf', 2.1, 1.4, 3); add(4, 'mob', 'wolf', -2, 1.5, 3); cast('cleave'); later(300, () => { hit(2, 26); hit(3, 31); hit(4, 44, { crit: true }); }); } },
+  charge: { t: 480, look: [0, 1, 5], dist: 13, yaw: 2.1, run() { setup('skeleton', 10); cast('charge'); later(250, () => { emit('move', { id: 1, x: 0, z: 8.4, rot: 0, ms: 320, kind: 'dash' }); dash = { t0: clock, ms: 320, z0: 0, z1: 8.4 }; }); later(580, () => { hit(2, 33); emit('buff', { id: 2, buff: 'stun', ms: 1500 }); }); } },
+  whirl: { t: 700, dist: 11, look: [0, 1, 0], run() { setup('wolf', 2.6); add(3, 'mob', 'wolf', -2.6, -0.5, 1); cast('whirl'); for (let i = 0; i < 3; i++) later(200 + i * 350, () => { hit(2, 14 + i); hit(3, 13 + i); }); } },
+  warcry: { t: 520, dist: 15, look: [0, 1.5, 0], run() { setup('dummy', 6); add(3, 'player', null, 3, -1, 0); add(4, 'player', null, -3, 0.5, 0); cast('warcry'); later(300, () => { for (const i of [1, 3, 4]) emit('buff', { id: i, buff: 'warcry', ms: 10000 }); }); } },
+  execute: { t: 640, dist: 11, look: [0, 1.4, 1.2], run() { setup('treant', 3); cast('execute'); later(550, () => hit(2, 236, { crit: true, skill: 'execute' })); } },
+  wolf: { t: 330, yaw: 0.8, run() { setup('wolf', 1.9); cast('attack', 1, 2); later(300, () => emit('hit', { src: 2, dst: 1, skill: 'attack', dmg: 9, kind: 'phys', hp: 80 })); } },
+  spider: { t: 1500, yaw: 0.8, run() { setup('spider', 2); cast('attack', 1, 2); later(320, () => { emit('hit', { src: 2, dst: 1, skill: 'attack', dmg: 8, kind: 'phys', hp: 80 }); emit('buff', { id: 1, buff: 'poison', ms: 4000 }); }); for (let i = 1; i < 4; i++) later(320 + i * 1000, () => emit('hit', { src: 2, dst: 1, skill: 'poison', dmg: 3, kind: 'poison', hp: 77 })); } },
+  skeleton: { t: 420, yaw: 0.8, run() { setup('skeleton', 1.9); cast('attack', 1, 2); later(420, () => emit('hit', { src: 2, dst: 1, dmg: 15, kind: 'phys', hp: 80 })); } },
+  wisp: { t: 760, look: [0, 1, 4], dist: 12, yaw: 2.0, run() { setup('wisp', 9); emit('cast', { src: 2, dst: 1, skill: 'attack', x: 0, z: 9, ms: 500 }); later(500, () => emit('proj', { src: 2, dst: 1, skill: 'attack', ms: 450 })); later(950, () => emit('hit', { src: 2, dst: 1, dmg: 21, kind: 'magic', hp: 80 })); } },
+  treant_slam: { t: 1560, dist: 16, look: [0, 1.5, 0], run() { setup('treant', 0.1); state.ents.get(1).z = -4.2; cast('treant_slam', 1, 2); emit('tele', { src: 2, skill: 'treant_slam', shape: 'circle', x: 0, z: 0.1, rot: 0, r: 5.5, ms: 1500 }); } },
+  morvak_slam: { t: 1760, dist: 21, look: [0, 2, 0], run() { setup('morvak', 0.1); state.ents.get(1).z = -5; cast('morvak_slam', 1, 2); emit('tele', { src: 2, skill: 'morvak_slam', shape: 'circle', x: 0, z: 0.1, rot: 0, r: 7.5, ms: 1700 }); } },
+  morvak_sweep: { t: 1380, dist: 20, look: [0, 1.5, -2], run() { setup('morvak', 3); state.ents.get(1).z = -4; cast('morvak_sweep', 1, 2); emit('tele', { src: 2, skill: 'morvak_sweep', shape: 'cone', x: 0, z: 3, rot: Math.PI, r: 10, angle: 100, ms: 1300 }); } },
+  morvak_roots: { t: 1560, dist: 18, look: [0, 1, 0], run() { setup('morvak', 9); for (const [x, z] of [[0, 0], [4.5, 3], [-5, 1.5], [2, -4.5]]) emit('tele', { src: 2, skill: 'morvak_roots', shape: 'circle', x, z, rot: 0, r: 3.5, ms: 1400 }); } },
+  morvak_summon: { t: 1000, dist: 20, look: [0, 2.5, 0], run() { setup('morvak', 0); state.ents.get(1).z = -7; emit('cast', { src: 2, dst: 0, skill: 'morvak_summon', x: 0, z: 0, ms: 1200 }); } },
+  morvak_enrage: { t: 1200, dist: 22, look: [0, 3, 0], run() { setup('morvak', 0); state.ents.get(1).z = -7; emit('cast', { src: 2, dst: 0, skill: 'morvak_enrage', x: 0, z: 0, ms: 1500 }); later(1500, () => emit('buff', { id: 2, buff: 'enrage', ms: 600000 })); } },
+  line: { t: 900, dist: 15, look: [0, 1, 3], run() { setup('skeleton', 8); emit('tele', { src: 2, skill: 'x', shape: 'line', x: 0, z: 0, rot: 0.2, r: 9, w: 2.4, ms: 1500 }); } },
+  target: { t: 900, dist: 12, look: [0, 0.7, 1], run() { setup('wolf', 2.5, -2.5); add(3, 'npc', null, 0, 2, 0); add(4, 'player', null, 2.4, 2, 0); add(5, 'mob', 'treant', 5.5, 3, 0); const id = +(q.get('tid') || 2); state.targetId = id; bus.emit('target:changed', { id }); if (q.has('tid')) return; for (const [i, k, c0, c1, r] of [[3, 0, 0xffe6a0, 0xffa82a, 0.87], [4, 0, 0xb8dcff, 0x2f86ff, 0.87], [5, 0, 0xff9a80, 0xff2214, 1.82]]) { const e = state.ents.get(i); ctx.vfx._fx.D.put(5, e.x, e.z, r * 1.22, 0, 100, c0, c1, 1.35, 0.75, 0, 0, 2, true); } } },
+  stun: { t: 700, dist: 6, look: [0, 1.4, 1], run() { setup('skeleton', 1.8); emit('buff', { id: 2, buff: 'stun', ms: 2500 }); } },
+  numbers: { t: 200, dist: 8, look: [0, 1.6, 1], run() { setup('dummy', 2); add(3, 'mob', 'dummy', 2.4, 2, 3); add(4, 'mob', 'dummy', -2.4, 2, 3); hit(2, 1234, { crit: true }); hit(3, 86); hit(4, 0, { kind: 'miss' }); emit('hit', { src: 2, dst: 1, dmg: 23, kind: 'phys', hp: 9 }); later(90, () => { emit('hit', { src: 1, dst: 1, dmg: 60, kind: 'heal', hp: 60 }); }); later(100, () => hit(3, 7, { kind: 'poison' })); } },
+  levelup: { t: 700, dist: 11, look: [0, 2, 0], run() { setup('dummy', 6); emit('levelup', { id: 1, level: 5 }); } },
+  die: { t: 1200, yaw: 2.2, look: [0, 1, 1.5], run() { setup('wolf', 2.4); emit('die', { id: 2, killer: 1 }); objs.get(2).scale.y = 0.3; } },
+  die_boss: { t: 2700, dist: 20, look: [0, 2.5, 0], run() { setup('morvak', 0); state.ents.get(1).z = -7; emit('die', { id: 2, killer: 1 }); objs.get(2).scale.y = 0.3; } },
+  loot: { t: 700, dist: 9, yaw: 2.0, look: [0, 1, 2], run() { setup('wolf', 4); objs.get(2).scale.y = 0.3; emit('loot', { from: 2, gold: 30, items: [{ item: 'wolf_pelt', qty: 1 }, { item: q.get('item') || 'sword_knight', qty: 1 }] }); emit('xp', { from: 2, amount: 60 }); } },
+  portal: { t: 500, look: [0, 1.5, 0], run() { setup('dummy', 6); ctx.vfx.spawn('portal', { id: 1 }); } },
+  respawn: { t: 500, look: [0, 1.5, 0], run() { setup('dummy', 6); ctx.vfx.spawn('respawn', { id: 1 }); } },
+  heal: { t: 420, dist: 7, look: [0, 1.2, 0], run() { setup('dummy', 6); emit('hit', { src: 1, dst: 1, dmg: 60, kind: 'heal', hp: 60 }); } },
+};
+let composer = null;
+const W = innerWidth, Hh = innerHeight;
+function step(dt) { clock += dt * 1000; for (const t of timers.slice()) if (clock >= t[0]) { timers.splice(timers.indexOf(t), 1); t[1](); } if (dash) { const u = Math.min(1, (clock - dash.t0) / dash.ms), e = state.ents.get(1); e.z = dash.z0 + (dash.z1 - dash.z0) * u; if (u >= 1) dash = null; } sync(); scene.updateMatrixWorld(); vfx.update(dt); }
+function reset() { for (const [, o] of objs) scene.remove(o); objs.clear(); state.ents.clear(); state.targetId = 0; timers = []; dash = null; ctx.vfx.clear(); }
+function cam(f, w, h) { const yaw = +(q.get('yaw') ?? f.yaw ?? V.yaw), p = +(q.get('pitch') ?? V.pitch), d = +(q.get('dist') ?? f.dist ?? V.dist), l = q.get('look')?.split(',').map(Number) || f.look || V.look; camera.aspect = w / h; camera.updateProjectionMatrix(); const y = Math.PI * 2 - yaw; camera.position.set(l[0] + Math.sin(y) * Math.cos(p) * d, l[1] + Math.sin(p) * d + heightAt(l[0], l[2]), l[2] + Math.cos(y) * Math.cos(p) * d); camera.lookAt(l[0], l[1] + heightAt(l[0], l[2]), l[2]); camera.updateMatrixWorld(); }
+let calls = 0; const tmpRT = new THREE.WebGLRenderTarget(16, 16);
+function draw(x, y, w, h) {
+  if (!composer || composer.w !== w || composer.h !== h) { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 })); composer.w = w; composer.h = h; composer.addPass(new RenderPass(scene, camera)); if (q.get('bloom') !== '0') composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.5, 0.75)); composer.addPass(new OutputPass()); }
+  const u = ctx.vfx._fx; const uv = u.P.mesh.material.uniforms.uView.value; uv.set(w, h); renderer.info.reset(); renderer.setRenderTarget(tmpRT); renderer.render(scene, camera); renderer.setRenderTarget(null); calls = renderer.info.render.calls;
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true);
+  if (q.has('direct')) { renderer.clear(); renderer.render(scene, camera); } else composer.render();
+}
+function shot(name, t, x, y, w, h) { const f = FX[name]; reset(); step(1 / 60); f.run(); cam(f, w, h); const n = Math.round(t / 1000 * 60); for (let i = 0; i < n; i++) step(1 / 60); draw(x, y, w, h); lab(name + ' ' + t + 'ms ' + JSON.stringify(ctx.vfx.stats()).replace(/["{}]/g, ''), x, Hh - y - h, w); }
+function lab(s, x, y, w = 400) { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:${x + 6}px;top:${y + 4}px;color:#9aa4b8;font:10px monospace`; d.textContent = s.slice(0, W < 1 ? 9 : Math.floor(w / 6.2)); document.body.appendChild(d); }
+function grid(list) { const n = list.length, c = n === 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4, r = Math.ceil(n / c), w = Math.floor(W / c), h = Math.floor(Hh / r); list.forEach(([a, t], i) => shot(a, t, (i % c) * w, Hh - (Math.floor(i / c) + 1) * h, w, h)); }
+renderer.setClearColor(0x141822); const f = q.get('fx') || 'all'; window.__fx = ctx;
+if (f === 'live') { const a = q.get('play') || 'cleave'; let last = performance.now(); renderer.setAnimationLoop((n) => { if (!timers.length && clock > (FX[a].next || 0)) { reset(); FX[a].run(); FX[a].next = clock + 3500; cam(FX[a], W, Hh); } step(Math.min(0.05, (n - last) / 1000)); last = n; draw(0, 0, W, Hh); }); }
+else if (f.startsWith('all')) { const k = Object.keys(FX), p = f === 'all2' ? k.slice(16) : k.slice(0, 16); grid(p.map((a) => [a, FX[a].t])); }
+else grid(f.includes(',') ? f.split(',').map((a) => [a, FX[a].t]) : (q.get('t') || String(FX[f].t)).split(',').map((t) => [f, +t]));
+window.__stats = { ...ctx.vfx.stats(), calls, shakes }; window.__done = true;
+</script></body></html>

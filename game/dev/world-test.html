@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>world-test</title><link rel="icon" href="data:,">
+<!-- Teste do módulo world. Parâmetros:
+ zone=bosque|bastiao  x,z = posição do "jogador"  yaw (graus, 0 = +Z)  pitch (graus, + = olhando para baixo)
+ dist (recuo da câmera, 8.5)  h (altura do foco, 1.6)  q=low|medium|high  touch (rota sem bloom)
+ top=metros (vista aérea ortográfica-ish daquele diâmetro)  nofog  col=1 (desenha colisores)  map=1 (mostra o minimapa)
+ fly (WASD + arrastar)   window.__stats() -> contagens -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas#c{width:100%;height:100%;display:block}#map{position:fixed;right:0;top:0;width:min(100vh,100%)}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script></head>
+<body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';
+import { createPipeline } from '../src/client/core/renderer.js';
+import * as world from '../src/client/world/index.js';
+import { createBus } from '../src/client/bus.js';
+const P = new URLSearchParams(location.search), num = (k, d) => (P.has(k) ? +P.get(k) : d);
+const me = { x: num('x', 0), z: num('z', 0), rot: 0 };
+const state = { quality: P.get('q') || 'medium', settings: { quality: P.get('q') || 'medium' }, isTouch: P.has('touch'), me: () => me };
+const ctx = { bus: createBus(), state, params: P, canvas: document.getElementById('c') };
+const pipe = createPipeline(ctx); Object.assign(ctx, { renderer: pipe.renderer, scene: pipe.scene, camera: pipe.camera }); pipe.start();
+ctx.bus.on('area:enter', (e) => console.log('area:enter ' + JSON.stringify(e)));
+await world.init(ctx); await world.loadZone(P.get('zone') || 'bastiao');
+let yaw = num('yaw', 0) * Math.PI / 180, pitch = num('pitch', 17) * Math.PI / 180; const cam = ctx.camera, dist = num('dist', 8.5), H = num('h', 1.6), top = num('top', 0);
+if (P.has('col')) { const g = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xff3355, wireframe: true, fog: false }), ctx.world.colliders.length), M = new THREE.Matrix4(); ctx.world.colliders.forEach((c, i) => m.setMatrixAt(i, M.makeScale(c.r, 3, c.r).setPosition(c.x, ctx.world.heightAt(c.x, c.z) + 1.5, c.z))); m.frustumCulled = false; ctx.scene.add(m); }
+if (P.has('map')) { const c = ctx.world.minimap(P.get('zone') || 'bastiao'); c.id = 'map'; document.body.append(c); }
+const dummy = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.15, 4, 10), ctx.world.applyLocalLight(new THREE.MeshLambertMaterial({ color: 0x7d8597 }))); if (!P.has('nobody')) ctx.scene.add(dummy);
+const keys = {}; addEventListener('keydown', (e) => { keys[e.code] = 1; }); addEventListener('keyup', (e) => { keys[e.code] = 0; }); addEventListener('pointermove', (e) => { if (e.buttons) { yaw -= e.movementX * 0.005; pitch += e.movementY * 0.004; } });
+let last = performance.now(), frames = 0;
+function frame(t) { const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  const f = (keys.KeyW || 0) - (keys.KeyS || 0), s = (keys.KeyA || 0) - (keys.KeyD || 0), sp = 9 * dt;
+  const c = ctx.world.collide(me.x + (Math.sin(yaw) * f + Math.cos(yaw) * s) * sp, me.z + (Math.cos(yaw) * f - Math.sin(yaw) * s) * sp, 0.45); me.x = c.x; me.z = c.z;
+  const y = ctx.world.heightAt(me.x, me.z); dummy.position.set(me.x, y + 0.9, me.z);
+  if (top) { cam.position.set(me.x, y + top * 0.96, me.z - 0.01); cam.up.set(0, 0, 1); cam.lookAt(me.x, y, me.z); }
+  else { const cp = Math.cos(pitch), px = me.x, py = y + H, pz = me.z; cam.position.set(px - Math.sin(yaw) * cp * dist, py + Math.sin(pitch) * dist, pz - Math.cos(yaw) * cp * dist); cam.position.y = Math.max(cam.position.y, ctx.world.heightAt(cam.position.x, cam.position.z) + 0.4); cam.lookAt(px, py, pz); }
+  world.update(dt); if (P.has('nofog') || top) { ctx.scene.fog.density = 0.0004; world.debugFog?.(0.0004); }
+  pipe.render(dt); frames++; requestAnimationFrame(frame); }
+window.__game = ctx; window.__stats = () => ({ ...pipe.stats(), ...ctx.world.stats(), frames });
+window.__goto = (x, z, y = 0, p = 17) => { me.x = x; me.z = z; yaw = y * Math.PI / 180; pitch = p * Math.PI / 180; };
+requestAnimationFrame(frame);
+</script></body></html>

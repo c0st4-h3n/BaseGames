@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="../css/fonts.css"><body style="background:#1a1c23;color:#ddd;font:11px sans-serif;margin:8px">
+<style>div.g{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}div.c{text-align:center;width:88px}div.c svg{width:76px;height:76px;background:#0e1016}.u svg{width:36px!important;height:36px!important}.u .c{width:50px}</style>
+<div id="r"></div><script type="module">
+import * as I from '../src/client/ui/icons.js';
+const S=(ids,f,c='')=>`<div class="g ${c}">`+ids.map(i=>`<div class="c">${f(i)}<br>${i}</div>`).join('')+'</div>';
+const L=(skin,hair,hs,p,s,helm,chest)=>I.bust({skin,hair,hairStyle:hs,primary:p,secondary:s,gear:{helm,chest}});
+r.innerHTML=S(I.ART_IDS,I.art)+S(I.MOB_IDS,I.mobFace)+'<div class="g">'+[L(0,1,1,0,5),L(1,5,2,0,7,null,'chest_knight'),L(2,2,1,4,8,null,'chest_leather'),L(4,7,3,3,6),L(5,4,0,8,5,'helm_leather'),L(3,0,0,5,7,'helm_iron','chest_iron'),L(0,0,1,1,1,'helm_knight','chest_knight')].map(x=>`<div class="c">${x}</div>`).join('')+`<div class="c">${I.FLAME}</div></div>`+S(I.UI_IDS,I.ico,'u');
+</script>

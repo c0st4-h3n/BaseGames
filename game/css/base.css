@@ -1,0 +1,62 @@
+/* ---------- tokens ---------- */
+.vui {
+  --ink: #0b0d12; --pane: #14171ef2; --pane2: #1b1f28; --well: #090b0fcc;
+  --line: #8b7a5c; --line2: #d8c49b33; --hair: #ffffff12;
+  --ash: #ece7db; --ash2: #aeaaa0; --ash3: #7d7b77;
+  --ember: #f2a044; --ember2: #c8591d; --gold: #ffcb62;
+  --blood: #d2343c; --vigor: #4a93dd; --xp: #d8b25c; --up: #74dc8f; --dn: #ff7d72;
+  --ft: 'VC Cinzel', Cinzel, 'Trajan Pro', Georgia, serif;
+  --f: 'VC Barlow', 'Barlow Semi Condensed', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --fs: 'VC Alegreya', Alegreya, Georgia, serif;
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none'%3E%3Cpath d='M13 1H59L71 13V59L59 71H13L1 59V13Z' stroke='%23000' stroke-width='2' opacity='.8'/%3E%3Cpath d='M13.500 2H58.500L70 13.500V58.500L58.500 70H13.500L2 58.500V13.500Z' stroke='%238b7a5c' stroke-width='1.200'/%3E%3Cpath d='M15 5H57L67 15V57L57 67H15L5 57V15Z' stroke='%23fff' stroke-opacity='.07'/%3E%3Cpath d='M7.700 4.200l3.500 3.500-3.500 3.500-3.500-3.500zM64.300 4.200l3.500 3.500-3.500 3.500-3.500-3.500zM7.700 60.800l3.500 3.500-3.500 3.500-3.500-3.500zM64.300 60.800l3.500 3.500-3.500 3.500-3.500-3.500z' fill='%23c79a55'/%3E%3C/svg%3E");
+  position: fixed; inset: 0; pointer-events: none; overflow: hidden;
+  font: 500 15px/1.35 var(--f); color: var(--ash); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+.vui *, .vui *::before, .vui *::after { box-sizing: border-box; }
+.vui [hidden] { display: none !important; }
+.vui .layer { position: absolute; inset: 0; pointer-events: none; }
+.vui button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.vui h2, .vui h3, .vui h4, .vui p, .vui ul, .vui ol, .vui dl, .vui dd, .vui blockquote { margin: 0; padding: 0; }
+.vui ul { list-style: none; } .vui i, .vui em { font-style: normal; } .vui small { font-size: 12px; color: var(--ash2); }
+.vui svg { display: block; width: 100%; height: 100%; }
+.vui :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.vui kbd { font: 700 11px/1 var(--f); }
+/* HUD só aparece dentro do mundo */
+.l-hud, .l-touch, .l-fx, .l-note { opacity: 0; transition: opacity .5s; visibility: hidden; }
+.vui.playing :is(.l-hud, .l-touch, .l-fx, .l-note) { opacity: 1; visibility: visible; }
+
+/* ---------- moldura forjada (cantos chanfrados) ---------- */
+.frame { position: relative; clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 13px, 100% calc(100% - 13px), calc(100% - 13px) 100%, 13px 100%, 0 calc(100% - 13px), 0 13px); background: radial-gradient(120% 90px at 50% 0, #3a3429a6, transparent), linear-gradient(#171a22, #0f1117); pointer-events: auto; }
+.frame::after { content: ''; position: absolute; inset: 0; border: 22px solid transparent; border-image: var(--frame) 22; pointer-events: none; z-index: 5; }
+
+/* ---------- botões ---------- */
+.vui .btn { --a: #333946; --b: #20242d; --e: #6d6552; position: relative; min-height: 38px; padding: 0 18px; font-weight: 700; letter-spacing: .02em; color: var(--ash); display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; isolation: isolate; transition: transform .1s, filter .15s; }
+.btn::before, .btn::after { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); background: var(--e); }
+.btn::after { inset: 1px; background: linear-gradient(var(--a), var(--b)); }
+.vui .btn.primary { --a: #d97a2b; --b: #8f3d12; --e: #ffcf86; color: #fff6e6; text-shadow: 0 1px 2px #5a2206; }
+.vui .btn.danger { --a: #5a2329; --b: #34151a; --e: #a4545a; }
+.vui .btn.ghost { --a: transparent; --b: transparent; --e: transparent; color: var(--ash2); }
+.vui .btn.sm { min-height: 32px; padding: 0 12px; font-size: 14px; } .vui .btn.sq { padding: 0; width: 44px; min-height: 44px; } .vui .btn.wide { width: 100%; }
+.vui .btn.big { min-height: 54px; padding: 0 34px; font: 700 17px/1 var(--ft); letter-spacing: .03em; }
+.vui .btn:disabled, .vui .btn.dim { opacity: .45; } .vui .btn:disabled { pointer-events: none; }
+.btn .ico, .btn .art { width: 20px; height: 20px; flex: none; }
+@media (hover: hover) { .vui .btn:hover { filter: brightness(1.18); } }
+.vui .btn:active { transform: translateY(1px) scale(.975); }
+.row { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* ---------- peças ---------- */
+.gold { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); font-weight: 700; font-size: 16px; } .gold .art { width: 20px; height: 20px; }
+.vui .orn { display: block; height: 9px; width: 260px; max-width: 70vw; margin: 6px auto; background: linear-gradient(90deg, transparent, var(--line) 30%, var(--line) 46%, transparent 46%, transparent 54%, var(--line) 54%, var(--line) 70%, transparent) center/100% 1px no-repeat; position: relative; }
+.orn::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; background: var(--ember); transform: rotate(45deg); }
+.tabs { display: flex; gap: 2px; }
+.vui .tab { padding: 0 12px; min-height: 34px; color: var(--ash2); font-weight: 700; position: relative; transition: color .15s; white-space: nowrap; }
+.tab::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; background: var(--ember); transform: scaleX(0); transition: transform .2s; }
+.vui .tab.on { color: var(--ash); } .tab.on::after { transform: none; }
+.seg { display: flex; background: var(--well); padding: 3px; gap: 2px; flex: 1; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hair); }
+.vui .seg button { flex: 1; min-height: 34px; padding: 0 6px; color: var(--ash2); font-weight: 700; border-radius: 2px; transition: background .15s, color .15s; } .vui .seg button.on { background: #57401f; color: #ffe4b5; box-shadow: inset 0 0 0 1px #b98a4488; }
+.scroll, .w-body, .grid, .shop-list, .jl, .ch-log, .cg-scroll, .card-in { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #5d5340 transparent; -webkit-overflow-scrolling: touch; }
+.empty { color: var(--ash2); text-align: center; padding: 34px 20px !important; }
+
+@media (prefers-reduced-motion: reduce) { .vui *, .vui *::before, .vui *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .embers { display: none; } }

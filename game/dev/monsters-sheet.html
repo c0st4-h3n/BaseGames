@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Folha de contato dos monstros</title><style>html,body{margin:0;background:#1a1d26;overflow:hidden}canvas{display:block}div{position:fixed;color:#dfe4ee;font:12px monospace;text-shadow:0 1px 2px #000;pointer-events:none}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script></head><body>
+<script type="module">
+// Folha de contato: ?model=mob_wolf&cols=4&d=4&cy=.6&cells=idle:0:0.6:0.2;attack:0.3s:1.5:0.1  (anim:tempo:yaw:pitch[:dist[:cy]]; tempo em fração, ou segundos com "s"; anim "-" = repouso)
+// ref=1 desenha um humanoide de 1,8 m ao lado; dark=1 aproxima a luz do bosque; row=mob_a,mob_b mostra vários lado a lado
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { applyGameMaterials } from '../src/client/assets.js';
+const q = new URLSearchParams(location.search), R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+R.setSize(innerWidth, innerHeight); document.body.appendChild(R.domElement); R.autoClear = false; R.setScissorTest(true);
+const sc = new THREE.Scene(), dark = q.get('dark') === '1'; sc.background = new THREE.Color(dark ? 0x141a22 : 0x232733);
+if (dark) sc.fog = new THREE.FogExp2(0x1a2530, .025);
+sc.add(new THREE.HemisphereLight(dark ? 0x8fb0d0 : 0xaab4d8, 0x2a2420, dark ? .9 : 1.15)); const sun = new THREE.DirectionalLight(dark ? 0xbcd4ff : 0xffe2c0, dark ? 1.3 : 1.9); sun.position.set(4, 8, 5); sc.add(sun);
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: dark ? 0x1b2420 : 0x2b2f3a })); fl.rotation.x = -Math.PI / 2; fl.position.y = -.002; sc.add(fl); const gr = new THREE.GridHelper(40, 40, 0x59607a, 0x3a4050); sc.add(gr);
+const L = new GLTFLoader(), names = (q.get('row') || q.get('model')).split(','), gs = await Promise.all(names.map((n) => L.loadAsync(`../assets/models/${n}.glb`)));
+let x = 0; const gap = +(q.get('gap') || 3), mix = gs.map((g, i) => { applyGameMaterials(g.scene); g.scene.position.x = names.length > 1 ? (i - (names.length - 1) / 2) * gap : 0; sc.add(g.scene); return new THREE.AnimationMixer(g.scene); });
+if (q.get('ref')) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.25, 1.3, 4, 8), new THREE.MeshLambertMaterial({ color: 0xaa6644 })); m.position.set(+q.get('ref'), .9, 0); sc.add(m); }
+const cam = new THREE.PerspectiveCamera(35, 1, .05, 300), cells = q.get('cells').split(';'), cols = +(q.get('cols') || 4), rows = Math.ceil(cells.length / cols), W = innerWidth / cols, H = innerHeight / rows;
+cells.forEach((c, i) => {
+  const [an, ts, yaw = .7, pitch = .15, d, cy] = c.split(':'), px = (i % cols) * W, py = Math.floor(i / cols) * H; let lab = an;
+  gs.forEach((g, k) => { mix[k].stopAllAction(); const cl = g.animations.find((a) => a.name === an); if (!cl) return; const a = mix[k].clipAction(cl); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.reset().play(); const t = ts.endsWith('s') ? parseFloat(ts) : cl.duration * +ts; mix[k].setTime(Math.min(t, cl.duration)); lab = `${an} ${t.toFixed(2)}/${cl.duration.toFixed(2)}s`; });
+  const D = +(d || q.get('d') || 4), Y = +(cy || q.get('cy') || .6); cam.aspect = W / H; cam.updateProjectionMatrix(); cam.position.set(Math.sin(yaw) * Math.cos(pitch) * D, Y + Math.sin(pitch) * D, Math.cos(yaw) * Math.cos(pitch) * D); cam.lookAt(0, Y, 0);
+  R.setViewport(px, innerHeight - py - H, W, H); R.setScissor(px, innerHeight - py - H, W - 2, H - 2); R.clear(); R.render(sc, cam);
+  const e = document.createElement('div'); e.textContent = lab; e.style.left = px + 6 + 'px'; e.style.top = py + 4 + 'px'; document.body.append(e);
+});
+// mede por animação: menor y dos vértices, e fechamento de loop
+const v = new THREE.Vector3(); window.__check = () => { const out = {}; const g = gs[0]; for (const cl of g.animations) { mix[0].stopAllAction(); const a = mix[0].clipAction(cl); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.reset().play(); const mins = []; for (let i = 0; i <= 10; i++) { mix[0].setTime(cl.duration * i / 10); g.scene.updateMatrixWorld(true); let m = 1e9, M = -1e9; g.scene.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let k = 0; k < p.count; k++) { o.getVertexPosition(k, v).applyMatrix4(o.matrixWorld); m = Math.min(m, v.y); M = Math.max(M, v.y); } }); mins.push(m.toFixed(2) + '..' + M.toFixed(1)); } out[cl.name] = mins.join(' '); } return out; };
+</script></body></html>

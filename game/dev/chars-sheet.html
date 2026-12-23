@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Folha de contato do herói</title>
+<style>html,body{margin:0;background:#15171e;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head><body><script type="module">
+// Folha de contato: várias poses/ângulos/equipamentos do hero.glb numa só imagem (materiais do jogo).
+//  sets=chest_iron,helm_iron;chest_knight   anims=run,idle   ts=0,.25,.5  yaws=0,1.57,3.14
+//  cols=N  h=1.2 (altura do alvo da câmera) dist=4  pitch=.12  skin/hair/primary/secondary=índices (listas com ,)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { applyGameMaterials } from '../src/client/assets.js';
+import { LOOK_SKIN, LOOK_HAIR, LOOK_DYE } from '../src/shared/protocol.js';
+const q = new URLSearchParams(location.search), L = (k, d) => (q.get(k) ?? d).split(',');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement); renderer.setScissorTest(true);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#' + (q.get('bg') || '262a35'));
+scene.add(new THREE.HemisphereLight(0xaab4d8, 0x2a2420, 1.15));
+const sun = new THREE.DirectionalLight(0xffe2c0, 1.9); scene.add(sun); scene.add(sun.target);
+scene.add(new THREE.GridHelper(10, 20, 0x4a5060, 0x343a48));
+const gltf = await new GLTFLoader().loadAsync('../assets/models/hero.glb');
+const sets = (q.get('sets') || 'chest_cloth').split(';'), anims = L('anims', 'idle'), ts = L('ts', '0').map(Number), yaws = L('yaws', '0.6').map(Number);
+const cells = [];
+const pick = (k, i, d) => { const a = L(k, d); return +a[i % a.length]; };
+sets.forEach((s, si) => anims.forEach((an) => yaws.forEach((y) => ts.forEach((t) => cells.push({ s, si, an, t, y })))));
+const cols = +(q.get('cols') || Math.min(cells.length, ts.length * yaws.length > 1 ? ts.length * yaws.length : cells.length)), rows = Math.ceil(cells.length / cols);
+const GEAR = /^(sword_|axe_|greatsword_|blade_|helm_|chest_|hair_)/, W = innerWidth / cols, H = innerHeight / rows;
+const cam = new THREE.PerspectiveCamera(30, W / H, .05, 50), dist = +(q.get('dist') || 5), h = +(q.get('h') || .95), pitch = +(q.get('pitch') || .12);
+let calls = 0;
+cells.forEach((c, i) => {
+  const o = SkeletonUtils.clone(gltf.scene); const show = new Set(c.s.split(','));
+  for (const n of ['body', ...show]) if (!o.getObjectByName(n)) throw new Error('malha ausente: ' + n);
+  const walk = (n) => { if (GEAR.test(n.name)) { n.visible = show.has(n.name); return; } n.children.forEach(walk); }; walk(o);
+  applyGameMaterials(o, { mat_skin: LOOK_SKIN[pick('skin', c.si, '0')], mat_hair: LOOK_HAIR[pick('hair', c.si, '1')], mat_primary: LOOK_DYE[pick('primary', c.si, '0')], mat_secondary: LOOK_DYE[pick('secondary', c.si, '5')] });
+  o.traverse((m) => { m.frustumCulled = false; });
+  scene.add(o); const clip = gltf.animations.find((a) => a.name === c.an);
+  if (clip) { const mx = new THREE.AnimationMixer(o), a = mx.clipAction(clip); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); mx.setTime(q.has('sec') ? c.t : clip.duration * c.t); }
+  const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H;
+  renderer.setViewport(x, y, W, H); renderer.setScissor(x, y, W, H);
+  cam.position.set(Math.sin(c.y) * Math.cos(pitch) * dist, h + Math.sin(pitch) * dist, Math.cos(c.y) * Math.cos(pitch) * dist); cam.lookAt(0, h, 0);
+  sun.position.set(Math.sin(c.y + .7) * 5, 8, Math.cos(c.y + .7) * 5);
+  renderer.render(scene, cam); scene.remove(o);
+});
+window.__done = true;
+</script></body></html>
