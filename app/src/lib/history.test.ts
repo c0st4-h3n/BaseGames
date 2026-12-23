@@ -96,6 +96,22 @@ describe('histórico entre camadas', () => {
     expect(s.layers.get(2)).toEqual([20]);
   });
 
+  it('focus: o desfazer vale só para o desenho; replace refaz uma camada fora dele', () => {
+    const { s, h, paint } = setup();
+    paint(1, 10);
+    paint(2, 20);
+    h.takeChanges();
+    h.replace(2, [op(30, h.nextSeq()), op(31, h.nextSeq())]);
+    expect(s.layers.get(2)).toEqual([30, 31]);
+    expect(h.takeChanges().layers).toMatchObject([{ layer: 2, from: 0 }]);
+    h.focus([1]);
+    paint(1, 11);
+    expect(h.undo() && h.undo()).toBe(true);
+    expect(s.layers.get(1)).toEqual([]);
+    expect(h.canUndo).toBe(false);
+    expect(s.layers.get(2)).toEqual([30, 31]);
+  });
+
   it('sem cópia no motor, refaz a camada a partir das operações', () => {
     const { s, h, paint } = setup();
     s.budget = 1;

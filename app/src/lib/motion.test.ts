@@ -33,7 +33,7 @@ describe('projetos de antes da vista', () => {
 
 describe('movimentos prontos', () => {
   it('cada tipo tem os seus, em todas as vistas, sem número quebrado nem salto', () => {
-    expect(motionsOf('bipede').map((m) => m.name)).toEqual(['Andar', 'Correr', 'Pular', 'Acenar', 'Sentar', 'Dançar']);
+    expect(motionsOf('bipede').map((m) => m.name)).toEqual(['Andar', 'Correr', 'Pular', 'Acenar', 'Sentar', 'Dançar', 'Parado', 'Comemorar', 'Triste']);
     expect(motionsOf('quadrupede').map((m) => m.name)).toEqual(['Andar', 'Trotar', 'Correr', 'Sentar']);
     expect(motionsOf('voador').slice(0, 3).map((m) => m.name)).toEqual(['Bater asas', 'Planar', 'Pousar']);
     for (const { kind, view, leg } of all) {

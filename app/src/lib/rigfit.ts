@@ -207,7 +207,8 @@ function readBody(m: Mask, has: { head: boolean; arms: boolean; legs: boolean })
     }
     sureLegs = legRuns.length > rows * 0.12;
     const body = bottom - neckY;
-    hipY = sureLegs ? Math.max(neckY + body * 0.3, (top + 0.5) * s - body * 0.03) : neckY + body * 0.52;
+    // Pernas quase juntas só se separam lá embaixo: o quadril não desce com elas.
+    hipY = sureLegs ? Math.min(neckY + body * 0.64, Math.max(neckY + body * 0.3, (top + 0.5) * s - body * 0.03)) : neckY + body * 0.52;
   }
   // Largura de costume do tronco (a do meio das linhas entre o pescoço e o quadril, só o trecho do meio).
   const ws: number[] = [];

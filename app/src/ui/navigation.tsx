@@ -1,103 +1,30 @@
-// Navegação: SideNav (tablet), TabBar (celular), ProjectCard, Dialog.
-import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Icon, type IconName } from './icons';
+// ProjectCard, a barra das telas simples e Dialog.
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from './controls';
 
-export interface Destination {
-  id: string;
-  label: string;
-  icon: IconName;
-  href: string;
-}
-
-export function SideNav({ items, current, brand = 'Animô', footer }: { items: Destination[]; current: string; brand?: string; footer?: ReactNode }) {
+/** Projeto numa linha: a folha pequena, o nome e onde a pessoa parou. */
+export function ProjectCard({ name, meta, image, onOpen, onMore }: { name: string; meta: string; /** Miniatura (URL de um Blob). */ image?: string; onOpen: () => void; onMore: () => void }) {
   return (
-    <nav className="am-sidenav" aria-label="Navegação principal">
-      <div className="brand">{brand}</div>
-      {items.map((d) => {
-        const I = Icon[d.icon];
-        return (
-          <a key={d.id} href={d.href} aria-current={current === d.id ? 'page' : undefined}>
-            <I size={20} />
-            {d.label}
-          </a>
-        );
-      })}
-      {footer}
-    </nav>
-  );
-}
-
-export function TabBar({ items, current, onGo }: { items: Destination[]; current: string; onGo: (d: Destination) => void }) {
-  return (
-    <nav className="am-tabbar" aria-label="Navegação principal">
-      {items.map((d) => {
-        const I = Icon[d.icon];
-        return (
-          <button key={d.id} type="button" aria-current={current === d.id ? 'page' : undefined} onClick={() => onGo(d)}>
-            <I size={22} />
-            {d.label}
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
-
-export function ProjectCard({
-  name,
-  meta,
-  aspect,
-  onOpen,
-  onMore,
-  cover,
-  image,
-}: {
-  name: string;
-  meta: string;
-  /** largura / altura do projeto */
-  aspect: number;
-  onOpen: () => void;
-  onMore: () => void;
-  cover?: ReactNode;
-  /** Miniatura do desenho (URL de um Blob). */
-  image?: string;
-}) {
-  // Capa sempre na mesma altura da grade: projetos verticais ficam centrados numa faixa 16:9.
-  const w = aspect >= 16 / 9 ? 160 : 90 * aspect;
-  const h = aspect >= 16 / 9 ? 160 / aspect : 90;
-  const x = (160 - w) / 2;
-  const y = (90 - h) / 2;
-  const clip = `capa${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  return (
-    <div className="am-project">
+    <div className="am-recent">
       <button type="button" className="open" onClick={onOpen} aria-label={`Abrir ${name}`}>
-        <svg className="cover" viewBox="0 0 160 90" role="img" aria-label={`Folha de ${name}`} style={{ boxShadow: 'none', background: 'none' }}>
-          <clipPath id={clip}>
-            <rect x={x} y={y} width={w} height={h} rx="6" />
-          </clipPath>
-          <rect className="app-cover-sheet" x={x} y={y} width={w} height={h} rx="6" />
-          {image && <image href={image} x={x} y={y} width={w} height={h} clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid meet" />}
-          {cover}
-        </svg>
+        {image ? <img className="cover" src={image} alt="" /> : <span className="cover" />}
+        <span className="text">
+          <span className="name">{name}</span>
+          <span className="meta">{meta}</span>
+        </span>
       </button>
-      <div className="foot">
-        <div className="grow">
-          <div className="name">{name}</div>
-          <div className="meta">{meta}</div>
-        </div>
-        <Button variant="plain" icon="more" iconOnly label={`Opções de ${name}`} onClick={onMore} />
-      </div>
+      <Button variant="plain" icon="more" iconOnly label={`Opções de ${name}`} onClick={onMore} />
     </div>
   );
 }
 
-export function NewProjectCard({ onClick }: { onClick: () => void }) {
+/** Barra de uma tela simples: voltar e o título. */
+export function TitleBar({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <button type="button" className="am-project-new" onClick={onClick}>
-      <Icon.plus size={22} />
-      Novo projeto
-    </button>
+    <header className="am-bar">
+      <Button variant="plain" icon="back" iconOnly label="Voltar" onClick={onBack} />
+      <h1 className="title">{title}</h1>
+    </header>
   );
 }
 

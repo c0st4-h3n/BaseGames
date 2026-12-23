@@ -9,7 +9,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { BRUSHES, type BrushId } from './brushes';
 import { allIds, findFace, findRig, sanitizeTree, walk, type Tree } from './layers';
 import { loadOps, saveOps, type LayerOps, type Op } from './ops';
-import { FORMATS, cleanName, createProject, getProject, type FormatId, type Project } from './projects';
+import { FORMATS, cleanName, createProject, getProject, sanitizeGuide, type FormatId, type Guide, type Project } from './projects';
 import { APP_VERSION } from './version';
 
 const MAGIC = 0x31504f41; // "AOP1"
@@ -139,6 +139,8 @@ interface Manifest {
   altura: number;
   fps: number;
   camadas: Tree;
+  /** Onde a pessoa está no modo guiado. */
+  guia?: Guide;
   referencia?: string;
 }
 
@@ -163,6 +165,7 @@ export async function buildAnimo(project: Project, ops: LayerOps): Promise<Uint8
     altura: project.height,
     fps: project.fps,
     camadas: tree,
+    guia: project.guide,
     referencia: project.refImage?.type,
   };
   files['animo.json'] = strToU8(JSON.stringify(manifest, null, 1));
@@ -205,7 +208,7 @@ export async function importAnimo(bytes: Uint8Array): Promise<Project> {
   const project = await createProject(
     { name: cleanName(m.nome ?? '') ?? 'Projeto importado', format, fps: m.fps === 24 ? 24 : 12 },
     Date.now(),
-    { layers: tree.length ? tree : undefined, refImage, thumb, voices, strokes: count },
+    { layers: tree.length ? tree : undefined, refImage, thumb, voices, strokes: count, guide: tree.length ? sanitizeGuide(m.guia) : undefined },
   );
   await saveOps(project.id, [...ops].map(([layer, list]) => ({ layer, ops: list, from: 0 })));
   return project;

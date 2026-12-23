@@ -4,25 +4,22 @@ import { useEffect, useState } from 'react';
 
 export type Route =
   | { name: 'projetos' }
-  | { name: 'personagens' }
-  | { name: 'movimentos' }
   | { name: 'ajustes' }
   | { name: 'catalogo' }
   | { name: 'caneta' }
-  | { name: 'editor'; id: string };
+  | { name: 'editor'; id: string }
+  | { name: 'guiado'; id: string };
 
 export function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   switch (parts[0]) {
-    case 'personagens':
-    case 'movimentos':
-      return { name: parts[0] };
     case 'ajustes':
       if (parts[1] === 'catalogo') return { name: 'catalogo' };
       if (parts[1] === 'caneta') return { name: 'caneta' };
       return { name: 'ajustes' };
     case 'editor':
-      if (parts[1]) return { name: 'editor', id: decodeURIComponent(parts[1]) };
+    case 'guiado':
+      if (parts[1]) return { name: parts[0], id: decodeURIComponent(parts[1]) };
       return { name: 'projetos' };
     default:
       return { name: 'projetos' };
@@ -32,7 +29,8 @@ export function parse(hash: string): Route {
 export function href(route: Route): string {
   switch (route.name) {
     case 'editor':
-      return `#/editor/${encodeURIComponent(route.id)}`;
+    case 'guiado':
+      return `#/${route.name}/${encodeURIComponent(route.id)}`;
     case 'catalogo':
       return '#/ajustes/catalogo';
     case 'caneta':

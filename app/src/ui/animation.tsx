@@ -505,12 +505,12 @@ export function GuideCard({ step, of, title, text, action, secondary }: { step: 
 }
 
 /* MotionCard ------------------------------------------------------------- */
-export function MotionCard({ name, meta, selected, onSelect, figure }: { name: string; meta: string; selected?: boolean; onSelect?: () => void; figure: ReactNode }) {
+export function MotionCard({ name, meta, selected, onSelect, figure }: { name: string; /** Duração; na fila do modo guiado não aparece. */ meta?: string; selected?: boolean; onSelect?: () => void; figure: ReactNode }) {
   return (
     <button type="button" className={cx('am-motion', selected && 'is-selected')} aria-pressed={selected} onClick={onSelect}>
       {figure}
       <span className="name">{name}</span>
-      <span className="meta">{meta}</span>
+      {meta && <span className="meta">{meta}</span>}
     </button>
   );
 }

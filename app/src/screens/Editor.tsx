@@ -7,23 +7,21 @@
 // pronto (e sugere completar a linha que ficou aberta); o Mover gira cada
 // parte no ponto de giro dela. Quadros, onion skin e exportar vêm da 0.4.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { getProject, touchProject, type Fps, type Project } from '../lib/projects';
+import { touchProject, type Fps } from '../lib/projects';
 import { go } from '../lib/router';
 import { useBackHandler } from '../lib/back';
 import { useFullscreen } from '../lib/fullscreen';
-import { layerPixels, loadEngine, type Engine, type Scene } from '../lib/engine';
-import { History, type Done } from '../lib/history';
+import { layerPixels, type Engine, type Scene } from '../lib/engine';
+import type { Done } from '../lib/history';
 import { GUIDE_ORDER, PARTS, autoPivot, applyMatrix, guidedTree, partLayers, withArticle, type Box, type PartId } from '../lib/parts';
-import { loadOps, purgeLayers, saveOps, type PutOp } from '../lib/ops';
+import type { PutOp } from '../lib/ops';
 import {
   REF_MAX,
   REF_MIN,
-  allIds,
   addLook,
   celAt,
   celShown,
   colorLook,
-  defaultTree,
   drawLayer,
   dropLook,
   duplicate,
@@ -40,7 +38,6 @@ import {
   refLayer,
   rigLayer,
   remove,
-  sanitizeTree,
   setColorVisible,
   shift,
   stageOf,
@@ -78,6 +75,7 @@ import { pickFile, shareFile } from '../lib/share';
 import type { View } from '../lib/view';
 import { colors as tokenColors } from '../design/tokens';
 import { FacePanel, LookThumb, type FaceDraw, type PartState, type Pick } from '../editor/FacePanel';
+import { toBitmap, useDoc } from '../editor/useDoc';
 import { useVoice } from '../editor/useVoice';
 import { FACES, MOUTHS, lookName, type Mood } from '../ui/face';
 import { Surface, type FaceNowProps, type FillDone, type Marks, type MoveMode, type Onion, type RefImage, type StrokeDone, type RigMode, type RigView, type SurfaceHandle, type ToolNow, type TweenView } from '../editor/Surface';
@@ -135,7 +133,6 @@ const BAR_KEY = 'animo.foco.barra';
 const ONION_KEY = 'animo.onion';
 /** Colunas mínimas da linha do tempo (dá para desenhar num quadro vazio mais à frente). */
 const MIN_COLS = 12;
-const SAVE_DELAY = 800;
 
 function colorName(hex: string): string {
   return PALETTE.find((c) => c.hex.toLowerCase() === hex.toLowerCase())?.name ?? hex.toUpperCase();
@@ -256,26 +253,12 @@ function drawLayerCount(tree: Tree): number {
   return n;
 }
 
-async function toBitmap(blob: Blob): Promise<RefImage> {
-  const img = await createImageBitmap(blob);
-  return { img, w: img.width, h: img.height };
-}
-
-interface Loaded {
-  project: Project;
-  engine: Engine;
-  scene: Scene;
-  history: History;
-}
-
 export function Editor({ id, toast }: { id: string; toast: (msg: string) => void }) {
-  const [doc, setDoc] = useState<Loaded | null | undefined>(undefined);
   const [step, setStep] = useState<Step>('Desenhar');
   const [tools, setTools] = useState<ToolState>(loadToolState);
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<LayerId | null>(null);
   const [selected, setSelected] = useState<LayerId | null>(null);
-  const [refImg, setRefImg] = useState<RefImage | null>(null);
   const [leak, setLeak] = useState(false);
   const [thumbRev, setThumbRev] = useState(0);
   const [focus, setFocus] = useState(false);
@@ -351,54 +334,17 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const input = useInputPrefs();
   const surface = useRef<SurfaceHandle>(null);
   const lastPaint = useRef<PaintTool>(tools.tool === 'borracha' ? 'lapis' : tools.tool);
-  const saveTimer = useRef(0);
-  const saving = useRef<Promise<void>>(Promise.resolve());
   /** Árvore de antes de uma série de mudanças sem histórico (arrastar a opacidade). */
   const pending = useRef<Tree | null>(null);
   const lastBlocked = useRef({ msg: '', at: 0 });
 
-  // Abre o projeto: motor, camadas e tudo o que foi feito nelas.
-  useEffect(() => {
-    let scene: Scene | null = null;
-    let alive = true;
-    Promise.all([getProject(id), loadEngine(), loadOps(id)]).then(
-      async ([project, engine, ops]) => {
-        if (!alive) return;
-        if (!project) return setDoc(null);
-        const tree = sanitizeTree(project.layers) ?? defaultTree();
-        // Gravações que só o desfazer da última vez usava: saem.
-        const used = findFace(tree)?.voice?.key;
-        const kept = Object.fromEntries(Object.entries(project.voices ?? {}).filter(([k]) => k === used));
-        if (Object.keys(project.voices ?? {}).length > Object.keys(kept).length) {
-          project.voices = kept;
-          void touchProject(project.id, { voices: kept }).catch(() => undefined);
-        }
-        // Camadas apagadas antes de fechar: os traços delas saem do banco.
-        void purgeLayers(project.id, new Set(allIds(tree))).catch(() => undefined);
-        scene = new engine.Scene(project.width, project.height);
-        const history = new History(scene, tree);
-        history.load(tree, ops);
-        setSelected(firstDrawLayer(tree));
-        setFps(project.fps === 24 ? 24 : 12);
-        if (project.refImage) {
-          try {
-            const r = await toBitmap(project.refImage);
-            if (alive) setRefImg(r);
-          } catch {
-            // imagem estragada: segue sem a referência
-          }
-        }
-        if (alive) setDoc({ project, engine, scene, history });
-      },
-      () => alive && setDoc(null),
-    );
-    return () => {
-      alive = false;
-      // Libera a memória da folha depois que a gravação pendente terminar.
-      const s = scene;
-      void saving.current.finally(() => s?.free());
-    };
-  }, [id]);
+  const { doc, refImg, setRefImg, saving, save, scheduleSave, leave } = useDoc(id, toast, surface, {
+    onLoad: (project, tree) => {
+      setSelected(firstDrawLayer(tree));
+      setFps(project.fps === 24 ? 24 : 12);
+    },
+    onSave: () => setThumbRev((r) => r + 1),
+  });
 
   const bump = () => setRev((n) => n + 1);
   const advance1 = useCallback((to: number) => {
@@ -455,51 +401,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       return to;
     });
   }, []);
-
-  // --- gravar ----------------------------------------------------------------
-  const save = useCallback(
-    (withThumb = true) => {
-      if (!doc) return saving.current;
-      const { history, project } = doc;
-      if (!history.unsaved) return saving.current;
-      const changes = history.takeChanges();
-      const count = history.count();
-      const thumb = withThumb ? surface.current?.thumbnail(480) : undefined;
-      setThumbRev((r) => r + 1);
-      saving.current = saving.current
-        .then(async () => {
-          await saveOps(project.id, changes.layers);
-          await touchProject(project.id, { thumb: (await thumb) ?? undefined, strokes: count, layers: changes.tree ?? undefined });
-        })
-        .catch(() => toast('Não deu para salvar o desenho. Tente de novo.'));
-      return saving.current;
-    },
-    [doc, toast],
-  );
-  const scheduleSave = useCallback(() => {
-    clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => void save(), SAVE_DELAY);
-  }, [save]);
-  useEffect(() => {
-    const hide = () => {
-      if (document.visibilityState === 'hidden') {
-        clearTimeout(saveTimer.current);
-        void save();
-      }
-    };
-    document.addEventListener('visibilitychange', hide);
-    return () => {
-      document.removeEventListener('visibilitychange', hide);
-      clearTimeout(saveTimer.current);
-      void save();
-    };
-  }, [save]);
-
-  const leave = useCallback(async () => {
-    clearTimeout(saveTimer.current);
-    await save();
-    history.back();
-  }, [save]);
 
   // --- camadas ----------------------------------------------------------------
   const hist = doc?.history;

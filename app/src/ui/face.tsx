@@ -111,7 +111,7 @@ export function squeeze(v: number[], n: number): number[] {
   return Array.from({ length: n }, (_, i) => Math.max(...v.slice(Math.floor((i * v.length) / n), Math.floor(((i + 1) * v.length) / n))));
 }
 
-function LiveWave({ level, time, onLimit }: { level: () => number; time: () => number; onLimit: () => void }) {
+export function LiveWave({ level, time, onLimit, big }: { level: () => number; time: () => number; onLimit: () => void; big?: boolean }) {
   const [bars, setBars] = useState<number[]>(() => Array(BARS).fill(0));
   const [t, setT] = useState(0);
   const limit = useRef(onLimit);
@@ -127,6 +127,13 @@ function LiveWave({ level, time, onLimit }: { level: () => number; time: () => n
     }, 80);
     return () => clearInterval(id);
   }, [level, time]);
+  if (big)
+    return (
+      <>
+        <Wave values={bars} />
+        <span className="time">{clock(t)}</span>
+      </>
+    );
   return (
     <>
       <div className="row">

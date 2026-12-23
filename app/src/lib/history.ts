@@ -89,8 +89,16 @@ export class History {
         order.push({ layer, seq: op.seq });
       });
     }
+    this.stackFrom(order);
+    this.seq = maxSeq + 1;
+    this.next = Math.max(0, ...allIds(tree)) + 1;
+    this.dirty.clear();
+    this.treeDirty = false;
+  }
+
+  /** O desfazer em ordem de tempo. Operações com o mesmo número foram um passo só (separar uma parte). */
+  private stackFrom(order: { layer: LayerId; seq: number }[]): void {
     order.sort((a, b) => a.seq - b.seq);
-    // Operações com o mesmo número foram um passo só (separar uma parte).
     this.undoStack = [];
     let last = -1;
     for (const o of order) {
@@ -99,10 +107,27 @@ export class History {
       else this.undoStack.push({ kind: 'op', layers: [o.layer] });
       last = o.seq;
     }
-    this.seq = maxSeq + 1;
-    this.next = Math.max(0, ...allIds(tree)) + 1;
-    this.dirty.clear();
-    this.treeDirty = false;
+  }
+
+  /** O desfazer passa a valer só para estas camadas (no modo guiado: o desenho, sem as bocas). */
+  focus(layers: LayerId[]): void {
+    this.settlePrep();
+    this.dropRedo();
+    this.stackFrom(layers.flatMap((layer) => this.opsOf(layer).map((op) => ({ layer, seq: op.seq }))));
+  }
+
+  /** Refaz uma camada do zero com estas operações, fora do desfazer (chame `focus` depois). */
+  replace(layer: LayerId, ops: Op[]): void {
+    this.settlePrep();
+    this.opsOf(layer).forEach((_, i) => {
+      const rec = this.records.get(key(layer, i));
+      if (rec) this.s.drop_record(rec);
+      this.records.delete(key(layer, i));
+    });
+    if (this.s.has_layer(layer)) this.s.clear_layer(layer);
+    this.ops.set(layer, ops);
+    ops.forEach((op, i) => this.records.set(key(layer, i), this.apply(layer, op)));
+    this.mark(layer, 0);
   }
 
   /** Um id que nunca foi usado neste projeto (nem por camada apagada). */

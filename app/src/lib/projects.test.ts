@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { cleanName, createProject, deleteProject, editedLabel, getProject, listProjects, renameProject, suggestName } from './projects';
+import { cleanName, createProject, deleteProject, editedLabel, getProject, listProjects, renameProject, sanitizeGuide, suggestName, uniqueName } from './projects';
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
@@ -19,6 +19,19 @@ describe('nome do projeto', () => {
     expect(suggestName([])).toBe('Projeto 1');
     expect(suggestName([{ name: 'Projeto 2' }])).toBe('Projeto 3');
     expect(suggestName([{ name: 'projeto 2' }, { name: 'Outro' }])).toBe('Projeto 3');
+  });
+});
+
+describe('modo guiado', () => {
+  it('o nome do personagem não repete', () => {
+    expect(uniqueName('Nina', [])).toBe('Nina');
+    expect(uniqueName('Nina', [{ name: 'nina' }, { name: 'Nina 2' }])).toBe('Nina 3');
+  });
+  it('só aceita um guia bem formado', () => {
+    expect(sanitizeGuide(null)).toBeUndefined();
+    expect(sanitizeGuide({ mode: 'outro', step: 1 })).toBeUndefined();
+    expect(sanitizeGuide({ mode: 'desenho', step: 9, reach: 2, mouth: { x: 1, y: 'a' } })).toMatchObject({ step: 2, reach: 2, mouth: undefined });
+    expect(sanitizeGuide({ mode: 'imagem', step: 1, reach: 3, mouth: null, tall: true })).toMatchObject({ step: 1, mouth: null, tall: true });
   });
 });
 

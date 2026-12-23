@@ -195,10 +195,10 @@ const pular: Part = {
   },
 };
 
-/** O braço que acena é o "esquerdo" do esqueleto; `k`: quanto já subiu, `w`: o vai e vem da mão. */
+/** De frente a mão fica ao lado da cabeça, sem tapar o rosto. O braço que acena é o "esquerdo" do esqueleto; `k`: quanto já subiu, `w`: o vai e vem da mão. */
 const aceno = (k: number, w: number, c: Ctx): Spec => {
   const hi: Arm = flat(c)
-    ? { up: 0, low: 0, out: 104 * k, lowOut: 168 * k + 24 * w * k }
+    ? { up: 0, low: 0, out: 80 * k, lowOut: 130 * k + 20 * w * k }
     : { up: 108 * k, low: 165 * k + 22 * w * k + 10 * (1 - k), out: 0 };
   return {
     x: -0.02 * k,
@@ -235,7 +235,7 @@ const dancar: Part = {
     const beat = 0.5 - 0.5 * cos(2 * t);
     const arm = (g: number): Arm =>
       flat(c)
-        ? { up: 12, low: 40, out: 58 + 34 * g * s, lowOut: 128 + 38 * g * s }
+        ? { up: 12, low: 40, out: 58 + 34 * g * s, lowOut: 104 + 34 * g * s }
         : { up: 46 + 42 * g * s, low: 118 + 34 * g * s, out: 0 };
     return {
       y: -0.05 - 0.09 * beat,
@@ -248,6 +248,59 @@ const dancar: Part = {
       nod: 7 * beat - 3,
       feet: { esq: { pitch: 30 * Math.max(0, -s), y: 0 }, dir: { pitch: 30 * Math.max(0, s), y: 0 } },
       arms: { esq: arm(1), dir: arm(-1) },
+    };
+  },
+};
+
+/** Respira e balança de leve: para quem só vai falar. */
+const parado: Part = {
+  secs: 2.5,
+  keys: 8,
+  at: (t, c) => ({
+    y: -0.012 - 0.012 * cos(t),
+    x: 0.012 * sin(t),
+    roll: 0.8 * sin(t),
+    chest: -1.4 * sin(t),
+    tip: 2 * sin(t + 0.1),
+    nod: 1.2 * cos(2 * t),
+    feet: both(() => ({})),
+    arms: both((s) => (flat(c) ? { up: 0, low: 6, out: 5 + 2 * sin(t + (s === 'esq' ? 0 : 0.5)), lowOut: 6 + 3 * sin(t - 0.08) } : { up: 3 * sin(t), low: 8 + 4 * sin(t - 0.08), out: 0 })),
+  }),
+};
+
+const comemorar: Part = {
+  secs: 5 / 6,
+  keys: 8,
+  at: (t, c) => {
+    const s = sin(t);
+    const hop = Math.max(0, -cos(2 * t));
+    const w = (g: number): Arm => (flat(c) ? { up: 6, low: 12, out: 112 + 10 * g * s, lowOut: 136 - 12 * g * s } : { up: 146 + 14 * g * s, low: 168 - 10 * g * s, out: 0 });
+    return {
+      y: -0.05 * (1 - hop) + 0.1 * hop,
+      roll: 3 * s,
+      chest: -4 * s,
+      tip: 5 * s,
+      nod: -6,
+      feet: both(() => ({ y: 0.1 * hop, pitch: 26 * hop })),
+      arms: { esq: w(1), dir: w(-1) },
+    };
+  },
+};
+
+/** Cabeça baixa e um tchau devagar. */
+const triste: Part = {
+  secs: 2.5,
+  keys: 10,
+  at: (t, c) => {
+    const w = sin(2 * t);
+    return {
+      y: -0.03 - 0.01 * cos(t),
+      lean: 5,
+      roll: -2 + sin(t),
+      nod: 16,
+      tip: 6,
+      feet: both(() => ({})),
+      arms: { esq: flat(c) ? { up: 0, low: 0, out: 62, lowOut: 128 + 15 * w } : { up: 66, low: 148 + 14 * w, out: 0 }, dir: { up: 2, low: 4, out: 2 } },
     };
   },
 };
@@ -377,6 +430,9 @@ export const MOTIONS: Motion[] = [
   },
   { id: 'sentar', name: 'Sentar', kinds: ON_TWO, loop: false, main: sentar, key: 1, times: 1 },
   { id: 'dancar', name: 'Dançar', kinds: ON_TWO, loop: true, main: dancar, key: 0.25, times: 2 },
+  { id: 'parado', name: 'Parado', kinds: ON_TWO, loop: true, main: parado, key: 0.2, times: 1 },
+  { id: 'comemorar', name: 'Comemorar', kinds: ON_TWO, loop: true, main: comemorar, key: 0.25, times: 3 },
+  { id: 'triste', name: 'Triste', kinds: ON_TWO, loop: true, main: triste, key: 0.12, times: 1 },
   { id: 'andar-4', name: 'Andar', kinds: ['quadrupede'], loop: true, main: patas, travel: stride(QWALK.reach, QWALK.duty), key: 0.12, flatKey: 0.82, times: 2 },
   { id: 'trotar', name: 'Trotar', kinds: ['quadrupede'], loop: true, main: trotar, travel: stride(QTROT.reach, QTROT.duty), key: 0.02, times: 3 },
   { id: 'correr-4', name: 'Correr', kinds: ['quadrupede'], loop: true, main: galope, travel: stride(QRUN.reach, QRUN.duty), key: 0.98, times: 3 },

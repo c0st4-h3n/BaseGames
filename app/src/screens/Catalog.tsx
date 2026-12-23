@@ -8,7 +8,11 @@ import { PartPicker, SelectionBar } from '../ui/parts';
 import type { PartId } from '../lib/parts';
 import { BucketOptions, DropLine, LayerGroup, LayerList, LayerOptions, LayerRow } from '../ui/layers';
 import { colors } from '../design/tokens';
-import { SideNav, TabBar, ProjectCard, NewProjectCard, type Destination } from '../ui/navigation';
+import { ProjectCard } from '../ui/navigation';
+import { Ask, BigRecorder, CastFigure, CharacterCards, NamedTool, StartCard, StepBar } from '../ui/guided';
+import { Icon } from '../ui/icons';
+import { CHARACTERS } from '../lib/characters';
+import { GUIDE_STEPS } from '../lib/projects';
 import { DoubtChip, DoubtMarker, ExportDialog, FrameControls, GuideCard, MotionCard, OnionSkin, PairCard, PairKey, Skeleton, Suggestion, Timeline, TimelineLegend, type CellState, type ExportFormat } from '../ui/animation';
 import { AudioRecorder, MoodChart, MouthChart } from '../ui/face';
 import { PoseCards, PropertyList, RigFigure, SkeletonPicker, ViewPicker } from '../ui/rig';
@@ -23,12 +27,6 @@ const tools: Tool[] = [
   { id: 'borracha', icon: 'eraser', label: 'Borracha' },
   { id: 'esqueleto', icon: 'bone', label: 'Esqueleto' },
   { id: 'rosto', icon: 'face', label: 'Rosto' },
-];
-const dests: Destination[] = [
-  { id: 'projetos', label: 'Projetos', icon: 'folder', href: '#/ajustes/catalogo' },
-  { id: 'personagens', label: 'Personagens', icon: 'user', href: '#/ajustes/catalogo' },
-  { id: 'movimentos', label: 'Movimentos', icon: 'motion', href: '#/ajustes/catalogo' },
-  { id: 'ajustes', label: 'Ajustes', icon: 'settings', href: '#/ajustes/catalogo' },
 ];
 const joints = [
   { id: 'cab', x: 120, y: 34, label: 'Cabeça' },
@@ -75,6 +73,7 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
   const [cur, setCur] = useState(5);
   const [hold, setHold] = useState(2);
   const [playing, setPlaying] = useState(false);
+  const [who, setWho] = useState('nina');
   const [exportOpen, setExportOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('mp4');
   const [exportSize, setExportSize] = useState(1);
@@ -112,18 +111,46 @@ function Sheet({ theme }: { theme: 'light' | 'dark' }) {
       <Item name="TextField">
         <div style={{ maxWidth: 320 }}><TextField label="Nome do projeto" defaultValue="Meu primeiro boneco" hint="Dá para trocar depois." /></div>
       </Item>
-      <Item name="SideNav">
-        <div style={{ height: 260 }}><SideNav items={dests} current="projetos" /></div>
-      </Item>
-      <Item name="TabBar">
-        <TabBar items={dests} current="movimentos" onGo={() => {}} />
-      </Item>
-      <Item name="ProjectCard">
-        <div className="am-projects" style={{ gridTemplateColumns: 'repeat(2, 220px)' }}>
-          <ProjectCard name="Meu primeiro boneco" meta="1920×1080 · 12 fps · hoje" aspect={16 / 9} onOpen={() => {}} onMore={() => {}} />
-          <NewProjectCard onClick={() => {}} />
+      <Item name="GuidedScreen e StepBar">
+        <div style={{ height: 420, minWidth: 340 }}>
+          <div className="am-guided">
+            <header className="am-bar">
+              <Button variant="plain" icon="back" iconOnly label="Voltar" />
+              <StepBar steps={GUIDE_STEPS} now={2} reach={2} onGo={noop} />
+              <Button variant="plain" icon="more" iconOnly label="Mais opções" />
+            </header>
+            <Ask title="Como ele se mexe?" text="Toque em um movimento para ver." />
+            <div className="am-board"><Toggle floating checked onChange={noop}>Molde</Toggle></div>
+            <footer className="am-foot"><div className="left" /><Button variant="primary" large>Continuar</Button></footer>
+          </div>
         </div>
       </Item>
+      <Item name="StartCard">
+        <div className="am-starts" style={{ gridTemplateColumns: '220px' }}>
+          <StartCard picture={<svg viewBox="-150 -205 300 330" aria-hidden="true"><CastFigure who={CHARACTERS[0]} talking="A" /></svg>} title="Usar um pronto" text="Não precisa saber desenhar" onClick={noop} />
+        </div>
+      </Item>
+      <Item name="CharacterCard">
+        <div style={{ position: 'relative', height: 220, minWidth: 420, background: 'var(--sheet)' }}><CharacterCards list={CHARACTERS} value={who} onPick={setWho} /></div>
+      </Item>
+      <Item name="ToolButton com nome">
+        <div className="am-tools">
+          <NamedTool icon="pencil" name="Lápis" active onClick={noop} />
+          <NamedTool icon="eraser" name="Apagar" onClick={noop} />
+          <NamedTool icon="bucket" name="Pintar" onClick={noop} />
+          <NamedTool color={color} name="Cor" onClick={noop} />
+          <NamedTool icon="undo" name="Desfazer" disabled onClick={noop} />
+        </div>
+      </Item>
+      <Item name="Menu">
+        <div className="am-menu">
+          <button type="button"><Icon.sliders size={20} /><span>Modo avançado<small>Camadas, quadro a quadro e linha do tempo</small></span></button>
+          <hr />
+          <button type="button" className="is-danger"><Icon.trash size={20} /><span>Apagar</span></button>
+        </div>
+      </Item>
+      <Item name="AudioRecorder grande"><BigRecorder state={{ kind: 'empty' }} onRecord={noop} onStop={noop} onImport={noop} /></Item>
+      <Item name="ProjectCard"><ProjectCard name="Nina" meta="Passo 3 de 5 · hoje" onOpen={noop} onMore={noop} /></Item>
       <Item name="Dialog">
         <div className="am-scrim is-inline">
           <div className="am-dialog" role="group" aria-label="Exemplo de diálogo">
@@ -363,10 +390,7 @@ const PAIR = {
 export function Catalog() {
   return (
     <>
-      <div className="app-head">
-        <h1 className="t-headline">Catálogo do design system</h1>
-      </div>
-      <p className="t-body-lg app-muted">30 componentes, os mesmos do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
+      <p className="t-body-lg app-muted">Os mesmos componentes do design system. Se algum estiver diferente das previews de lá, é defeito.</p>
       <div className="app-catalog">
         <Sheet theme="light" />
         <Sheet theme="dark" />

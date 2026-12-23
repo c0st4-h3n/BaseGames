@@ -7,3 +7,4 @@ Botão de ferramenta do trilho esquerdo (tablet) ou da barra flutuante (celular)
 - O trilho muda com a etapa (ModeTabs). **Esqueleto**: Ajustar juntas, Mover o esqueleto. **Animar**: Posar, Mover o corpo. O ícone de osso em Desenhar leva à etapa Esqueleto.
 - Toque longo abre as opções da ferramenta (tamanho, dureza, pressão) num popover com `shadow-popover`.
 - `aria-label` com o nome da ferramenta e `aria-pressed` no ativo.
+- **Com nome** (`has-name`, dentro de `am-tools`): no modo guiado toda ferramenta tem o nome embaixo do ícone (52 px de altura): Lápis, Apagar, Pintar, Cor, Desfazer. São só essas cinco. Quem está começando não adivinha ícone.

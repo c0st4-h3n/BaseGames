@@ -165,9 +165,9 @@ export function Segmented<T extends string | number>({
 }
 
 /* Toggle ----------------------------------------------------------------- */
-export function Toggle({ checked, onChange, children, disabled }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; disabled?: boolean }) {
+export function Toggle({ checked, onChange, children, disabled, floating }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; disabled?: boolean; /** Por cima da folha. */ floating?: boolean }) {
   return (
-    <button type="button" className="am-switch" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}>
+    <button type="button" className={cx('am-switch', floating && 'is-floating')} role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}>
       <span className="knob" aria-hidden="true" />
       {children}
     </button>

@@ -8,4 +8,5 @@ Cartão de movimento pronto, na aba **Movimentos** da etapa Animar. Bípede: And
 - A ação ("Aplicar “Acenar”") é o Button `lg` primário, fixo no pé do painel, não no cartão.
 - Só aparecem movimentos do tipo de esqueleto. Todos funcionam nas três vistas; **Sair do lugar** só existe de lado (de frente ele andaria para fora da folha, na direção de quem vê).
 - Aplicado, vira pose comum na linha do tempo: dá para mexer em qualquer quadro. É uma ação só no desfazer.
+- `is-strip`: **modo guiado**. Uma fila que rola de lado, cartões de 100 px só com figura e nome. Tocar já aplica o movimento e ele toca na folha; não tem botão "Aplicar".
 - `is-fluid`: 2 por linha na largura do painel. Com **Reduzir movimento**, a prévia fica parada na pose do cartão.

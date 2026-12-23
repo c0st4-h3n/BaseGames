@@ -154,9 +154,10 @@ export interface SurfaceHandle {
   paintThumb(node: Node, canvas: HTMLCanvasElement, frame?: number, box?: Box): void;
   /**
    * Um quadro inteiro para exportar: fundo `sheet` do tema claro, sem o
-   * personagem original e sem onion skin, na escala `k`.
+   * personagem original e sem onion skin, na escala `k`. `area`: só um
+   * pedaço (o vídeo em pé), que pode passar da borda.
    */
-  renderFrame(frame: number, ctx: CanvasRenderingContext2D, k: number): void;
+  renderFrame(frame: number, ctx: CanvasRenderingContext2D, k: number, area?: Box): void;
   /** Leva o ponto (px da folha) para o meio do palco, sem mudar o zoom. */
   centerOn(p: Pt): void;
   /** Aproxima o palco de um pedaço da folha (a boca, um olho). */
@@ -260,6 +261,8 @@ export function Surface({
   faceNow = SEE_FRAME,
   sketch = null,
   tween = null,
+  home = null,
+  backdrop = null,
   onPick,
   onJoint,
   onRest,
@@ -292,7 +295,8 @@ export function Surface({
   onBlocked: (message: string) => void;
   onUndo: () => void;
   onRedo: () => void;
-  onView?: (v: View) => void;
+  /** `moved`: a pessoa mexeu na vista (não é mais a de partida). */
+  onView?: (v: View, moved: boolean) => void;
   onInteract?: () => void;
   latency: boolean;
   marks?: Marks;
@@ -308,6 +312,10 @@ export function Surface({
   /** Sugestão tracejada da boca ou da expressão. */
   sketch?: Sketch | null;
   tween?: TweenView | null;
+  /** A área que enche o palco (modo guiado), no lugar da folha inteira com margem. */
+  home?: Box | null;
+  /** Desenho de apoio por baixo de tudo (o molde): só na tela. */
+  backdrop?: ((ctx: CanvasRenderingContext2D) => void) | null;
   /** Tocou na folha com a ferramenta `pick`: o ponto e o alcance, em px da folha. */
   onPick?: (p: Pt, reach: number) => void;
   /** Tocou (ou começou a arrastar) uma junta. */
@@ -326,8 +334,8 @@ export function Surface({
   const marksSvg = useRef<SVGSVGElement>(null);
   const rigSvg = useRef<SVGSVGElement>(null);
   // Props que mudam sem recriar os ouvintes.
-  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, tween, onPick, onJoint, onRest, onPose, onRigTap });
-  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, tween, onPick, onJoint, onRest, onPose, onRigTap };
+  const props = useRef({ tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, tween, home, backdrop, onPick, onJoint, onRest, onPose, onRigTap });
+  props.current = { tree, frame, onion, selected, refImage, getTool, prepare, fingerDraws, onPen, onStroke, onFill, onBlocked, onUndo, onRedo, onView, onInteract, latency, marks, onLasso, onMove, onPivot, rigView, faceNow, sketch, tween, home, backdrop, onPick, onJoint, onRest, onPose, onRigTap };
   const api = useRef<SurfaceHandle | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -412,11 +420,20 @@ export function Surface({
     let panning: { id: number; last: Pt } | null = null;
     let tap: TapTracker | null = null;
     let tapView: View | null = null;
+    let tapMoved = false;
 
     // Medidor de atraso.
     const lat = { pending: 0, samples: [] as number[], engine: [] as number[], events: 0, since: performance.now(), shown: 0 };
 
-    const emitView = () => props.current.onView?.(view);
+    let moved = false;
+    const emitView = () => props.current.onView?.(view, moved);
+    /** A vista de partida: a folha inteira com margem, ou `home` enchendo o palco. */
+    const homeView = (w: number, h: number): View => {
+      const b = props.current.home;
+      if (!b) return fit(W, H, w, h);
+      const k = Math.min(w / b.w, h / b.h);
+      return { scale: k, rot: 0, tx: w / 2 - (b.x + b.w / 2) * k, ty: h / 2 - (b.y + b.h / 2) * k };
+    };
     const local = (e: { clientX: number; clientY: number }): Pt => ({ x: e.clientX - rect.left, y: e.clientY - rect.top });
 
     const readColors = () => {
@@ -650,7 +667,8 @@ export function Surface({
       ctx.fillRect(0, 0, W, H);
       ctx.lineWidth = 1 / view.scale;
       ctx.strokeStyle = colors.line;
-      ctx.strokeRect(0, 0, W, H);
+      if (!props.current.home) ctx.strokeRect(0, 0, W, H);
+      props.current.backdrop?.(ctx);
       ctx.imageSmoothingEnabled = view.scale < 2;
       ctx.drawImage(below, 0, 0);
       if (onionCache.on && props.current.onion) ctx.drawImage(onionCv, 0, 0);
@@ -983,8 +1001,10 @@ export function Surface({
       const old = size;
       size = { w: rect.width, h: rect.height };
       if (!fitted && rect.width > 0) {
-        view = fit(W, H, rect.width, rect.height);
+        view = homeView(rect.width, rect.height);
         fitted = true;
+      } else if (props.current.home && !moved && rect.width > 0) {
+        view = homeView(rect.width, rect.height);
       } else if (old.w > 0) {
         // Girou a tela: mantém o centro da folha no centro.
         view = { ...view, tx: view.tx + (size.w - old.w) / 2, ty: view.ty + (size.h - old.h) / 2 };
@@ -1337,7 +1357,10 @@ export function Surface({
       }
       const p = local(e);
       touches.set(e.pointerId, p);
-      if (!tap) tapView = view;
+      if (!tap) {
+        tapView = view;
+        tapMoved = moved;
+      }
       tap = tapStart(tap, e.pointerId, p, now);
 
       if (touches.size === 1) {
@@ -1401,11 +1424,13 @@ export function Surface({
         const a1 = touches.get(gesture.ids[0]);
         const b1 = touches.get(gesture.ids[1]);
         if (a1 && b1) {
+          moved = true;
           view = pinch(gesture.v0, gesture.a0, gesture.b0, a1, b1);
           emitView();
           request();
         }
       } else if (panning && panning.id === e.pointerId) {
+        moved = true;
         view = pan(view, p.x - panning.last.x, p.y - panning.last.y);
         panning.last = p;
         emitView();
@@ -1461,6 +1486,7 @@ export function Surface({
           tap = null;
           if (r.fingers && tapView) {
             view = tapView;
+            moved = tapMoved;
             emitView();
             request();
           }
@@ -1480,6 +1506,7 @@ export function Surface({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       rect = el.getBoundingClientRect();
+      moved = true;
       view = zoomAt(view, local(e), Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
       emitView();
       request();
@@ -1515,7 +1542,8 @@ export function Surface({
 
     api.current = {
       fit: () => {
-        view = fit(W, H, size.w, size.h);
+        moved = false;
+        view = homeView(size.w, size.h);
         emitView();
         request();
       },
@@ -1547,7 +1575,7 @@ export function Surface({
         composeList(tc, props.current.tree, sources(true, 0, undefined, posedAt(0), true, false, filmStage()), scratch);
         return new Promise((res) => t.toBlob(res, 'image/png'));
       },
-      renderFrame: (f, rc, k) => {
+      renderFrame: (f, rc, k, area) => {
         flush();
         rc.setTransform(1, 0, 0, 1, 0, 0);
         rc.globalAlpha = 1;
@@ -1555,7 +1583,7 @@ export function Surface({
         rc.fillStyle = tokenColors.light.sheet;
         rc.fillRect(0, 0, rc.canvas.width, rc.canvas.height);
         rc.imageSmoothingQuality = 'high';
-        rc.setTransform(k, 0, 0, k, 0, 0);
+        rc.setTransform(k, 0, 0, k, -(area?.x ?? 0) * k, -(area?.y ?? 0) * k);
         composeList(rc, props.current.tree, sources(true, f, undefined, posedAt(f), true, false, filmStage()), scratch);
         rc.setTransform(1, 0, 0, 1, 0, 0);
       },
@@ -1606,7 +1634,12 @@ export function Surface({
   // Árvore, quadro, seleção, referência ou marcas mudaram: redesenha (o cache percebe sozinho).
   useEffect(() => {
     api.current?.invalidate();
-  }, [tree, frame, onion, selected, refImage, marks, rigView, faceNow, sketch, tween]);
+  }, [tree, frame, onion, selected, refImage, marks, rigView, faceNow, sketch, tween, backdrop]);
+
+  // Outra área de partida (o vídeo em pé): vai para ela.
+  useEffect(() => {
+    if (home) api.current?.fit();
+  }, [home]);
 
   // Liga o medidor: zera as amostras na próxima pintura.
   useEffect(() => {

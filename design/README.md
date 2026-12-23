@@ -16,6 +16,25 @@ Direção visual: **minimal suíço, versão "papel neutro"**. Fundo off-white q
 4. **Assistido, nunca imposto.** Toda automação (esqueleto, bocas, interpolação, movimentos prontos) propõe e o usuário corrige com um toque. O app nunca apaga trabalho do usuário sem confirmação.
 5. **Toque primeiro.** Alvo mínimo `size-touch` (44 px), ações frequentes ao alcance do polegar e da mão que não segura a caneta.
 
+6. **Um passo por tela.** Quem abre o app pela primeira vez responde uma pergunta por vez e chega ao vídeo. O que é difícil não some: fica guardado no modo avançado.
+
+## Dois modos
+
+| | Modo guiado | Modo avançado |
+| --- | --- | --- |
+| Para quem | Todo mundo, desde a primeira vez | Quem quer mexer em cada quadro |
+| Como abre | Direto, pela tela inicial | Pelos três pontos |
+| O que tem | Cinco passos: Personagem, Esqueleto, Mexer, Falar, Vídeo | Desenhar, Esqueleto, Rosto e Animar, com camadas e linha do tempo |
+| Na tela | Uma pergunta, a folha, um botão | A folha, um trilho de ferramentas e uma linha de quadros |
+
+O projeto é o mesmo nos dois: dá para ir e voltar sem perder nada.
+
+**Limites que toda tela respeita** (conferidos em 1084×678, o Tab S9 FE deitado, e em 384×740, o celular):
+
+- Modo guiado: até 15 controles na tela e a folha com pelo menos metade da altura e da largura úteis.
+- Modo avançado: até 30 controles ao abrir, e a folha com pelo menos 55% da tela.
+- Nada passa da borda, nem com a letra do sistema em 130%. Se não cabe, sai da tela e vai para o menu; não encolhe.
+
 ## Voz e tom
 
 Português do Brasil, "você", frases curtas, verbo na frente. Explica o resultado, não o mecanismo.
@@ -27,7 +46,9 @@ Português do Brasil, "você", frases curtas, verbo na frente. Explica o resulta
 | "Faltam 3 bocas para o lip sync ficar completo." | "Erro: visemas insuficientes!" |
 | "Apagar cena?" + "Isso não pode ser desfeito." | "Tem certeza???" |
 
-Termos fixos: **quadro** (não frame), **quadro-chave**, **gerado** (quadro interpolado), **camada**, **esqueleto**, **junta**, **osso**, **boca** (não visema), **expressão**, **onion skin** (termo de mercado, mantido), **personagem original** (a referência a 40%), **movimento pronto**, **pose** (o personagem num quadro, com o esqueleto).
+No modo guiado, ainda mais simples: **bolinhas** (não juntas), **mexer** (não animar), **pintar** (não balde), **apagar** (não borracha), **molde** (o boneco clarinho para desenhar por cima).
+
+Termos fixos no modo avançado: **quadro** (não frame), **quadro-chave**, **gerado** (quadro interpolado), **camada**, **esqueleto**, **junta**, **osso**, **boca** (não visema), **expressão**, **onion skin** (termo de mercado, mantido), **personagem original** (a referência a 40%), **movimento pronto**, **pose** (o personagem num quadro, com o esqueleto).
 
 ## Cor
 
@@ -61,18 +82,28 @@ Uma família só: **Manrope** (OFL). No app, a fonte vai dentro do APK (`@fontso
 
 Base de **4 px**: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-5` 20 · `space-6` 24 · `space-8` 32 · `space-12` 48.
 
-**Editor no tablet (paisagem, referência 1194×834):**
+**Início:** barra com "Animô" e o Menu; "Quem vai ser animado?"; os três **StartCard**; "Continuar de onde parou" com os **ProjectCard** em linha. Largura máxima 940 px, no centro.
+
+**Modo guiado** (**GuidedScreen**, tablet e celular iguais):
+
+| Faixa | Medida | Conteúdo |
+| --- | --- | --- |
+| Barra | `size-topbar` 56 | Voltar, **StepBar**, Menu |
+| Pergunta | 1 linha no tablet, 2 no celular | Título e uma frase de ajuda |
+| Folha | todo o resto | A folha branca, com no máximo um interruptor em cima |
+| Rodapé | 84 a 132 | Controles do passo à esquerda, um botão primário à direita (embaixo no celular) |
+
+**Modo avançado** (referência 1084×678):
 
 | Área | Medida | Conteúdo |
 | --- | --- | --- |
-| Barra superior | `size-topbar` 56 | Marca, projeto/cena, desfazer/refazer, **ModeTabs** no centro, fps, reproduzir, exportar |
-| Trilho esquerdo | `size-rail` 64 | **ToolButton** de desenho, divisor, esqueleto e rosto, cor atual |
-| Palco | o resto | `surface-sunken` com a folha `sheet` centralizada; toggles de referência e **OnionSkin** no canto superior esquerdo; zoom no inferior direito |
-| Painel direito | `size-panel` 304 | **GuideCard** no topo, depois **LayerRow** (ou bocas/expressões, conforme a etapa) |
-| Linha do tempo | `size-timeline` 168 | **Timeline** com trilhas Corpo, Boca e Voz |
+| Barra superior | `size-topbar` 56 | Voltar ao modo guiado, desfazer, **ModeTabs**, Camadas, Menu (exportar, tela cheia, zoom) |
+| Trilho esquerdo | `size-rail` 64 | **ToolButton** da etapa e a cor atual |
+| Palco | o resto | `surface-sunken` com a folha `sheet` no centro |
+| Painel direito | `size-panel` 304 | Em Desenhar, **fechado**: abre no botão Camadas. Em Esqueleto, Rosto e Animar, aberto, com o que a etapa pede |
+| Linha do tempo | uma linha | Tocar, andar, **quadros**, "Quadro"; o resto (segurar, fps, onion skin, gerar o meio) em **Mais** |
 
-**Tablet em retrato:** o painel direito vira uma sheet inferior recolhível acima da timeline.
-**Celular:** editor em tela cheia com ferramentas numa barra flutuante inferior, timeline de uma trilha, guia como sheet; fora do editor, **TabBar** e botão principal fixo no rodapé (`size-control-lg`).
+**Tablet em retrato e celular:** o trilho vira uma fila e o painel vira uma gaveta embaixo.
 
 ## Forma e elevação
 
@@ -103,12 +134,15 @@ O movimento do app é a animação do usuário; a interface se mexe pouco.
 | Componente | Grupo | Para quê |
 | --- | --- | --- |
 | Button | Ações | Primário, secundário, fantasma, perigo, só-ícone, grande |
-| ToolButton | Ações | Ferramentas do trilho |
-| AudioRecorder | Guia | Gravar ou importar a voz do personagem |
-| ModeTabs | Navegação | Etapas Desenhar → Esqueleto → Rosto → Animar |
-| TabBar | Navegação | Abas do celular |
-| SideNav | Navegação | Barra lateral da tela inicial no tablet |
-| ProjectCard | Telas | Projetos na tela inicial |
+| ToolButton | Ações | Ferramentas: com nome no modo guiado, só ícone no trilho |
+| AudioRecorder | Guia | Gravar ou importar a voz; grande no modo guiado |
+| GuidedScreen | Modo guiado | A tela de cada passo: pergunta, folha e um botão |
+| StepBar | Modo guiado | Os cinco passos, onde estou e o que falta |
+| StartCard | Modo guiado | Os três jeitos de começar |
+| CharacterCard | Modo guiado | Os personagens prontos |
+| Menu | Controles | O que abre nos três pontos |
+| ModeTabs | Navegação | Etapas do modo avançado: Desenhar → Esqueleto → Rosto → Animar |
+| ProjectCard | Telas | Continuar de onde parou |
 | Segmented | Controles | Escolha única: tema, formato, fps |
 | PropertyList | Controles | Nome e valor: a junta selecionada, o que o esqueleto mexe |
 | TextField | Controles | Campo de texto com rótulo e erro |

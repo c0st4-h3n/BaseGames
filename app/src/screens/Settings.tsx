@@ -29,10 +29,6 @@ export function Settings({ theme, setTheme }: { theme: ThemeChoice; setTheme: (t
 
   return (
     <>
-      <div className="app-head">
-        <h1 className="t-headline">Ajustes</h1>
-      </div>
-
       <section className="app-card" aria-labelledby="s-tema">
         <h2 className="t-title" id="s-tema">Aparência</h2>
         <div className="row">

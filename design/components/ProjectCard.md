@@ -1,9 +1,9 @@
 # ProjectCard
 
-Cartão de projeto na tela Projetos: capa (a folha em miniatura), nome, formato e quando foi editado.
+Um projeto já começado, na tela inicial: a folha em miniatura, o nome e em que passo parou.
 
-- A capa e o nome são um botão só, que abre o editor. O botão de opções (três pontos, 44 px) fica fora dele, à direita do nome, e abre Renomear e Apagar.
-- A capa usa `sheet` com `shadow-sheet`, na proporção do projeto. Sem desenho, fica branca.
-- Metadado em `ink-muted`, números `tabular-nums`: "1920×1080 · 12 fps · hoje".
-- O último item da grade é sempre "Novo projeto", com borda tracejada `line-strong`.
-- Grade: colunas de no mínimo 220 px, gap `space-4`.
+- **Em linha** (`am-recent`, em `am-recents`): o normal, embaixo de "Continuar de onde parou". Capa de 88×56, nome e "Passo 3 de 5 · hoje" (ou "Modo avançado · hoje").
+- A capa e o nome são um botão só, que abre no passo em que parou. O botão de opções (três pontos, 44 px) fica fora dele e abre o Menu: Renomear, Guardar arquivo, Apagar.
+- A capa usa `sheet` com `shadow-sheet`. Sem desenho, fica branca.
+- Sem nenhum projeto, a seção inteira some: a tela fica só com os três StartCard.
+- **Em cartão** (`am-project`) continua para listas grandes, com colunas de no mínimo 220 px.
