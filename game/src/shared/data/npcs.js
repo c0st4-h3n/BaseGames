@@ -1,4 +1,5 @@
-// NPCs. ids são contrato. `look` segue o tipo Look do protocolo (o cliente monta o humanoide com hero.glb).
+// NPCs. ids são contrato. `cls` (opcional) = classe cujo conjunto de animações/postura o NPC usa.
+// `look` segue o tipo Look do protocolo (o cliente monta o humanoide com hero.glb).
 
 export const NPCS = {
   ysolde: {
@@ -9,26 +10,26 @@ export const NPCS = {
   },
   brann: {
     id: 'brann', name: 'Brann Mão-de-Brasa', title: 'Ferreiro',
-    look: { skin: 2, hair: 2, hairStyle: 1, primary: 4, secondary: 8, gear: { weapon: null, helm: null, chest: 'chest_leather' } },
+    look: { skin: 2, hair: 2, hairStyle: 1, primary: 4, secondary: 8, gear: { weapon: null, helm: null, chest: 'chest_iron' } },
     greet: 'Ferro bom não reclama do martelo. Do que precisa?',
-    shop: ['sword_iron', 'axe_bone', 'sword_knight', 'helm_leather', 'helm_iron', 'chest_leather', 'chest_iron'],
+    shop: ['@weapon2', '@weapon3', '@helm1', '@helm2', '@chest2'], // '@...' = equipamento da classe do jogador (resolveItem)
     quests: ['q_peles'],
   },
   mirela: {
     id: 'mirela', name: 'Mirela Vesper', title: 'Alquimista',
-    look: { skin: 4, hair: 7, hairStyle: 3, primary: 3, secondary: 6, gear: { weapon: null, helm: null, chest: 'chest_cloth' } },
+    look: { skin: 4, hair: 7, hairStyle: 3, primary: 3, secondary: 6, gear: { weapon: 'staff_gold', helm: 'circlet_thorn', chest: 'robe_cult' } },
     greet: 'Cuidado onde pisa, metade desses frascos morde. A outra metade cura.',
     shop: ['potion_hp_s', 'potion_hp_m', 'potion_mp_s'],
     quests: ['q_essencia'],
   },
   corvo: {
     id: 'corvo', name: 'Velho Corvo', title: 'Guardião das Histórias',
-    look: { skin: 5, hair: 4, hairStyle: 1, primary: 8, secondary: 5, gear: { weapon: null, helm: 'helm_leather', chest: 'chest_cloth' } },
-    greet: 'Antes da névoa havia um rei no bosque. Hoje só restam as raízes dele… e a fome.',
+    look: { skin: 5, hair: 4, hairStyle: 1, primary: 8, secondary: 5, gear: { weapon: 'staff_ash', helm: 'hood_cloth', chest: 'robe_novice' } },
+    greet: 'Antes do eclipse havia um guardião no bosque. Hoje só resta o buraco onde ficava o rosto dele.',
     lore: [
-      'Cinzalva foi erguida em volta da última chama que a névoa não conseguiu apagar.',
-      'Morvak era o guardião do bosque. Quando o coração dele secou, as raízes continuaram andando.',
-      'Dizem que os fogos-fátuos são nomes esquecidos procurando quem os pronuncie.',
+      'Cinzalva foi erguida em volta da última chama que o sol negro não conseguiu apagar.',
+      'Morvak era o guardião do bosque. Quando arrancaram o rosto dele, o corpo continuou andando.',
+      'O olho no céu não é a lua. A lua nunca olhou de volta.',
     ],
     quests: [],
   },
@@ -46,7 +47,7 @@ export const NPCS = {
   },
   lin: {
     id: 'lin', name: 'Batedora Lin', title: 'Olhos da Vigília',
-    look: { skin: 1, hair: 0, hairStyle: 3, primary: 2, secondary: 5, gear: { weapon: 'sword_iron', helm: 'helm_leather', chest: 'chest_leather' } },
+    look: { skin: 1, hair: 0, hairStyle: 3, primary: 2, secondary: 5, gear: { weapon: 'dagger_iron', helm: 'mask_porcelain', chest: 'garb_leather' } },
     greet: 'Fale baixo. O bosque escuta — e responde.',
     shop: ['potion_hp_s', 'potion_mp_s'],
     quests: ['q_teias'],

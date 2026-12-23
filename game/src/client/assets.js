@@ -9,7 +9,7 @@ const pending = new Map(); // nome -> Promise
 const BASE = new URL('../../assets/models/', import.meta.url).href;
 
 /** Lista de modelos do M1 (nome do arquivo sem .glb). */
-export const MODEL_LIST = ['hero', 'mob_dummy', 'mob_wolf', 'mob_spider', 'mob_skeleton', 'mob_wisp', 'mob_treant', 'mob_morvak', 'kit_hub', 'kit_forest'];
+export const MODEL_LIST = ['hero', 'gear_mage', 'gear_assassin', 'mob_dummy', 'mob_wolf', 'mob_spider', 'mob_skeleton', 'mob_wisp', 'mob_treant', 'mob_morvak', 'kit_hub', 'kit_forest'];
 
 const matCache = new Map();
 /**
