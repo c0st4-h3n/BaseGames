@@ -51,7 +51,8 @@ Cada fase termina com um APK instalado por cima do anterior, sem perder projetos
 | F6 Fala (**M3**) | 0.7 | 8 bocas e 6 expressões guiadas, gravação no microfone ou importação, Rhubarb em WASM, piscar automático, balanço da cabeça, guia "Fazer o personagem falar" | M | MouthChart, Suggestion, Timeline · novo: AudioRecorder |
 | F7 Movimentos | 0.8 | Andar, correr, pular, acenar, sentar, dançar (bípede); andar, trotar, correr, sentar (quadrúpede); asas (voador); adaptação ao tamanho dos ossos | M | MotionCard, Button |
 | F8 Interpolação | 0.9 | Intermediários por correspondência de traços, com pares a confirmar; quadros gerados destacados na timeline; RIFE experimental | G | Timeline, GuideCard, DoubtMarker |
-| F9 Versão 1.0 | 1.0 | Onboarding, revisão de textos, tema escuro, desempenho, backup, acessibilidade, APK assinado | M | todos |
+| F9 Modo guiado | 1.0 | Cinco passos, um por tela; começar desenhando com molde, com uma foto ou com um personagem pronto; esqueleto e bocas sozinhos; modo avançado enxuto | G | novos: GuidedScreen, StepBar, StartCard, CharacterCard, Menu |
+| Depois da 1.0 | | Ajustes do retorno, desempenho no tablet, bichos e asas no guiado, APK assinado | M | todos |
 
 Os testes de cada fase no tablet estão na versão HTML do plano.
 

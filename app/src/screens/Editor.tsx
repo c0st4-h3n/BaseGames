@@ -6,7 +6,7 @@
 // cria uma camada para cada parte; o Laço separa as partes de um desenho
 // pronto (e sugere completar a linha que ficou aberta); o Mover gira cada
 // parte no ponto de giro dela. Quadros, onion skin e exportar vêm da 0.4.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { touchProject, type Fps } from '../lib/projects';
 import { go } from '../lib/router';
 import { useBackHandler } from '../lib/back';
@@ -90,9 +90,10 @@ import { PoseCards, PropertyList, VIEW_NAMES } from '../ui/rig';
 import type { Pt } from '../lib/view';
 import { LayerPanel, type Counts } from '../editor/LayerPanel';
 import { Button, ModeTabs, Segmented, Toggle, ToolRail, type Step, type Tool } from '../ui/controls';
+import { Menu } from '../ui/guided';
 import { PartPicker, SelectionBar } from '../ui/parts';
 import { Dialog } from '../ui/navigation';
-import { DoubtChip, ExportDialog, FrameControls, GuideCard, OnionSkin, Timeline, TimelineLegend, type Lane, type ExportFormat, type ExportPhase } from '../ui/animation';
+import { DoubtChip, ExportDialog, FrameControls, OnionSkin, Timeline, type Lane, type ExportFormat, type ExportPhase } from '../ui/animation';
 import { BucketOptions, LayerOptions } from '../ui/layers';
 import { BrushSettings, ColorTool, FocusBar, type BarPos } from '../ui/drawing';
 
@@ -123,10 +124,6 @@ const RIG_TOOLS: Record<'Esqueleto' | 'Animar', { id: RigMode; icon: Tool['icon'
 /** Quanto leva para ir de uma pose de teste para outra. */
 const TEST_MS = 320;
 
-const GUIDE_F1 = 'animo.guia.f1';
-const GUIDE_F2 = 'animo.guia.f2';
-const GUIDE_F3 = 'animo.guia.f3';
-const GUIDE_F4 = 'animo.guia.f4';
 const GUIDE_F5 = 'animo.guia.f5';
 const GUIDE_F6 = 'animo.guia.f6';
 const BAR_KEY = 'animo.foco.barra';
@@ -238,15 +235,6 @@ interface Exporting {
   voice?: boolean;
 }
 
-/** A camada do motor é de uma parte do personagem (linha ou cor de algum desenho dela)? */
-function isPartLayer(tree: Tree, engineId: LayerId): boolean {
-  let yes = false;
-  walk(tree, (x) => {
-    if (x.type === 'layer' && x.part && engineIds(x).includes(engineId)) yes = true;
-  });
-  return yes;
-}
-
 function drawLayerCount(tree: Tree): number {
   let n = 0;
   walk(tree, (x) => x.type === 'layer' && n++);
@@ -257,6 +245,9 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const [step, setStep] = useState<Step>('Desenhar');
   const [tools, setTools] = useState<ToolState>(loadToolState);
   const [open, setOpen] = useState(false);
+  /** Camadas à vista em Desenhar (nas outras etapas o painel é a própria etapa). */
+  const [panel, setPanel] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [options, setOptions] = useState<LayerId | null>(null);
   const [selected, setSelected] = useState<LayerId | null>(null);
   const [leak, setLeak] = useState(false);
@@ -266,10 +257,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const [bar, setBar] = useState<BarPos>(readBar);
   const [scale, setScale] = useState(1);
   const [, setRev] = useState(0);
-  const [guide1, setGuide1] = useState(() => Number(localStorage.getItem(GUIDE_F1)) || 0);
-  const [guide2, setGuide2] = useState(() => Number(localStorage.getItem(GUIDE_F2)) || 0);
-  const [guide3, setGuide3] = useState(() => Number(localStorage.getItem(GUIDE_F3)) || 0);
-  const [guide4, setGuide4] = useState(() => Number(localStorage.getItem(GUIDE_F4)) || 0);
   const [guide5, setGuide5] = useState(() => Number(localStorage.getItem(GUIDE_F5)) || 0);
   const [guide6, setGuide6] = useState(() => Number(localStorage.getItem(GUIDE_F6)) || 0);
   /** Etapa Rosto: a boca ou a expressão que está sendo desenhada (null: vendo a animação). */
@@ -340,52 +327,15 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
 
   const { doc, refImg, setRefImg, saving, save, scheduleSave, leave } = useDoc(id, toast, surface, {
     onLoad: (project, tree) => {
-      setSelected(firstDrawLayer(tree));
+      // Vindo do guiado, a boca que o app fez fica por cima: quem desenha quer o desenho.
+      const own = remove(tree, mouthOf(tree) ?? -1);
+      setSelected(firstDrawLayer(own) ?? firstDrawLayer(tree));
       setFps(project.fps === 24 ? 24 : 12);
     },
     onSave: () => setThumbRev((r) => r + 1),
   });
 
   const bump = () => setRev((n) => n + 1);
-  const advance1 = useCallback((to: number) => {
-    setGuide1((g) => {
-      if (g >= to) return g;
-      localStorage.setItem(GUIDE_F1, String(to));
-      return to;
-    });
-  }, []);
-  const advance2 = useCallback((to: number) => {
-    setGuide2((g) => {
-      if (g >= to) return g;
-      localStorage.setItem(GUIDE_F2, String(to));
-      return to;
-    });
-  }, []);
-  // O guia da animação só anda depois dos dois primeiros (um passo de cada vez).
-  const guide2Ref = useRef(guide2);
-  guide2Ref.current = guide2;
-  const advance3 = useCallback((to: number) => {
-    if (guide2Ref.current < 3) return;
-    setGuide3((g) => {
-      if (g >= to || g < to - 1) return g;
-      localStorage.setItem(GUIDE_F3, String(to));
-      return to;
-    });
-  }, []);
-
-  // O guia das partes: fazer um passo mais à frente (separar sem ter tocado no
-  // botão do guia) conta os anteriores. Só anda depois do guia da animação.
-  const guide3Ref = useRef(guide3);
-  guide3Ref.current = guide3;
-  const advance4 = useCallback((to: number) => {
-    if (guide3Ref.current < 6) return;
-    setGuide4((g) => {
-      if (g >= to) return g;
-      localStorage.setItem(GUIDE_F4, String(to));
-      return to;
-    });
-  }, []);
-
   const advance5 = useCallback((to: number) => {
     setGuide5((g) => {
       if (g >= to) return g;
@@ -445,7 +395,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     // O primeiro desenho da camada nova fica no quadro atual.
     changeTree(insertNear(hist.tree, selected, drawLayer(lid, `Camada ${n}`, { cels: [{ at: frameRef.current, len: 1, id: lid }] })));
     setSelected(lid);
-    if (n >= 2) advance2(2);
   };
 
   const addGroup = () => {
@@ -473,7 +422,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       changeTree(insert(hist.tree, refLayer(rid), null, 0));
       toast('Personagem original por cima de tudo, a 40% e travado. Desenhe nas camadas de baixo e compare.');
     } else surface.current?.invalidate();
-    advance2(3);
   };
 
   // --- rosto (Fase 6): o que a folha mostra ------------------------------------
@@ -568,27 +516,22 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       if (!hist) return;
       settle();
       hist.commit(layer, { kind: 'stroke', seq: hist.nextSeq(), ...s }, record);
-      advance1(1);
-      if (isPartLayer(hist.tree, layer)) advance4(2);
-      if (frameRef.current > 0) advance3(2);
       bump();
       scheduleSave();
     },
-    [hist, settle, advance1, advance3, advance4, scheduleSave],
+    [hist, settle, scheduleSave],
   );
   const onFill = useCallback(
     (layer: LayerId, f: FillDone, record: number) => {
       if (!hist) return;
       settle();
       hist.commit(layer, { kind: 'fill', seq: hist.nextSeq(), color: f.color, runs: f.runs }, record);
-      if (isPartLayer(hist.tree, layer)) advance4(2);
       setLeak(f.border);
       if (f.border && !open) toast('A cor foi até a borda da folha. Se vazou, desfaça e aumente “Fechar falhas” no balde.');
-      advance2(1);
       bump();
       scheduleSave();
     },
-    [hist, settle, open, toast, advance2, advance4, scheduleSave],
+    [hist, settle, open, toast, scheduleSave],
   );
   const onBlocked = useCallback(
     (msg: string) => {
@@ -714,7 +657,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       closeOptions();
       setOpen(false);
       setMode(tid);
-      advance4(tid === 'mover' ? 2 : 1);
       return;
     }
     if (tid !== 'lapis' && tid !== 'pincel' && tid !== 'borracha' && tid !== 'balde') return;
@@ -728,7 +670,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     }
     if (tid === tools.tool) {
       setOpen((o) => !o);
-      if (!open && tid !== 'balde') advance1(2);
       return;
     }
     if (tid !== 'borracha') lastPaint.current = tid;
@@ -740,7 +681,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setMode('paint');
     if (tools.tool === 'borracha') updateTools((t) => ({ ...t, tool: lastPaint.current }));
     setOpen(true);
-    if (tools.tool !== 'balde') advance1(2);
   };
   const setColor = (hex: string) =>
     updateTools((t) => ({
@@ -766,7 +706,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     closeOptions();
     setFocus(true);
     void setFull(true);
-    advance1(3);
   };
   const exitFocus = useCallback(() => {
     setOpen(false);
@@ -850,7 +789,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     setPlaying((p) => {
       if (!p) {
         setOpen(false);
-        advance3(5);
         if (stepRef.current === 'Rosto') {
           setFaceDraw(null);
           if (guide6Ref.current === 4) advance6(5);
@@ -859,7 +797,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       }
       return !p;
     });
-  }, [advance3, advance6]);
+  }, [advance6]);
 
   // Tocar: anda pelos quadros no ritmo do projeto, em loop. Com voz, o relógio é o do som.
   const voiceFace = hist ? findFace(hist.tree) : null;
@@ -897,11 +835,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [playing, voiceOn, fps]);
-
-  // Guia: com 4 quadros a bolinha já cai.
-  useEffect(() => {
-    if (total >= 4) advance3(3);
-  }, [total, guide3, advance3]);
 
   const changeFps = (v: Fps) => {
     setFps(v);
@@ -1056,7 +989,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   }
 
   const { project } = doc;
-  const n = hist.count();
   const kind = BRUSHES[brushId];
   const stage = stageOf(tree, fps, faceNow);
   const target = targetOf(tree, selected, tools.tool === 'balde', frame, stage);
@@ -1078,24 +1010,23 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     return value;
   };
 
-  const frameEdit = (e: FrameEdit | null, guide?: number) => {
+  const frameEdit = (e: FrameEdit | null) => {
     if (!e) return;
     changeTree(e.tree, e.copies);
     setFrame(e.frame);
-    if (guide) advance3(guide);
   };
   const needTrack = () => {
-    if (!track) toast('Escolha uma camada de desenho no painel de camadas.');
-    else if (track.locked) toast(`“${track.name}” está travada. Destrave no painel de camadas para mexer nos quadros dela.`);
+    if (!track) toast('Escolha uma camada de desenho em Camadas.');
+    else if (track.locked) toast(`“${track.name}” está travada. Destrave em Camadas para mexer nos quadros dela.`);
     return canEdit && track ? track : null;
   };
   const newFrame = () => {
     const t = needTrack();
-    if (t) frameEdit(addCel(tree, t.id, frame, hist.newId()), 1);
+    if (t) frameEdit(addCel(tree, t.id, frame, hist.newId()));
   };
   const duplicateFrame = () => {
     const t = needTrack();
-    if (t) frameEdit(duplicateCel(tree, t.id, frame, () => hist.newId()), 1);
+    if (t) frameEdit(duplicateCel(tree, t.id, frame, () => hist.newId()));
   };
   const deleteFrame = () => {
     const t = needTrack();
@@ -1109,7 +1040,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     const t = needTrack();
     if (!t) return;
     frameEdit(setHold(tree, t.id, frame, len));
-    if (len >= 2) advance3(4);
   };
   // --- gerar o meio (Fase 8) --------------------------------------------------
   const ends = (tw: Tweening) => {
@@ -1301,11 +1231,11 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   const partTarget = (what: string) => {
     const t = targetOf(hist.tree, selected, false, frameRef.current, stage);
     if (!t) {
-      toast('Escolha uma camada de desenho no painel de camadas.');
+      toast('Escolha uma camada de desenho em Camadas.');
       return null;
     }
     if (t.locked) {
-      toast(`“${t.name}” está travada. Destrave no painel de camadas para ${what}.`);
+      toast(`“${t.name}” está travada. Destrave em Camadas para ${what}.`);
       return null;
     }
     if (!t.cel || !scene.has_layer(t.cel.id)) {
@@ -1407,7 +1337,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
       const open = src.part ? ({ o: 'aberto', a: 'aberta', as: 'abertas' } as const)[PARTS[src.part].art] : 'aberto';
       setSuggest({ layer: line, text: `${who} ficou ${open} onde estava ${withArticle(part)}`, x: sb[0], y: sb[1], w: sb[2], h: sb[3], px: seamPx, runs: seamRuns });
     } else toast(`${PARTS[part].name} ${({ o: 'separado', a: 'separada', as: 'separadas' } as const)[PARTS[part].art]} numa camada própria, acima de “${src.name}”.`);
-    advance4(2);
     surface.current?.invalidate();
     bump();
     scheduleSave();
@@ -1473,7 +1402,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     } else if (own !== hist.tree) hist.prepare(own);
     const seq = hist.nextSeq();
     hist.commitMany(ids.map((id) => ({ layer: id, op: { kind: 'xform', seq, m }, record: scene.transform_layer(id, Float32Array.from(m)) })));
-    advance4(3);
     surface.current?.invalidate();
     bump();
     scheduleSave();
@@ -1979,7 +1907,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     try {
       if (await saveToGallery(f.name, f.bytes, f.mime)) {
         toast(`Salvo na galeria, na pasta Animô (${f.mime === 'video/mp4' ? 'Filmes' : 'Imagens'}).`);
-        advance3(6);
         setExp(null);
       } else toast('Não deu para salvar na galeria. Use Compartilhar e escolha onde guardar.');
     } catch {
@@ -1991,7 +1918,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     if (!f) return;
     try {
       await shareFile(f.name, f.bytes, f.mime, 'Animação do Animô');
-      advance3(6);
     } catch {
       // fechou o Compartilhar sem escolher: nada a fazer
     }
@@ -2080,25 +2006,37 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
     />
   );
 
+  const side = step !== 'Desenhar' || !!tw || panel;
+  const toGuided = async () => {
+    setPlaying(false);
+    voice.cancel();
+    await save();
+    await saving.current;
+    go({ name: 'guiado', id }, true);
+  };
+
   return (
     <div className={`app-editor ${focus ? 'is-full' : 'app-safe'}${tw && !tw.done ? ' is-between' : ''}`}>
       <header className="app-topbar">
         <div className="left">
-          <Button variant="plain" icon="back" iconOnly label="Voltar para Projetos" onClick={() => void leave()} />
-          <span className="t-title-sm title">{project.name}</span>
+          {project.guide ? (
+            <Button variant="plain" icon="back" className="app-to-guided" aria-label="Voltar para o modo guiado" onClick={() => void toGuided()}><span className="app-long">Modo guiado</span><span className="app-short">Guiado</span></Button>
+          ) : (
+            <Button variant="plain" icon="back" iconOnly label="Voltar para o início" onClick={() => void leave()} />
+          )}
+          {!project.guide && <span className="t-title-sm title">{project.name}</span>}
         </div>
         <ModeTabs value={step} onChange={goStep} available={rig ? ['Desenhar', 'Esqueleto', 'Rosto', 'Animar'] : ['Desenhar', 'Esqueleto', 'Rosto']} />
         <div className="right">
           <Button variant="plain" icon="undo" iconOnly label="Desfazer" disabled={!hist.canUndo} onClick={undo} />
           <Button variant="plain" icon="redo" iconOnly label="Refazer" disabled={!hist.canRedo} onClick={redo} />
-          <Button variant="secondary" icon="film" onClick={openExport}>Exportar</Button>
-          <Button variant="plain" className="app-zoom am-num" label="Ajustar a folha à tela" title="Ajustar a folha à tela" onClick={() => surface.current?.fit()}>
-            {Math.round(scale * 100)}%
-          </Button>
-          <Button variant="secondary" icon="fullscreen" iconOnly label="Modo foco" onClick={enterFocus} disabled={step !== 'Desenhar'} />
+          {step === 'Desenhar' && !tw && (
+            <Button variant={panel ? 'secondary' : 'plain'} icon="layers" className="app-layers-btn" aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Camadas</Button>
+          )}
+          <Button variant="plain" icon="more" iconOnly label="Mais opções" aria-haspopup="menu" onClick={() => setMenu(true)} />
         </div>
       </header>
-      <div className="app-body">
+      <div className={side ? 'app-body' : 'app-body no-panel'}>
         {step === 'Esqueleto' || step === 'Animar' ? (
           <ToolRail tools={RIG_TOOLS[step === 'Animar' ? 'Animar' : 'Esqueleto'].map((t) => ({ ...t, disabled: !rig }))} active={rigMode} onSelect={(m) => setRigMode(m as RigMode)} />
         ) : (
@@ -2185,11 +2123,6 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
                 editTween({ pick: p });
                 surface.current?.centerOn(midOf(p));
               }} />}
-            </div>
-          )}
-          {!focus && mode === 'paint' && step !== 'Esqueleto' && step !== 'Rosto' && !tweenView && (
-            <div className="app-stage-chips">
-              <OnionSkin before={onion[0]} after={onion[1]} onChange={changeOnion} />
             </div>
           )}
           {step === 'Desenhar' && mode === 'laco' && (
@@ -2284,6 +2217,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
                 onHold={(n) => setPoses(setGap(rig.poses, frame, n))}
                 fps={fps}
                 onFps={changeFps}
+                more={<OnionSkin before={onion[0]} after={onion[1]} onChange={changeOnion} />}
               />
             ) : (
             <FrameControls
@@ -2302,6 +2236,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               onHold={holdFrame}
               fps={fps}
               onFps={changeFps}
+              more={<OnionSkin before={onion[0]} after={onion[1]} onChange={changeOnion} />}
               disabled={!canEdit}
             />
             )}
@@ -2322,11 +2257,10 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
                 setSelected(Number(tid));
               }}
             />
-            {guide3 < 6 && step !== 'Rosto' && <TimelineLegend />}
           </section>
         )}
         </div>
-        <aside className="app-panel" aria-label="Painel">
+        {side && <aside className="app-panel" aria-label="Painel">
           {step === 'Esqueleto' && (
             <SkeletonPanel
               rig={rig}
@@ -2485,38 +2419,7 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
           )}
           {step === 'Desenhar' && !tw && (
           <>
-          <Guide
-            f1={guide1}
-            f2={guide2}
-            f3={guide3}
-            f4={guide4}
-            onGuided={() => {
-              startGuided();
-              advance4(1);
-            }}
-            onLasso={() => {
-              selectTool('laco');
-              advance4(1);
-            }}
-            onMover={() => selectTool('mover')}
-            frames={total}
-            onNewFrame={newFrame}
-            onPlay={togglePlay}
-            onExport={openExport}
-            strokes={n}
-            onSettings={() => {
-              setOpen(true);
-              advance1(2);
-            }}
-            onFocus={enterFocus}
-            onBucket={() => selectTool('balde')}
-            onLayer={addLayer}
-            onRef={() => void chooseRef()}
-            hasRig={!!rig}
-            onRig={() => goStep(rig ? 'Animar' : 'Esqueleto')}
-            onFace={() => goStep('Rosto')}
-          />
-          {(guided || parts.size > 0) && (
+          {guided && (
             <section className="am-stack" aria-label="Monte seu personagem">
               <h2 className="t-title-sm">Monte seu personagem</h2>
               <PartPicker state={(p) => (partDone(p) ? 'done' : 'todo')} current={currentPart} onPick={pickPart} />
@@ -2556,25 +2459,36 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
               )}
             </div>
           </section>
-          <section className="am-stack">
-            <h2 className="t-title-sm">Gestos</h2>
-            <dl className="app-gestures t-body-sm">
-              <dt>Dois dedos</dt>
-              <dd>movem, giram e dão zoom</dd>
-              <dt>Toque com dois dedos</dt>
-              <dd>desfaz</dd>
-              <dt>Toque com três dedos</dt>
-              <dd>refaz</dd>
-              <dt>Botão da S Pen</dt>
-              <dd>apaga enquanto aperta</dd>
-              <dt>Balde</dt>
-              <dd>segure para ver a área, solte para pintar</dd>
-            </dl>
-          </section>
           </>
           )}
-        </aside>
+        </aside>}
       </div>
+      {menu && (
+        <Menu
+          label="Mais opções"
+          onClose={() => setMenu(false)}
+          items={[
+            { icon: 'film', label: 'Exportar', hint: 'Vídeo ou GIF para a galeria', onPick: openExport },
+            { icon: 'fullscreen', label: 'Tela cheia', hint: 'Só a folha e uma barra pequena', disabled: step !== 'Desenhar', onPick: enterFocus },
+            { icon: 'image', label: 'Ver a folha inteira', hint: `Agora em ${Math.round(scale * 100)}%`, onPick: () => surface.current?.fit() },
+            ...(step === 'Desenhar' && !tw
+              ? [
+                  {
+                    icon: 'user' as const,
+                    label: 'Montar em partes',
+                    hint: 'Cabeça, braços e pernas em camadas separadas',
+                    onPick: () => {
+                      startGuided();
+                      setPanel(true);
+                    },
+                  },
+                ]
+              : []),
+            null,
+            { icon: 'home', label: 'Ir para o início', onPick: () => void leave() },
+          ]}
+        />
+      )}
       {picking && (
         <Dialog title="Que parte é essa?" onClose={() => setPicking(false)} actions={<Button variant="secondary" onClick={() => setPicking(false)}>Cancelar</Button>}>
           <p className="t-body app-muted">A parte vai para uma camada própria, acima desta, com o ponto de giro no lugar certo.</p>
@@ -2646,183 +2560,13 @@ export function Editor({ id, toast }: { id: string; toast: (msg: string) => void
   );
 }
 
-function Guide({
-  f1,
-  f2,
-  f3,
-  f4,
-  onGuided,
-  onLasso,
-  onMover,
-  frames,
-  onNewFrame,
-  onPlay,
-  onExport,
-  strokes,
-  onSettings,
-  onFocus,
-  onBucket,
-  onLayer,
-  onRef,
-  hasRig,
-  onRig,
-  onFace,
-}: {
-  f1: number;
-  f2: number;
-  f3: number;
-  f4: number;
-  onGuided: () => void;
-  onLasso: () => void;
-  onMover: () => void;
-  frames: number;
-  onNewFrame: () => void;
-  onPlay: () => void;
-  onExport: () => void;
-  strokes: number;
-  onSettings: () => void;
-  onFocus: () => void;
-  onBucket: () => void;
-  onLayer: () => void;
-  onRef: () => void;
-  hasRig: boolean;
-  onRig: () => void;
-  onFace: () => void;
-}) {
-  const full = { width: '100%' };
-  if (f1 < 1 && strokes === 0) {
-    return (
-      <GuideCard
-        step={1}
-        of={3}
-        title="Faça o primeiro traço"
-        text="Risque com a S Pen. Aperte mais para o traço engrossar e menos para afinar. Dois dedos movem a folha; um toque com dois dedos desfaz."
-      />
-    );
-  }
-  if (f1 < 2) {
-    return (
-      <GuideCard
-        step={2}
-        of={3}
-        title="Deixe o traço do seu jeito"
-        text="Toque de novo no lápis para abrir os ajustes. A suavização segura o traço: mais firme fica mais liso, mais solta responde mais rápido."
-        action={<Button variant="primary" icon="pencil" onClick={onSettings} style={full}>Abrir os ajustes</Button>}
-      />
-    );
-  }
-  if (f1 < 3) {
-    return (
-      <GuideCard
-        step={3}
-        of={3}
-        title="Desenhe no modo foco"
-        text="A tela inteira vira folha. A barra flutuante tem só o essencial e dá para arrastar para qualquer canto."
-        action={<Button variant="primary" icon="fullscreen" onClick={onFocus} style={full}>Entrar no modo foco</Button>}
-      />
-    );
-  }
-  if (f2 < 1) {
-    return (
-      <GuideCard
-        step={1}
-        of={3}
-        title="Pinte com o balde"
-        text="Escolha o balde e encoste dentro de um contorno: a área aparece antes de soltar. Se a cor vazar por uma falha na linha, toque de novo no balde e aumente “Fechar falhas”."
-        action={<Button variant="primary" icon="bucket" onClick={onBucket} style={full}>Usar o balde</Button>}
-      />
-    );
-  }
-  if (f2 < 2) {
-    return (
-      <GuideCard
-        step={2}
-        of={3}
-        title="Uma parte em cada camada"
-        text="Cabeça, corpo e braços em camadas separadas ficam fáceis de mexer depois. A camada nova entra acima da selecionada; arraste pela alça para mudar a ordem ou pôr numa pasta."
-        action={<Button variant="primary" icon="plus" onClick={onLayer} style={full}>Nova camada</Button>}
-      />
-    );
-  }
-  if (f2 < 3) {
-    return (
-      <GuideCard
-        step={3}
-        of={3}
-        title="Traga o personagem original"
-        text="Escolha a imagem do personagem: ela fica por cima de tudo, clarinha (40%) e travada. Você desenha nas camadas de baixo e confere com o original sem riscar nele."
-        action={<Button variant="primary" icon="image" onClick={onRef} style={full}>Escolher a imagem</Button>}
-      />
-    );
-  }
-  // Fase 3: a primeira animação, uma bolinha que cai.
-  const steps: { title: string; text: string; action?: ReactNode }[] = [
-    {
-      title: 'Sua primeira animação',
-      text: 'Agora a folha anima. Desenhe uma bolinha no alto da folha: esse é o quadro 1. Depois toque em “Quadro novo”, embaixo do palco.',
-      action: <Button variant="primary" icon="plus" onClick={onNewFrame} style={full}>Quadro novo</Button>,
-    },
-    {
-      title: 'Desenhe o quadro 2',
-      text: 'O quadro anterior aparece em laranja por baixo (é o onion skin). Desenhe a bolinha um pouco mais para baixo, seguindo o laranja.',
-    },
-    {
-      title: 'Faça mais quadros',
-      text: `Repita até a bolinha chegar no chão: “Quadro novo” e desenhe. Com 4 quadros ela já cai (agora: ${Math.min(frames, 4)} de 4). Atalho: com só dois desenhos, “Gerar o meio” faz os outros.`,
-      action: <Button variant="primary" icon="plus" onClick={onNewFrame} style={full}>Quadro novo</Button>,
-    },
-    {
-      title: 'Segure um quadro',
-      text: 'Na hora em que a bolinha bate no chão, ela pode ficar mais tempo. Em “Segura”, toque no + para o desenho ficar 2 quadros na tela.',
-    },
-    {
-      title: 'Veja a animação',
-      text: 'Toque em Tocar: ela repete sozinha. 12 fps fica mais solto, 24 fps mais macio. Arrastar na fila de números passa os quadros na mão.',
-      action: <Button variant="primary" icon="play" onClick={onPlay} style={full}>Tocar</Button>,
-    },
-    {
-      title: 'Leve para a galeria',
-      text: 'Exportar transforma a animação em vídeo MP4 ou GIF, aqui no tablet, sem internet. O personagem original e o onion skin não entram.',
-      action: <Button variant="primary" icon="film" onClick={onExport} style={full}>Exportar</Button>,
-    },
-  ];
-  if (f3 < steps.length) {
-    const st = steps[f3];
-    return <GuideCard step={f3 + 1} of={steps.length} title={st.title} text={st.text} action={st.action} />;
-  }
-  // Fase 4: separar o personagem em partes.
-  const parts: { title: string; text: string; action?: ReactNode; secondary?: ReactNode }[] = [
-    {
-      title: 'Separe o personagem em partes',
-      text: 'Cada parte numa camada, com o ponto onde ela gira. Monte do zero, parte por parte, ou separe um desenho que já está pronto.',
-      action: <Button variant="primary" icon="user" onClick={onGuided} style={full}>Montar do zero</Button>,
-      secondary: <Button variant="ghost" icon="lasso" onClick={onLasso} style={full}>Separar um desenho</Button>,
-    },
-    {
-      title: 'Uma parte de cada vez',
-      text: 'Montando do zero: desenhe a parte marcada em “Monte seu personagem” e toque em “Próxima parte”. Separando: com o Laço, toque dentro do braço (ele fica roxo com o contorno) e depois em “Separar como parte”.',
-    },
-    {
-      title: 'Gire no ponto certo',
-      text: 'No Mover, arraste o desenho: ele gira em volta do ponto marcado (ombro, cotovelo…). Se o ponto estiver fora do lugar, arraste ele, ou toque em “Está certo”.',
-      action: <Button variant="primary" icon="move" onClick={onMover} style={full}>Usar o Mover</Button>,
-    },
-  ];
-  if (f4 < parts.length) {
-    const st = parts[f4];
-    return <GuideCard step={f4 + 1} of={parts.length + 1} title={st.title} text={st.text} action={st.action} secondary={st.secondary} />;
-  }
-  return (
-    <GuideCard
-      step={4}
-      of={4}
-      title={hasRig ? 'O personagem já tem ossos' : 'Partes prontas'}
-      text={hasRig ? 'Em Animar, arraste a mão ou o pé e grave as poses: o Animô desenha o meio.' : 'Agora o esqueleto liga tudo: o Animô acha as juntas no desenho e o personagem se mexe inteiro.'}
-      action={<Button variant="primary" icon="bone" onClick={onRig} style={full}>{hasRig ? 'Ir para Animar' : 'Montar o esqueleto'}</Button>}
-      secondary={<Button variant="ghost" icon="face" onClick={onFace} style={full}>Fazer ele falar</Button>}
-    />
-  );
-}
+const mouthOf = (tree: Tree): LayerId | null => {
+  let id: LayerId | null = null;
+  walk(tree, (n) => {
+    if (n.type === 'layer' && n.part === 'boca') id = n.id;
+  });
+  return id;
+};
 
 /** Popover do pincel no modo foco: do lado da barra que tem mais espaço. */
 function popoverNearBar(bar: BarPos): CSSProperties {

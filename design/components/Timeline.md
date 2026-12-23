@@ -17,4 +17,4 @@ Linha do tempo em trilhas, uma por camada de desenho, mais Esqueleto, Boca, Expr
 - **Bloco escolhido** (`is-selected`): anel de 2 px em `ink` e uma alça (`am-grip`) em cada ponta. Arrastar a alça muda onde o som começa ou termina, e o vizinho cede o espaço. O painel tem os mesmos ajustes em botões, para quem não consegue arrastar.
 - **Boca que falta desenhar** (`is-doubt`): `warning` e "?" depois da letra. O palco usa a mais parecida até alguém desenhar.
 - **Trilha Esqueleto** (Fase 5): acima das camadas, quando existe um esqueleto. Pose gravada é `is-key`, o meio é `is-gen`, depois da última pose segura. Mexer num quadro do meio grava uma pose ali.
-- A legenda aparece até o usuário ter feito 3 animações; depois some.
+- A legenda das cores é documentação: no app ela não aparece, para a linha do tempo não tomar o lugar do palco.

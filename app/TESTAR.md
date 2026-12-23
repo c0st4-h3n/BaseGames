@@ -1,56 +1,56 @@
-# O que testar no tablet: versão 0.9
+# O que testar no tablet: versão 1.0
 
-Aparelho: Galaxy Tab S9 FE com S Pen.
+Aparelho: Galaxy Tab S9 FE com S Pen. O celular também serve.
 
 ## Instalar
 
 1. No navegador do tablet, abra https://github.com/c0st4-h3n/BaseGames/releases/latest/download/Animo.apk (sempre baixa a versão mais nova).
 2. Toque no arquivo baixado. Na primeira vez, se o Android pedir, permita **instalar apps desconhecidos** para o navegador (Configurações › Aplicativos › Acesso especial › Instalar apps desconhecidos).
-3. A 0.9 instala por cima da 0.8, sem apagar seus projetos.
+3. A 1.0 instala por cima da 0.9, sem apagar seus projetos. Os antigos abrem no modo avançado.
 
-## Lista da 0.9: gerar o meio
+## O que mudou
 
-Você desenha o começo e o fim de um movimento, e o Animô desenha os quadros entre eles.
+O app agora abre perguntando **quem vai ser animado** e leva por cinco passos, um por tela, com um botão grande para continuar. Tudo que era difícil (camadas, quadro a quadro, linha do tempo) foi para o **modo avançado**, no botão ⋯.
 
-### O teste do braço
+## O teste principal: cinco minutos, sem pensar
 
-- [ ] Num projeto novo, desenhe um boneco simples, com **cada parte num traço** (cabeça, tronco, cada braço, cada perna).
-- [ ] **Quadro novo** e desenhe o mesmo boneco com um braço levantado. Pode ser em outra ordem e um pouco torto.
-- [ ] Toque em **Gerar o meio**. Laranja é o primeiro desenho, azul é o segundo, preto é o meio.
-- [ ] Arraste **Ver o meio** e toque em **Prévia**. **O braço sobe em arco, sem encolher?**
-- [ ] **Gerar 4 quadros** e **Tocar**. Os gerados aparecem em vermelho claro na linha do tempo.
+Se der, peça para alguém que nunca viu o app fazer este. Não explique nada.
 
-### Corrigir um par
+- [ ] **Usar um pronto**, escolher um personagem, escolher um movimento, gravar uma frase, salvar o vídeo.
+- [ ] **Em algum momento a pessoa parou sem saber o que tocar?** Em qual tela?
+- [ ] **Alguma coisa não coube na tela?** Se sim, mande um print.
 
-- [ ] Toque num traço da folha: o cartão mostra qual laranja vira qual azul.
-- [ ] **Trocar o par** e toque num traço azul errado de propósito. Veja o estrago na prévia e troque de volta.
-- [ ] Se aparecer **"1 para conferir"**, toque nele. **A dúvida fazia sentido?** Teve par errado que ele **não** avisou?
-- [ ] **Sem par**: o traço some na metade do caminho.
+## Desenhar agora
 
-### Pintura e retoque
+- [ ] Desenhe por cima do molde, pinte com **Pintar** e continue. **As bolinhas caíram no lugar certo?**
+- [ ] A bolinha azul é a boca. Ela caiu em cima da boca que você desenhou?
+- [ ] Faça ele falar. **A boca que se mexe combina com o desenho?** Sobrou pedaço da boca antiga embaixo?
+- [ ] Volte ao passo 1 e mude o desenho: ele pede para conferir as bolinhas de novo.
 
-- [ ] Repita com o boneco pintado com o balde. **A tinta acompanha a linha no meio, ou vaza?**
-- [ ] Vá até um quadro gerado e risque, apague ou pinte: ele vira vermelho cheio (agora é desenho seu).
-- [ ] **Gerar o meio** de novo com outra quantidade ou outro **Ritmo** (Suave, Acelera, Freia). O quadro que você retocou fica.
-- [ ] **Desfazer** tira todos os gerados de uma vez.
-- [ ] Teste com um desenho seu de verdade, com muitos traços. **Demorou para abrir? Onde ele errou mais?**
+## Trazer uma imagem
 
-## Onde funciona melhor
+- [ ] Tire foto de um desenho no papel, com luz boa e o personagem inteiro. **O fundo saiu direito?**
+- [ ] Sobrou sujeira do papel? Volte ao passo 1 e use **Apagar**.
+- [ ] Tente também uma figura da galeria com fundo claro.
 
-Traços separados por parte e desenhos parecidos: braço que sobe, cabeça que vira um pouco, bola que cai. Quando o personagem muda de vista (de frente para de lado) ou quando uma parte aparece do nada, desenhe um quadro a mais no caminho.
+## Vídeo
 
-## Ainda não tem na 0.9
+- [ ] Salve **Deitado** e **Em pé**. Em pé corta alguma parte do personagem?
+- [ ] O som sai junto?
 
-- Gerar em várias camadas de uma vez: por enquanto é a camada escolhida, uma por vez.
-- Interpolação por inteligência artificial para quadros pintados: só entra se rodar bem no seu tablet, e isso ainda não foi medido.
+## Modo avançado
 
-## O que já vinha da 0.8 (ainda sem retorno seu)
+- [ ] ⋯ › **Modo avançado** e depois **Modo guiado** para voltar. Você entende onde está?
+- [ ] A tela ficou mais limpa? As camadas abrem no botão **Camadas**; duplicar, apagar, gerar o meio e velocidade ficam em **Mais**.
+- [ ] Sentiu falta de algum botão que sumiu?
 
-- [ ] **Movimentos**: Andar num personagem de lado, com **Sair do lugar** ligado. O pé fica preso no chão? De frente e de costas, o andar convence?
-- [ ] **Vista**: o Animô acertou se o personagem está de frente ou de lado?
-- [ ] **Voz**: gravar, tocar, trocar uma boca e exportar com som. A boca combina com a sua voz? Só medi com vozes de computador.
-- [ ] Puxar a mão e o pé, **Pose nova**, laço, partes, Mover, onion skin, balde, camadas, gestos.
+## Limites da 1.0
+
+- O modo guiado é para personagem que fica em pé, com dois braços e duas pernas. Bicho de quatro patas e personagem com asa ainda são no modo avançado.
+- Numa foto, o fundo precisa ser claro e liso.
+- Braço colado no corpo dobra mal: desenhe os braços abertos.
+- Escolher outro movimento no modo guiado troca as poses feitas à mão no modo avançado.
 
 ## Como me mandar o retorno
 
-Do jeito mais fácil para você: texto, áudio ou vídeo de tela. Se der, mande também o MP4 ou o GIF exportado, e um print de **Ajustes › Sobre este aparelho** (diz a versão do app e do navegador interno).
+Do jeito mais fácil para você: texto, áudio ou vídeo de tela. Se der, mande também o vídeo exportado, e um print de **⋯ › Ajustes › Sobre este aparelho**.

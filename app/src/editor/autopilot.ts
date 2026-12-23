@@ -204,8 +204,11 @@ export function setMotion(tree: Tree, m: Motion, fps: number, speech: number): T
   return update<RigLayer>(tree, rig.id, { poses });
 }
 
-/** O pedaço em pé (9:16) que cabe o personagem se mexendo. Pode passar da folha: em volta é branco. */
-export function tallArea(b: Bench, rig: RigLayer, W: number, H: number): Box {
+/**
+ * O pedaço que o vídeo filma, com o personagem inteiro durante o movimento todo
+ * (um pulo passa do alto da folha: em volta é branco). null: a folha já basta.
+ */
+export function framing(b: Bench, rig: RigLayer, W: number, H: number, tall: boolean): Box | null {
   const ink = inkBox(b);
   const xs = Object.values(rig.rest).map((p) => p.x);
   const ys = Object.values(rig.rest).map((p) => p.y);
@@ -221,12 +224,16 @@ export function tallArea(b: Bench, rig: RigLayer, W: number, H: number): Box {
       y1 = Math.max(y1, at[id].y);
     }
   }
-  if (!(x1 > x0)) return { x: (W - (H * 9) / 16) / 2, y: 0, w: (H * 9) / 16, h: H };
+  const shape = tall ? 9 / 16 : W / H;
+  if (!(x1 > x0)) return tall ? { x: (W - H * shape) / 2, y: 0, w: H * shape, h: H } : null;
+  const air = H * 0.03;
+  if (!tall && x0 - pad.l > air && x1 + pad.r < W - air && y0 - pad.t > air && y1 + pad.b < H - air) return null;
   const w0 = (x1 - x0 + pad.l + pad.r) * 1.1;
   const h0 = (y1 - y0 + pad.t + pad.b) * 1.1;
-  const h = Math.max(H, h0, (w0 * 16) / 9);
-  const w = (h * 9) / 16;
-  const cx = (x0 - pad.l + x1 + pad.r) / 2;
+  const h = Math.max(H, h0, w0 / shape);
+  const w = h * shape;
+  // Deitado, o personagem continua onde está na folha, de um lado para o outro.
+  const cx = tall || w0 > W ? (x0 - pad.l + x1 + pad.r) / 2 : W / 2;
   return { x: cx - w / 2, y: (y0 - pad.t + y1 + pad.b) / 2 - h / 2, w, h };
 }
 

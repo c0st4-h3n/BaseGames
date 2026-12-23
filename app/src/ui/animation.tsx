@@ -283,7 +283,7 @@ export function TimelineLegend() {
 export function FrameCount({ frame, total, time }: { frame: number; total: number; time: string }) {
   return (
     <span className="count am-num" aria-live="polite">
-      Quadro {two(frame)} <span>de {total} · {time}</span>
+      <b>Quadro</b> {two(frame)} <span>de {total}</span><span className="time"> · {time}</span>
     </span>
   );
 }
@@ -308,6 +308,7 @@ export function FrameControls({
   disabled,
   poses,
   view,
+  more,
 }: {
   frame: number;
   total: number;
@@ -334,7 +335,10 @@ export function FrameControls({
   poses?: boolean;
   /** Etapa Rosto: só andar, tocar e a velocidade. */
   view?: boolean;
+  /** O que mais entra em "Mais" (ver os quadros vizinhos). */
+  more?: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
   const off = disabled || playing;
   const max = poses ? 120 : 48;
   return (
@@ -345,32 +349,40 @@ export function FrameControls({
         <Button variant="plain" icon="next" iconOnly label="Próximo quadro" onClick={onNext} />
       </span>
       <FrameCount frame={frame} total={total} time={time} />
-      {!view && <span className="group">
-        <Button variant="secondary" icon="plus" onClick={onNew} disabled={off}>{poses ? 'Pose nova' : 'Quadro novo'}</Button>
-        {!poses && <Button variant="plain" icon="copy" iconOnly label="Duplicar o quadro" onClick={onDuplicate} disabled={off || !onDuplicate} />}
-        <Button variant="plain" icon="trash" iconOnly label={poses ? 'Apagar a pose' : 'Apagar o quadro'} onClick={onDelete} disabled={off || !onDelete} />
-        {onBetween && <Button variant="secondary" icon="frames" onClick={onBetween} disabled={off}>Gerar o meio</Button>}
-      </span>}
-      {hold !== undefined && (
-        <span className="am-chip">
-          {poses ? 'Próxima pose em' : 'Segura'}
-          <span className="am-stepper">
-            <button type="button" aria-label={poses ? 'Próxima pose mais cedo' : 'Segurar por menos quadros'} disabled={off || hold <= 1} onClick={() => onHold?.(hold - 1)}>−</button>
-            <span className="am-num" aria-live="polite">{hold}</span>
-            <button type="button" aria-label={poses ? 'Próxima pose mais tarde' : 'Segurar por mais quadros'} disabled={off || hold >= max} onClick={() => onHold?.(hold + 1)}>+</button>
-          </span>
-          {hold === 1 ? 'quadro' : 'quadros'}
-        </span>
+      <span className="end">
+        {!view && <Button variant="secondary" icon="plus" onClick={onNew} disabled={off}>{poses ? 'Pose' : 'Quadro'}</Button>}
+        <Button variant="plain" className="more" icon="sliders" aria-label="Mais" aria-expanded={open} onClick={() => setOpen((o) => !o)}><span className="name">Mais</span></Button>
+      </span>
+      {open && (
+        <div className="extra">
+          {!view && <span className="group">
+            {!poses && <Button variant="plain" icon="copy" onClick={onDuplicate} disabled={off || !onDuplicate}>Duplicar</Button>}
+            <Button variant="plain" icon="trash" aria-label={poses ? 'Apagar a pose' : 'Apagar o quadro'} onClick={onDelete} disabled={off || !onDelete}>Apagar</Button>
+            {onBetween && <Button variant="plain" icon="frames" onClick={onBetween} disabled={off}>Gerar o meio</Button>}
+          </span>}
+          {hold !== undefined && (
+            <span className="am-chip">
+              {poses ? 'Próxima pose em' : 'Segura'}
+              <span className="am-stepper">
+                <button type="button" aria-label={poses ? 'Próxima pose mais cedo' : 'Segurar por menos quadros'} disabled={off || hold <= 1} onClick={() => onHold?.(hold - 1)}>−</button>
+                <span className="am-num" aria-live="polite">{hold}</span>
+                <button type="button" aria-label={poses ? 'Próxima pose mais tarde' : 'Segurar por mais quadros'} disabled={off || hold >= max} onClick={() => onHold?.(hold + 1)}>+</button>
+              </span>
+              {hold === 1 ? 'quadro' : 'quadros'}
+            </span>
+          )}
+          <Segmented
+            label="Velocidade"
+            value={fps}
+            onChange={onFps}
+            options={[
+              { value: 12, label: '12 fps', disabled: playing },
+              { value: 24, label: '24 fps', disabled: playing },
+            ]}
+          />
+          {more}
+        </div>
       )}
-      <Segmented
-        label="Velocidade"
-        value={fps}
-        onChange={onFps}
-        options={[
-          { value: 12, label: '12 fps', disabled: playing },
-          { value: 24, label: '24 fps', disabled: playing },
-        ]}
-      />
     </div>
   );
 }

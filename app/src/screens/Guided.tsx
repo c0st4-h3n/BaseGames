@@ -18,7 +18,7 @@ import { RATE, loadTake } from '../lib/voice';
 import { Cancelled, exportGif, exportMp4, fileName, hasSound, mp4Problem, saveToGallery } from '../lib/exporter';
 import { shareFile } from '../lib/share';
 import { fingerDraws, useInputPrefs, writeInput } from '../lib/input';
-import { buildCast, buildFace, drawingLayers, findJoints, guessMouth, inkBox, keyOf, moldPainter, setMotion, tallArea, withoutMouth, type Bench } from '../editor/autopilot';
+import { buildCast, buildFace, drawingLayers, findJoints, framing, guessMouth, inkBox, keyOf, moldPainter, setMotion, withoutMouth, type Bench } from '../editor/autopilot';
 import { Surface, type FaceNowProps, type FillDone, type RigView, type StrokeDone, type SurfaceHandle, type ToolNow } from '../editor/Surface';
 import { useDoc } from '../editor/useDoc';
 import { useVoice } from '../editor/useVoice';
@@ -414,13 +414,14 @@ export function Guided({ id, toast }: { id: string; toast: (msg: string) => void
     [placeDot],
   );
   const tall = !!guide.tall;
-  const area = useMemo(() => (doc && rig && step === 4 && tall ? tallArea({ engine: doc.engine, scene: doc.scene, hist: doc.history }, rig, W, H) : null), [doc, rig, step, tall, W, H]);
+  const upright = step === 4 && tall;
+  const area = useMemo(() => (doc && rig && acting ? framing({ engine: doc.engine, scene: doc.scene, hist: doc.history }, rig, W, H, upright) : null), [doc, rig, acting, upright, W, H]);
   // A folha enche o palco na altura; num celular em pé aparece o miolo dela.
   const wide = useMemo(() => {
     const b = doc && step > 0 ? inkBox({ engine: doc.engine, scene: doc.scene, hist: doc.history }) : null;
     return b ? Math.min(W, 2 * Math.max(W / 2 - b.x, b.x + b.w - W / 2) + 80) : 2;
   }, [doc, step, W]);
-  const view = useMemo(() => (step === 4 ? (area ?? { x: 0, y: 0, w: W, h: H }) : { x: (W - wide) / 2, y: 0, w: wide, h: H }), [step, area, wide, W, H]);
+  const view = useMemo(() => (step === 4 ? (area ?? { x: 0, y: 0, w: W, h: H }) : { x: (W - wide) / 2, y: area?.y ?? 0, w: wide, h: area?.h ?? H }), [step, area, wide, W, H]);
   const backdrop = useMemo(() => (step === 0 && mold && guide.mode === 'desenho' ? moldPainter(W, H) : null), [step, mold, guide.mode, W, H]);
 
   // --- vídeo --------------------------------------------------------------------------
@@ -432,7 +433,7 @@ export function Guided({ id, toast }: { id: string; toast: (msg: string) => void
     setFilm({ kind: 'running', done: 0, total });
     await save(false);
     try {
-      const size = area ? { width: 1080, height: 1920 } : { width: W, height: H };
+      const size = tall ? { width: 1080, height: 1920 } : { width: W, height: H };
       const blob = face?.voice ? doc.project.voices?.[face.voice.key] : undefined;
       const take = face?.visible && face.voice ? (voice.sound ?? (blob && (await loadTake(blob)))) : null;
       const gif = await mp4Problem(size.width, size.height, fps);

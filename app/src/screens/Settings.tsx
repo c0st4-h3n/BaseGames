@@ -77,6 +77,22 @@ export function Settings({ theme, setTheme }: { theme: ThemeChoice; setTheme: (t
         <p className="t-body-sm app-muted">Mostra, num canto da folha, quanto tempo o traço leva da caneta até a tela. Serve para os testes.</p>
       </section>
 
+      <section className="app-card" aria-labelledby="s-gestos">
+        <h2 className="t-title" id="s-gestos">Gestos na folha</h2>
+        <dl className="app-dl t-body">
+          <dt>Dois dedos</dt>
+          <dd>movem, giram e dão zoom</dd>
+          <dt>Toque com dois dedos</dt>
+          <dd>desfaz</dd>
+          <dt>Toque com três dedos</dt>
+          <dd>refaz</dd>
+          <dt>Botão da S Pen</dt>
+          <dd>apaga enquanto aperta</dd>
+          <dt>Balde</dt>
+          <dd>segure para ver a área, solte para pintar</dd>
+        </dl>
+      </section>
+
       <section className="app-card" aria-labelledby="s-teste">
         <h2 className="t-title" id="s-teste">Para testar</h2>
         <a className="app-link-row" href={href({ name: 'caneta' })}>

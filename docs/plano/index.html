@@ -264,7 +264,7 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band sec" id="fases">
 <div class="wrap">
-<h2>As dez entregas</h2>
+<h2>As entregas</h2>
 <p>Cada fase termina com um APK que você instala por cima do anterior, sem perder projetos. O tamanho (P, M, G) é o esforço relativo; não amarrei datas porque o ritmo depende das rodadas de teste.</p>
 
 <article class="phase" id="f0">
@@ -409,14 +409,26 @@ footer{border-top:1px solid var(--line)}
 </article>
 
 <article class="phase" id="f9">
-<div><div class="ph-name">Fase 9 · APK 1.0</div><h3>Polimento e versão 1.0</h3><div class="size" aria-label="Tamanho M"><i class="f"></i><i class="f"></i><i></i></div><span class="small">Tamanho M</span></div>
+<div><div class="ph-name">Fase 9 · APK 1.0</div><h3>Modo guiado</h3><div class="size" aria-label="Tamanho G"><i class="f"></i><i class="f"></i><i class="f"></i></div><span class="small">Tamanho G</span></div>
 <div><ul>
-<li>Onboarding guiado do zero, revisão de todos os textos (voz e tom do design system), tema escuro tela a tela.</li>
-<li>Desempenho e memória nas metas; backup e restauração de projetos.</li>
-<li>Acessibilidade: leitor de tela na timeline e nas juntas, escala de fonte, Reduzir movimento.</li>
-<li>APK assinado para versão final (e pronto para a Play Store, se você quiser).</li>
+<li>Refeito depois do seu teste da 0.9: o app abre em "Quem vai ser animado?" e leva por cinco passos, um por tela, com um botão grande para continuar.</li>
+<li>Três jeitos de começar: desenhar por cima de um molde, trazer uma foto do papel (o fundo sai sozinho) ou usar um personagem pronto.</li>
+<li>Esqueleto, bocas e duração do movimento o app faz sozinho. Você só confere as bolinhas e fala no microfone.</li>
+<li>Camadas, quadro a quadro e linha do tempo foram para o modo avançado, com a tela mais limpa.</li>
+</ul>
+<p class="ds">Design system: <b>GuidedScreen, StepBar, StartCard, CharacterCard, Menu, AudioRecorder, FrameControls</b></p></div>
+<div class="test"><h4>Você testa no tablet</h4><ul><li>Fazer um personagem falar em cinco minutos, sem ajuda</li><li>Trazer a foto de um desenho no papel</li></ul></div>
+</article>
+
+<article class="phase" id="f10">
+<div><div class="ph-name">Depois da 1.0</div><h3>Polimento</h3><div class="size" aria-label="Tamanho M"><i class="f"></i><i class="f"></i><i></i></div><span class="small">Tamanho M</span></div>
+<div><ul>
+<li>Ajustes a partir do seu retorno da 1.0.</li>
+<li>Desempenho e memória nas metas, medidos no seu tablet.</li>
+<li>Bicho de quatro patas e personagem com asas no modo guiado.</li>
+<li>APK assinado para a Play Store, se você quiser.</li>
 </ul></div>
-<div class="test"><h4>Você testa no tablet</h4><ul><li>Fazer uma cena curta inteira: desenhar, separar, rigar, falar, exportar</li><li>Usar o app por 30 minutos seguidos</li></ul></div>
+<div class="test"><h4>Você testa no tablet</h4><ul><li>Usar o app por 30 minutos seguidos</li></ul></div>
 </article>
 </div>
 </section>
@@ -495,7 +507,7 @@ footer{border-top:1px solid var(--line)}
 
 <footer class="band">
 <div class="wrap">
-<p class="small">Design system: tokens e guias em <code>design/</code> no repositório. Este plano substitui a versão anterior, que previa Flutter. Fase 0 entregue (APK 0.1), Fase 1 (APK 0.2), Fase 2 (APK 0.3), Fase 3 (APK 0.4), Fase 4 (APK 0.5), Fase 5 (APK 0.6), Fase 6 (APK 0.7) e Fase 7 (APK 0.8) entregues. Fase 8 em teste: o APK 0.9 sai a cada envio em Releases (<code>Animo.apk</code>).</p>
+<p class="small">Design system: tokens e guias em <code>design/</code> no repositório. Este plano substitui a versão anterior, que previa Flutter. Fase 0 entregue (APK 0.1), Fase 1 (APK 0.2), Fase 2 (APK 0.3), Fase 3 (APK 0.4), Fase 4 (APK 0.5), Fase 5 (APK 0.6), Fase 6 (APK 0.7), Fase 7 (APK 0.8) e Fase 8 (APK 0.9) entregues. Fase 9 em teste: o APK 1.0 sai a cada envio em Releases (<code>Animo.apk</code>).</p>
 </div>
 </footer>
 

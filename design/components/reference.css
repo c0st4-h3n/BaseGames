@@ -239,9 +239,18 @@ body { margin: 0; font-family: var(--font-sans); background: var(--paper); color
 /* FrameControls */
 .am-frames { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .am-frames .group { display: inline-flex; align-items: center; gap: 2px; }
-.am-frames .count { font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 128px; }
+.am-frames .count { font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.am-frames .count b { font-weight: inherit; }
 .am-frames .count span { color: var(--ink-muted); font-weight: 500; }
 .am-frames .am-seg button { min-height: 34px; padding: 0 var(--space-3); font-size: 13px; }
+@media (max-width: 599px) {
+  .am-frames { column-gap: var(--space-2); }
+  .am-frames .end .am-btn { padding: 0 var(--space-3); }
+  .am-frames .count b, .am-frames .count .time, .am-frames .more .name { display: none; }
+}
+.am-frames .end { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); }
+.am-frames .more[aria-expanded="true"] { background: var(--surface-hover); }
+.am-frames .extra { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--line); }
 
 /* ProgressBar */
 .am-progress { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -466,7 +475,7 @@ button.am-mouth-block.is-rest { color: var(--ink-muted); }
 .am-cast button { font: inherit; font-size: 15px; line-height: 20px; font-weight: 700; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1) var(--space-3); border: 1px solid var(--sheet-hairline); border-radius: var(--radius-lg); background: var(--sheet); color: var(--overlay-label); cursor: pointer; }
 .am-cast button.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .am-cast svg { flex: 1; min-height: 0; width: 100%; }
-@media (max-width: 640px) { .am-cast { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2); } }
+@media (max-width: 640px), (orientation: portrait) { .am-cast { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2); } }
 
 /* Menu (três pontos) */
 .am-menu { width: 280px; max-width: calc(100vw - 2 * var(--space-3)); box-sizing: border-box; padding: 6px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-popover); }

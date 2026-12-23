@@ -8,9 +8,9 @@ O visual vem só do design system em [`../design`](../design/README.md).
 | Pasta | O que tem |
 | --- | --- |
 | `src/ui` | Os componentes do design system em React, com os mesmos nomes |
-| `src/screens` | Telas: Projetos, Editor, Ajustes, Teste da S Pen, Catálogo |
-| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde, onion skin, laço, mover com ponto de giro e o esqueleto; `poser.ts` põe os desenhos na pose; `buildRig.ts` monta o esqueleto das camadas; `RigPanel` são os painéis de Esqueleto e das poses; `MotionPanel` é a aba Movimentos; `TweenPanel` é o painel de Gerar o meio; `FacePanel` é o da etapa Rosto e `useVoice` cuida da gravação; `compose.ts` junta as camadas no quadro atual; `LayerPanel` é o painel de camadas |
-| `src/lib` | Projetos, camadas (`layers.ts`), linha do tempo (`timeline.ts`: desenhos por camada, exposição), partes do personagem e ponto de giro automático (`parts.ts`), esqueletos, IK e poses (`rig.ts`), movimentos prontos nas três vistas (`motion.ts`), casar os traços de dois desenhos e desenhar o meio (`inbetween.ts`), juntas automáticas e palpite da vista (`rigfit.ts`), camadas presas aos ossos (`rigtree.ts`), malha que dobra (`skin.ts`), traços, baldes, recortes e giros por desenho (`ops.ts`, IndexedDB), rosto e voz em tiques de 1/24 s (`face.ts`), bocas a partir do som e do texto (`lipsync.ts`), sugestões de boca e expressão (`suggest.ts`), gravar, abrir e tocar a voz (`voice.ts`), exportar MP4 com som e GIF (`exporter.ts`), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
+| `src/screens` | Telas: Início (`Home`), modo guiado (`Guided`, os cinco passos), modo avançado (`Editor`), Ajustes, Teste da S Pen, Catálogo |
+| `src/editor` | A folha de desenho (`Surface`): caneta, dedos, gestos, balde, onion skin, laço, mover com ponto de giro e o esqueleto; `poser.ts` põe os desenhos na pose; `buildRig.ts` monta o esqueleto das camadas; `RigPanel` são os painéis de Esqueleto e das poses; `MotionPanel` é a aba Movimentos; `TweenPanel` é o painel de Gerar o meio; `FacePanel` é o da etapa Rosto e `useVoice` cuida da gravação; `compose.ts` junta as camadas no quadro atual; `LayerPanel` é o painel de camadas; `autopilot.ts` é o que o modo guiado faz sozinho; `photo.ts` traz a foto; `useDoc.ts` abre e guarda o projeto para os dois modos |
+| `src/lib` | Projetos, personagens prontos (`characters.ts`), tirar o fundo da foto e achar a boca (`pixels.ts`), camadas (`layers.ts`), linha do tempo (`timeline.ts`: desenhos por camada, exposição), partes do personagem e ponto de giro automático (`parts.ts`), esqueletos, IK e poses (`rig.ts`), movimentos prontos nas três vistas (`motion.ts`), casar os traços de dois desenhos e desenhar o meio (`inbetween.ts`), juntas automáticas e palpite da vista (`rigfit.ts`), camadas presas aos ossos (`rigtree.ts`), malha que dobra (`skin.ts`), traços, baldes, recortes e giros por desenho (`ops.ts`, IndexedDB), rosto e voz em tiques de 1/24 s (`face.ts`), bocas a partir do som e do texto (`lipsync.ts`), sugestões de boca e expressão (`suggest.ts`), gravar, abrir e tocar a voz (`voice.ts`), exportar MP4 com som e GIF (`exporter.ts`), arquivo `.animo`, pincéis, desfazer entre camadas, câmera da folha, rotas, tema, tela cheia, motor |
 | `src/design` | **Gerado** de `design/tokens.json` por `scripts/gen-tokens.mjs`. Não edite |
 | `../engine` | Motor em Rust (camadas, traço, estabilizador, balde com fechar falhas, seleção por área e laço inteligente em `select.rs`, recortar/colar/girar camadas, malha dos ossos em `warp.rs`, desfazer por blocos), compilado com `wasm-pack` para `src/engine/pkg`. `cargo run --release --example bench` mede o traço |
 | `android` | Projeto Android do Capacitor (plugins nativos de tela cheia e de salvar na galeria em `app/src/main/java/app/animo/studio`) |
@@ -26,6 +26,19 @@ npm run dev      # abre em http://localhost:5173 (também no Chrome do tablet, n
 npm test         # testes
 npm run lint:css # recusa cor solta no CSS
 ```
+
+## Modo guiado
+
+`Guided.tsx` mostra um passo por vez; o projeto é o mesmo do modo avançado, com `Project.guide` guardando o passo, o jeito de começar, o
+movimento e a boca. O que o app decide está em `autopilot.ts`:
+
+- `findJoints` põe o esqueleto no desenho (uma camada só; a malha dobra). `keyOf` diz se o desenho mudou desde então.
+- `buildFace` cria a camada Boca por cima. O desenho da pessoa não muda: cada boca da fala leva um remendo da cor da pele (`findMouth`)
+  que cobre a dela, e calado aparece a original.
+- `setMotion` grava o movimento com voltas que cubram a fala inteira, ou 3 segundos.
+- `framing` escolhe o pedaço filmado: em pé (9:16), ou a folha inteira, abrindo quando um pulo passa do alto.
+
+Nada disso entra no desfazer (`setTreeQuiet`, `History.replace`): no passo 1, desfazer mexe só no desenho (`History.focus`).
 
 ## Movimentos prontos
 

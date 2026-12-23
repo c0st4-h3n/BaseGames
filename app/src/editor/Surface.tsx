@@ -345,7 +345,7 @@ export function Surface({
     thumbnail: (w) => api.current?.thumbnail(w) ?? Promise.resolve(null),
     paintThumb: (n, c, f, b) => api.current?.paintThumb(n, c, f, b),
     zoomTo: (b) => api.current?.zoomTo(b),
-    renderFrame: (f, c, k) => api.current?.renderFrame(f, c, k),
+    renderFrame: (f, c, k, area) => api.current?.renderFrame(f, c, k, area),
     centerOn: (p) => api.current?.centerOn(p),
   }));
 
@@ -656,7 +656,11 @@ export function Surface({
       flush();
       const changed = new Set(stale);
       stale.clear();
-      const src = refreshCache(changed);
+      // No modo guiado a cena toca direto na tela: um pulo passa do alto da folha
+      // e os canvas guardados (do tamanho dela) o cortariam.
+      const film = !!props.current.home && !!props.current.rigView?.keep && !posing;
+      if (film) cache.belowOk = cache.aboveOk = false;
+      const src = film ? sources(true, props.current.frame, undefined, poseNow(), true) : refreshCache(changed);
       refreshOnion(changed);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, el.width, el.height);
@@ -670,10 +674,11 @@ export function Surface({
       if (!props.current.home) ctx.strokeRect(0, 0, W, H);
       props.current.backdrop?.(ctx);
       ctx.imageSmoothingEnabled = view.scale < 2;
-      ctx.drawImage(below, 0, 0);
+      if (film) composeList(ctx, props.current.tree, src, scratch);
+      else ctx.drawImage(below, 0, 0);
       if (onionCache.on && props.current.onion) ctx.drawImage(onionCv, 0, 0);
-      if (cache.active >= 0) composeUnit(ctx, cache.units[cache.active], movedCv.size ? sources(false, props.current.frame, movedCv) : src, scratch);
-      ctx.drawImage(above, 0, 0);
+      if (!film && cache.active >= 0) composeUnit(ctx, cache.units[cache.active], movedCv.size ? sources(false, props.current.frame, movedCv) : src, scratch);
+      if (!film) ctx.drawImage(above, 0, 0);
       drawTween();
       drawMesh();
       if (overlayOn) {
@@ -1003,7 +1008,7 @@ export function Surface({
       if (!fitted && rect.width > 0) {
         view = homeView(rect.width, rect.height);
         fitted = true;
-      } else if (props.current.home && !moved && rect.width > 0) {
+      } else if (!moved && rect.width > 0) {
         view = homeView(rect.width, rect.height);
       } else if (old.w > 0) {
         // Girou a tela: mantém o centro da folha no centro.
