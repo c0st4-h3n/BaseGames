@@ -6,7 +6,7 @@ import { GRID_UV } from './textures.js';
 import { makeRng } from '../../shared/util.js';
 
 const CFG = { low: { n: 1700, size: 30, blades: 4 }, medium: { n: 9500, size: 46, blades: 6 }, high: { n: 19000, size: 68, blades: 6 } };
-const PAL = { bastiao: [0x18231f, 0x465f45, 0x62684c], bosque: [0x0e1c18, 0x34583c, 0x487a60] };
+const PAL = { bastiao: [0x120e10, 0x3a3234, 0x5c4a40], bosque: [0x100b0d, 0x3a2e30, 0x5e3a34] };
 
 export function createGrass(zoneId, quality, hn) {
   const c = CFG[quality] || CFG.medium, rng = makeRng(5), g = new THREE.InstancedBufferGeometry();

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Folha de contato: equipamento de mago e assassino</title>
+<style>html,body{margin:0;background:#15171e;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head><body><script type="module">
+// Folha de contato de gear_mage.glb / gear_assassin.glb religados ao esqueleto de hero.glb pelos nomes dos ossos.
+//  sets=robe_novice,hood_cloth,staff_ash;robe_gold,crown_halo   anims=run,idle  ts=0,.25,.5  yaws=0,1.57,3.14  cols=N
+//  h=.95 (altura do alvo) dist=5 pitch=.12  sec (ts em segundos)  bone=hand_r (câmera segue o osso)  noglow  nobody (esconde o corpo)  dark (luz do jogo)  up (anims=none: gira para a arma ficar de pé; frente do cajado em yaw=-0.67)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { applyGameMaterials } from '../src/client/assets.js';
+import { LOOK_SKIN, LOOK_HAIR, LOOK_DYE } from '../src/shared/protocol.js';
+const q = new URLSearchParams(location.search), L = (k, d) => (q.get(k) ?? d).split(',');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement); renderer.setScissorTest(true);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#' + (q.get('bg') || '3a3537'));
+scene.add(new THREE.HemisphereLight(0xcfc6c4, 0x2c2422, q.has('dark') ? .7 : 1.5));
+const sun = new THREE.DirectionalLight(0xffe2b8, q.has('dark') ? 1.4 : 2.2); scene.add(sun); scene.add(sun.target);
+const rim = new THREE.DirectionalLight(0xffc070, 1.6); scene.add(rim); scene.add(rim.target);
+scene.add(new THREE.GridHelper(10, 20, 0x5a5052, 0x443c3e));
+const load = (n) => new GLTFLoader().loadAsync(`../assets/models/${n}.glb`).catch(() => null);
+const [gltf, gm, ga] = await Promise.all([load('hero'), load('gear_mage'), load('gear_assassin')]);
+const HIDE_HAIR = new Set(['hood_cloth', 'mask_cloth', 'mask_porcelain', 'mask_gold']);
+const src = new Map(); for (const g of [gm, ga]) g?.scene.traverse((o) => { if (/^(staff_|hood_|circlet_|crown_|robe_|dagger_|mask_|garb_)/.test(o.name)) src.set(o.name, o); });
+let heroSkel = null; gltf.scene.traverse((o) => { if (!heroSkel && o.isSkinnedMesh) heroSkel = o.skeleton; });
+// confere que ossos, ordem e repouso são idênticos aos do herói
+let restErr = 0, sameOrder = true;
+for (const o of src.values()) o.traverse((m) => { if (!m.isSkinnedMesh) return; m.skeleton.bones.forEach((b, i) => {
+  const k = heroSkel.bones.findIndex((x) => x.name === b.name); if (k !== i) sameOrder = false; if (k < 0) throw new Error('osso ausente: ' + b.name);
+  heroSkel.boneInverses[k].elements.forEach((e, j) => { restErr = Math.max(restErr, Math.abs(e - m.skeleton.boneInverses[i].elements[j])); }); }); });
+const tris = {}; src.forEach((o, n) => { let t = 0; o.traverse((m) => { if (m.isMesh) t += m.geometry.index.count / 3; }); tris[n] = t; });
+window.__info = { restErr, sameOrder, tris, anims: gltf.animations.map((a) => a.name) };
+function attach(root, name) {
+  const s = src.get(name); if (!s) throw new Error('peça ausente: ' + name);
+  const bones = new Map(); root.traverse((b) => { if (b.isBone) bones.set(b.name, b); });
+  s.traverse((m) => { if (!m.isSkinnedMesh) return; const c = new THREE.SkinnedMesh(m.geometry, m.material); c.name = m.name;
+    root.add(c); c.bind(new THREE.Skeleton(m.skeleton.bones.map((b) => bones.get(b.name)), m.skeleton.boneInverses), new THREE.Matrix4()); });
+}
+const sets = (q.get('sets') || 'robe_novice').split(';'), anims = L('anims', 'idle'), ts = L('ts', '0').map(Number), yaws = L('yaws', '0.6').map(Number);
+const cells = [], pick = (k, i, d) => { const a = L(k, d); return +a[i % a.length]; };
+sets.forEach((s, si) => anims.forEach((an) => yaws.forEach((y) => ts.forEach((t) => cells.push({ s, si, an, t, y })))));
+const cols = +(q.get('cols') || (ts.length * yaws.length > 1 ? ts.length * yaws.length : cells.length)), rows = Math.ceil(cells.length / cols);
+const BASE = /^(sword_|axe_|greatsword_|blade_|helm_|chest_|hair_|body)/, W = innerWidth / cols, H = innerHeight / rows;
+const cam = new THREE.PerspectiveCamera(30, W / H, .05, 50), dist = +(q.get('dist') || 5), h0 = +(q.get('h') || .95), pitch = +(q.get('pitch') || .12), tgt = new THREE.Vector3();
+cells.forEach((c, i) => {
+  const o = SkeletonUtils.clone(gltf.scene), want = c.s.split(','), show = new Set(want.filter((n) => !src.has(n))), gear = want.filter((n) => src.has(n));
+  if (!q.has('nobody')) show.add('body');
+  const hair = 'hair_' + (q.get('hs') || 2); if (!gear.some((n) => HIDE_HAIR.has(n)) && !want.some((n) => n.startsWith('helm_')) && q.get('hs') !== '0') show.add(hair);
+  const walk = (n) => { if (BASE.test(n.name)) { n.visible = show.has(n.name); return; } n.children.forEach(walk); }; walk(o);
+  gear.forEach((n) => attach(o, n));
+  applyGameMaterials(o, { mat_skin: LOOK_SKIN[pick('skin', c.si, '4')], mat_hair: LOOK_HAIR[pick('hair', c.si, '4')], mat_primary: LOOK_DYE[pick('primary', c.si, '0')], mat_secondary: LOOK_DYE[pick('secondary', c.si, '8')] });
+  o.traverse((m) => { m.frustumCulled = false; });
+  scene.add(o); const clip = gltf.animations.find((a) => a.name === c.an);
+  if (clip) { const mx = new THREE.AnimationMixer(o), a = mx.clipAction(clip); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); mx.setTime(q.has('sec') ? c.t : clip.duration * c.t); }
+  if (q.has('up')) o.rotation.x = -Math.PI / 2;
+  const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H;
+  renderer.setViewport(x, y, W, H); renderer.setScissor(x, y, W, H);
+  tgt.set(0, h0, 0); if (q.has('bone')) { o.updateMatrixWorld(true); o.getObjectByName(q.get('bone')).getWorldPosition(tgt); tgt.y += +(q.get('h') || 0); }
+  cam.position.set(tgt.x + Math.sin(c.y) * Math.cos(pitch) * dist, tgt.y + Math.sin(pitch) * dist, tgt.z + Math.cos(c.y) * Math.cos(pitch) * dist); cam.lookAt(tgt);
+  sun.position.set(Math.sin(c.y + .7) * 5, 7, Math.cos(c.y + .7) * 5); rim.position.set(Math.sin(c.y + 3.6) * 5, 4, Math.cos(c.y + 3.6) * 5);
+  renderer.render(scene, cam); scene.remove(o);
+});
+window.__done = true;
+</script></body></html>

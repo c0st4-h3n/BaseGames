@@ -50,7 +50,7 @@ export const ZONES = {
   },
 
   bosque: {
-    id: 'bosque', name: 'Bosque dos Sussurros', subtitle: 'Onde a névoa lembra nomes', size: 380, safe: false, mood: 'forest',
+    id: 'bosque', name: 'Bosque dos Sussurros', subtitle: 'Onde o escuro lembra nomes', size: 380, safe: false, mood: 'forest',
     bounds: { type: 'rect', hx: 180, hz: 180 },
     spawn: { x: 0, z: -156, rot: 0 },
     portals: [
@@ -74,11 +74,11 @@ export const ZONES = {
     ],
     areas: [
       { id: 'acampamento', name: 'Acampamento da Batedora', x: 4, z: -148, r: 16, safe: true },
-      { id: 'clareira', name: 'Clareira dos Lobos', x: 0, z: -100, r: 55 },
+      { id: 'clareira', name: 'Clareira dos Cães', x: 0, z: -100, r: 55 },
       { id: 'teias', name: 'Vale das Teias', x: -5, z: -24, r: 80 },
       { id: 'cemiterio', name: 'Cemitério Esquecido', x: -34, z: 48, r: 32 },
-      { id: 'charco', name: 'Charco das Luzes', x: 96, z: 104, r: 32 },
-      { id: 'trono', name: 'Trono de Raízes', x: 0, z: 150, r: 28, mood: 'boss' },
+      { id: 'charco', name: 'Charco das Lágrimas', x: 96, z: 104, r: 32 },
+      { id: 'trono', name: 'Trono do Colosso', x: 0, z: 150, r: 28, mood: 'boss' },
     ],
     roads: [
       [[0, -170], [0, -140], [-8, -100], [4, -60], [-6, -20], [-20, 20], [-12, 70], [-8, 96], [0, 124], [0, 150]],

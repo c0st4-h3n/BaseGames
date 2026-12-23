@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Client, createSim, place, run } from './helpers.js';
-import { ITEMS } from '../../game/src/shared/data/items.js';
+import { CLASSES, SKILLS } from '../../game/src/shared/data/classes.js';
+import { ITEMS, resolveItem } from '../../game/src/shared/data/items.js';
 import { MONSTERS } from '../../game/src/shared/data/monsters.js';
 import { QUESTS } from '../../game/src/shared/data/quests.js';
 import { ZONES } from '../../game/src/shared/data/zones.js';
@@ -113,7 +114,7 @@ test('aranha envenena; fogo-fátuo dispara projétil', () => {
 
 test('ent: aviso de área; sair do círculo evita o dano, ficar dói muito', () => {
   const play = (dodge) => {
-    const { sim, c, p } = solo({ save: save({ level: 6, equip: { weapon: 'sword_knight', helm: 'helm_leather', chest: 'chest_leather' } }) }); const [m] = arena(sim, c, 'treant'); m.nextAtk = Infinity; let tele = null;
+    const { sim, c, p } = solo({ save: save({ level: 6, equip: { weapon: 'sword_knight', helm: 'helm_leather', chest: 'chest_iron' } }) }); const [m] = arena(sim, c, 'treant'); m.nextAtk = Infinity; let tele = null;
     c.on.tele = (t) => { tele ||= t; }; run(sim, 12000, () => !!tele); assert.ok(tele && tele.r > 0 && tele.ms > 0); m.nextAtk = Infinity; p.hp = p.maxHp; c.clear();
     if (dodge) { p.x = tele.x + tele.r + 1; p.z = tele.z; } run(sim, tele.ms + 100); return [c.got('hit', (h) => h.skill === 'treant_slam' && h.dst === p.id)[0]?.dmg || 0, p.maxHp];
   };
@@ -174,9 +175,18 @@ test('mensagens malformadas nunca lançam nem corrompem o estado', () => {
   for (const dt of [NaN, -5, 0, undefined, 'a']) sim.tick(dt); assert.ok(Number.isFinite(sim.time) && Number.isFinite(c.self.gold));
 });
 
+test('mensagens aleatórias com as três classes em combate não quebram nada', () => {
+  for (const cls of ['knight', 'mage', 'assassin']) {
+    const { sim, c } = solo({ save: save({ cls, level: 9, equip: {} }) }, 8); const l = arena(sim, c, 'treant', 2, 6), p = sim._debug.world.players.get(c.conn.id), rng = makeRng(77); p.maxHp = p.hp = 1e7;
+    for (const m of l) m.hp = m.maxHp = 1e7;
+    for (let i = 0; i < 4000; i++) { if (i % 60 === 0) { p.x = 20; p.z = -135; } p.mp = p.maxMp; p.cds.fill(0); if (rng() < 0.3) c.send('target', { id: l[i & 1].id }); c.send('skill', { slot: 1 + Math.floor(rng() * 5), rot: [undefined, NaN, 1e300, 'x', rng() * 9][i % 5] }); if (rng() < 0.1) c.send('stop'); sim.tick(50); }
+    assert.ok(Number.isFinite(p.x + p.z + p.rot + p.hp)); assert.ok(c.got('hit').length > 200, `${cls}: ${c.got('hit').length} golpes, ${p.x},${p.z} ${p.zone}`);
+  }
+});
+
 test('determinismo: mesma semente e mesmas entradas → mesmo registro', () => {
   const go = (seed) => { const sim = createSim({ seed, bots: 14 }), c = new Client(sim).join(); run(sim, 60000, () => { if (sim.time === 20000) c.send('chat', { text: 'oi' }); }); return JSON.stringify(c.log); };
   assert.equal(go(11), go(11)); assert.notEqual(go(11), go(12));
 });
 
-test('ids de skill/monstro usados existem nos dados', () => { for (const m of Object.values(MONSTERS)) for (const d of m.drops) assert.ok(ITEMS[d.item]); });
+test('ids de skill/monstro usados existem nos dados', () => { for (const m of Object.values(MONSTERS)) for (const d of m.drops) for (const cls of Object.keys(CLASSES)) assert.ok(ITEMS[resolveItem(d.item, cls)], d.item + ' ' + cls); for (const q of Object.values(QUESTS)) for (const i of q.rewards.items) for (const cls of Object.keys(CLASSES)) assert.ok(resolveItem(i.item, cls), i.item); for (const c of Object.values(CLASSES)) assert.ok(c.skills.every((k) => SKILLS[k])); });

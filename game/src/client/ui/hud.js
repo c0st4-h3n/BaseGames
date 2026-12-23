@@ -6,6 +6,10 @@ import { MONSTERS } from '../../shared/data/monsters.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { FLAG_COMBAT } from '../../shared/protocol.js';
 import { bestPotion, countHealPotions } from './data.js';
+import { portrait } from './preview.js';
+
+/** Fundo do botão por natureza da habilidade. */
+const TONES = { cleave: 'blood', charge: 'gold', whirl: 'gold', warcry: 'gold', execute: 'blood', m_basic: 'gold', blood_lance: 'blood', veil_step: 'void', thorn_crown: 'gold', gilded_veil: 'gold', eclipse: 'blood', a_basic: 'void', twin_fang: 'blood', shadowstep: 'void', knife_fan: 'gold', vanish: 'void', thousand_cuts: 'blood', potion: 'blood' };
 
 // ------------------------------------------------------------------ buffs
 class BuffRow {
@@ -48,13 +52,13 @@ export function createHud(U) {
 
   // ----------------------------------------------------------------- chefe
   const bBar = new Bar('boss'), bName = h('div.bb-name'), bPct = h('span.bb-pct'), bBuffs = new BuffRow('theirs');
-  const bb = h('div.bb', null, h('div.bb-face', { html: '' }), h('div.bb-main', null, h('div.bb-top', null, bName, bPct), bBar.el, bBuffs.el));
+  const bb = h('div.bb', null, h('div.bb-face', null, h('div.bb-pic')), h('div.bb-main', null, h('div.bb-top', null, bName, bPct), bBar.el, bBuffs.el));
   layers.hud.append(bb);
   let bossId = 0, tId = 0;
 
   function setTarget(e) {
     const m = e.kind === 'mob' ? MONSTERS[e.def] : null;
-    tName.textContent = e.name; tFace.innerHTML = m ? mobFace(e.def) : bust(e.look);
+    tName.textContent = e.name; portrait(tFace, m ? { mob: e.def } : { look: e.look }, m ? mobFace(e.def) : bust(e.look));
     tf.classList.toggle('foe', e.kind === 'mob'); tf.classList.toggle('friend', e.kind !== 'mob'); tf.classList.toggle('elite', !!m?.elite);
     tf.classList.toggle('npc', e.kind === 'npc');
     tKind.textContent = e.kind === 'npc' ? (NPCS[e.def]?.title || 'Vigia') : e.kind === 'player' ? CLASSES[e.cls]?.name || 'Aventureiro' : m?.boss ? 'Chefe' : m?.elite ? 'Elite' : m?.immortal ? 'Treino' : 'Criatura';
@@ -68,17 +72,22 @@ export function createHud(U) {
   }
 
   // ------------------------------------------------------------ habilidades
-  const btns = [];
+  const btns = []; let cls = 'knight';
   /** Botão de habilidade; usado pela barra do PC e pelo cluster de toque. kind: 'skill' | 'attack' | 'potion' */
   function skillButton(kind, slot, key) {
-    const sk = kind === 'potion' ? null : SKILLS[CLASSES.knight.skills[slot]];
     const cd = h('i.sk-cd'), t = h('b.sk-t'), cnt = h('b.sk-n'), lock = h('span.sk-lock', { html: ico('lock') }, h('b'));
-    const el = h('button.sk.' + kind, { 'aria-label': sk ? sk.name : 'Poção de vida', 'data-skill': sk ? sk.id : 'potion', html: art(sk ? sk.icon : 'it_potion_red') }, cd, t, cnt, lock, key ? h('kbd', { text: key }) : null, h('i.sk-flash'));
-    const b = { el, cd, t, cnt, lock, kind, slot, sk, was: false, frac: -1 };
+    const el = h('button.sk.' + kind, { 'aria-label': 'Poção de vida', 'data-tone': 'blood', html: art('it_potion_red') }, cd, t, cnt, lock, key ? h('kbd', { text: key }) : null, h('i.sk-flash'));
+    const b = { el, cd, t, cnt, lock, kind, slot, sk: null, was: false, frac: -1 };
     el.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); use(b); });
     if (!state.isTouch) { el.addEventListener('pointerenter', () => U.tip?.showSkill(el, b)); el.addEventListener('pointerleave', () => U.tip?.hide()); }
-    btns.push(b); return el;
+    btns.push(b); if (kind !== 'potion') dress(b); return el;
   }
+  /** Veste o botão com a habilidade da classe atual. */
+  function dress(b) {
+    const sk = SKILLS[(CLASSES[cls] || CLASSES.knight).skills[b.slot]]; if (!sk || b.sk === sk) return; b.sk = sk;
+    b.el.setAttribute('aria-label', sk.name); b.el.dataset.skill = sk.id; b.el.dataset.tone = TONES[sk.id] || ''; b.el.querySelector('.art').outerHTML = art(sk.icon);
+  }
+  function setClassOf(c) { if (!c || c === cls || !CLASSES[c]) return; cls = c; layers.root.dataset.cls = c; for (const b of btns) if (b.kind !== 'potion') dress(b); }
   const unlockOf = (slot) => (CLASSES[state.self?.cls] || CLASSES.knight).unlock[slot] || 1;
   function use(b) {
     const s = state.self; if (!s || s.dead) return;
@@ -126,7 +135,7 @@ export function createHud(U) {
 
   let slowT = 0, faceKey = '';
   function update(dt, now) {
-    const s = state.self; if (!s) return;
+    const s = state.self; if (!s) return; if (s.cls !== cls) setClassOf(s.cls);
     hp.set(s.hp, s.maxHp, `${num(s.hp)} / ${num(s.maxHp)}`);
     mp.set(s.mp, s.maxMp, `${num(s.mp)} / ${num(s.maxMp)}`);
     const e = state.target();
@@ -141,12 +150,12 @@ export function createHud(U) {
     xp.set(s.xp, s.xpNext); setText(pXp, s.level >= 10 ? 'Nível máximo' : `${num(s.xp)} / ${num(s.xpNext)} XP`);
     setText(pName, s.name); setText(pLvl, String(s.level));
     const look = state.me()?.look || s.look, k = JSON.stringify(look);
-    if (k !== faceKey) { faceKey = k; face.innerHTML = bust(look); }
+    if (k !== faceKey) { faceKey = k; portrait(face, { look }, bust(look)); }
     pBuffs.update(state.me()?.buffs, now);
     const b2 = findBoss(e);
     if ((b2 ? b2.id : 0) !== bossId) {
       bossId = b2 ? b2.id : 0;
-      if (b2) { bb.firstChild.innerHTML = mobFace(b2.def); const [n, epi] = state.isTouch ? b2.name.split(/,\s*/) : [b2.name]; bName.innerHTML = `<b>${esc(n)}</b><span>${epi ? esc(epi) + ' · ' : ''}Chefe · Nível ${b2.level}</span>`; }
+      if (b2) { portrait(bb.firstChild.firstChild, { mob: b2.def }, mobFace(b2.def)); const [n, epi] = state.isTouch ? b2.name.split(/,\s*/) : [b2.name]; bName.innerHTML = `<b>${esc(n)}</b><span>${epi ? esc(epi) + ' · ' : ''}Chefe · Nível ${b2.level}</span>`; }
       bb.classList.toggle('show', !!b2); layers.root.classList.toggle('boss-on', !!b2);
     }
     if (bossId) { const bo = state.ents.get(bossId); bBuffs.update(bo?.buffs, now); setClass(bb, 'rage', !!bo && bo.hp / bo.maxHp < .3); }

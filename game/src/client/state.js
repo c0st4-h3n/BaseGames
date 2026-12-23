@@ -50,13 +50,13 @@ export function createState() {
           break;
         }
         case S.MOVE: { const e = this.ents.get(m.id); if (e) { e.sx = e.px = m.x; e.sz = e.pz = m.z; e.srot = e.prot = m.rot; e.st = now; } break; }
-        case S.HP: { const e = this.ents.get(m.id); if (e) { e.hp = m.hp; e.maxHp = m.maxHp; } if (m.id === this.selfId && this.self) { this.self.hp = m.hp; this.self.maxHp = m.maxHp; } break; }
+        case S.HP: { const e = this.ents.get(m.id); if (e) { e.hp = m.hp; e.maxHp = m.maxHp; if (m.hp > 0) e.dead = false; } if (m.id === this.selfId && this.self) { this.self.hp = m.hp; this.self.maxHp = m.maxHp; } break; }
         case S.HIT: { const e = this.ents.get(m.dst); if (e) e.hp = m.hp; if (m.dst === this.selfId && this.self) this.self.hp = m.hp; break; }
         case S.DIE: { const e = this.ents.get(m.id); if (e) { e.dead = true; e.hp = 0; } if (m.id === this.selfId && this.self) { this.self.dead = true; this.self.hp = 0; } break; }
         case S.BUFF: { const e = this.ents.get(m.id); if (e) { if (m.ms > 0) e.buffs[m.buff] = now + m.ms; else delete e.buffs[m.buff]; } break; }
         case S.LEVELUP: { const e = this.ents.get(m.id); if (e) e.level = m.level; break; }
         case S.LOOK: { const e = this.ents.get(m.id); if (e) e.look = m.look; break; }
-        case S.SELF: if (this.self) Object.assign(this.self, m.patch); break;
+        case S.SELF: if (this.self) Object.assign(this.self, m.patch); if (m.patch?.dead === false) { const me = this.me(); if (me) me.dead = false; } break;
         case S.CD: this.cds[m.slot] = { start: now, end: now + m.ms }; break;
         default: break;
       }

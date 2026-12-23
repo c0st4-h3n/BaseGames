@@ -5,10 +5,11 @@ import { createParticles } from './particles.js';
 import { createDecals } from './decals.js';
 import { createMeshFx } from './meshfx.js';
 import { createRibbons } from './ribbons.js';
+import { createSolids } from './solids.js';
 import { createNumbers } from './numbers.js';
 import { MONSTERS } from '../../shared/data/monsters.js';
 
-export const BUDGET = { low: { particles: 700, scale: 0.3 }, medium: { particles: 1800, scale: 0.65 }, high: { particles: 3200, scale: 1 } };
+export const BUDGET = { low: { particles: 700, scale: 0.3 }, medium: { particles: 2200, scale: 0.75 }, high: { particles: 3400, scale: 1 } };
 const TIMERS = 128, FOLLOW = 48, EMIT = 32;
 
 export function createEngine(ctx) {
@@ -16,7 +17,7 @@ export function createEngine(ctx) {
   const H = (x, z) => { const h = ctx.world?.heightAt?.(x, z); return h === undefined || h !== h ? 0 : h; };
   const fx = { ctx, H, now: 0 };
   fx.P = createParticles(scene, BUDGET.high.particles);
-  fx.D = createDecals(scene, H); fx.M = createMeshFx(scene); fx.R = createRibbons(scene, camera); fx.N = createNumbers(ctx.core?.overlay || scene); // sobreposição do core: nítido, sem bloom e por cima das placas de nome
+  fx.D = createDecals(scene, H); fx.M = createMeshFx(scene); fx.K3 = createSolids(scene); fx.R = createRibbons(scene, camera); fx.N = createNumbers(ctx.core?.overlay || scene); // sobreposição do core: nítido, sem bloom e por cima das placas de nome
   let warm = 6;
 
   fx.setQuality = (q) => { const b = BUDGET[q] || BUDGET.medium; fx.quality = BUDGET[q] ? q : 'medium'; fx.P.setBudget(b.particles, b.scale); };
@@ -66,9 +67,14 @@ export function createEngine(ctx) {
   const follow = []; for (let i = 0; i < FOLLOW; i++) follow.push({ h: 0, kind: 0, id: 0, y: 0 }); const fv = new THREE.Vector3();
   fx.follow = (kind, h, id, y = 0) => { if (!h) return h; for (const f of follow) if (!f.h) { f.h = h; f.kind = kind; f.id = id; f.y = y; return h; } return h; }; // kind: 'd' decalque, 'm' malha, 'h' malha sobre a cabeça
 
-  fx.screen = (c0, center, edge, life) => fx.M.put(5, 0, 0, 0, 0, 0, 0, 0, 0, 0, edge, life, c0, c0, 1, 0.6, 0, 0, center);
+  fx.screen = (c0, center, edge, life) => fx.M.put(5, 0, 0, 0, 0, 0, 0, 0, 0, 0, edge * 0.8, life, c0, c0, 0.4, 0.5, 0, 0, 0, center * 0.3);
+  /** escurece a tela (preto) e sustenta por `life` s */
+  fx.darken = (center, edge, life) => fx.M.put(5, 0, 0, 0, 0, 0, 0, 0, 0, 0, edge, life, 0x000000, 0x000000, -1, 0, 0, 0, 0, center);
+  /** congelamento visual sutil: só o relógio dos efeitos anda devagar por `s` segundos reais (o jogo não para) */
+  let slow = 0; fx.hold = (s) => { slow = Math.max(slow, Math.min(0.16, s)); };
 
   fx.update = (dt) => {
+    dt = Math.min(Math.max(dt, 0), 0.25); if (slow > 0) { slow -= dt; dt *= 0.12; }
     fx.now += dt; const now = fx.now; U.uTime.value = now;
     if (!(state.selfId && fx.center(state.selfId, U.uSelf.value))) U.uSelf.value.copy(camera.position).setY(camera.position.y - 1);
     for (const t of timers) if (t.fn && t.at <= now) { const f = t.fn; t.fn = null; f(); }
@@ -80,11 +86,11 @@ export function createEngine(ctx) {
     }
   };
   /** depois de toda a emissão do frame: sobe buffers */
-  fx.flush = () => { const w = warm > 0; if (w) warm--; fx.P.update(fx.now, w); fx.D.update(fx.now, w); fx.M.update(fx.now, w); fx.R.update(fx.now, w); fx.N.update(fx.now, w); };
-  fx.clear = () => { for (const t of timers) t.fn = null; for (const e of emitters) e.fn = null; for (const f of follow) f.h = 0; fx.P.clear(); fx.D.clear(); fx.M.clear(); fx.R.clear(); fx.N.clear(); warm = 6; };
+  fx.flush = () => { const w = warm > 0; if (w) warm--; fx.P.update(fx.now, w); fx.D.update(fx.now, w); fx.M.update(fx.now, w); fx.K3.update(fx.now, w); fx.R.update(fx.now, w); fx.N.update(fx.now, w); };
+  fx.clear = () => { for (const t of timers) t.fn = null; for (const e of emitters) e.fn = null; for (const f of follow) f.h = 0; fx.P.clear(); fx.D.clear(); fx.M.clear(); fx.K3.clear(); slow = 0; fx.R.clear(); fx.N.clear(); warm = 6; };
   fx.stats = () => {
-    const m = [fx.P.mesh, fx.D.mesh, fx.M.mesh, fx.R.mesh, fx.N.mesh];
-    return { particles: fx.P.alive(), particleCap: (BUDGET[fx.quality] || BUDGET.medium).particles, decals: fx.D.alive(), meshes: fx.M.alive(), ribbons: fx.R.alive(), drawCalls: m.filter((o) => o.visible).length, quality: fx.quality };
+    const m = [fx.P.mesh, fx.D.mesh, fx.M.mesh, fx.K3.mesh, fx.R.mesh, fx.N.mesh];
+    return { particles: fx.P.alive(), particleCap: (BUDGET[fx.quality] || BUDGET.medium).particles, decals: fx.D.alive(), meshes: fx.M.alive(), solids: fx.K3.alive(), ribbons: fx.R.alive(), dropped: fx.P.dropped + fx.D.dropped + fx.M.dropped + fx.K3.dropped, drawCalls: m.filter((o) => o.visible).length, quality: fx.quality };
   };
   fx.setQuality(state.quality); fx.resize();
   return fx;

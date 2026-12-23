@@ -34,6 +34,7 @@ function frame(t) { const dt = Math.min(0.1, (t - last) / 1000); last = t;
   world.update(dt); if (P.has('nofog') || top) { ctx.scene.fog.density = 0.0004; world.debugFog?.(0.0004); }
   pipe.render(dt); frames++; requestAnimationFrame(frame); }
 window.__game = ctx; window.__stats = () => ({ ...pipe.stats(), ...ctx.world.stats(), frames });
+if (P.has('eye')) world.debugEye(num('eye', 1));
 window.__goto = (x, z, y = 0, p = 17) => { me.x = x; me.z = z; yaw = y * Math.PI / 180; pitch = p * Math.PI / 180; };
 requestAnimationFrame(frame);
 </script></body></html>

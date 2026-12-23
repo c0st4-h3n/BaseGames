@@ -9,16 +9,16 @@
 
 /** Cliente -> Simulação */
 export const C = {
-  JOIN: 'join',           // {name, look:Look, save:SaveData|null}
+  JOIN: 'join',           // {name, look:Look, cls:'knight'|'mage'|'assassin', save:SaveData|null}  com save válido, vale save.cls (save antigo sem cls = knight)
   POS: 'pos',             // {x, z, rot, moving:bool}  ~10 Hz; o movimento do próprio jogador é do cliente (sim valida velocidade/limites)
   TARGET: 'target',       // {id}  alvo selecionado (0 limpa)
   ATTACK: 'attack',       // {id}  liga o ataque automático no alvo (também define alvo)
   STOP: 'stop',           // {}    desliga o ataque automático
-  SKILL: 'skill',         // {slot:1..5}  usa habilidade no alvo atual (ou em área/si mesmo, conforme a skill)
+  SKILL: 'skill',         // {slot:1..5, rot?}  usa habilidade no alvo atual (ou em área/si mesmo). rot (opcional) = direção do blink ou do arco/cone sem alvo; sem ele vale o rot do último POS
   USE: 'use',             // {uid}  usa consumível do inventário
   EQUIP: 'equip',         // {uid}
   UNEQUIP: 'unequip',     // {slot:'weapon'|'helm'|'chest'}
-  BUY: 'buy',             // {npc:npcId, item:itemId, qty}
+  BUY: 'buy',             // {npc:npcId, item:itemId, qty}  item já resolvido por resolveItem (a referência '@weapon2' também é aceita)
   SELL: 'sell',           // {uid, qty}
   QUEST_ACCEPT: 'qaccept',   // {id}
   QUEST_TURNIN: 'qturnin',   // {id}
@@ -39,12 +39,12 @@ export const S = {
                           //   flags: bit0 = movendo, bit1 = em combate
   HP: 'hp',               // {id, hp, maxHp}      (regeneração, cura fora de HIT, etc.)
   CAST: 'cast',           // {src, skill:skillId, dst:id|0, x, z, ms}  começou ação (dispara animação/VFX/SFX). ms = duração do preparo
-  HIT: 'hit',             // {src, dst, skill:skillId, dmg, crit:bool, kind:'phys'|'magic'|'poison'|'heal'|'miss', hp}  hp = vida de dst depois
-  TELEGRAPH: 'tele',      // {src, skill, shape:'circle'|'cone'|'line', x, z, rot, r, angle, w, ms}  aviso de ataque em área
+  HIT: 'hit',             // {src, dst, skill:skillId, dmg, crit:bool, kind:'phys'|'magic'|'poison'|'bleed'|'heal'|'miss', hp, abs?}  hp = vida de dst depois; dmg já descontado do escudo; abs = quanto o escudo absorveu (dmg 0 com abs > 0 = golpe todo absorvido, não é erro)
+  TELEGRAPH: 'tele',      // {src, skill, shape:'circle'|'cone'|'line', x, z, rot, r, angle, w, ms, friendly?}  aviso de ataque em área; friendly:true = área de um JOGADOR (Coroa de Espinhos, Eclipse), não fere jogadores
   PROJECTILE: 'proj',     // {src, dst, skill, ms}  projétil viajando de src até dst em ms
-  MOVE: 'move',           // {id, x, z, rot, ms, kind:'dash'|'teleport'|'knock'}  movimento forçado (vale também para o próprio jogador)
+  MOVE: 'move',           // {id, x, z, rot, ms, kind:'dash'|'teleport'|'knock', skill?}  movimento forçado (vale também para o próprio jogador). skill = habilidade que causou (charge, shadowstep, veil_step); 'teleport' SEM skill = correção de posição
   DIE: 'die',             // {id, killer}
-  BUFF: 'buff',           // {id, buff:buffId, ms}   ms=0 remove
+  BUFF: 'buff',           // {id, buff:buffId, ms, shield?}   ms=0 remove (expirou, quebrou ou acabou o escudo); shield = pontos que o escudo absorve
   LEVELUP: 'levelup',     // {id, level}  (visível a todos da zona)
   LOOK: 'look',           // {id, look:Look}  aparência/equipamento mudou
   EMOTE: 'emote',         // {id, name}
@@ -55,7 +55,7 @@ export const S = {
   XP: 'xp',               // {amount, from:id}
   LOOT: 'loot',           // {from:id, gold, items:[{item:itemId, qty}]}
   QUEST: 'quest',         // {id, kind:'accepted'|'progress'|'ready'|'done'|'abandoned', text}
-  ERR: 'err',             // {code, text}  ex.: 'range','mana','cd','dead','gold','bag'  (texto pronto em PT-BR)
+  ERR: 'err',             // {code, text}  ex.: 'range','mana','cd','dead','gold','bag','class','level','target','blocked'  (texto pronto em PT-BR)
   SAVE: 'save',           // {data:SaveData}  o cliente grava em localStorage
 };
 
@@ -118,7 +118,7 @@ export const INTERACT_RANGE = 4.5;
 export const SAVE_VERSION = 1;
 
 // Paletas de aparência (hex). Índices usados em Look.
-export const LOOK_SKIN = [0xe8c4a0, 0xc99873, 0x9a6b4a, 0x6b4630, 0xb9c4c9, 0x8fa39a];
-export const LOOK_HAIR = [0x1c1a1f, 0x4a3223, 0x8a5a2b, 0xc9b27a, 0xd8d8e0, 0x7a2430, 0x2f4a6b, 0x4b2d6b];
-export const LOOK_DYE = [0x7a1f2b, 0x243b63, 0x2f5d44, 0x5a2d73, 0x8a5a1c, 0x3a3f4b, 0x1f6b6b, 0xa8a9b0, 0x1b1c22, 0x8c3d12];
+export const LOOK_SKIN = [0xe6d2c4, 0xc9a58c, 0x9a705a, 0x6a4a3c, 0xd9d6d2, 0xa9a39c];
+export const LOOK_HAIR = [0x16141a, 0x3a2a26, 0x6b4a34, 0xb89a62, 0xe2ddd6, 0x7a1a22, 0x8a8790, 0x4a1016];
+export const LOOK_DYE = [0x8a1420, 0x5a0d16, 0xb0202a, 0x2a2a30, 0x9a7a2e, 0x3c3a42, 0xc9a84a, 0xd8d2c6, 0x15151a, 0x6a5a48];
 export const HAIR_STYLES = 4; // 0 = careca, 1..3 = meshes hair_1..hair_3

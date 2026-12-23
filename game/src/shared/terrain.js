@@ -32,9 +32,9 @@ function bastion(x, z) {
   let h = -3.2 * smooth(50, 72, d);
   const hills = (fbm(x / 26, z / 26, 11, 3) - 0.42) * 7;
   h += hills * smooth(52, 74, d) * smooth(5, 16, rd);
-  // serras nas bordas
+  // bordas
   const e = Math.max(Math.abs(x), Math.abs(z));
-  h += smooth(78, 118, e) * (13 + 16 * fbm(x / 34, z / 34, 5, 3)) * (1 - 0.0 * rd);
+  h -= Math.pow(smooth(80, 132, e), 1.3) * (52 + 30 * fbm(x / 17, z / 17, 5, 3)); // a ilha acaba: penhasco para o vazio
   // clareira do portal
   const p = Math.hypot(x, z - 74);
   return lerp(h, -3.2 * smooth(50, 72, z), smooth(11, 5.5, p));
@@ -66,9 +66,9 @@ function forest(x, z) {
   h = lerp(h, 0.2, smooth(30, 14, Math.hypot(x - 3, z + 152)));
   h = lerp(h, 0.2, smooth(9, 4, Math.hypot(x, z + 170)));
   for (const [tx, tz] of [[-8, 96], [112, 14]]) h = lerp(h, base, smooth(12, 6, Math.hypot(x - tx, z - tz)));
-  // serras nas bordas (bem além do limite caminhável)
+  // o jardim também é uma ilha: penhasco para o vazio bem além do limite caminhável
   const e = Math.max(Math.abs(x), Math.abs(z));
-  return h + smooth(178, 214, e) * (11 + 14 * fbm(x / 30, z / 30, 9, 3));
+  return h - Math.pow(smooth(182, 224, e), 1.3) * (48 + 34 * fbm(x / 17, z / 17, 9, 3));
 }
 
 const RAW = { bastiao: bastion, bosque: forest };

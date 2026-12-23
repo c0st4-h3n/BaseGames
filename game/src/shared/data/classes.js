@@ -8,6 +8,7 @@
  *        | 'aoe_target' (área de `radius` centrada no alvo) | 'cone' (cone frontal de `range` m e `arc` graus, à distância) | 'multi' (`hits` golpes no alvo a cada `tickMs`)
  *  shield: fração do maxHp absorvida pelo buff | bleed: {dmg (mult. do atk), ticks, tickMs} | behind: true (dash termina ATRÁS do alvo) | guaranteedCrit: true
  *  stealth no buff: monstros perdem o alvo; quebra ao atacar; nextMul multiplica o primeiro golpe
+ *  buff em 'aoe_target' = debuff aplicado nos inimigos atingidos
  *  range (m), cd (ms), mp, windup (ms antes do dano), power (multiplicador do atk)
  *  arc (graus, cone frontal p/ melee em área), radius (aoe), ticks, tickMs
  *  buff: {id, ms, atkMul?, defMul?, speedMul?}, stun (ms), execute: {below, bonus}
@@ -54,7 +55,7 @@ export const SKILLS = {
   blood_lance: {
     id: 'blood_lance', slot: 1, name: 'Lança de Sangue', icon: 'sk_blood_lance', type: 'ranged',
     desc: 'Uma lança carmesim que perfura o alvo.',
-    range: 16, cd: 4000, mp: 10, windup: 450, projMs: 260, power: 1.9, kind: 'magic', anim: 'cast_big',
+    range: 16, cd: 4000, mp: 10, windup: 450, projMs: 260, power: 2.3, kind: 'magic', anim: 'cast_big',
   },
   veil_step: {
     id: 'veil_step', slot: 2, name: 'Passo do Véu', icon: 'sk_veil_step', type: 'blink',
@@ -74,8 +75,8 @@ export const SKILLS = {
   },
   eclipse: {
     id: 'eclipse', slot: 5, name: 'Eclipse', icon: 'sk_eclipse', type: 'aoe_target',
-    desc: 'Invoca o sol negro sobre o alvo: três pulsos devastadores numa grande área.',
-    range: 16, radius: 7, cd: 28000, mp: 40, windup: 1100, power: 1.5, ticks: 3, tickMs: 500, kind: 'magic', anim: 'channel',
+    desc: 'Invoca o sol negro sobre o alvo: três pulsos devastadores que retardam tudo numa grande área.',
+    range: 16, radius: 7, cd: 28000, mp: 40, windup: 1100, power: 1.8, ticks: 3, tickMs: 500, kind: 'magic', buff: { id: 'slow', ms: 1200, speedMul: 0.5 }, anim: 'channel',
   },
   // ---------- Assassino: Lâmina do Silêncio ----------
   a_basic: {
@@ -128,8 +129,8 @@ export const CLASSES = {
     desc: 'Conjurador que bebe do sol negro. Frágil, devastador à distância.',
     skills: ['m_basic', 'blood_lance', 'veil_step', 'thorn_crown', 'gilded_veil', 'eclipse'],
     unlock: [1, 1, 2, 3, 5, 7],
-    base: { hp: 85, mp: 90, atk: 14, def: 3, crit: 0.08, speed: 6.0 },
-    perLevel: { hp: 15, mp: 11, atk: 3.4, def: 0.8 },
+    base: { hp: 80, mp: 90, atk: 14, def: 3, crit: 0.08, speed: 6.0 },
+    perLevel: { hp: 13, mp: 11, atk: 3.4, def: 0.8 },
     startGear: { weapon: 'staff_ash', helm: null, chest: 'robe_novice' },
   },
   assassin: {

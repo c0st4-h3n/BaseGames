@@ -55,7 +55,7 @@ export function createRaids(W, { bots, chat, goTo, freeBot }) {
     if (!pool.length) return;
     raid = { kind, target: m.id, final: m.id, human: starter, phase: 'fight', since: W.time, fightAt: W.time, readyAt: 0, saidRage: false, gather: [m.hx, m.hz - 18], size: pool.length, losses: 0 };
     for (const b of pool) { b.brain.raid = raid; b.brain.escort = null; }
-    chat.speak(pool[0], 'say', chat.LINES.rHelp.slice(1, 2).concat('tô chegando, segura ele', 'ajuda chegando!'), null, 300, 900);
+    chat.speak(pool[0], 'say', chat.LINES.raidJoin, null, 300, 900);
   });
   on(W, 'death', (p) => { if (raid && p.bot && p.brain.raid === raid) raid.losses++; });
 

@@ -6,21 +6,24 @@ import { MONSTERS } from '../../shared/data/monsters.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { npcQuestStatus } from '../../shared/questlogic.js';
 import { clamp, angDiff, lerpAngle, yawTo } from '../../shared/util.js';
-import { LOOKS, rimColor, outlineMaterial, makeHero, makeMob, makePlaceholder, modelReady, purgeModels, linkWorldLight } from './models.js';
+import { LOOKS, outlineMaterial, makeHero, clsOf, gearReady, makeMob, makePlaceholder, modelReady, purgeModels, linkWorldLight } from './models.js';
 import { Animator } from './animator.js';
 import { Plates, Shadows, MARK } from './plates.js';
 import { damp } from './camera.js';
 
 // instante do impacto dentro de cada clipe do herói (s) — docs/ART.md
-const HERO_IMPACT = { attack1: 0.28, attack2: 0.3, execute: 0.55, charge: 0.4, cast: 0.35, whirl: 0.2 };
-const FULL_BODY = { whirl: 1, execute: 1, charge: 1, cast: 0 };
+const HERO_IMPACT = { attack1: 0.28, attack2: 0.3, execute: 0.55, charge: 0.4, cast: 0.35, whirl: 0.2, cast_bolt: 0.3, cast_big: 0.45, blink: 0.14, nova: 0.6, ward: 0.3, channel: 1.1, stab1: 0.16, stab2: 0.16, twin: 0.18, shadowstep: 0.22, throw: 0.25, vanish: 0.16, flurry: 0.2 };
+const FULL_BODY = { whirl: 1, execute: 1, charge: 1, nova: 1, channel: 1, shadowstep: 1, flurry: 1, blink: 1 };
+/** Ataque básico: variação de golpes por classe. */
+const COMBO = { basic: ['attack1', 'attack1', 'attack2'], a_basic: ['stab1', 'stab2'], m_basic: ['cast_bolt'] };
+const STRIDE = { _mage: 2.9, _assassin: 4.4 }; // m/s em que a corrida da classe não patina com timeScale 1 (cavaleiro: 3,2); teto de 1,5x: acima disso o passo fica frenético
 const DELAY = 120;          // ms de atraso da interpolação (1 snapshot + folga)
 const SN = 8;               // snapshots guardados por entidade
-const BAR = { enemy: [0.86, 0.17, 0.15], elite: [0.72, 0.28, 0.92], boss: [1.0, 0.5, 0.1], ally: [0.3, 0.78, 0.38], self: [0.3, 0.82, 0.42] };
+const BAR = { enemy: [0.72, 0.07, 0.08], elite: [0.6, 0.03, 0.13], boss: [0.86, 0.1, 0.05], ally: [0.84, 0.65, 0.27] }; // sangue para inimigos, ouro para aliados
 const RANGE = { low: { draw: 62, plate: 24, anim: 20 }, medium: { draw: 88, plate: 30, anim: 28 }, high: { draw: 125, plate: 36, anim: 40 } };
 
 const _a = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qy = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
-const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(), _rimT = new THREE.Color();
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
 
 function mobAnim(id) {
   if (!id) return 'attack';
@@ -45,7 +48,7 @@ class View {
     // reações
     this.flash = 0; this.kx = 0; this.kz = 0; this.vx = 0; this.vz = 0; this.punch = 0; this.freeze = 0; this.mat = null;
     this.pop = 1; this.leaving = 0; this.sink = 0; this.combo = 0; this.stepPhase = 0;
-    this.swings = [{ at: 0, skill: '', i: 0 }, { at: 0, skill: '', i: 0 }, { at: 0, skill: '', i: 0 }]; this.nswing = 0;
+    this.swings = Array.from({ length: 8 }, () => ({ at: 0, skill: '', i: 0 })); this.nswing = 0;
     this.headYaw = 0; this.faceYaw = null; this.faceUntil = 0; this.greetAt = 0; this.talkUntil = 0; this.homeRot = ent.rot;
     // placas
     this.slot = -1; this.slotKey = ''; this.plateOn = false; this.plateA = 0; this.lag = 1; this.lagHold = 0; this.dist = 0; this.mark = -1; this.occl = 0; this.crowd = false; this.shown = false; this.px = 0; this.py = 0; this.pw = 0; this.occlAt = 0; this.wounded = 0;
@@ -60,7 +63,7 @@ export function createEntities(ctx, pipe, cam) {
   const { state, bus } = ctx, scene = pipe.scene;
   const views = new Map(), list = []; // list = views + fantasmas saindo de cena
   const plates = new Plates(pipe.renderer, pipe.overlay), shadows = new Shadows(scene);
-  const outlines = { target: mkOutline(0xff5a3c), hover: mkOutline(0xffffff) };
+  const outlines = { target: mkOutline(0xd8141c), hover: mkOutline(0xe9dcc0) };
   let hoverId = 0, loading = true, marksDirty = true, marksAt = 0, offset = null, retryAt = 0, freezeSelf = 0, now = 0, drawn = 0, animated = 0;
 
   function mkOutline(color) { const m = outlineMaterial(color); return { mat: m, mesh: null, view: null, color: m.color }; }
@@ -76,7 +79,7 @@ export function createEntities(ctx, pipe, cam) {
     }
     if (v.model) { v.tilt.remove(v.model.scene); v.anim.dispose(); v.model.dispose(); }
     const old = v.anim;
-    v.model = m; v.tilt.add(m.scene); v.mat = null; v.anim = new Animator(m, v.humanoid && !v.placeholder);
+    v.model = m; v.tilt.add(m.scene); v.mat = null; v.anim = new Animator(m, v.humanoid && !v.placeholder, v.humanoid ? e.cls || clsOf(v.kind === 'npc' ? v.def?.look : e.look) : '');
     v.runs = v.anim.has('run'); v.head = v.humanoid ? m.bones.get('head') || null : null; v.headRest = null;
     if (m.mesh?.boundingSphere) v.model.mesh.frustumCulled = false; // o recorte é feito aqui, junto com a animação
     if (e.dead) v.anim.die(true); else if (old) { v.anim.setLoco(old.loco, old.rate); }
@@ -127,7 +130,7 @@ export function createEntities(ctx, pipe, cam) {
     const k = f.dur > 0 ? clamp((now - f.t) / f.dur, 0, 1) : 1;
     const s = f.kind === 'knock' ? 1 - (1 - k) ** 3 : k < 0.5 ? 2 * k * k * 0.9 + k * 0.1 : 1 - ((-2 * k + 2) ** 2) / 2;
     const e = v.ent; e.x = f.fx + (f.x - f.fx) * s; e.z = f.fz + (f.z - f.fz) * s; if (f.kind !== 'knock') e.rot = lerpAngle(f.fr, f.rot, Math.min(1, k * 3));
-    if (k >= 1) { e.x = f.x; e.z = f.z; v.force = null; pushSnap(v, null, f.x, f.z, e.rot); }
+    if (k >= 1) { e.x = f.x; e.z = f.z; v.force = null; if (f.hide) { v.pop = 0.35; v.rrot = e.rot; v.yinit = false; } pushSnap(v, null, f.x, f.z, e.rot); }
     return true;
   }
 
@@ -148,12 +151,12 @@ export function createEntities(ctx, pipe, cam) {
   bus.on('s:move', (m) => {
     const v = views.get(m.id); if (!v) return; const e = v.ent, f = v._force;
     if (m.kind === 'teleport' || !(m.ms > 0)) {
-      const far = Math.hypot(e.x - m.x, e.z - m.z);
-      v.force = null; e.x = m.x; e.z = m.z; e.rot = m.rot; pushSnap(v, null, m.x, m.z, m.rot); v.lx = m.x; v.lz = m.z;
-      if (m.id === state.selfId) { ctx.core.player.stop(); if (far > 12) cam.snap(m.x, heightAt(m.x, m.z), m.z, m.rot, false); }
+      const far = Math.hypot(e.x - m.x, e.z - m.z); // some e reaparece: nada de deslizar
+      v.force = null; e.x = m.x; e.z = m.z; e.rot = m.rot; pushSnap(v, null, m.x, m.z, m.rot); v.lx = m.x; v.lz = m.z; v.speed = 0; v.rrot = m.rot; v.faceYaw = null; v.yinit = false; if (m.skill) v.pop = 0.35; // sem skill = correção de posição, sem firula
+      if (m.id === state.selfId) { ctx.core.player.stop(); if (far > 22) cam.snap(m.x, heightAt(m.x, m.z), m.z, m.rot, false); }
       return;
     }
-    f.fx = e.x; f.fz = e.z; f.fr = e.rot; f.x = m.x; f.z = m.z; f.rot = m.rot; f.t = performance.now(); f.dur = m.ms; f.kind = m.kind; v.force = f;
+    f.fx = e.x; f.fz = e.z; f.fr = e.rot; f.x = m.x; f.z = m.z; f.rot = m.rot; f.t = performance.now(); f.dur = m.ms; f.kind = m.kind; f.hide = m.skill === 'shadowstep'; v.force = f;
     if (m.id === state.selfId) { ctx.core.player.stop(); if (m.kind === 'dash') cam.kick(10); }
   });
   bus.on('s:look', (m) => { const v = views.get(m.id); if (v && v.kind === 'player') { build(v); v.punch = 1; } });
@@ -163,10 +166,11 @@ export function createEntities(ctx, pipe, cam) {
     if (dst && m.src !== state.selfId) { v.faceYaw = yawTo(v.ent.x, v.ent.z, dst.ent.x, dst.ent.z); v.faceUntil = now + ms + 150; }
     if (v.humanoid) {
       const sk = SKILLS[m.skill]; let name = sk?.anim || 'attack1';
-      if (m.skill === 'basic') name = v.combo++ % 3 === 2 ? 'attack2' : 'attack1'; // varia o ataque automático
+      const combo = COMBO[m.skill]; if (combo) name = combo[v.combo++ % combo.length];
       const imp = HERO_IMPACT[name] || 0.3;
-      v.anim.play(name, { rate: clamp(imp * 1000 / ms, 0.6, 1.7), full: !!FULL_BODY[name], prio: m.skill === 'basic' ? 2 : 3, fade: 0.06 });
-      if (sk?.type !== 'buff') { if (sk?.ticks) for (let i = 0; i < sk.ticks; i++) swing(v, ms + i * sk.tickMs - 60, m.skill, i); else swing(v, ms - 60, m.skill, 0); }
+      v.anim.play(name, { rate: clamp(imp * 1000 / ms, 0.6, 1.7), full: !!FULL_BODY[name], prio: combo ? 2 : 3, fade: 0.06, extra: name === 'channel' ? 0.5 : 0 });
+      const n = sk?.ticks || sk?.hits || 1;
+      if (sk?.type !== 'buff' && sk?.type !== 'blink') { if (n > 1) for (let i = 0; i < n; i++) swing(v, ms + i * sk.tickMs - 60, m.skill, i); else swing(v, ms - 60, m.skill, 0); }
     } else {
       const name = mobAnim(m.skill), d = v.anim.duration(name) * 1000;
       const special = name !== 'attack';
@@ -174,12 +178,12 @@ export function createEntities(ctx, pipe, cam) {
       swing(v, ms - 60, m.skill, 0);
     }
   });
-  function swing(v, delay, skill, i) { const s = v.swings[v.nswing++ % 3]; s.at = now + Math.max(0, delay); s.skill = skill; s.i = i; }
+  function swing(v, delay, skill, i) { const s = v.swings[v.nswing++ % 8]; s.at = now + Math.max(0, delay); s.skill = skill; s.i = i; }
   bus.on('s:hit', (m) => {
     const v = views.get(m.dst), src = views.get(m.src); if (!v || m.kind === 'heal') return;
     v.wounded = now + 6000; if (m.kind === 'miss') return;
     if (m.kind === 'poison') { v.flash = 0.05; return; }
-    const self = m.dst === state.selfId, mine = m.src === state.selfId, big = m.crit || m.skill === 'execute';
+    const self = m.dst === state.selfId, mine = m.src === state.selfId, big = m.crit || m.skill === 'execute' || m.skill === 'eclipse';
     v.flash = big ? 0.13 : 0.085; v.flashSelf = self; v.punch = big ? 1 : 0.65;
     if (src) { // empurrãozinho visual na direção do golpe
       const dx = v.ent.x - src.ent.x, dz = v.ent.z - src.ent.z, l = Math.hypot(dx, dz) || 1, k = (big ? 3.4 : 2.1) / Math.max(1, v.radius * 1.2); v.vx += dx / l * k; v.vz += dz / l * k;
@@ -217,7 +221,7 @@ export function createEntities(ctx, pipe, cam) {
     o.mat.userData.back.value = Math.max(0.5, v.radius * 1.1);
     o.color.setHex(hex); o.mat.userData.width.value = clamp(v.camDist * width, 0.012, 0.09) / (v.placeholder ? v.height / 1.24 : 1);
   }
-  const relColor = (v) => (v.kind === 'mob' ? 0xff4a30 : v.kind === 'npc' ? 0xffc85a : 0x7fd4ff);
+  const relColor = (v) => (v.kind === 'mob' ? 0xd8141c : v.kind === 'npc' ? 0xf0bc4a : 0xd9a544);
 
   // ---------------------------------------------------------------- rótulos
   function label(v) {
@@ -225,7 +229,7 @@ export function createEntities(ctx, pipe, cam) {
     const key = `${e.name}|${v.kind === 'npc' ? '' : e.level}|${title}`;
     if (v.label && v.label.key === key) return v.label;
     const tag = v.def?.boss ? 'boss' : v.def?.elite ? 'elite' : '';
-    return (v.label = { key, name: e.name, level: v.kind === 'npc' ? 0 : e.level, title, tag, color: v.kind === 'npc' ? '#ffcf6b' : v.kind === 'mob' ? (tag === 'boss' ? '#ffb489' : tag ? '#f0b8ff' : '#ff9d8c') : v.id === state.selfId ? '#d8f3ff' : '#ffffff' });
+    return (v.label = { key, name: e.name, level: v.kind === 'npc' ? 0 : e.level, title, tag, color: v.kind === 'npc' ? '#f2c763' : v.kind === 'mob' ? (tag === 'boss' ? '#ff8d72' : tag ? '#f0897c' : '#e9a899') : v.id === state.selfId ? '#f7e3b0' : '#eee4cf' });
   }
   const byFar = (a, b) => b.camDist - a.camDist;
   const order = [];
@@ -235,11 +239,10 @@ export function createEntities(ctx, pipe, cam) {
     now = performance.now();
     const me = state.me(), R = RANGE[state.quality] || RANGE.medium;
     const cx = me ? me.x : cam.pivot.x, cz = me ? me.z : cam.pivot.z, tSim = offset === null ? 0 : now - offset - DELAY;
-    if (now > retryAt) { retryAt = now + 1500; for (const v of list) if (v.placeholder && modelReady(v.humanoid ? 'hero' : 'mob_' + (v.def?.model || v.ent.def))) build(v); }
+    if (now > retryAt) { retryAt = now + 1500; const gear = gearReady(); for (const v of list) if (v.placeholder ? modelReady(v.humanoid ? 'hero' : 'mob_' + (v.def?.model || v.ent.def)) : gear && v.model.incomplete) build(v); }
     if (marksDirty && now > marksAt && state.self) { marksDirty = false; marksAt = now + 200; for (const v of list) if (v.kind === 'npc') { let s = null; try { s = npcQuestStatus(state.self, v.ent.def); } catch { /* self incompleto */ } v.mark = s ? MARK[s] : -1; } }
     pipe.hurt = damp(pipe.hurt, state.self && !state.self.dead && state.self.hp < state.self.maxHp * 0.25 ? 0.32 + Math.sin(now * 0.005) * 0.1 : 0, 4, dt);
     _pm.multiplyMatrices(pipe.camera.projectionMatrix, pipe.camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
-    const fog = scene.fog; if (fog) { _rimT.copy(fog.color); const l = Math.max(_rimT.r, _rimT.g, _rimT.b, 0.02); _rimT.multiplyScalar(0.42 / l); rimColor.lerp(_rimT, Math.min(1, dt * 2)); }
 
     drawn = animated = 0; order.length = 0; shadows.begin();
     for (let i = list.length - 1; i >= 0; i--) {
@@ -276,7 +279,7 @@ export function createEntities(ctx, pipe, cam) {
       if (v.leaving) { if (v.wasDead) v.sink = (v.leaving / 1.4) ** 2 * (0.6 + v.height * 0.35); else v.pop = Math.max(0.01, 1 - v.leaving / 0.3); } else if (v.pop < 1) v.pop = Math.min(1, v.pop + dt * 3.2);
       v.obj.position.set(e.x, v.y - v.sink, e.z); v.obj.rotation.y = rot;
 
-      _sph.center.set(e.x, v.y + v.height * 0.5, e.z); _sph.radius = v.height * 0.75 + 0.8; v.inView = _fr.intersectsSphere(_sph); v.obj.visible = v.inView;
+      _sph.center.set(e.x, v.y + v.height * 0.5, e.z); _sph.radius = v.height * (v.def?.boss ? 1.3 : 0.8) + 0.8; v.inView = _fr.intersectsSphere(_sph); v.obj.visible = v.inView && !v.force?.hide; // passo sombrio: some no caminho
       v.camDist = pipe.camera.position.distanceTo(_sph.center);
 
       // ---- molas: recuo do golpe, inclinação nas curvas, "soco" de escala
@@ -298,12 +301,13 @@ export function createEntities(ctx, pipe, cam) {
 
       // ---- estado visual (troca de material compartilhado)
       v.flash = Math.max(0, v.flash - dt);
-      const lk = v.flash > 0 ? (self ? LOOKS.hurt : LOOKS.hit) : e.buffs?.enrage ? LOOKS.enrage : v.id === hoverId ? LOOKS.hover : LOOKS.base;
+      const ghost = e.buffs?.stealth > now; v.ghost = ghost;
+      const lk = ghost ? LOOKS.stealth : v.flash > 0 ? (self ? LOOKS.hurt : LOOKS.hit) : e.buffs?.enrage ? LOOKS.enrage : v.id === hoverId ? LOOKS.hover : LOOKS.base;
       if (lk !== v.mat && v.model.mesh) { v.mat = lk; v.model.mesh.material = v.placeholder ? lk[0] : lk; }
 
       if (v.inView) {
         const fade = 1 - clamp((v.dist - R.draw * 0.55) / (R.draw * 0.35), 0, 1);
-        if (fade > 0) shadows.add(e.x + v.kx, v.gy, e.z + v.kz, Math.max(0.55, v.radius * 1.35) * po, 0.62 * fade * (v.sink > 0 ? Math.max(0, 1 - v.leaving) : 1) * (v.def?.floats ? 0.6 : 1), v.sx, v.sz);
+        if (fade > 0) shadows.add(e.x + v.kx, v.gy, e.z + v.kz, Math.max(0.55, v.radius * 1.35) * po, 0.62 * fade * (v.sink > 0 ? Math.max(0, 1 - v.leaving) : 1) * (v.def?.floats ? 0.6 : 1) * (ghost ? 0.3 : 1), v.sx, v.sz);
         order.push(v);
       }
     }
@@ -321,7 +325,7 @@ export function createEntities(ctx, pipe, cam) {
     if (!moving) { v.gait = 'idle'; v.anim.setLoco(v.kind === 'npc' && now < v.talkUntil ? 'talk' : 'idle', 1); if (v.kind === 'npc') greet(v); return; }
     if (v.humanoid) {
       v.gait = sp > (v.gait === 'run' ? 2.4 : 3.0) ? 'run' : 'walk';
-      v.anim.setLoco(v.gait, v.gait === 'run' ? clamp(sp / 6.2, 0.62, 1.35) : clamp(sp / 1.9, 0.6, 1.7));
+      v.anim.setLoco(v.gait, v.gait === 'run' ? clamp(sp / (STRIDE[v.anim.cls] || 3.2), 0.75, 1.5) : clamp(sp / 1.9, 0.6, 1.7));
     } else {
       const top = v.def?.speed || 4; v.gait = v.runs && sp > top * (v.gait === 'run' ? 0.55 : 0.68) ? 'run' : 'walk';
       v.anim.setLoco(v.gait, v.gait === 'run' ? clamp(sp / top, 0.7, 1.3) : clamp(sp / (top * 0.5), 0.6, 2.1));

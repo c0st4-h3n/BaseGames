@@ -86,5 +86,5 @@ def main():
     bpy.ops.export_scene.gltf(filepath=RAW, export_format='GLB', export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False,
         export_apply=False, export_animations=True, export_animation_mode='ACTIONS', export_skins=True, export_morph=False, export_materials='EXPORT',
         export_texcoords=False, export_def_bones=False, export_optimize_animation_size=False, export_anim_single_armature=True, export_force_sampling=True, export_influence_nb=4)
-    pack.run(RAW, OUT, rest_drop=True); print(f'ok {OUT} {os.path.getsize(OUT) / 1024:.0f} KB (bruto {os.path.getsize(RAW) / 1024:.0f} KB) {time.time() - t0:.1f}s')
+    pack.run(RAW, OUT, rest_drop=True, durs=anims.DUR); print(f'ok {OUT} {os.path.getsize(OUT) / 1024:.0f} KB (bruto {os.path.getsize(RAW) / 1024:.0f} KB) {time.time() - t0:.1f}s')
 main()

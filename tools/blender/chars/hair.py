@@ -1,61 +1,69 @@
-"""Cabelos (mat_hair): 1 curto baguncado, 2 longo preso, 3 moicano com laterais raspadas."""
+"""Cabelos (mat_hair) longos e dramaticos: 1 desgrenhado ate os ombros, 2 liso ate a cintura, 3 crista que vira crina, laterais raspadas."""
 from lib import *
-from body import hp, HA, VC, LEATHER_D, HO
+from body import hp, HA, HO
 
-HEADW = W('head')
+HEADW = W('head'); X, Y, Z = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1))
+def sm(t): t = max(0, min(1, t)); return t * t * (3 - 2 * t)
+def hw(p, i=0, j=0):
+    """Peso: cabeca -> pescoco/peito -> ossos da capa (o balanco da capa anima a ponta do cabelo)."""
+    if p.z > 1.60: return HEADW
+    t = sm((1.60 - p.z) / .20); a = wmix(HEADW, W(chest=1), t * (.92 if p.y < -.02 else .75))
+    if p.y < -.06 and p.z < 1.46: a = wmix(a, W('cape_1'), sm((1.46 - p.z) / .22) * .85)
+    return a
 def cap(line, off=.022, edge=.014, shade=(.5, .72, .95, 1.03, 1.05), col=.92):
-    """Calota: segue os niveis do cranio (para nao cortar a testa) da linha do cabelo ao topo."""
     P = Part(); lv = lambda j: line[min(j, 12 - j)]
     rs = [[hp(f(lv(j)), j, o) for j in range(12)] for f, o in ((lambda a: a, .002), (lambda a: a + .1, edge), (lambda a: (a + .2 + 8) / 2, off), (lambda a: 8.0, off * 1.1), (lambda a: 9.0, off * 1.1))]
-    P.loft(rs, HEADW, HA, g(col), shade=shade, cap1=True, smooth=True)
-    return P
-
-def lock(P, a, m, t, r, col=.96, n=3, w=HEADW, tk=.40, sh=(.72, 1.05, 1.12)):
-    """Mecha achatada que segue o cranio: pontos (nivel, coluna, afastamento) de raiz, meio e ponta."""
-    A, M, T = hp(*a), hp(*m), hp(*t); nrm = (M - V((0, -.01, 1.62))).normalized()
-    P.tube([A, M, T], [(r * .8, r * tk), (r, r * tk), (0, 0)], n, w, HA, g(col), hint=nrm, shade=sh, phase=math.pi / 2 if n == 3 else 0)
+    ap = sum(rs[-1], V()) / 12 + Z * .010; rs.append([ap] * 12)
+    P.loft(rs, HEADW, HA, g(col), shade=(*shade, 1.08)); return P
+def lock(P, pts, wd, tk=.34, col=.96, n=4, sh=None):
+    """Mecha achatada por uma lista de pontos; largura por ponto, ponta fina."""
+    pts = [V(p) for p in pts]; m = pts[len(pts) // 2]; nr = V((m.x, m.y + .02, 0)); nr = nr.normalized() if nr.length > .02 else V((0, -1, .2)); L = len(pts)
+    P.tube(pts, [(a, a * tk) for a in wd], n, hw, HA, g(col), hint=nr, shade=sh or [lerp(.72, 1.12, i / (L - 1)) for i in range(L)], phase=0)
 
 def hair1():
-    P = cap([7.2, 7.1, 6.6, 5.4, 4.3, 3.4, 3.2], off=.020)
-    for i, k in enumerate([  # do redemoinho no topo para fora, em duas camadas; pontas viradas para cima
-        ((8.8, 5.0, .010), (7.0, 5.9, .050), (4.6, 6.1, .060), .058), ((8.8, 4.2, .010), (7.0, 4.5, .046), (4.9, 4.5, .066), .054), ((8.8, 7.6, .010), (7.0, 7.4, .046), (4.8, 7.6, .064), .054),
-        ((8.9, 3.4, .012), (7.4, 3.3, .044), (5.4, 3.0, .050), .050), ((8.9, 8.8, .012), (7.4, 8.7, .044), (5.5, 9.1, .052), .050),
-        ((8.9, 4.0, .015), (8.4, 1.9, .062), (6.7, 1.75, .066), .052), ((8.9, 7.0, .015), (8.4, 11.0, .070), (6.6, 10.3, .062), .050),
-        ((8.9, 5.5, .015), (8.5, .7, .076), (6.8, .9, .052), .050), ((8.9, 6.5, .015), (8.6, 11.7, .078), (7.0, 11.55, .060), .046),
-        ((8.7, 6.0, .012), (8.9, 3.0, .046), (7.9, 1.6, .082), .046)]):
-        lock(P, *k, col=.98 if i % 2 else .92)
+    P = cap([7.3, 7.0, 6.3, 5.0, 3.6, 2.6, 2.2], off=.022)
+    # franja longa jogada para um lado, cobrindo um olho
+    lock(P, [hp(8.7, 3.2, .012), hp(7.6, 1.2, .040), hp(5.9, .75, .038), hp(3.6, 1.1, .034), hp(1.4, 1.5, .030)], [.022, .034, .032, .022, .001])
+    lock(P, [hp(8.7, 3.6, .012), hp(7.4, 2.2, .034), hp(5.4, 2.2, .034), hp(2.8, 2.5, .034), hp(1.2, 2.4, .040) - Z * .03], [.022, .036, .034, .024, .001], col=.90)
+    lock(P, [hp(8.7, 8.8, .012), hp(7.5, 10.9, .038), hp(5.8, 10.3, .034), hp(3.2, 9.7, .034), hp(1.0, 9.8, .036) - Z * .02], [.020, .032, .032, .022, .001])
+    # corpo: camadas ate os ombros, pontas para fora
+    for i, (c, l, e) in enumerate(((3.1, .05, .03), (3.9, .10, .035), (4.8, .15, .03), (5.6, .19, .02), (6.4, .19, .02), (7.2, .15, .03), (8.1, .10, .035), (8.9, .05, .03))):
+        k = .016 * (i % 2); o = hp(1.6, c, .034 + k); d = V((o.x, o.y + .02, 0)).normalized()
+        lock(P, [hp(8.5, c, .014), hp(6.6, c, .036 + k), hp(3.8, c, .044 + k), o, o + d * e - Z * (l * .55 + .02), o + d * (e + .040) - Z * (l * .72 + .03)], [.026, .042, .044, .038, .022, .001], tk=.42, col=1.0 if i % 2 else .80)
     return P
 
 def hair2():
-    P = cap([7.35, 7.1, 6.5, 5.2, 3.6, 3.0, 2.8], off=.019)
-    # mechas soltas emoldurando o rosto
-    for sx, c0, c1 in ((1, 1.7, 3.0), (-1, 10.3, 9.0)):
-        a, b = hp(7.6, c0, .018), hp(6.2, c0 + sx * .55, .020)
-        P.tube([a, b + V((sx * .010, .006, 0)), hp(4.2, c0 + sx * .8, .022), hp(2.2, c0 + sx * .85, .026) + V((0, .004, -.035))],
-               [(.018, .010), (.024, .012), (.020, .010), (0, 0)], 4, HEADW, HA, g(.97), hint=V((sx, .5, 0)), shade=[.85, 1.05, .98, .9], phase=math.pi / 4)
-    # risco puxado para tras
-    for c, s in ((.6, 1), (11.0, .96)):
-        P.tube([hp(7.35, c, .010), hp(8.4, c * .7 if c < 6 else 11.4, .034), hp(7.8, 6, .034)], [(.026, .010), (.046, .018), (.022, .012)], 4, HEADW, HA, g(.97 * s), hint=V((0, .3, 1)), phase=math.pi / 4)
-    # no + presilha + rabo
-    k = hp(7.0, 6, .02); wt = [HEADW, HEADW, W(head=.85, neck=.15), W(head=.6, chest=.4), W(head=.4, chest=.6), W(head=.3, chest=.7)]
-    P.tube([k + V((0, .02, .005)), k + V((0, -.030, .012))], [.030, .034], 6, HEADW, HA, g(.42), hint=V((0, 0, 1)), shade=[1, 1.2], cap1=True)
-    pts = [k + V(p) for p in ((0, -.02, .012), (0, -.075, .030), (.005, -.125, -.040), (.004, -.120, -.150), (-.004, -.095, -.260), (.010, -.085, -.370))]
-    P.tube(pts, [(.024, .024), (.046, .042), (.058, .050), (.052, .042), (.036, .030), (0, 0)], 5, wt, HA, g(.95), hint=V((0, 0, 1)), shade=[.7, 1.05, 1, .92, .85, .8])
-    P.spike(pts[2] + V((.020, -.01, .0)), pts[4] + V((.060, -.05, .03)), .034, 3, W(head=.5, chest=.5), HA, g(.9), flat=.6)
-    return P
+    P = cap([7.5, 7.0, 6.2, 4.6, 3.0, 2.2, 2.0], off=.018)
+    # repartido ao meio: duas cortinas lisas a frente dos ombros
+    for sx, C in ((1, lambda c: c), (-1, lambda c: 12 - c)):
+        z1 = 1.20 if sx > 0 else 1.13
+        lock(P, [hp(8.9, C(.6), .010), hp(7.4, C(1.35), .030), hp(5.2, C(2.05), .030), hp(2.4, C(2.35), .030), V((sx * .082, .100, 1.46)), V((sx * .098, .160, 1.34)), V((sx * .088, .172, z1))], [.018, .034, .034, .032, .028, .024, .001], sh=[.9, 1.08, 1, .95, .9, .95, 1.1])
+        lock(P, [hp(8.7, C(2.2), .010), hp(7.0, C(2.9), .030), hp(4.4, C(3.1), .030), hp(1.8, C(3.5), .030), V((sx * .110, .004, 1.49)), V((sx * .158, -.040, 1.455))], [.018, .036, .036, .034, .024, .001], col=.86)
+    # manto liso pelas costas
+    cols = 7; R = []
+    for k, (z, y, hwd) in enumerate(((None, 4.2, 0), (None, 2.0, 0), (1.44, -.150, .090), (1.30, -.200, .092), (1.17, -.216, .082), (1.00, -.218, .052))):
+        row = []
+        for c in range(cols):
+            u = c / (cols - 1) * 2 - 1; al = .010 * (1 if c % 2 else -1)
+            if z is None: row.append(hp(y, 6 - u * 2.6, .030 + al * .5))
+            else: row.append(V((u * hwd, y + abs(u) ** 2 * .050 + al, z + ((.05 if c % 2 else -.05) * (k == 5)) + (.05 * abs(u) if k == 5 else 0))))
+        R.append(row)
+    Q = Part(); Q.loft(R, hw, HA, g(.95), closed=False, flip=False, shade=lambda i, j: (.85, .95, 1, .98, .95, 1.05)[i] * (1.12 if j % 2 else .78))
+    f = Q.f[2]; a, b, c = (Q.v[i][0] for i in f[0][:3])
+    if (b - a).cross(c - a).y > 0:
+        for f in Q.f: f[0] = f[0][::-1]
+    P.add(Q.doubled(.5)); return P
 
 def hair3():
-    # laterais raspadas: sombra rente
-    P = cap([7.5, 7.3, 6.9, 5.6, 4.4, 3.6, 3.4], off=.012, edge=.007, shade=(.9, .95, 1, 1, 1), col=.55)
-    # crista em laminas sobrepostas, da testa a nuca
-    seq = [(7.45, 0, (0, .62, .78), .135, .050), (8.15, 0, (0, .42, .90), .165, .056), (8.85, 0, (0, .12, 1), .185, .060), (8.95, 6, (0, -.25, .97), .190, .062),
-           (8.2, 6, (0, -.62, .78), .175, .062), (6.9, 6, (0, -.90, .42), .150, .060), (5.3, 6, (0, -.97, -.10), .115, .050), (4.0, 6, (0, -.85, -.5), .085, .036)]
-    for i, (lv, c, d, L, r) in enumerate(seq):
-        d = V(d).normalized(); b = hp(lv, c, .002); sx = (-1) ** i * .006
-        u = V((1, 0, 0)); f = d.cross(u)
-        rings = [[c + u * x * a + f * y * e for x, y in ((-1, 0), (0, -1), (1, 0), (0, 1))] for c, a, e in
-                 ((b - d * .02, .036, r), (b + d * L * .5 + V((sx, 0, 0)), .026, r * .95), (b + d * L + V((sx * 2, -.034, -.006)), 0, 0))]
-        P.loft(rings, HEADW, HA, g(.97), shade=[.6, .98, 1.12])
+    P = cap([7.6, 7.3, 6.7, 5.4, 4.2, 3.2, 3.0], off=.010, edge=.006, shade=(.9, .95, 1, 1, 1), col=.50)
+    # crista alta varrida para tras, em laminas
+    for i, (lv, c, d, L, r) in enumerate([(7.5, 0, (0, .55, .85), .080, .038), (8.2, 0, (0, .20, .98), .115, .044), (8.9, 0, (0, -.30, .95), .150, .048), (8.8, 6, (0, -.70, .72), .175, .050), (7.9, 6, (0, -.90, .42), .170, .050), (6.6, 6, (0, -.98, .08), .140, .046)]):
+        d = V(d).normalized(); b = hp(lv, c, .000); sx = (-1) ** i * .007; f = d.cross(X)
+        P.loft([[q + X * x * a + f * y * e for x, y in ((-1, 0), (0, -1), (1, 0), (0, 1))] for q, a, e in
+                ((b - d * .02, .030, r), (b + d * L * .5 + V((sx, -.010, 0)), .023, r * .95), (b + d * L + V((sx * 2, -.060, .004)), 0, 0))], HEADW, HA, g(.97), shade=[.6, .98, 1.15])
+    # crina longa descendo pelas costas
+    for i, (x, z1, c) in enumerate(((0, 1.06, .97), (.034, 1.16, .86), (-.036, 1.12, .90))):
+        lock(P, [hp(6.8, 6, .010) + X * x * .4, hp(5.0, 6, .066) + X * x, hp(2.8, 6, .076) + X * x * 1.2, V((x * 1.3, -.205, 1.42)), V((x * 1.5, -.222, 1.26)), V((x * 1.1, -.215, z1))], [.018, .026, .034, .030, .020, .001], tk=.75, col=c)
     return P
 
 def build(): return {'hair_1': hair1(), 'hair_2': hair2(), 'hair_3': hair3()}

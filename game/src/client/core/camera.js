@@ -10,7 +10,7 @@ const MIN_D = 2.6, MAX_D = 17, MIN_P = -0.18, MAX_P = 1.32;
 export function createCamera(ctx, pipe) {
   const cam = pipe.camera, { state } = ctx;
   const pivot = new THREE.Vector3(), look = new THREE.Vector3();
-  let yawT = 0, pitchT = 0.36, yaw = 0, pitch = 0.36;
+  let yawT = 0, pitchT = 0.23, yaw = 0, pitch = 0.23;
   let distT = state.isTouch ? 8 : 7.4, dist = distT, blocked = 1; // blocked: fração 0..1 da distância livre
   let trauma = 0, traumaDecay = 2, time = 0, intro = 0, fovKick = 0, glide = 0, lastManual = -9, baseFov = 55, offY = 0;
 
@@ -72,7 +72,7 @@ export function createCamera(ctx, pipe) {
     kick(v) { fovKick = Math.max(fovKick, v); },
     /** Corta para trás do jogador (troca de zona/renascimento), com um pequeno voo de chegada. */
     snap(x, y, z, rot, fly = true) {
-      glide = 0; yawT = yaw = rot; pitchT = 0.34; pitch = fly ? 0.62 : 0.34; pivot.set(x, y + 1.55, z);
+      glide = 0; yawT = yaw = rot; pitchT = 0.23; pitch = fly ? 0.5 : 0.23; pivot.set(x, y + 1.55, z);
       intro = fly ? 1 : 0; blocked = 1; dist = distT; lastManual = -9;
     },
     /** Conversa: desliza para um ângulo de três quartos quando o NPC estaria escondido atrás do jogador. */
@@ -102,7 +102,7 @@ export function createCamera(ctx, pipe) {
       const dd = d * blocked;
       cam.position.set(pivot.x + dx * dd, pivot.y + dy * dd, pivot.z + dz * dd);
       if (ctx.world?.heightAt) { const g = ctx.world.heightAt(cam.position.x, cam.position.z) + 0.35; if (cam.position.y < g) cam.position.y = g; }
-      look.copy(pivot); look.y += 0.25;
+      look.copy(pivot); look.y += 0.6; // um pouco acima do personagem: o céu entra no quadro
       cam.lookAt(look);
 
       if (trauma > 0) {

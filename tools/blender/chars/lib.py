@@ -113,12 +113,11 @@ class Part:
             r.append([c + w3 * s * h[2] + u * x * h[0] * a + v * y * h[1] * b for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
         return self.loft(r, wt, mat, col, cap0=bottom, cap1=True)
 
-    def blade(self, O, d, t, p, st, w, mat, col, smooth=False, glow=None):
+    def blade(self, O, d, t, p, st, w, mat, col, smooth=False, glow=None, b=.52):
         """Lamina: estacoes (s, wL, wR, thick, center). secao hexagonal: gume, bisel, plano, bisel, gume.
         col=(face, bisel, gume). d = largura, t = comprimento, p = espessura."""
         rings = []
         for (s, l, r, th, c) in st:
-            b = .52
             q = [(c - l, 0), (c - l * b, th), (c + r * b, th), (c + r, 0), (c + r * b, -th), (c - l * b, -th)]
             rings.append([O + t * s + d * x + p * y for x, y in q])
         cf, cb = col

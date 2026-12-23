@@ -46,7 +46,7 @@ class Model:
         self.f = []          # (idx, mat, col, smooth, jitter, gradweight)
         self.actions = []
         self.ao_dist = .5; self.ao_strength = .75; self.grad = (0., 1., .72, 1.08)  # z0,z1,mul0,mul1
-        self.edge = .22; self.gain = 1.; self.glows = []   # glows: (pos, cor, alcance, força) = luz falsa pintada nos vértices vizinhos
+        self.edge = .22; self.gain = 1.; self.rim = ('#ffdca0', .30); self.glows = []   # glows: (pos, cor, alcance, força) = luz falsa pintada nos vértices vizinhos
     def bone(self, name, head, tail, parent=None): self.bones[name] = (V(head), V(tail), parent); return name
     # --- pesos
     def weights(self, w, p):
@@ -63,7 +63,7 @@ class Model:
         """verts, faces; w=pesos; col=cor|(c0,c1)|fn(p,u,n); us=u por vértice; wp=ponto p/ peso por vértice."""
         if os.environ.get('TRI'):
             fr = sys._getframe(1)
-            while fr.f_code.co_filename == __file__: fr = fr.f_back
+            while os.path.basename(fr.f_code.co_filename) in ('mlib.py', 'nkit.py'): fr = fr.f_back
             self.tc = getattr(self, 'tc', {}); self.tc[fr.f_lineno] = self.tc.get(fr.f_lineno, 0) + sum(len(f) - 2 for f in faces)
         o = len(self.v)
         for i, p in enumerate(verts):
@@ -298,8 +298,8 @@ class Model:
                     if h[0] is not None: occ += 1 - (h[3] / D) ** 1.2
                 ao = 1 - self.ao_strength * min(1, occ / N * 1.15)
                 m = self.gain * ao * lerp(m0, m1, sm((p.z - z0) / (z1 - z0))) * fv * (1 + .10 * n.z) * (1 + self.edge * clamp(curv[i] + .05, -.6, .9))
-                cold = 1 - ao  # sombra puxa para o azul
-                r = [c[0] * m * (1 + hue) * (1 - .12 * cold), c[1] * m * (1 - .04 * cold), c[2] * m * (1 - hue) * (1 + .12 * cold)]
+                cold = 1 - ao  # sombra puxa para o vinho; quinas vivas ganham contraluz de ouro pálido
+                rk = self.rim[1] * clamp((curv[i] - .12) * 1.6) * (.35 + .65 * clamp(n.z + .5)) * ao; rc = C(self.rim[0]); r = [c[0] * m * (1 + hue * .4) * (1 + .10 * cold), c[1] * m * (1 - .10 * cold), c[2] * m * (1 - .06 * cold)]; r = [a + (b - a) * rk * (.35 + .65 * a) for a, b in zip(r, rc)]
                 for gp, gc, gr, gk in self.glows:
                     d = V(gp) - o; L = d.length
                     if L > gr: continue

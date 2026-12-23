@@ -3,6 +3,8 @@ import { h, esc, num } from './dom.js';
 import { art } from './icons.js';
 import { STAT_NAMES, TYPE_NAMES, statVal, rarityOf, sellPrice, compareStats } from './data.js';
 import { activeQuests } from './data.js';
+import { canEquip } from '../../shared/data/items.js';
+import { CLASSES } from '../../shared/data/classes.js';
 
 export function itemHTML(U, it, { price, sell, hint } = {}) {
   const s = U.state.self, r = rarityOf(it);
@@ -10,8 +12,9 @@ export function itemHTML(U, it, { price, sell, hint } = {}) {
   if (it.stats) o += '<ul class="it-stats">' + Object.entries(it.stats).map(([k, v]) => `<li><b>+${statVal(k, v)}</b> ${STAT_NAMES[k]}</li>`).join('') + '</ul>';
   if (it.heal) o += `<p class="it-use">Restaura <b>${it.heal}</b> de vida. Recarga de ${it.cd / 1000} s.</p>`;
   if (it.mana) o += `<p class="it-use">Restaura <b>${it.mana}</b> de vigor. Recarga de ${it.cd / 1000} s.</p>`;
+  if (it.cls && s) o += canEquip(it, s.cls) ? '' : `<p class="it-req no">Só para ${esc(CLASSES[it.cls]?.name || 'outra classe')}</p>`;
   if (it.slot && it.level > 1) o += `<p class="it-req ${s && s.level < it.level ? 'no' : ''}">Requer nível ${it.level}</p>`;
-  if (it.slot && s && s.equip?.[it.slot]?.item !== it.id) {
+  if (it.slot && s && canEquip(it, s.cls) && s.equip?.[it.slot]?.item !== it.id) {
     const { eq, diffs } = compareStats(s, it);
     if (diffs.length) o += `<div class="it-cmp"><small>${eq ? 'No lugar de ' + esc(eq.name) : 'Espaço vazio'}</small>` + diffs.map(([k, d]) => `<span class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'} ${statVal(k, Math.abs(d))} ${STAT_NAMES[k]}</span>`).join('') + '</div>';
   }

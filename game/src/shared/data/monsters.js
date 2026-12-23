@@ -55,7 +55,7 @@ export const MONSTERS = {
     drops: [{ item: 'rotten_bark', chance: 1, min: 1, max: 2 }, { item: '@chest2', chance: 0.2, min: 1, max: 1 }, { item: '@weapon3', chance: 0.12, min: 1, max: 1 }, { item: 'potion_hp_m', chance: 0.5, min: 1, max: 2 }],
   },
   morvak: {
-    id: 'morvak', name: 'Morvak, o Colosso Oco', model: 'morvak', level: 8, hp: 65000, atk: 64, def: 10, speed: 3.6,
+    id: 'morvak', name: 'Morvak, o Colosso Oco', model: 'morvak', level: 8, hp: 98000, atk: 60, def: 10, speed: 3.6,
     xp: 900, gold: [120, 180], aggro: 16, leash: 34, boss: true,
     attack: { range: 4.6, cd: 2400, windup: 600, kind: 'phys' },
     specials: [

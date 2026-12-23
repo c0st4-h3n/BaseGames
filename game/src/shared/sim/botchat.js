@@ -5,7 +5,8 @@ import { dist2 } from '../util.js';
 import { sendChat } from './players.js';
 
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const WHERE = [['boss', /morvak|boss|chefe|coloss?o|trono/], ['ent', /\bents?\b|treant|arvore/], ['lobo', /lobo|pele/], ['aranha', /aranha|tecel|seda|teia/], ['esqueleto', /esquelet|osso|cemiterio|vigia/], ['fatuo', /fatuo|essencia|charco|luz/], ['ferreiro', /ferreir|brann|forja|arma/], ['pocao', /pocao|pocoes|mirela|botica/], ['portal', /portal|bosque|sair/], ['missao', /miss(ao|oes)|quest|ysolde/]];
+const ENT = /\bents?\b|suplicante|treant/;
+const WHERE = [['boss', /morvak|boss|chefe|coloss?o|trono/], ['ent', ENT], ['lobo', /\bca(o|es)\b|cachorro|lobo|couro|pele/], ['aranha', /aranha|tecel|dedos|\bfio|teia/], ['esqueleto', /armadura.? vazia|esquelet|lasca|cemiterio/], ['fatuo', /olhos? chor|chorao|lagrima|fatuo|charco/], ['ferreiro', /ferreir|brann|forja|arma/], ['pocao', /pocao|pocoes|mirela|botica/], ['portal', /portal|bosque|sair/], ['missao', /miss(ao|oes)|quest|ysolde/]];
 
 /** `api`: {bots(): bot[], requestRaid(kind, human) → 'ok'|'dead'|'busy'|'low', helpHuman(bot, human)} */
 export function createBotChat(W, api) {
@@ -49,7 +50,7 @@ export function createBotChat(W, api) {
     const who = named || near[Math.min(near.length - 1, W.rng() < 0.7 ? 0 : 1)] || oneOf(hear), vars = { name: p.name, n: who.level };
     const other = oneOf(hear.filter((b) => b !== who));
     const say = (pool, c = ch) => speak(who, c, pool, vars);
-    const boss = /morvak|\bboss\b|chefe|coloss?o/.test(t), ent = /\bents?\b|treant/.test(t);
+    const boss = /morvak|\bboss\b|chefe|coloss?o/.test(t), ent = ENT.test(t);
     if (/\bbots?\b|\bnpc\b|robo\b|\bia\b/.test(t)) return say(LINES.rBot);
     if (/onde|aonde|cade|como (chego|vou)|qual lugar/.test(t)) { const w = WHERE.find(([, re]) => re.test(t)); return say([LINES.rWhere[w ? w[0] : 'generic']]); }
     if ((boss || ent) && /algue?m|bora|vamo|quem|ajuda|grupo|\blf\b|partiu|matar|\bpro\b|\bpra\b|\?/.test(t)) {
@@ -66,6 +67,7 @@ export function createBotChat(W, api) {
       say(LINES.rHello); if (other && W.rng() < 0.45) speak(other, ch, LINES.rHello, { name: p.name, n: other.level }, 2500, 5000);
       return;
     }
+    if (/(qual|que|tua|sua).*(classe|char)|\b(mago|assassino|cavaleiro|guerreiro)\b.*\?/.test(t)) return say(LINES.rClass[who.cls]);
     if (/obrigad|valeu|\bvlw\b|\btmj\b/.test(t)) return say(LINES.rThanks);
     if (/k{3,}|haha|rsrs/.test(t)) return say(LINES.rLaugh);
     if (/\bgg\b|parabens|\bgz\b/.test(t)) return say(LINES.rGg);

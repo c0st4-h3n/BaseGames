@@ -1,6 +1,6 @@
 // Jogadores humanos: conexão, comandos do protocolo, movimento validado, zonas, morte/renascimento e regeneração.
 import { C, S, INTERACT_RANGE } from '../protocol.js';
-import { ITEMS, SELL_RATIO } from '../data/items.js';
+import { ITEMS, SELL_RATIO, resolveItem } from '../data/items.js';
 import { NPCS } from '../data/npcs.js';
 import { ZONES, START_ZONE } from '../data/zones.js';
 import { HP_REGEN_OOC, MP_REGEN } from '../data/classes.js';
@@ -99,7 +99,7 @@ export function connect(W, send) {
 }
 function join(W, m, send) {
   const save = m.save && typeof m.save === 'object' ? m.save : null;
-  const p = createPlayer(W, { name: m.name ?? save?.name, look: m.look ?? save?.look, cls: m.cls ?? save?.cls, save, send });
+  const p = createPlayer(W, { name: m.name ?? save?.name, look: m.look ?? save?.look, cls: m.cls, save, send });
   W.players.set(p.id, p); p.dirty.clear();
   send({ t: S.WELCOME, id: p.id, time: Math.round(W.time), self: selfState(p) });
   const z = ZONES[START_ZONE];
@@ -118,7 +118,7 @@ const HANDLERS = {
     p.target = id; setAuto(p, true); tickAuto(W, p);
   },
   [C.STOP](W, p) { setAuto(p, false); },
-  [C.SKILL](W, p, m) { useSkill(W, p, m.slot); },
+  [C.SKILL](W, p, m) { useSkill(W, p, m.slot, m.rot); },
   [C.USE](W, p, m) { useItem(W, p, findUid(p, m.uid)); questsChanged(W, p); },
   [C.EQUIP](W, p, m) { if (p.dead) return err(p, 'dead', 'Você está morto.'); equipUid(W, p, m.uid); },
   [C.UNEQUIP](W, p, m) { if (p.dead) return err(p, 'dead', 'Você está morto.'); unequip(W, p, m.slot); },
@@ -151,9 +151,9 @@ function onPos(W, p, m) {
 
 function shopQty(q) { return Number.isFinite(q) ? Math.max(1, Math.min(99, Math.floor(q))) : 1; }
 function onBuy(W, p, m) {
-  const n = own(NPCS, m.npc), it = own(ITEMS, m.item);
+  const n = own(NPCS, m.npc), it = typeof m.item === 'string' ? own(ITEMS, resolveItem(m.item, p.cls)) : null; // aceita o id resolvido ou a referência '@...'
   if (p.dead) return err(p, 'dead', 'Você está morto.');
-  if (!n || !it || !n.shop || !n.shop.includes(it.id)) return err(p, 'shop', 'Isso não está à venda aqui.');
+  if (!n || !it || !n.shop || !n.shop.some((ref) => resolveItem(ref, p.cls) === it.id)) return err(p, 'shop', 'Isso não está à venda aqui.');
   if (!nearNpc(W, p, n.id)) return err(p, 'range', `Chegue mais perto de ${n.name}.`);
   const qty = shopQty(m.qty), cost = it.price * qty;
   if (p.gold < cost) return err(p, 'gold', 'Ouro insuficiente.');

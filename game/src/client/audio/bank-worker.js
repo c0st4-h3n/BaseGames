@@ -1,13 +1,7 @@
-// Worker que sintetiza o banco sonoro sem travar o jogo.
-import { planJobs, runJob } from './bank-jobs.js';
+// Worker que sintetiza o banco sonoro sem travar o jogo. Recebe {id, job, low}; responde {id, x, root, sr} | {id, ir} | {id, err}.
+import { runJob } from './bank-jobs.js';
 onmessage = (ev) => {
-  const { low } = ev.data; const jobs = planJobs(low); let i = 0;
-  const step = () => {
-    if (i >= jobs.length) { postMessage({ done: true }); return; }
-    const j = jobs[i++];
-    try { const r = runJob(j, low); postMessage({ i: i - 1, x: r.x, root: r.root, sr: r.sr }, [r.x.buffer]); } catch (e) { postMessage({ i: i - 1, err: String(e && e.message) }); }
-    setTimeout(step, 0);
-  };
-  step();
+  const { id, job, low } = ev.data;
+  try { const r = runJob(job, low); r.id = id; postMessage(r, r.ir ? r.ir.map((c) => c.buffer) : [r.x.buffer]); } catch (e) { postMessage({ id, err: String(e && e.message) }); }
 };
 postMessage({ ready: true });

@@ -1,7 +1,8 @@
 // Diálogo de NPC (missões, histórias, loja).
 import { h, num, esc } from './dom.js';
 import { art, ico, bust } from './icons.js';
-import { ITEMS } from '../../shared/data/items.js';
+import { portrait } from './preview.js';
+import { ITEMS, resolveItem } from '../../shared/data/items.js';
 import { INTERACT_RANGE } from '../../shared/protocol.js';
 import { NPCS, QUESTS, npcQuestLists, objectiveProgress } from '../../shared/questlogic.js';
 import { rarityOf, sellPrice, itemOf, activeQuests, STAT_NAMES, statVal } from './data.js';
@@ -14,7 +15,7 @@ export function rewardsEl(U, q) {
   const r = q.rewards;
   return h('div.rew', null, h('small', { text: 'Recompensas' }), h('div.rew-row', null,
     r.xp ? h('span.rew-c.xp', { html: `<b>${num(r.xp)}</b> XP` }) : null, r.gold ? h('span.rew-c', { html: art('coin') + `<b>${num(r.gold)}</b>` }) : null,
-    r.items.map((v) => { const it = ITEMS[v.item], c = rarityOf(it).color; const el = h('button.rew-i', { style: { '--rc': c, '--tint': c }, html: `<span>${art(it.icon)}</span><em>${esc(it.name)}${v.qty > 1 ? ' ×' + v.qty : ''}</em>`, onclick: () => { if (U.state.isTouch) U.tip.card(it, {}, []); } });
+    r.items.map((v) => { const it = ITEMS[resolveItem(v.item, U.state.self?.cls)]; if (!it) return null; const c = rarityOf(it).color; const el = h('button.rew-i', { style: { '--rc': c, '--tint': c }, html: `<span>${art(it.icon)}</span><em>${esc(it.name)}${v.qty > 1 ? ' ×' + v.qty : ''}</em>`, onclick: () => { if (U.state.isTouch) U.tip.card(it, {}, []); } });
       el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') U.tip.itemTip(el, it, {}); }); el.addEventListener('pointerleave', () => U.tip.hide()); return el; })));
 }
 
@@ -36,7 +37,8 @@ export function createNpc(U) {
   function render() {
     dirty = false; const s = state.self; if (!npc || !s) return;
     win.setTitle(npc.name); const b = win.body; b.textContent = ''; b.scrollTop = 0;
-    b.append(h('div.npc-head', null, h('div.npc-face', { html: bust(npc.look) }), h('div', null, h('b', { text: npc.name }), h('span', { text: npc.title || 'Vigília de Cinzalva' }))));
+    const face = h('div.npc-face'); b.append(h('div.npc-head', null, face, h('div', null, h('b', { text: npc.name }), h('span', { text: npc.title || 'Vigília de Cinzalva' }))));
+    portrait(face, { look: npc.look }, bust(npc.look));
     const speech = (t) => h('blockquote.speech', { text: t });
     const opt = (cls, ic, t, sub, fn) => h('button.opt.' + cls, { onclick: fn }, h('span.opt-i', { html: ic }), h('span.opt-t', null, h('b', { text: t }), sub ? h('small', { text: sub }) : null), h('span.opt-go', { html: ico('next') }));
     const foot = (...k) => h('div.w-foot', null, k);
@@ -108,7 +110,7 @@ function createShop(U, pos, getNpc) {
     const top = list.scrollTop; list.textContent = '';
     if (tab === 'buy') {
       const buy = (it, n) => { if (s.gold < it.price * n) { U.sound('error'); return U.notify.error('Ouro insuficiente'); } U.send('BUY', { npc: npc.id, item: it.id, qty: n }); U.sound('buy'); };
-      for (const id of npc.shop) { const it = ITEMS[id], ok = s.gold >= it.price; list.append(row(it, sub(it, s), it.price, ok, [
+      for (const id of new Set(npc.shop.map((v) => resolveItem(v, s.cls)))) { const it = ITEMS[id]; if (!it) continue; const ok = s.gold >= it.price; list.append(row(it, sub(it, s), it.price, ok, [
         h('button.btn.sm' + (ok ? '.primary' : ''), { text: 'Comprar', onclick: () => buy(it, 1) }), it.stack > 1 ? h('button.btn.sm' + (s.gold >= it.price * 5 ? '' : '.dim'), { text: '×5', 'aria-label': 'Comprar 5', onclick: () => buy(it, 5) }) : null], 1, { price: it.price })); }
     } else {
       const need = new Set(activeQuests(s).flatMap(({ q }) => q.objectives.map((o) => o.item)));

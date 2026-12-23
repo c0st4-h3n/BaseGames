@@ -1,40 +1,45 @@
-// Climas do mundo. Cada campo é interpolado suavemente ao mudar de área.
+// Climas do mundo — v2 "pesadelo lúcido": preto, ouro e sangue. Cada campo é interpolado ao mudar de área.
 // Cores em sRGB. `mood` do contrato = bastion | forest | boss; as sub-regiões do bosque têm variações próprias (só visuais).
 import * as THREE from 'three';
 import { U } from './uniforms.js';
 
 const base = {
+  // santuário: vazio negro, ouro concentrado nas velas
   bastion: {
-    top: 0x070b1c, mid: 0x16224a, hor: 0x34436b, fog: 0x1d2741, dens: 0.0082, cloud: 0x4a5a8c, cloudAmt: 0.75, stars: 1, moon: 0xdfe8ff, moonGlow: 0x5f7fd0, moonAmt: 1,
-    sky: 0x6c88bc, gnd: 0x343a48, hemi: 2.6, sunC: 0x9fc0ff, sun: 2.1, mist: 0x4a5e94, mistAmt: 0.25,
-    ash: [1.0, 0.55, 0.22], ash2: [0.62, 0.66, 0.78], pAmt: 0.75, rise: 0.75, pSize: 0.055, firefly: 0, ray: 0, wind: 0.8, sil: 0x151c33,
+    top: 0x07050a, mid: 0x14070b, hor: 0x4a120f, fog: 0x1a0c0a, cloud: 0x3a161a, gold: 0xffc46a, blood: 0xb01212,
+    sky: 0xa8a09c, gnd: 0x5a3632, sunC: 0xffdfae, mist: 0x5a211e, dens: 0.0078, hemi: 2.9, sun: 3.0, mistAmt: 0.5,
+    sunEl: 14, sunR: 0.165, eye: 1, ray: 0.5, ember: 0.8, petal: 0.9, ash: 0.9, wind: 0.75, halo: 0,
   },
+  // jardim morto: névoa de sangue contra silhuetas de osso
   forest: {
-    top: 0x061018, mid: 0x10303c, hor: 0x3d7a7c, fog: 0x2a5558, dens: 0.0172, cloud: 0x2f5c66, cloudAmt: 0.55, stars: 0.5, moon: 0xd9fff4, moonGlow: 0x4fb3a8, moonAmt: 1,
-    sky: 0x6fb4bd, gnd: 0x35503f, hemi: 2.7, sunC: 0xa6e4ec, sun: 3.5, mist: 0x4f9a99, mistAmt: 0.7,
-    ash: [0.55, 1.0, 0.45], ash2: [0.45, 0.85, 0.8], pAmt: 0.9, rise: 0.06, pSize: 0.05, firefly: 1, ray: 1, wind: 1, sil: 0x102a30,
+    top: 0x060307, mid: 0x1a0709, hor: 0x63190f, fog: 0x33140e, cloud: 0x451517, gold: 0xffb95c, blood: 0xc01414,
+    sky: 0xa89c92, gnd: 0x5c3230, sunC: 0xffd6a4, mist: 0x70241a, dens: 0.0145, hemi: 2.8, sun: 3.6, mistAmt: 0.85,
+    sunEl: 13, sunR: 0.17, eye: 1, ray: 1, ember: 0.8, petal: 1, ash: 0.7, wind: 1, halo: 0,
   },
+  // arena: o sol negro cresce e sobe sobre o trono
   boss: {
-    top: 0x140509, mid: 0x3d0f16, hor: 0xa83a24, fog: 0x4a1d1c, dens: 0.0135, cloud: 0x7c2420, cloudAmt: 1, stars: 0, moon: 0xffb49a, moonGlow: 0xc23a22, moonAmt: 1,
-    sky: 0xb06a68, gnd: 0x5a2420, hemi: 3.5, sunC: 0xffb096, sun: 4, mist: 0x83322a, mistAmt: 0.7,
-    ash: [1.0, 0.36, 0.1], ash2: [1.0, 0.6, 0.25], pAmt: 1, rise: 1.3, pSize: 0.06, firefly: 0, ray: 0, wind: 1.7, sil: 0x240c0f,
+    top: 0x120304, mid: 0x4a0c0d, hor: 0xb0341a, fog: 0x451312, cloud: 0x6a1712, gold: 0xffa844, blood: 0xe01a10,
+    sky: 0xc08a80, gnd: 0x7a2c22, sunC: 0xffc080, mist: 0x9a2a1c, dens: 0.0105, hemi: 3.2, sun: 4.4, mistAmt: 0.8,
+    sunEl: 27, sunR: 0.27, eye: 0, ray: 1.3, ember: 1.6, petal: 0.5, ash: 1, wind: 1.6, halo: 1,
   },
 };
 const v = (m, o) => ({ ...base[m], ...o });
 /** variações visuais por área (id de ZONES[].areas) */
 export const LOOKS = {
   ...base,
-  clareira: v('forest', { fog: 0x2d5468, hor: 0x467a92, mid: 0x15303f, dens: 0.0135, sunC: 0xb4dcff, sun: 4.3, mist: 0x5c93ad, mistAmt: 0.55 }),
-  teias: v('forest', { fog: 0x344f47, hor: 0x55796c, mid: 0x18312f, dens: 0.0205, sky: 0x86b8a0, sunC: 0xc4ecc8, mist: 0x6f9c84, mistAmt: 0.9, ash: [0.7, 1, 0.5], ash2: [0.8, 0.9, 0.8] }),
-  cemiterio: v('forest', { fog: 0x36456a, hor: 0x566a98, mid: 0x1b2544, top: 0x080a1a, dens: 0.0165, sky: 0x8a9ad6, gnd: 0x3d4058, sunC: 0xb9c6ff, sun: 4.2, mist: 0x7f92cc, mistAmt: 1, moonGlow: 0x6a7ed8, cloud: 0x46547f, ash: [0.3, 0.9, 1], ash2: [0.6, 0.7, 1], ray: 0.8 }),
-  charco: v('forest', { fog: 0x1b5a5e, hor: 0x2a8c88, mid: 0x0b3640, dens: 0.0165, sky: 0x5cc4c4, sunC: 0x9cfff0, mist: 0x3fb4ac, mistAmt: 1.1, ash: [0.25, 1, 0.9], ash2: [0.4, 1, 0.6], pAmt: 1 }),
+  // mar de lírios: a névoa abre e o vermelho vem do chão
+  clareira: v('forest', { fog: 0x37150e, hor: 0x8a261c, dens: 0.0118, sun: 4.2, mist: 0x7c281a, mistAmt: 0.6, petal: 1.7 }),
+  // vale das teias: poeira de ouro velho
+  teias: v('forest', { fog: 0x33200f, hor: 0x8a5220, mid: 0x26140a, cloud: 0x4a2c14, dens: 0.0165, sky: 0xb5a48c, gnd: 0x5a4024, sunC: 0xffd08a, mist: 0x8a5a26, mistAmt: 0.8, ember: 1.3, petal: 0.3 }),
+  // cemitério: osso e cinza, quase sem cor
+  cemiterio: v('forest', { fog: 0x2b2422, hor: 0x7a5a48, mid: 0x1a1312, cloud: 0x3a2c2a, dens: 0.0135, sky: 0xc0b8ae, gnd: 0x4c4040, sunC: 0xffe6c4, sun: 4, mist: 0x75645c, mistAmt: 1, petal: 0.35, ash: 1.6 }),
+  // charco: sangue
+  charco: v('forest', { fog: 0x3c0c0f, hor: 0x9a1c16, mid: 0x2a070a, cloud: 0x560f12, dens: 0.0125, sky: 0xb0928a, gnd: 0x6a2422, mist: 0x96201c, mistAmt: 1, ember: 1.2 }),
 };
 
-const COL = ['top', 'mid', 'hor', 'fog', 'cloud', 'moon', 'moonGlow', 'sky', 'gnd', 'sunC', 'mist', 'sil'], VEC = ['ash', 'ash2'];
-const NUM = ['dens', 'cloudAmt', 'stars', 'moonAmt', 'hemi', 'sun', 'mistAmt', 'pAmt', 'rise', 'pSize', 'firefly', 'ray', 'wind'];
-function compile(l) {
-  const o = {}; for (const k of COL) o[k] = new THREE.Color(l[k]); for (const k of VEC) o[k] = new THREE.Color(...l[k]); for (const k of NUM) o[k] = l[k]; return o;
-}
+const COL = ['top', 'mid', 'hor', 'fog', 'cloud', 'gold', 'blood', 'sky', 'gnd', 'sunC', 'mist'];
+const NUM = ['dens', 'hemi', 'sun', 'mistAmt', 'sunEl', 'sunR', 'eye', 'ray', 'ember', 'petal', 'ash', 'wind', 'halo'];
+function compile(l) { const o = {}; for (const k of COL) o[k] = new THREE.Color(l[k]); for (const k of NUM) o[k] = l[k]; return o; }
 const compiled = Object.fromEntries(Object.entries(LOOKS).map(([k, l]) => [k, compile(l)]));
 
 /** Mistura corrente: objeto vivo com THREE.Color / números. */
@@ -43,16 +48,18 @@ let target = compiled.bastion, name = 'bastion';
 export const lookFor = (area, mood) => (area && LOOKS[area.id] ? area.id : mood);
 export function setLook(n, instant) { name = compiled[n] ? n : 'forest'; target = compiled[name]; if (instant) step(1); }
 export const lookName = () => name;
-function step(k) { for (const c of COL) cur[c].lerp(target[c], k); for (const c of VEC) cur[c].lerp(target[c], k); for (const c of NUM) cur[c] += (target[c] - cur[c]) * k; }
+function step(k) { for (const c of COL) cur[c].lerp(target[c], k); for (const c of NUM) cur[c] += (target[c] - cur[c]) * k; }
 
 /** aplica nas luzes/névoa da cena e nos uniforms */
 export function updateMood(dt, scene, hemi, sun) {
-  step(1 - Math.exp(-dt * 1.3));
+  step(1 - Math.exp(-dt * 0.9));
   scene.fog.color.copy(cur.fog); scene.fog.density = cur.dens;
   hemi.color.copy(cur.sky); hemi.groundColor.copy(cur.gnd); hemi.intensity = cur.hemi;
   sun.color.copy(cur.sunC); sun.intensity = cur.sun;
   U.uMoonCol.value.copy(cur.sunC).multiplyScalar(cur.sun / Math.PI);
   U.uSkyCol.value.copy(cur.sky).multiplyScalar(cur.hemi / Math.PI);
   U.uGndCol.value.copy(cur.gnd).multiplyScalar(cur.hemi / Math.PI);
+  U.uGold.value.copy(cur.gold); U.uHor.value.copy(cur.hor);
   U.uMist.value.copy(cur.mist); U.uMistAmt.value = cur.mistAmt; U.uWind.value = cur.wind;
+  const e = (cur.sunEl * Math.PI) / 180; U.uSunAt.value.set(0, Math.sin(e), Math.cos(e));
 }

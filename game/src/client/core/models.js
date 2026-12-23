@@ -4,40 +4,27 @@
 // ~10 draw calls por herói. Aqui as peças visíveis de um visual são FUNDIDAS numa única malha com a cor escolhida
 // multiplicada na cor de vértice: 1 draw call (+1 se houver partes `mat_glow`). Visuais iguais dividem a geometria.
 import * as THREE from 'three';
-import { assets } from '../assets.js';
+import { assets, stylize, GLOW } from '../assets.js';
 import { LOOK_SKIN, LOOK_HAIR, LOOK_DYE } from '../../shared/protocol.js';
 
 // ---------------------------------------------------------------- materiais
-const rim = { value: new THREE.Color(0x5a6c96) };
-export const rimColor = rim.value; // contraluz: destaca as silhuetas do fundo escuro; segue a cor da névoa
-
-function charMaterial(emissive, boost = 1) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive });
-  m.name = 'char'; const uBoost = { value: boost };
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uRim = rim; s.uniforms.uBoost = uBoost;
-    s.fragmentShader = s.fragmentShader
-      .replace('void main() {', 'uniform vec3 uRim; uniform float uBoost;\nvoid main() {')
-      // personagens ficam um pouco acima do cenário em luminosidade: leitura clara no escuro
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = diffuseColor.rgb * ( 1.32 - 0.62 * max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) ) + 0.01;')
-      .replace('#include <opaque_fragment>', `
-        float rimF = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
-        rimF = rimF * rimF * rimF * ( 0.45 + 0.55 * saturate( normal.y + 0.35 ) );
-        outgoingLight += uRim * rimF * ( 0.35 + diffuseColor.rgb * 1.6 ) * uBoost;
-        #include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => 'vdc-char';
-  return m;
+// Todos partem do mesmo acabamento (assets.stylize): faixas de luz, ouro que brilha e contraluz dourada.
+// O alfa da cor de vértice guarda "isto é metal" (0), já que as peças fundidas perdem o material de origem.
+function look(emissive, rim, glowTint, ghost) {
+  const m = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, emissive }), { metal: 'alpha', rim, lift: 0.34 }); m.name = 'char';
+  const g = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); g.color.setScalar(GLOW); if (glowTint) g.color.setRGB(...glowTint);
+  if (ghost) for (const k of [m, g]) { k.transparent = true; k.opacity = ghost; k.depthWrite = true; }
+  if (ghost) m.color.setScalar(0.3);
+  return [m, g];
 }
-const glow = () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-function set(emissive, boost, glowTint) { const g = glow(); if (glowTint) g.color.setRGB(...glowTint); return [charMaterial(emissive, boost), g]; }
 /** Estados visuais compartilhados por todas as entidades: trocar o material custa zero e não quebra o cache. */
 export const LOOKS = {
-  base: set(0x000000, 1),
-  hover: set(0x16181d, 1.8),
-  hit: set(0x9a8f86, 2.4, [1.5, 1.5, 1.5]),
-  hurt: set(0x8a1a14, 1.6),
-  enrage: set(0x3d0a04, 2.2, [1.7, 0.8, 0.6]),
+  base: look(0x000000, 1.15),
+  hover: look(0x17120a, 1.7),
+  hit: look(0xa8957c, 2.0, [2.6, 2.4, 2.1]),
+  hurt: look(0x8a1410, 1.5),
+  enrage: look(0x3d0503, 1.9, [2.8, 0.7, 0.4]),
+  stealth: look(0x030101, 1.5, [0.5, 0.3, 0.15], 0.42),
 };
 
 /** O mundo oferece a luz falsa das tochas para personagens (world.applyLocalLight): liga uma vez, quando existir. */
@@ -68,21 +55,30 @@ function analyze(name) {
   let info = infos.get(name); if (info) return info;
   g.scene.updateMatrixWorld(true);
   let skel = null; g.scene.traverse((o) => { if (!skel && o.isSkinnedMesh) skel = o.skeleton; });
-  info = { name, gltf: g, skel, parts: new Map(), clips: new Map(), geos: new Map(), height: 0 };
+  info = { name, gltf: g, skel, idx: null, parts: new Map(), extras: new Set(), clips: new Map(), geos: new Map(), height: 0 };
   for (const a of g.animations) info.clips.set(a.name.replace(/^.*\|/, ''), a);
-  if (skel) {
-    const idx = new Map(skel.bones.map((b, i) => [b.name, i]));
-    const walk = (o, part) => {
-      // uma malha com vários materiais vira um Group com o nome da peça e filhos numerados
-      const p = part || (o.isMesh || (o.children.length && !o.isBone && o.children.every((c) => c.isMesh)) ? o.name : null);
-      if (o.isMesh) { let a = info.parts.get(p); if (!a) info.parts.set(p, (a = [])); a.push(prepare(o, skel, idx)); }
-      for (const c of o.children) walk(c, o.isBone || !p ? null : p);
-    };
-    walk(g.scene, null);
-  }
+  if (skel) { info.idx = new Map(skel.bones.map((b, i) => [b.name, i])); collect(g.scene, info); }
   const box = new THREE.Box3().setFromObject(g.scene); info.height = box.max.y;
   infos.set(name, info);
   return info;
+}
+
+function collect(root, info) {
+  const walk = (o, part) => {
+    // uma malha com vários materiais vira um Group com o nome da peça e filhos numerados
+    const p = part || (o.isMesh || (o.children.length && !o.isBone && o.children.every((c) => c.isMesh)) ? o.name : null);
+    if (o.isMesh) { let a = info.parts.get(p); if (!a) info.parts.set(p, (a = [])); a.push(prepare(o, info.skel, info.idx)); }
+    for (const c of o.children) walk(c, o.isBone || !p ? null : p);
+  };
+  walk(root, null);
+}
+/** Peças de outras classes vivem em arquivos próprios com o mesmo esqueleto: entram no hero religadas pelo nome do osso. */
+const GEAR = ['gear_mage', 'gear_assassin'];
+function mergeGear(info) {
+  for (const n of GEAR) {
+    if (info.extras.has(n)) continue; const g = assets.get(n); if (!g) continue;
+    info.extras.add(n); g.scene.updateMatrixWorld(true); collect(g.scene, info);
+  }
 }
 
 /** Converte uma malha-fonte para arrays simples no espaço de amarração do esqueleto comum. */
@@ -97,11 +93,16 @@ function prepare(mesh, skel, idx) {
     const bone = skel.bones[rigid];
     rel.copy(skel.boneInverses[rigid]).invert().multiply(_m.copy(bone.matrixWorld).invert()).multiply(mesh.matrixWorld);
   }
+  let move = rigid >= 0;
+  if (mesh.isSkinnedMesh) { // outro arquivo (ou malha quantizada) pode ter pose de amarração própria: converte para a do hero
+    const k = mesh.skeleton.bones.findIndex((b) => idx.has(b.name));
+    if (k >= 0) { rel.copy(skel.boneInverses[idx.get(mesh.skeleton.bones[k].name)]).invert().multiply(mesh.skeleton.boneInverses[k]).multiply(mesh.bindMatrix); move = rel.elements.some((x, i) => Math.abs(x - (i % 5 ? 0 : 1)) > 1e-4); }
+  }
   const remap = mesh.isSkinnedMesh ? mesh.skeleton.bones.map((b) => idx.get(b.name) ?? 0) : null;
   const nm = new THREE.Matrix3().getNormalMatrix(rel);
   for (let i = 0; i < n; i++) {
-    _v.fromBufferAttribute(pos, i); if (rigid >= 0) _v.applyMatrix4(rel); P[i * 3] = _v.x; P[i * 3 + 1] = _v.y; P[i * 3 + 2] = _v.z;
-    if (nor) { _v.fromBufferAttribute(nor, i); if (rigid >= 0) _v.applyMatrix3(nm).normalize(); N[i * 3] = _v.x; N[i * 3 + 1] = _v.y; N[i * 3 + 2] = _v.z; }
+    _v.fromBufferAttribute(pos, i); if (move) _v.applyMatrix4(rel); P[i * 3] = _v.x; P[i * 3 + 1] = _v.y; P[i * 3 + 2] = _v.z;
+    if (nor) { _v.fromBufferAttribute(nor, i); if (move) _v.applyMatrix3(nm).normalize(); N[i * 3] = _v.x; N[i * 3 + 1] = _v.y; N[i * 3 + 2] = _v.z; }
     if (col) { C[i * 3] = col.getX(i); C[i * 3 + 1] = col.getY(i); C[i * 3 + 2] = col.getZ(i); } else C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = 0.6;
     if (rigid >= 0) { J[i * 4] = rigid; W[i * 4] = 65535; } else {
       const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
@@ -133,12 +134,13 @@ function bake(info, key, partNames, tints) {
     let base = 0;
     for (const s of list) {
       if (s.mat.startsWith('mat_glow') === (pass === 1)) {
-        const t = tints[s.mat]; _c.set(0xffffff); if (t !== undefined) _c.setHex(t);
+        const metal = !pass && s.mat.startsWith('mat_metal') ? 0 : 65535, // alfa 0 = metal
+           t = tints[s.mat]; _c.set(0xffffff); if (t !== undefined) _c.setHex(t);
         P.set(s.P, base * 3); J.set(s.J, base * 4); W.set(s.W, base * 4);
         for (let i = 0; i < s.n; i++) {
           const o = (base + i) * 4, q = i * 3;
           for (let k = 0; k < 3; k++) { N[o + k] = Math.round(s.N[q + k] * 127); S[o + k] = Math.round(s.S[q + k] * 127); }
-          C[o] = Math.min(65535, s.C[q] * _c.r * 65535); C[o + 1] = Math.min(65535, s.C[q + 1] * _c.g * 65535); C[o + 2] = Math.min(65535, s.C[q + 2] * _c.b * 65535); C[o + 3] = 65535;
+          C[o] = Math.min(65535, s.C[q] * _c.r * 65535); C[o + 1] = Math.min(65535, s.C[q + 1] * _c.g * 65535); C[o + 2] = Math.min(65535, s.C[q + 2] * _c.b * 65535); C[o + 3] = metal;
         }
         for (let i = 0; i < s.I.length; i++) I[ii++] = s.I[i] + base;
       }
@@ -182,18 +184,25 @@ function instance(info, entry) {
 }
 
 const at = (a, i) => a[((i | 0) % a.length + a.length) % a.length];
-/** Herói modular. Devolve null se o hero.glb não existir. */
+/** Classe pelo equipamento (NPCs não têm `cls`): define o conjunto de poses. */
+export function clsOf(look) { const g = look?.gear || {}, k = `${g.weapon || ''} ${g.chest || ''}`; return /staff_|robe_/.test(k) ? 'mage' : /dagger_|garb_/.test(k) ? 'assassin' : 'knight'; }
+const SHOWS_HAIR = /^(circlet|crown)_/; // diademas e auréolas deixam o cabelo à mostra; elmos, capuzes e máscaras cobrem
+/** Herói modular. Devolve null se o hero.glb não existir. `incomplete` = falta alguma peça que ainda pode carregar. */
 export function makeHero(look) {
-  const info = analyze('hero'); if (!info || !info.skel) return null;
+  const info = analyze('hero'); if (!info || !info.skel) return null; mergeGear(info);
   const L = look || {}, gear = L.gear || {}, parts = [], has = (p) => p && info.parts.has(p);
   if (has('body')) parts.push('body');
   const chest = has(gear.chest) ? gear.chest : 'chest_cloth'; if (has(chest)) parts.push(chest);
-  if (has(gear.helm)) parts.push(gear.helm); else if (L.hairStyle > 0 && has('hair_' + L.hairStyle)) parts.push('hair_' + L.hairStyle);
+  if (has(gear.helm)) parts.push(gear.helm);
+  if ((!has(gear.helm) || SHOWS_HAIR.test(gear.helm)) && L.hairStyle > 0 && has('hair_' + L.hairStyle)) parts.push('hair_' + L.hairStyle);
   if (has(gear.weapon)) parts.push(gear.weapon);
   const tints = { mat_skin: at(LOOK_SKIN, L.skin), mat_hair: at(LOOK_HAIR, L.hair), mat_primary: at(LOOK_DYE, L.primary), mat_secondary: at(LOOK_DYE, L.secondary) };
   const key = parts.join(',') + '|' + [L.skin, L.hair, L.primary, L.secondary].join(',');
-  return instance(info, bake(info, key, parts, tints));
+  const m = instance(info, bake(info, key, parts, tints));
+  m.incomplete = info.extras.size < GEAR.length && [gear.chest, gear.helm, gear.weapon].some((p) => p && !info.parts.has(p));
+  return m;
 }
+export const gearReady = () => { const i = infos.get('hero'); return !!i && GEAR.some((n) => !i.extras.has(n) && assets.get(n)); };
 /** Monstro. Devolve null se o arquivo não existir. */
 export function makeMob(model) {
   const info = analyze('mob_' + model); if (!info) return null;

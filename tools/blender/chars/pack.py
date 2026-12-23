@@ -37,7 +37,7 @@ def reduce(ts, tracks, tol_rot, tol_pos):
         keep.append(j); i = j
     return keep
 
-def run(src, dst, rest_drop=True, tol_deg=2.5, tol_pos=.006):
+def run(src, dst, rest_drop=True, tol_deg=3.0, tol_pos=.007, durs=None):
     js, bn = read(src); out = bytearray(); bvs, acs = [], []; memo = {}; streams = {}
     def put(x, ctype, typ, norm=False, target=None, minmax=False):
         raw = x.tobytes(); key = (raw, ctype, typ, norm, target); vk = (ctype, typ, norm, target)
@@ -85,6 +85,7 @@ def run(src, dst, rest_drop=True, tol_deg=2.5, tol_pos=.006):
             T.append((ch['target'], ts, v, rot))
         n = max(len(t[1]) for t in T); ts = next(t[1] for t in T if len(t[1]) == n)
         assert all(len(t[1]) == n for t in T), an['name']
+        if durs: ts = ts * (durs[an['name']] / ts[-1])   # duracao exata mesmo fora da grade de 30 qps
         k = reduce(ts, [(t[2], t[3], 4 if js['nodes'][t[0]['node']]['name'].startswith('cape') else 1.4 if 'arm' in js['nodes'][t[0]['node']]['name'] else 1) for t in T], np.radians(tol_deg), tol_pos); print(f"  {an['name']:8s} {ts[-1]:.2f}s {n} -> {len(k)} chaves, {len(T)} trilhas")
         i = put(ts[k].astype(np.float32).reshape(-1, 1), 5126, 'SCALAR', minmax=True); S, Cn = [], []
         while len(out) % 4: out.append(0)

@@ -1,142 +1,110 @@
-"""mob_skeleton — Vigia Ossudo."""
-from mlib import *
-m = Model('mob_skeleton', 5); m.ao_dist = .22; m.ao_strength = .8; m.grad = (0., 1.8, .74, 1.1); m.edge = .3; m.glows = [((0, -.02, 1.38), '#18d8e8', .22, .55)]; R = m.rng; B = m.bone
-BONE, BONE2, DIRT, IRON, IRON2, RUST, CLOTH, CY, CY2 = '#8f8a78', '#ece6cf', '#4e4a44', '#3f4757', '#8f9db3', '#94482a', '#6d2230', '#18d8e8', '#b8fff8'
+"""mob_skeleton — Armadura Vazia: placas negras e ouro velho flutuando em torno de ninguém; halo no lugar da cabeça."""
+from nkit import *
+m = Model('mob_skeleton', 5); m.ao_dist = .22; m.ao_strength = .75; m.grad = (0., 1.8, .72, 1.12); m.edge = .3; m.gain = 1.15; m.rim = ('#ffe0ac', .42); R = m.rng; B = m.bone
+m.glows = [((0, -.02, 1.52), '#ff2018', .24, .8), ((0, .02, 1.05), '#ff2018', .16, .5)]
 SD = (('l', 1), ('r', -1))
-B('root', (0, 0, 0), (0, 0, .2)); B('hips', (0, .04, .90), (0, .05, 1.04), 'root'); B('spine', (0, .05, 1.04), (0, .07, 1.22), 'hips'); B('chest', (0, .07, 1.22), (0, .0, 1.50), 'spine'); B('neck', (0, .0, 1.50), (0, -.08, 1.60), 'chest'); B('head', (0, -.08, 1.60), (0, -.10, 1.92), 'neck'); B('jaw', (0, -.10, 1.66), (0, -.25, 1.58), 'head')
-B('cloth_f', (0, -.12, .92), (0, -.15, .45), 'hips'); B('cloth_b', (0, .13, .94), (0, .17, .45), 'hips')
+B('root', (0, 0, 0), (0, 0, .2)); B('hips', (0, .04, .90), (0, .05, 1.04), 'root'); B('spine', (0, .05, 1.04), (0, .07, 1.22), 'hips'); B('chest', (0, .07, 1.22), (0, .0, 1.50), 'spine'); B('neck', (0, .0, 1.50), (0, -.02, 1.60), 'chest'); B('head', (0, .02, 1.74), (0, .02, 1.92), 'neck'); B('halo', (0, .03, 1.74), (0, .03, 1.9), 'head')
+B('cloth_f', (0, -.12, .92), (0, -.15, .45), 'hips'); B('cloth_b', (0, .13, .94), (0, .17, .45), 'hips'); B('cape', (0, .14, 1.44), (0, .22, .9), 'chest'); B('cape2', (0, .22, .9), (0, .28, .35), 'cape')
 SH, EL, WR, HD = (.27, .03, 1.44), (.37, .09, 1.14), (.41, -.03, .86), (.42, -.06, .74); HP, KN, AN, TO = (.13, .03, .90), (.15, -.04, .50), (.15, .03, .09), (.17, -.20, .03)
 sx = lambda p, x: V((p[0] * x, p[1], p[2]))
 for s, x in SD:
     B('arm_' + s, sx(SH, x), sx(EL, x), 'chest'); B('fore_' + s, sx(EL, x), sx(WR, x), 'arm_' + s); B('hand_' + s, sx(WR, x), sx(HD, x), 'fore_' + s)
     B('thigh_' + s, sx(HP, x), sx(KN, x), 'hips'); B('shin_' + s, sx(KN, x), sx(AN, x), 'thigh_' + s); B('foot_' + s, sx(AN, x), sx(TO, x), 'shin_' + s)
-bone = lambda p, u, n: mix(BONE, BONE2, .5 + .35 * n.z + .5 * noise.noise(p * 7))
-long_ = lambda p, u, n: mix(DIRT, mix(BONE, BONE2, .55 + .3 * n.z), clamp(.45 + 2.2 * min(abs(u - .02) + .25, 1.0 - abs(u - .5))))
-rust = lambda p, u, n: mix(mix(IRON, IRON2, .35 + .5 * n.z), RUST, clamp(.26 + 1.5 * noise.noise(p * 8)))
-def limb(a, b, r, w, col=bone, k=1.55):  # osso longo com epífises nodosas
-    a, b = V(a), V(b); d = b - a
-    m.loft([(a - d * .01, r * k, r * k * .9), (a + d * .22, r * .8, r * .8), (a + d * .80, r * .8, r * .8), (a + d * 1.01, r * k * .95, r * k * .8)], w, col, sides=4, jit=.1)
-# --- bacia, coluna
-for x in (1, -1):
-    m.hull([(x * .03, -.05, .86), (x * .05, -.075, .92), (x * .165, -.06, 1.00), (x * .19, .03, 1.03), (x * .13, .12, 1.02), (x * .04, .12, .94), (x * .15, .02, .87), (x * .07, .01, .80), (x * .10, -.02, .82)], 'hips', bone)
-m.hull([(-.05, .08, 1.0), (.05, .08, 1.0), (0, .15, 1.0), (0, .14, .84), (0, .03, .98), (.04, -.06, .89), (-.04, -.06, .89)], 'hips', bone)
-for i, (y, z, w) in enumerate([(.055, 1.045, 'hips'), (.075, 1.115, 'spine'), (.085, 1.185, 'spine'), (.085, 1.255, 'chest'), (.02, 1.52, 'neck')]):
-    m.box((0, y, z), (.095, .085, .052), w, bone, rot=(-8 + 6 * i, 0, 0), ch=0, taper=.8); m.spike((0, y + .03, z), (0, 1, -.35), .085, .018, .03, w, (BONE, BONE2))
-# --- caixa torácica
-m.loft([((0, .10, 1.24), .035, .04), ((0, .11, 1.36), .035, .04), ((0, .05, 1.50), .035, .04)], 'chest', bone, sides=4, up=(0, -1, 0))
-m.hull([(-.032, -.165, 1.46), (.032, -.165, 1.46), (.026, -.185, 1.36), (-.026, -.185, 1.36), (0, -.165, 1.23), (0, -.14, 1.36), (-.02, -.135, 1.45), (.02, -.135, 1.45)], 'chest', bone)
-for i, (z, rx, ry) in enumerate([(1.47, .155, .13), (1.405, .195, .165), (1.335, .205, .17), (1.265, .18, .15)]):
-    for x in (1, -1):
-        if i == 3 and x < 0: m.loft([((x * .02, .11, z + .03), .02, .02), ((x * .14, .11, z), .018, .024), ((x * .20, .03, z - .04), .008, .010)], 'chest', bone, sides=3, up=(0, 0, 1)); continue  # costela partida
-        end = .02 if i < 3 else .09
-        m.loft([((x * rx * .45, .125, z + .022), .017, .026), ((x * rx, .02, z - .012), .015, .028), ((x * rx * .80, -ry * .72, z - .035), .014, .026), ((x * end, -ry - .015, z - .045 + .03 * (i == 3)), .013, .02)], 'chest', bone, sides=3, up=(0, 0, 1))
-    if i == 0:
-        for x in (1, -1): m.loft([((x * .02, -.16, 1.475), .018, .018), ((x * .14, -.12, 1.505), .017, .017), ((x * .27, .02, 1.475), .024, .02)], 'chest', bone, sides=3, up=(0, 0, 1))
-for x in (1, -1): m.hull([(x * .10, .13, 1.47), (x * .26, .08, 1.48), (x * .15, .15, 1.28), (x * .2, .14, 1.44)], 'chest', bone)
-m.ico((0, -.02, 1.37), (.055, .055, .085), 'chest', (CY, CY2), sub=1, mat='mat_glow', amp=.15)  # brasa espectral no peito
-for i in range(3): a = i * 2.1; m.spike((math.cos(a) * .03, -.02 + math.sin(a) * .03, 1.39), (math.cos(a) * .5, math.sin(a) * .5, 1), .11, .022, .016, 'chest', (CY, CY2), mat='mat_glow')
-# --- crânio
-K = lambda x, y, z: (x * 1.06, -.09 + (y + .09) * 1.06, 1.60 + (z - 1.60) * 1.06)
-m.loft([(K(0, -.05, 1.645), .085, .10), (K(0, -.055, 1.70), .118, .135), (K(0, -.055, 1.775), .142, .165), (K(0, -.05, 1.85), .137, .158), (K(0, -.04, 1.915), .092, .11), (K(0, -.04, 1.94), .03, .04)], 'head', bone, sides=8, up=(0, -1, 0), start=math.pi / 8, jit=.08)
-for x in (1, -1):
-    h = lambda pts, c, w='head', **k: m.hull([K(x * a, b, c_) for a, b, c_ in pts], w, c, **k)
-    h([(.012, -.215, 1.80), (.012, -.225, 1.83), (.06, -.225, 1.855), (.128, -.17, 1.835), (.138, -.13, 1.80), (.07, -.215, 1.825), (.06, -.18, 1.87)], bone)  # arcada
-    h([(.045, -.215, 1.70), (.10, -.205, 1.725), (.145, -.13, 1.745), (.14, -.10, 1.72), (.105, -.165, 1.685), (.06, -.20, 1.675)], bone)  # zigoma
-    h([(.022, -.205, 1.80), (.022, -.20, 1.735), (.10, -.19, 1.73), (.122, -.165, 1.80), (.07, -.10, 1.77)], '#0c0f14', jit=0)  # órbita
-    h([(.050, -.214, 1.782), (.078, -.219, 1.768), (.100, -.204, 1.794), (.078, -.206, 1.803), (.072, -.18, 1.785)], (CY, CY2), mat='mat_glow', jit=0)
-    m.spike(K(x * .070, -.228, 1.72), (x * .15, 0, -1), .035, .012, .01, 'head', '#0c0f14')
-m.hull([K(*p) for p in [(-.05, -.20, 1.71), (.05, -.20, 1.71), (.058, -.21, 1.655), (-.058, -.21, 1.655), (0, -.235, 1.70), (0, -.235, 1.655), (.05, -.10, 1.66), (-.05, -.10, 1.66)]], 'head', bone)
-m.hull([K(*p) for p in [(0, -.243, 1.765), (.022, -.232, 1.705), (-.022, -.232, 1.705), (0, -.20, 1.72)]], 'head', '#0c0f14', jit=0)
-for i in range(5): x = -.044 + i * .022; m.spike(K(x, -.218 + abs(x) * .35, 1.668), (0, 0, -1), .052, .014, .013, 'head', '#efe6c6' if i != 1 else '#6b6250')
-m.loft([(K(.112, -.085, 1.70), .014, .024), (K(.10, -.13, 1.625), .017, .026), (K(.045, -.215, 1.60), .020, .026), (K(-.045, -.215, 1.60), .020, .026), (K(-.10, -.13, 1.625), .017, .026), (K(-.112, -.085, 1.70), .014, .024)], 'jaw', bone, sides=4, up=(0, -.3, 1))
-for i in range(3): x = -.034 + i * .034; m.spike(K(x, -.218 + abs(x) * .4, 1.612), (0, -.1, 1), .034, .012, .011, 'jaw', '#e2d9b8')
-# elmo quebrado: gomos com borda rasgada (faltam dois)
-for k in range(8):
-    if k in (6, 7): continue
-    a0, a1 = (k + .0) / 8 * 6.283 + .1, (k + 1.0) / 8 * 6.283 + .1; pts = []
-    lowz = [1.80, 1.79, 1.76, 1.74, 1.77, 1.845][k]
-    for a in (a0, a1):
-        for rr in (1., .90): pts += [K(math.sin(a) * .162 * rr, -.05 - math.cos(a) * .182 * rr, lowz + (.012 if a == a1 else 0)), K(math.sin(a) * .150 * rr, -.05 - math.cos(a) * .170 * rr, 1.875), K(math.sin(a) * .075 * rr, -.045 - math.cos(a) * .085 * rr, 1.957)]
-    m.hull(pts, 'head', rust, dissolve=14, jit=.14)
-m.spike(K(.155, -.05, 1.84), (1, .1, .35), .11, .034, .034, 'head', (RUST, '#e8dcc0'), side=(0, 1, 0)); m.box(K(0, -.05, 1.955), (.035, .22, .05), 'head', rust, ch=0, rot=(4, 0, 0))
-# --- membros
+steel = lambda p, u, n: mix(mix('#222226', '#58575c', .45 + .55 * n.z + .4 * n3(p, 5)), '#a39c94', .35 * clamp(n.z - .1))
+inn = lambda p, u, n: VOID
+# --- peitoral: quilha afiada, cintura de vespa, gola aberta e vazia
+pf = [1.12, 1, .95, 1, .92, 1, .95, 1]
+m.loft([((0, .05, 1.12), .108, .088), ((0, .035, 1.24), .150, .125), ((0, .015, 1.385), .212, .162), ((0, .03, 1.48), .185, .125), ((0, .02, 1.53), .10, .09)], 'chest', steel, sides=8, up=(0, -1, 0), prof=[1.18, .96, .94, .95, 1, .95, .94, .96], cap0=False, cap1=False)
+m.loft([((0, .02, 1.525), .10, .09), ((0, .015, 1.60), .125, .115), ((0, .0, 1.645), .150, .140)], 'neck', steel, sides=8, up=(0, -1, 0), cap0=False, cap1=False, prof=[.8, .95, 1.05, 1.1, 1.25, 1.1, 1.05, .95])
+m.loft([((0, .02, 1.50), .06, .055), ((0, .015, 1.60), .110, .10), ((0, .0, 1.642), .142, .132)], 'neck', lambda p, u, n: ramp(u, (0, '#c01018'), (.5, '#4a060a'), (1, VOID)), sides=8, up=(0, -1, 0), cap0=True, cap1=False, mat='mat_vc~', prof=[.8, .95, 1.05, 1.1, 1.25, 1.1, 1.05, .95])
+m.hull([(math.sin(a) * .058, .015 + math.cos(a) * .052, 1.555) for a in [math.radians(45 * k) for k in range(8)]] + [(0, .015, 1.60), (0, .015, 1.53)], 'neck', bglow, 'mat_glow', dissolve=0)
+f = frame((0, .02, 1.36), (0, -1, 0), (0, 0, 1))
+crack(m, f, [(0, .125), (0, .06), (0, -.02), (0, -.18)], .009, 'chest', col=gold, mat='mat_metal')
+for x in (1, -1): crack(m, f, [(x * .01, .02), (x * .07, .055), (x * .13, .05), (x * .165, .09)], .009, 'chest', col=gold, mat='mat_metal'); crack(m, f, [(x * .01, -.07), (x * .06, -.055), (x * .11, -.085)], .007, 'chest', col=gold, mat='mat_metal')
+f2 = frame((0, -.168, 1.385), (0, -1, 0), (0, 0, 1)); m.hull([f2(0, 0, .035), f2(.028, 0, 0), f2(-.028, 0, 0), f2(0, .045, 0), f2(0, -.055, 0)], 'chest', bglow, 'mat_glow', dissolve=0)
+# vazio entre peitoral e bacia: só uma coluna de fios de ouro
+for x in (1, 0, -1): m.tube([(x * .045, .05, 1.16), (x * .018, .045, 1.08), (x * .04, .04, .98)], .009, .009, ['chest', 'spine', 'hips'], gold, sides=3, seg=2, mat='mat_metal', cap0=False, cap1=False)
+# --- cinto e escarcelas
+m.loft([((0, .04, 1.00), .125, .105), ((0, .04, .95), .165, .135), ((0, .04, .87), .185, .155)], 'hips', steel, sides=8, up=(0, -1, 0), cap1=False, prof=[1.1, 1, 1, 1, 1, 1, 1, 1]); ring(m, (0, .04, .955), (0, 0, 1), .162, .014, 'hips', gold, n=8, sides=3, up=(0, -1, 0))
 for s, x in SD:
-    limb(sx(SH, x), sx(EL, x), .030, 'arm_' + s); a, b = sx(EL, x), sx(WR, x)
-    limb(a, b, .021, 'fore_' + s); m.loft([(a + V((x * .03, .035, -.03)), .012, .014), (b + V((x * .025, .025, .02)), .013, .013)], 'fore_' + s, bone, sides=3, cap0=False, cap1=False)
-    limb(sx(HP, x), sx(KN, x), .036, 'thigh_' + s); a, b = sx(KN, x), sx(AN, x); limb(a, b, .030, 'shin_' + s)
-    if s == 'l': m.loft([(a + V((x * .035, .035, -.05)), .012, .012), (b + V((x * .03, .03, .04)), .013, .013)], 'shin_' + s, bone, sides=3)
-    c = V((x * .15, 0, 0)); m.hull([c + V(p) for p in ((-.035, .09, 0), (.035, .09, 0), (-.035, .07, .06), (.035, .07, .06), (-.035, -.02, .10), (.035, -.02, .10), (-.05, -.10, 0), (.055, -.10, 0), (-.04, -.10, .05), (.045, -.10, .045))], 'foot_' + s, bone)
-    for i in range(3): m.spike(c + V(((i - 1) * .036, -.08, .025)), ((i - 1) * .22 + x * .1, -1, -.12), .15 - .02 * abs(i - 1), .019, .021, 'foot_' + s, bone, side=(1, 0, 0))
-    # mão: palma + dedos fechados (direita agarra a espada)
-    w = V(sx(WR, x)); m.hull([w + V(p) for p in ((-.03, -.035, 0), (.03, -.035, 0), (-.03, .03, 0), (.03, .03, 0), (-.03, -.06, -.085), (.03, -.06, -.085), (-.03, .03, -.08), (.03, .03, -.08))], 'hand_' + s, bone)
-    for i in range(3): y = -.050 + i * .036; m.spike(w + V((x * .030, y, -.065)), (-.1 * x, 0, -1), .10, .016, .016, 'hand_' + s, bone, side=(0, 1, 0))
-# --- armadura enferrujada
-m.loft([((.17, .03, 1.57), .10, .13), ((.27, .03, 1.565), .125, .155), ((.355, .03, 1.49), .105, .15), ((.385, .03, 1.40), .06, .13)], 'arm_l', rust, sides=6, up=(0, -1, 0), start=math.pi / 6, jit=.14)
-m.loft([((.24, .03, 1.60), .10, .13), ((.29, .03, 1.62), .07, .10), ((.30, .03, 1.63), 0, 0)], 'arm_l', rust, sides=6, up=(0, -1, 0))
-for i, (y, L) in enumerate(((-.07, .13), (.04, .20), (.13, .11))): m.spike((.30, y, 1.59), (.75, (y - .03) * 2, .9), L, .030, .030, 'arm_l', (RUST, IRON2))
-m.loft([((-.365, .08, 1.10), .055, .06), ((-.39, .02, .98), .062, .066), ((-.41, -.025, .885), .055, .055)], 'fore_r', rust, sides=6, jit=.14)
-m.loft([((-.15, -.045, .53), .062, .066), ((-.15, -.045, .44), .058, .066), ((-.15, .015, .17), .045, .05)], 'shin_r', rust, sides=6, up=(0, -1, 0), jit=.14); m.spike((-.15, -.10, .52), (0, -.7, 1), .09, .04, .025, 'shin_r', (RUST, IRON2), side=(1, 0, 0))
-m.loft([((0, .035, .925), .195, .145), ((0, .035, .985), .20, .15)], 'hips', lambda p, u, n: mix('#33241c', '#6b4a32', .5 + .4 * n.z), sides=6, up=(0, -1, 0)); m.box((0, -.125, .955), (.10, .04, .085), 'hips', rust, ch=0)
-cl = lambda p, u, n: mix(mix('#3a1119', CLOTH, clamp((p.z - .38) / .5)), '#a83a44', .5 * max(0, noise.noise(p * 6)))
-m.slab([(-.105, 0), (.105, 0), (.13, -.25), (.115, -.46), (.07, -.36), (.035, -.52), (-.02, -.40), (-.07, -.50), (-.125, -.33)], (0, -.125, .93), (1, 0, 0), (0, .06, 1), .016, lambda p: {'cloth_f': 1.} if p.z < .8 else {'hips': 1.}, cl)
-m.slab([(-.13, 0), (.13, 0), (.16, -.30), (.09, -.52), (.05, -.40), (-.03, -.55), (-.08, -.38), (-.16, -.47)], (0, .18, .94), (1, 0, 0), (0, -.08, 1), .016, lambda p: {'cloth_b': 1.} if p.z < .8 else {'hips': 1.}, cl)
-# --- espada denteada (mão direita, lâmina para a frente)
-G = V((-.415, -.052, .752)); D = V((0, -1, .06)).normalized(); U = V((0, .06, 1)).normalized()
-m.loft([(G - D * .14, .016, .02), (G + D * .10, .016, .02)], 'hand_r', '#3b2a20', sides=4, up=U); m.spike(G - D * .13, -D, .08, .032, .032, 'hand_r', rust)
-m.hull([G + D * a + U * b + V((c, 0, 0)) for a, b, c in ((.09, -.13, 0), (.09, .13, 0), (.125, -.15, 0), (.125, .15, 0), (.10, 0, .032), (.10, 0, -.032), (.13, 0, .03), (.13, 0, -.03))], 'hand_r', rust)
-top = [(.12, .042), (.24, .046), (.27, .026), (.36, .050), (.40, .030), (.52, .056), (.56, .034), (.70, .062), (.76, .050), (.98, 0)]; bot = [(.12, -.042), (.34, -.040), (.37, -.018), (.44, -.040), (.62, -.044), (.66, -.022), (.72, -.046), (.84, -.040), (.98, 0)]
-steel = lambda p, u, n: mix(mix('#6d7a90', '#c3cfdf', .5 + .5 * abs(n.x)), RUST, clamp(.12 + 1.2 * noise.noise(p * 8)))
-for x in (1, -1):  # duas faces com nervura central
-    for ed, sg in ((top, 1), (bot, -1)):
-        v = [G + D * a + U * b for a, b in ed]; r = [G + D * a + V((x * .012 * (1 - max(0, (a - .75) / .23)), 0, 0)) for a, _ in ed]; n = len(ed)
-        m.add(v + r[:-1], [(i, i + 1, n + i + 1, n + i) if i < n - 2 else (i, i + 1, n + i) for i in range(n - 1)], 'hand_r', steel, mat='mat_vc!')
-# --- meio escudo (antebraço esquerdo)
-O = V((.475, -.02, 1.0)); ax = V((.12, -1, 0)).normalized(); ay = V((0, 0, 1))
-ol = [(-.26, .06), (-.20, .22), (-.06, .31), (.10, .28), (.05, .16), (.13, .10), (.04, .02), (.11, -.08), (.0, -.16), (.03, -.27), (-.12, -.27), (-.23, -.14)]
-m.slab(ol, O, ax, ay, .032, 'fore_l', lambda p, u, n: mix('#4a3226', '#8d6844', .45 + .7 * noise.noise(V((p.y * 14, 1, p.z * 2))) + .2 * n.z), bulge=.03)
-for (x0, y0), (x1, y1) in [(ol[i], ol[(i + 1) % 12]) for i in (11, 0, 1)]:
-    d = ax * (x1 - x0) + ay * (y1 - y0); L = d.length; d /= L; q = ax.cross(ay).cross(d); m.slab([(-L / 2 - .008, -.02), (L / 2 + .008, -.02), (L / 2 + .008, .02), (-L / 2 - .008, .02)], O + ax * (x0 + x1) * .48 + ay * (y0 + y1) * .48, d, q, .048, 'fore_l', rust)
-m.spike(O + V((.02, 0, 0)), (1, 0, 0), .09, .07, .07, 'fore_l', rust)
+    m.hull([(x * .07, -.135, .91), (x * .17, -.06, .91), (x * .20, .07, .90), (x * .075, -.165, .74), (x * .215, -.09, .72), (x * .24, .07, .76), (x * .155, -.17, .62), (x * .17, -.06, .70)], {'hips': .7, 'thigh_' + s: .3}, steel)
+# tabardo carmesim (frente) e capa esfarrapada (costas)
+W = lambda p: {'hips': 1.} if p.z > .86 else {'cloth_f': 1.}
+drape(m, [(-.075, -.135, .93), (.075, -.135, .93)], [(-.085, -.20, .42), (.07, -.20, .33)], W, red, trim=C(AU1)); m.spike((.0, -.165, .74), (0, -.12, -1), .24, .028, .006, 'cloth_f', gold, mat='mat_metal', mid=.2)
+wc = lambda p: {'chest': 1.} if p.z > 1.42 else {'cape': 1.} if p.z > .95 else {'cape2': .6, 'cape': .4} if p.z > .7 else {'cape2': 1.}
+for a, x0, x1, z, c in ((0, -.17, -.21, .30, red), (1, -.06, -.09, .16, red), (2, .06, .04, .26, red), (3, .16, .20, .14, red)): m.loft([((x0, .15, 1.47), .075, .018), ((x0 * 1.1, .21, 1.18), .085, .014), (((x0 + x1) / 2 * 1.2, .24, .80), .088, .012), ((x1 * 1.3, .30, z), 0, 0)], wc, c, sides=4, up=(0, 1, .2), cap0=False)
+# --- braços: placas separadas, com o vazio entre elas
+def plate(a, b, r0, r1, w, col=steel, k=1.25, sd=5, up=(0, -1, 0), trim=True, sq=1.):
+    a, b = V(a), V(b); d = b - a
+    m.loft([(a, r0 * k, r0 * k * sq), (a + d * .22, r0, r0 * sq), (a + d * .80, r1, r1 * sq), (b, r1 * k, r1 * k * sq)], w, col, sides=sd, up=up)
+for s, x in SD:
+    S_, E, W_, H = (sx(p, x) for p in (SH, EL, WR, HD))
+    # ombreira gótica em três lâminas
+    for i, (dz, r, L) in enumerate(((.085, .125, .20), (.02, .115, .15), (-.045, .10, .12))):
+        c = S_ + V((x * (.01 + .012 * i), 0, dz)); m.loft([(c + V((-x * .10, 0, .03)), .085, r * .85), (c + V((x * .0, 0, .045)), .06, r), (c + V((x * .085, 0, -.005)), .035, r * .82), (c + V((x * L, 0, -.02 if i else .10)), 0, 0)], 'arm_' + s, steel, sides=5, up=(0, 0, 1), start=0, cap0=False)
+    ring(m, S_ + V((x * .055, 0, .115)), (x * .9, 0, .5), .072, .011, 'arm_' + s, gold, n=5, sides=3)
+    plate(S_.lerp(E, .36), S_.lerp(E, .84), .052, .044, 'arm_' + s, sd=5)
+    m.hull([E + V(p) for p in ((x * .055, .0, .05), (-x * .05, 0, .04), (0, -.05, 0), (x * .06, .02, -.045), (-x * .045, .02, -.04), (x * .02, .125, .02))], 'fore_' + s, gold, 'mat_metal')
+    plate(E.lerp(W_, .20), W_ + V((0, 0, .02)), .046, .062, 'fore_' + s, k=1.15); m.spike(E.lerp(W_, .55) + V((x * .045, .02, 0)), (x * .6, .6, 1.2), .17, .05, .02, 'fore_' + s, steel); ring(m, W_ + V((0, 0, .015)), E - W_, .072, .010, 'fore_' + s, gold, n=5, sides=3)
+    # pernas
+    h, k, a = (sx(p, x) for p in (HP, KN, AN)); plate(h.lerp(k, .16), h.lerp(k, .84), .082, .058, 'thigh_' + s, k=1.1)
+    m.hull([k + V(p) for p in ((x * .055, -.02, .05), (-x * .05, -.02, .05), (0, -.075, .10), (0, -.10, .0), (x * .05, -.03, -.05), (-x * .05, -.03, -.05), (0, .03, 0), (0, -.06, -.09))], 'shin_' + s, gold, 'mat_metal')
+    plate(k.lerp(a, .18), k.lerp(a, .92), .060, .040, 'shin_' + s, k=1.12)
+    m.hull([a + V(p) for p in ((x * .045, .06, .02), (-x * .045, .06, .02), (x * .05, -.05, .04), (-x * .05, -.05, .04), (x * .055, .05, -.09), (-x * .055, .05, -.09), (x * .06, -.12, -.09), (-x * .055, -.12, -.09), (x * .01, -.31, -.085))], 'foot_' + s, steel)
+# --- manoplas
+hand(m, sx(WR, -1) + V((0, -.005, -.02)), (-.03, -.12, -1), (.9, -.3, 0), .155, 'hand_r', th=1, curl=(1.1, 1.0), spread=.05, sides=3, lod=0, col=steel, thumb=(.7, .7))
+hand(m, sx(WR, 1) + V((0, -.005, -.02)), (.1, -.25, -1), (-.9, -.4, 0), .185, 'hand_l', th=-1, curl=(.25, .35), spread=.22, lod=0, col=steel, thumb=(.8, .3))
+# --- espada longa: lâmina com veio de sangue
+c = sx(HD, -1) + V((.03, -.02, 0)); fd = V((.02, -1, -.08)).normalized(); up = V((0, -.08, 1)).normalized(); blade = lambda p, u, n: mix('#4b4a4e', '#efe6d6', .30 + .6 * abs(n.x) + .25 * n.z)
+m.loft([(c - fd * .17, .013, .013), (c + fd * .10, .014, .014)], 'hand_r', '#3a0d12', sides=4, cap0=False, cap1=False); m.hull([c - fd * .17 + V(p) * .032 for p in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1.6, 0), (0, -.6, 0))], 'hand_r', gold, 'mat_metal', dissolve=0)
+g = c + fd * .11; m.loft([(g + up * .19 - fd * .05, 0, 0), (g + up * .10 + fd * .015, .016, .024), (g, .022, .034), (g - up * .10 + fd * .015, .016, .024), (g - up * .19 - fd * .05, 0, 0)], 'hand_r', gold, sides=4, up=fd, mat='mat_metal')
+m.loft([(g, .034, .011), (g + fd * .14, .028, .010), (g + fd * .80, .034, .009), (g + fd * .92, .026, .007), (g + fd * 1.12, 0, 0)], 'hand_r', blade, sides=4, up=(1, 0, 0), mat='mat_metal', cap0=False)
+for x in (1, -1): q = [g + fd * (.06 + .78 * k) + V((x * .012, 0, 0)) for k in (0, .5, 1)]; m.add([q[0] + up * .006, q[0] - up * .006, q[1] + up * .007 + V((x * .001, 0, 0)), q[1] - up * .007 + V((x * .001, 0, 0)), q[2]], [(0, 1, 3, 2), (2, 3, 4)] if x < 0 else [(2, 3, 1, 0), (4, 3, 2)], 'hand_r', bglow, 'mat_glow')
+# --- halo: aro quebrado e lâminas, flutuando onde ficaria a cabeça
+o = (0, .03, 1.84); ax = (0, -1, .0); ring(m, o, ax, .150, .011, 'halo', gglow, n=14, sides=3, mat='mat_glow', arc=(28, 338)); rays(m, o, ax, .165, 'halo', gold, 8, .115, .017, alt=(1.3, .6), arc=(-125, 95)); ring(m, o, ax, .055, .007, 'halo', gold, n=5, sides=3)
 
 # ================= animação
-def feet(P, L=(0, 0, 0, 0), Rr=(0, 0, 0, 0), yaw=(8, -8)):
+def feet(P, L=(0, 0, 0, 0), Rr=(0, 0, 0, 0), yaw=(10, -12)):
     for (s, x), (dx, dy, dz, pt), yw in zip(SD, (L, Rr), yaw):
-        k = max(0, math.sin(math.radians(pt))) * .19 + max(0, -math.sin(math.radians(pt))) * .09; P.ik('thigh_' + s, 'shin_' + s, (x * .15 + dx, .03 + dy, .09 + dz + k), (x * .18, -1, 0)); P.world('foot_' + s, pt, 0, yw)
-GUARD = {'hips': (4, 0, -14), 'spine': (12, 0, 4), 'chest': (14, 0, 4), 'neck': (-10, 0, 4), 'head': (-14, 0, 4), 'jaw': (6, 0, 0), 'arm_r': (18, 12, 0), 'fore_r': (-52, 0, 10), 'hand_r': (28, 0, 0), 'arm_l': (-28, -14, -10), 'fore_l': (-62, 0, -28), 'hand_l': (0, 0, 0), 'hips@': (0, 0, -.055)}
+        k = max(0, math.sin(math.radians(pt))) * .22 + max(0, -math.sin(math.radians(pt))) * .09; P.ik('thigh_' + s, 'shin_' + s, (x * .15 + dx, .03 + dy, .09 + dz + k), (x * .18, -1, 0)); P.world('foot_' + s, pt, 0, yw)
+# guarda solene: ereta, espada baixa apontada para o alvo, mão esquerda aberta
+GUARD = {'hips': (2, 0, -16), 'spine': (4, 0, 4), 'chest': (4, 0, 6), 'neck': (0, 0, 4), 'head': (4, 0, 4), 'arm_r': (16, 14, 0), 'fore_r': (-40, 0, 8), 'hand_r': (34, 0, 0), 'arm_l': (-8, -16, 0), 'fore_l': (-34, 0, -20), 'hand_l': (-10, 0, 0), 'hips@': (0, 0, -.035), 'cape': (-2, 0, 0)}
 def add(P, d, k=1.): P.apply(d, k)
+def drift(P, t, T, k=1.):  # placas flutuam: respiram para fora e para dentro
+    for b, ph, d in (('chest', 0, (0, 0, .014)), ('neck', -.12, (0, 0, .012)), ('halo', -.25, (0, 0, .020)), ('fore_l', .1, (.008, 0, -.010)), ('fore_r', .3, (-.008, 0, -.010)), ('hand_l', .2, (0, 0, -.010)), ('hand_r', .4, (0, 0, -.006))): P.loc(b, *(V(d) * k * S(t, T, ph)))
 def idle(P, t):
-    T = 2.6; b = S(t, T); add(P, GUARD); e = lambda c, w: math.exp(-((t - c) / w) ** 2)
-    P.apply({'hips@': (.015 * S(t, T, .1), 0, .008 * b), 'spine': (1.5 * b, 0, 0), 'chest': (2 * S(t, T, -.08), 0, 2.5 * S(t, T, .2)), 'head': (2 * S(t, T, -.2), 14 * e(1.7, .22), 7 * S(t, T, .15)), 'arm_r': (3 * S(t, T, -.12), 0, 0), 'fore_r': (3 * S(t, T, -.2), 0, 0), 'arm_l': (3 * S(t, T, -.1), 0, 0), 'cloth_f': (3 * S(t, T, -.2), 0, 0), 'cloth_b': (3 * S(t, T, -.25), 0, 0)})
-    P.rot('jaw', x=7 * (e(.6, .05) + e(.75, .05) + e(.9, .05))); feet(P, (.03, -.13, 0, 0), (-.04, .15, 0, 0))
+    T = 2.6; b = S(t, T); add(P, GUARD); drift(P, t, T)
+    P.apply({'hips@': (.012 * S(t, T, .1), 0, .008 * b), 'spine': (1.2 * b, 0, 0), 'chest': (1.5 * S(t, T, -.08), 0, 2.5 * S(t, T, .2)), 'halo': (3 * S(t, T, -.2), 14 * S(t, T, .1), 5 * S(t, T, .15)), 'arm_r': (3 * S(t, T, -.12), 0, 0), 'fore_r': (3 * S(t, T, -.2), 0, 0), 'arm_l': (3 * S(t, T, -.1), 0, 0), 'hand_l': (6 * S(t, T, -.2), 0, 0), 'cloth_f': (3 * S(t, T, -.2), 0, 0), 'cape': (3 * S(t, T, -.2), 2 * S(t, T, .1), 0), 'cape2': (5 * S(t, T, -.38), 3 * S(t, T, -.1), 0)})
+    feet(P, (.03, -.13, 0, 0), (-.04, .15, 0, 0))
 def gait(ph, stride, lift, st):
     ph %= 1
     if ph < st: k = ph / st; return (0, lerp(-stride / 2, stride / 2, k), 0, max(-14 * (1 - k * 7), 0 if k < .65 else 42 * ((k - .65) / .35) ** 2))
     k = (ph - st) / (1 - st); return (0, lerp(stride / 2, -stride / 2, sm(k)), lift * math.sin(math.pi * k), lerp(42, -16, sm(k)))
 def walk(P, t):
-    T = .9; p = t / T; add(P, GUARD, .8)
-    P.apply({'hips@': (.03 * S(t, T, .02), 0, -.02 + .028 * S(t, T, .13, 2)), 'hips': (3, 5 * S(t, T, .02), 12 * S(t, T, .22)), 'spine': (0, -4 * S(t, T), -8 * S(t, T, .22)), 'chest': (3 * S(t, T, .1, 2), -4 * S(t, T, .02), -14 * S(t, T, .20)), 'head': (3 * S(t, T, 0, 2), 5 * S(t, T, .1), 8 * S(t, T, .2)), 'jaw': (3 + 4 * S(t, T, 0, 2), 0, 0), 'arm_r': (22 * S(t, T, .22), 0, 0), 'fore_r': (-9 + 9 * S(t, T, .14), 0, 0), 'arm_l': (-12 * S(t, T, .22), 0, 0), 'cloth_f': (-9 + 9 * S(t, T, .0, 2), 0, 5 * S(t, T)), 'cloth_b': (13 + 9 * S(t, T, .3, 2), 0, -5 * S(t, T))})
-    feet(P, gait(p, .56, .13, .56), gait(p + .5, .56, .11, .56))
+    T = .9; p = t / T; add(P, GUARD, .8); drift(P, t, T, .8)
+    P.apply({'hips@': (.022 * S(t, T, .02), 0, -.02 + .024 * S(t, T, .13, 2)), 'hips': (4, 3 * S(t, T, .02), 10 * S(t, T, .22)), 'spine': (2, -3 * S(t, T), -7 * S(t, T, .22)), 'chest': (2 * S(t, T, .1, 2), -2 * S(t, T, .02), -10 * S(t, T, .20)), 'halo': (-10 + 4 * S(t, T, .2, 2), 6 * S(t, T, .1), 6 * S(t, T, .2)), 'arm_r': (16 * S(t, T, .22), 0, 0), 'fore_r': (-6 + 7 * S(t, T, .14), 0, 0), 'arm_l': (-20 * S(t, T, .22), 0, 0), 'fore_l': (-8 * S(t, T, .12), 0, 0), 'cloth_f': (-9 + 9 * S(t, T, .0, 2), 0, 5 * S(t, T)), 'cape': (20 + 4 * S(t, T, .3, 2), 0, -4 * S(t, T)), 'cape2': (12 + 9 * S(t, T, .12, 2), 0, -6 * S(t, T, -.15))})
+    feet(P, gait(p, .60, .12, .56), gait(p + .5, .60, .11, .56))
 def attack(P, t):
     g = GUARD; k = keys(t, [(0, dict(g, **{'#l': (-.13, 0), '#r': (.15, 0)})),
-        (.24, {'hips@': (-.03, .09, -.04), 'hips': (-4, 0, -34), 'spine': (-8, 0, -14), 'chest': (-14, -6, -24), 'neck': (0, 0, 14), 'head': (-4, 0, 38), 'jaw': (24, 0, 0), 'arm_r': (-168, 22, 0), 'fore_r': (-48, 0, 0), 'hand_r': (92, 0, 0), 'arm_l': (-52, -10, 0), 'fore_l': (-60, 0, -30), 'cloth_f': (-8, 0, 0), '#l': (-.16, .10), '#r': (.16, 0)}, 'out'),
-        (.32, {'arm_r': (-176, 22, 0), 'chest': (-16, -6, -27)}, 'lin'),
-        (.42, {'hips@': (.02, -.20, -.15), 'hips': (14, 0, 16), 'spine': (20, 0, 12), 'chest': (26, 6, 20), 'neck': (-14, 0, -6), 'head': (-24, 0, -22), 'jaw': (30, 0, 0), 'arm_r': (-92, -6, 0), 'fore_r': (-14, 0, 0), 'hand_r': (58, 0, 0), 'arm_l': (22, -26, 0), 'fore_l': (-40, 0, 0), 'cloth_f': (16, 0, 0), 'cloth_b': (30, 0, 0), '#l': (-.42, 0), '#r': (.24, 0)}, 'hard'),
-        (.50, {'hips@': (.02, -.21, -.18), 'spine': (24, 0, 14), 'chest': (31, 6, 24), 'arm_r': (-78, -12, 0), 'fore_r': (-10, 0, 0), 'hand_r': (52, 0, 0), 'cloth_b': (12, 0, 0), '#l': (-.42, 0), '#r': (.24, 0)}, 'out'),
-        (.62, {'jaw': (10, 0, 0), '#l': (-.42, 0)}), (.95, dict(g, **{'cloth_f': (0, 0, 0), 'cloth_b': (0, 0, 0), '#l': (-.13, 0), '#r': (.15, 0)}))]); P.apply(k)
+        (.24, {'hips@': (-.03, .09, -.03), 'hips': (-4, 0, -36), 'spine': (-8, 0, -14), 'chest': (-14, -6, -24), 'neck': (0, 0, 14), 'head': (-4, 0, 38), 'halo@': (0, .04, .05), 'arm_r': (-146, 26, 0), 'fore_r': (-52, 0, 0), 'fore_r@': (0, 0, .03), 'hand_r': (92, 0, 0), 'arm_l': (-62, -10, 0), 'fore_l': (-30, 0, -20), 'hand_l': (-20, 0, 0), 'cape': (-6, 0, 0), '#l': (-.16, .10), '#r': (.16, 0)}, 'out'),
+        (.32, {'arm_r': (-152, 26, 0), 'chest': (-16, -6, -27)}, 'lin'),
+        (.42, {'hips@': (.02, -.22, -.15), 'hips': (14, 0, 16), 'spine': (20, 0, 12), 'chest': (26, 6, 20), 'neck': (-14, 0, -6), 'head': (-10, 0, -22), 'halo@': (0, -.06, 0), 'arm_r': (-92, -6, 0), 'fore_r': (-14, 0, 0), 'fore_r@': (0, -.05, 0), 'hand_r': (58, 0, 0), 'hand_r@': (0, -.05, 0), 'arm_l': (22, -36, 0), 'fore_l': (-30, 0, 0), 'cloth_f': (16, 0, 0), 'cape': (30, 0, 0), 'cape2': (22, 0, 0), '#l': (-.44, 0), '#r': (.24, 0)}, 'hard'),
+        (.50, {'hips@': (.02, -.23, -.18), 'spine': (24, 0, 14), 'chest': (31, 6, 24), 'arm_r': (-78, -12, 0), 'fore_r': (-10, 0, 0), 'hand_r': (32, 0, 0), 'cape': (14, 0, 0), 'cape2': (34, 0, 0), '#l': (-.44, 0), '#r': (.24, 0)}, 'out'),
+        (.62, {'cape': (4, 0, 0), 'cape2': (6, 0, 0), '#l': (-.44, 0)}), (.95, dict(g, **{'cloth_f': (0, 0, 0), 'cape2': (0, 0, 0), 'fore_r@': (0, 0, 0), 'hand_r@': (0, 0, 0), 'halo@': (0, 0, 0), '#l': (-.13, 0), '#r': (.15, 0)}))]); P.apply(k)
     (ly, lz), (ry, rz) = k['#l'], k['#r']; w = .08 * math.sin(math.pi * clamp((t - .66) / .22)); feet(P, (.03, ly, lz + w, -20 * min(1, lz * 10)), (-.04, ry, rz, 34 * sm((ry - .16) / .08)))
-def hit(P, t):
-    g = GUARD; P.apply(keys(t, [(0, g), (.07, {'hips@': (0, .10, -.05), 'hips': (-8, 0, -4), 'spine': (-10, 0, 10), 'chest': (-16, 8, 22), 'neck': (-14, 0, 10), 'head': (-22, -16, 24), 'jaw': (34, 0, 0), 'arm_r': (-20, 40, 0), 'fore_r': (-40, 0, 0), 'arm_l': (-30, -46, 0), 'cloth_f': (-22, 0, 0)}, 'out'), (.33, dict(g, cloth_f=(0, 0, 0)))])); feet(P, (.03, -.13, 0, 0), (-.04, .15, 0, 0))
+def hit(P, t):  # as placas se separam num tranco e voltam
+    g = GUARD; z = (0, 0, 0); P.apply(keys(t, [(0, g), (.07, {'hips@': (0, .10, -.03), 'hips': (-8, 0, -4), 'spine': (-10, 0, 10), 'chest': (-16, 8, 22), 'chest@': (0, .05, .05), 'neck@': (0, .06, .04), 'halo@': (0, .14, .06), 'halo': (-34, 20, 24), 'arm_r': (-20, 40, 0), 'arm_r@': (-.06, .03, .02), 'fore_r': (-40, 0, 0), 'fore_r@': (-.05, 0, 0), 'arm_l': (-30, -46, 0), 'arm_l@': (.07, .04, .02), 'fore_l@': (.06, .02, 0), 'cloth_f': (-22, 0, 0), 'cape': (-10, 0, 0), 'cape2': (22, 0, 0)}, 'out'), (.33, dict(g, **{'cloth_f': z, 'cape2': z, 'halo': z, 'chest@': z, 'neck@': z, 'halo@': z, 'arm_r@': z, 'fore_r@': z, 'arm_l@': z, 'fore_l@': z}))])); feet(P, (.03, -.13, 0, 0), (-.04, .15, 0, 0))
 def death(P, t):
-    k = keys(t, [(0, GUARD), (.12, {'hips@': (0, .05, 0), 'spine': (-14, 0, 0), 'chest': (-24, 0, 0), 'head': (-30, 0, 0), 'jaw': (45, 0, 0), 'arm_l': (-20, -70, 0), 'arm_r': (-20, 70, 0)}, 'out')]); P.apply(k); feet(P, (.03, -.13, 0, 0), (-.04, .15, 0, 0))
-    # desmonta: cada osso cai solto, em ondas de cima para baixo (o crânio é o último a parar)
+    k = keys(t, [(0, GUARD), (.12, {'hips@': (0, .05, 0), 'spine': (-14, 0, 0), 'chest': (-20, 0, 0), 'arm_l': (-20, -70, 0), 'arm_r': (-20, 70, 0)}, 'out')]); P.apply(k); feet(P, (.03, -.13, 0, 0), (-.04, .15, 0, 0))
     G0 = {b: P.pt(b, m.bones[b][0]) for b in m.bones}
-    parts = [('hips', .22, (0, .1, 0), .13, (70, 0, 20)), ('spine', .20, (.05, .05, .2), .10, (80, 0, 50)), ('chest', .19, (0, .25, .5), .20, (-72, 14, 25)), ('neck', .16, (.1, .1, .8), .05, (90, 0, 30)), ('arm_l', .15, (.45, -.1, .7), .17, (70, 60, 40)), ('fore_l', .15, (.55, -.25, .6), .12, (-20, 82, 10)), ('hand_l', .16, (.5, -.5, .8), .05, (80, 0, 60)), ('arm_r', .14, (-.4, .1, .7), .05, (80, 0, -50)), ('fore_r', .15, (-.45, -.3, .7), .07, (85, 0, 30)), ('hand_r', .14, (-.35, -.1, .9), .05, (0, 88, -42)),
-             ('thigh_l', .30, (.35, -.3, 0), .06, (82, 0, 50)), ('shin_l', .32, (.4, -.5, .2), .05, (86, 0, 110)), ('foot_l', .30, (.2, -.2, .1), .09, (0, 0, 30)), ('thigh_r', .28, (-.4, -.1, 0), .06, (84, 0, -70)), ('shin_r', .31, (-.5, -.35, .2), .07, (86, 0, -20)), ('foot_r', .30, (-.2, .1, .1), .09, (0, 0, -40)), ('cloth_f', .24, (0, -.4, 0), .03, (80, 0, 10)), ('cloth_b', .24, (.1, .4, 0), .03, (-80, 0, -10))]
-    hp, sp = fall(t, .12, G0['head'], (.12, -.75, 2.1), .06, .42); hr = clamp(sp / .95); hs = sm((t - .12) / .1)
+    parts = [('hips', .22, (0, .1, 0), .16, (14, 0, 20)), ('spine', .20, (.05, .05, .2), .10, (80, 0, 50)), ('chest', .19, (0, .25, .5), .20, (-72, 14, 25)), ('neck', .16, (.1, .5, .8), .10, (-60, 0, 30)), ('arm_l', .15, (.45, -.1, .7), .17, (70, 60, 40)), ('fore_l', .15, (.55, -.25, .6), .12, (-20, 82, 10)), ('hand_l', .16, (.5, -.5, .8), .05, (80, 0, 60)), ('arm_r', .14, (-.4, .1, .7), .13, (80, 0, -50)), ('fore_r', .15, (-.45, -.3, .7), .08, (85, 0, 30)), ('hand_r', .14, (-.35, -.1, .9), .05, (0, 88, -42)),
+             ('thigh_l', .30, (.35, -.3, 0), .08, (82, 0, 50)), ('shin_l', .32, (.4, -.5, .2), .07, (86, 0, 110)), ('foot_l', .30, (.2, -.2, .1), .09, (0, 0, 30)), ('thigh_r', .28, (-.4, -.1, 0), .08, (84, 0, -70)), ('shin_r', .31, (-.5, -.35, .2), .08, (86, 0, -20)), ('foot_r', .30, (-.2, .1, .1), .09, (0, 0, -40)), ('cloth_f', .24, (0, -.4, 0), .03, (80, 0, 10)), ('cape', .22, (.1, .4, 0), .16, (86, 0, 10))]
     for b, t0, v, zf, r in parts:
         if t <= t0: continue
-        p, sp = fall(t, t0, G0[b], v, zf, .28); P.place(b, p, r, sm(clamp(sp / .34)) if sp < .34 else 1.); 
-        P.l[b] += V(); q = P.G(b)
-    if t > .12: P.place('head', hp, (360 * sm(hr) - 18, 24 * sm(hr), 30 * sm(hr)), hs); P.q['jaw'] = euler((30 - 14 * sm((t - .9) / .2), 0, 0)).to_quaternion()
+        p, sp = fall(t, t0, G0[b], v, zf, .28); P.place(b, p, r, sm(clamp(sp / .34)) if sp < .34 else 1.)
+    if t > .22: P.rot('cape2', x=10 * sm((t - .22) / .3))
+    # o halo fica no ar um instante, cai e assenta girando como moeda
+    if t > .12:
+        k = sm((t - .55) / .35); w = math.exp(-5 * max(0, t - .78)) * sm((t - .5) / .2) * sm((1.18 - t) / .3); z = 1.74 + .05 * math.sin((t - .12) * 7) - (1.70 * clamp((t - .45) / .33) ** 2); a = 900 * (t - .5); P.place('halo', (.0, -.10 - .22 * k, max(z, .035 + .12 * w)), (88 * k + 30 * w * math.sin(math.radians(a)), 30 * w * math.cos(math.radians(a)), 200 * k), 1.)
 m.action('idle', 2.6, idle, True); m.action('walk', .9, walk, True); m.action('attack', .97, attack); m.action('hit', .34, hit); m.action('death', 1.2, death)
 m.build()

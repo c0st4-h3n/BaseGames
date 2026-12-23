@@ -1,8 +1,19 @@
-<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="../css/fonts.css"><body style="background:#1a1c23;color:#ddd;font:11px sans-serif;margin:8px">
-<style>div.g{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}div.c{text-align:center;width:88px}div.c svg{width:76px;height:76px;background:#0e1016}.u svg{width:36px!important;height:36px!important}.u .c{width:50px}</style>
+<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="../css/fonts.css"><body style="background:#0a0707;color:#c9b88f;font:11px sans-serif;margin:8px">
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
+<style>.f{position:relative;width:180px;height:180px;background:radial-gradient(circle at 50% 40%,#5a2a18,#0c0605 75%);overflow:hidden}.f canvas{width:100%;height:100%}div.g{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}div.c{text-align:center;width:92px}div.c svg{width:84px;height:84px;background:radial-gradient(#2a1512,#0d0808)}.u svg{width:36px!important;height:36px!important}.u .c{width:50px}</style>
 <div id="r"></div><script type="module">
 import * as I from '../src/client/ui/icons.js';
 const S=(ids,f,c='')=>`<div class="g ${c}">`+ids.map(i=>`<div class="c">${f(i)}<br>${i}</div>`).join('')+'</div>';
 const L=(skin,hair,hs,p,s,helm,chest)=>I.bust({skin,hair,hairStyle:hs,primary:p,secondary:s,gear:{helm,chest}});
-r.innerHTML=S(I.ART_IDS,I.art)+S(I.MOB_IDS,I.mobFace)+'<div class="g">'+[L(0,1,1,0,5),L(1,5,2,0,7,null,'chest_knight'),L(2,2,1,4,8,null,'chest_leather'),L(4,7,3,3,6),L(5,4,0,8,5,'helm_leather'),L(3,0,0,5,7,'helm_iron','chest_iron'),L(0,0,1,1,1,'helm_knight','chest_knight')].map(x=>`<div class="c">${x}</div>`).join('')+`<div class="c">${I.FLAME}</div></div>`+S(I.UI_IDS,I.ico,'u');
+r.innerHTML=S(I.ART_IDS,I.art)+S(I.MOB_IDS,I.mobFace)+S(['knight','mage','assassin'],I.sigil)+'<div class="g">'+[L(0,1,1,0,5),L(1,5,2,0,7,null,'chest_knight'),L(2,2,3,4,8),L(4,7,0,3,6),L(5,4,0,8,5,'helm_leather'),L(3,0,0,5,7,'helm_iron','chest_iron'),L(0,0,1,1,1,'helm_knight','chest_knight'),L(0,0,1,1,1,'hood_cloth'),L(0,0,1,1,1,'circlet_thorn'),L(0,3,1,1,1,'crown_halo'),L(0,0,1,1,1,'mask_cloth'),L(0,0,1,1,1,'mask_porcelain'),L(0,0,1,1,1,'mask_gold')].map(x=>`<div class="c">${x}</div>`).join('')+`<div class="c">${I.EYE}</div></div>`+S(I.UI_IDS,I.ico,'u');
+</script>
+<div id="p3" class="g"></div><script type="module">
+// retratos feitos com os modelos reais
+import { assets } from '../src/client/assets.js'; import { portrait, updatePortraits } from '../src/client/ui/preview.js'; import { MONSTERS } from '../src/shared/data/monsters.js'; import { NPCS } from '../src/shared/data/npcs.js';
+await Promise.all(['hero','gear_mage','gear_assassin',...Object.keys(MONSTERS).map((m)=>'mob_'+m)].map((n)=>assets.load(n)));
+const add=(job,t)=>{const d=document.createElement('div');d.innerHTML='<div class="f"></div>'+t;p3.append(d);portrait(d.firstChild,job,'')};
+for(const m in MONSTERS)add({mob:m},m);for(const n of Object.values(NPCS))add({look:n.look},n.name);
+const G=(w,h,c)=>({skin:0,hair:0,hairStyle:2,primary:0,secondary:5,gear:{weapon:w,helm:h,chest:c}});
+for(const g of [['sword_knight','helm_leather','chest_iron'],['sword_knight','helm_iron','chest_iron'],['sword_knight','helm_knight','chest_knight'],['staff_gold','hood_cloth','robe_cult'],['staff_gold','circlet_thorn','robe_cult'],['staff_gold','crown_halo','robe_gold'],['dagger_gold','mask_cloth','garb_rags'],['dagger_gold','mask_porcelain','garb_leather'],['dagger_gold','mask_gold','garb_shadow']])add({look:G(...g)},g[1]);
+setInterval(()=>updatePortraits(.2),30);
 </script>

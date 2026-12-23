@@ -5,7 +5,7 @@ import { ZONES } from '../../shared/data/zones.js';
 import { NPCS, QUESTS, canAccept, isComplete, objectiveProgress } from '../../shared/questlogic.js';
 
 export const STAT_NAMES = { atk: 'Ataque', def: 'Defesa', hp: 'Vida', mp: 'Vigor', crit: 'Crítico' };
-export const TYPE_NAMES = { weapon: 'Arma', helm: 'Elmo', chest: 'Peitoral', potion: 'Poção', material: 'Material' };
+export const TYPE_NAMES = { weapon: 'Arma', helm: 'Cabeça', chest: 'Corpo', potion: 'Poção', material: 'Material' };
 export const statVal = (k, v) => (k === 'crit' ? Math.round(v * 100) + '%' : String(Math.round(v)));
 export const rarityOf = (it) => RARITY[it?.rarity] || RARITY.common;
 export const sellPrice = (it) => Math.max(1, Math.floor((it.price || 0) * SELL_RATIO));

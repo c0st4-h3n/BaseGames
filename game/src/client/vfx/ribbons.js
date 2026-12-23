@@ -1,7 +1,7 @@
 // Fitas de rastro (arma, investida, projéteis): RIB fitas com histórico curto, numa só malha. 1 draw call.
 import * as THREE from 'three';
 import { fxMaterial } from './common.js';
-const RIB = 14, H = 14, SUB = 3, SEC = (H - 1) * SUB + 1;
+const RIB = 18, H = 14, SUB = 3, SEC = (H - 1) * SUB + 1;
 const VERT = /* glsl */`
 attribute vec4 aU; attribute vec2 aC; varying vec4 vU; varying vec3 vC0; varying vec3 vC1; varying float vFog;
 void main() { vec4 mv = viewMatrix * vec4(position, 1.0); float d = length(mv.xyz); vFog = fogKeep(d); gl_Position = projectionMatrix * mv; vU = aU; vC0 = unpackC(aC.x); vC1 = unpackC(aC.y); }`;
@@ -10,7 +10,8 @@ varying vec4 vU; varying vec3 vC0; varying vec3 vC1; varying float vFog; // vU =
 void main() {
   float s = 1.0 - vU.x, v = vU.y; float a; vec3 col; float add = 1.0;
   if (vU.z < 0.5) { float n = vnoise(vec2(vU.x * 5.0, v * 10.0)); a = pow(max(s, 0.0), 1.5) * (pow(v, 3.0) * 0.9 + 0.55 * v * n); col = mix(vC1, vC0, v * s) + pow(v, 8.0) * s * 0.6; add = 0.85; }
-  else { float w = abs(v - 0.5) * 2.0; float n = vnoise(vec2(vU.x * 9.0 - uTime * 6.0, v * 4.0)); a = pow(max(s, 0.0), 1.3) * exp(-w * w * 4.0) * (0.45 + 0.85 * n); col = mix(vC1, vC0, s * exp(-w * w * 3.0)) + exp(-w * w * 26.0) * s * 0.6 * vC0; }
+  else { float w = abs(v - 0.5) * 2.0; float n = vnoise(vec2(vU.x * 9.0 - uTime * 6.0, v * 4.0)); a = pow(max(s, 0.0), 1.3) * exp(-w * w * 4.0) * (0.45 + 0.85 * n); col = mix(vC1, vC0, s * exp(-w * w * 3.0)) + exp(-w * w * 26.0) * s * 0.4 * vC0; }
+  if (vU.z > 1.5) { float w = abs(v - 0.5) * 2.0, n = vnoise(vec2(vU.x * 7.0 - uTime * 3.0, v * 3.0)); float b = smoothstep(0.75, 0.35, w + (n - 0.5) * 0.7) * pow(max(s, 0.0), 0.7); float g = exp(-abs(w - 0.6 - (n - 0.5) * 0.5) * 9.0) * s; a = max(b * 0.95, g) * vFog; if (a < 0.004) discard; fxOut(mix(vC0, vC1, 0.4) * g * vU.w / max(max(b, g), 0.01), a, 0.4 * (1.0 - b)); return; } // sombra com contraluz
   a *= vFog; if (a < 0.004) discard; fxOut(col * vU.w, a, add);
 }`;
 export function createRibbons(scene, camera) {
@@ -23,7 +24,7 @@ export function createRibbons(scene, camera) {
   const cr = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3); };
   return {
     mesh,
-    /** type 0 = lâmina (duas bordas), 1 = fita de frente para a câmera (largura w). */
+    /** type 0 = lâmina (duas bordas), 1 = fita de frente para a câmera (largura w), 2 = idem, de sombra com contraluz. */
     open(type, life, c0, c1, inten = 1.5, w = 0.2) {
       let s = R.findIndex((r) => !r.on); if (s < 0) s = R.findIndex((r) => !r.open); if (s < 0) return 0;
       const r = R[s]; r.on = r.open = true; r.gen = (r.gen + 1) & 0xffff; r.n = 0; r.type = type; r.life = life; r.c0 = c0; r.c1 = c1; r.inten = inten; r.w = w; return s + 1 + (r.gen << 5);

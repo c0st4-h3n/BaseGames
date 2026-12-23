@@ -1,5 +1,5 @@
-"""As 14 animacoes, escritas como canais de controle (ver rig.DEF) com curvas monotonas (PCHIP)."""
-import math
+"""As 15 animacoes de base (cavaleiro e gestos), escritas como canais de controle (ver rig.DEF) com curvas monotonas (PCHIP)."""
+import math, sys
 from rig import solve, simulate_cape, DEF
 
 def pchip(ts, vs, t, period=None):
@@ -33,17 +33,17 @@ def ev(tr, t, period=None): return {k: pchip(a, b, t, period) for k, (a, b) in t
 
 READY = dict(H=(.0, -.01, -.045), HR=(-10, 3, 0), S=(-3, 3, 0), C=(-5, 3, 0), N=(0, 1, 0), look=.8, R=(.375, .14, 1.0), B=(.12, .93, .10), L=(-.36, .13, 1.06), LB=(.25, .95, .1),
              FR=(.19, -.11, 0, 0, -28), FL=(-.15, .15, 0, 0, 4), RE=(.55, -.7, -.35), LE=(-.6, -.7, -.3))
-def sweep(dur, keys, fps, fn=None, lift=58):
-    n = round(dur * fps); full = {}
+def sweep(dur, keys, fps, fn=None, lift=58, READY=READY):
+    n = round(dur * fps); full = {}; _d(sys._getframe(1).f_code.co_name if sys._getframe(1).f_code.co_name not in ('msweep', 'asweep') else sys._getframe(2).f_code.co_name, dur)
     for t, k in keys.items(): full[t] = {**(READY if k.get('_ready') or t == 0 else {}), **{a: b for a, b in k.items() if a != '_ready'}}
     tr = track(full); out = []
     for i in range(n + 1):
-        t = i / fps; c = ev(tr, t)
+        t = dur * i / n; c = ev(tr, t)
         if fn: fn(c, t)
         out.append(solve(c))
     simulate_cape(out, 1 / fps, False, lift=lift); return out
 def cycle(dur, fps, fn, wind=0):
-    n = round(dur * fps); out = [solve(fn((i % n) / n)) for i in range(n + 1)]; simulate_cape(out, 1 / fps, True, wind=wind); return out
+    n = round(dur * fps); _d(sys._getframe(1).f_code.co_name, dur); out = [solve(fn((i % n) / n)) for i in range(n + 1)]; simulate_cape(out, 1 / fps, True, wind=wind); return out
 S_ = lambda x: math.sin(2 * math.pi * x); C_ = lambda x: math.cos(2 * math.pi * x)
 def noise(t, a): return a * (math.sin(t * 91) * .6 + math.sin(t * 143 + 1) * .4)
 
@@ -195,5 +195,9 @@ def talk(fps):
                     rx=.38, ry=.08 + .010 * b, rz=.972 + .008 * b, rbx=.24, rby=.88, rbz=-.38 + .02 * b, lx=h['x'], ly=h['y'], lz=h['z'], lbx=h['a'], lby=h['b'], lbz=h['c'], lex=-.7, ley=-.6, lez=-.5, frx=.17, fry=-.06, fryaw=-26, flx=-.15, fly=.08, flyaw=10)
     return cycle(2.0, fps, f)
 
+DUR = {}
+def _d(name, dur): DUR[name] = dur
 def build(fps):
-    return {f.__name__: f(fps) for f in (idle, walk, run, attack1, attack2, charge, whirl, cast, execute, hit, death, sit, wave, cheer, talk)}
+    import anims_cls
+    global DUR
+    return {f.__name__: f(fps) for f in (idle, walk, run, attack1, attack2, charge, whirl, cast, execute, hit, death, sit, wave, cheer, talk, *anims_cls.ALL)}

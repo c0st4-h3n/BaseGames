@@ -16,6 +16,7 @@ import { createJournal } from './quests.js';
 import { createSettings } from './settings.js';
 import { createTouch, createDeskMenu } from './touch.js';
 import { createStart } from './start.js';
+import { updatePortraits } from './preview.js';
 
 let U = null, playing = false;
 
@@ -97,6 +98,6 @@ function findNear() {
 export function update(dt) {
   if (!U || !playing) return;
   const now = performance.now();
-  U.hud.update(dt, now); U.maps.update(dt); U.tracker.update(dt); U.chat.update(dt); U.notify.update(dt); U.inv.update(); U.npc.update(dt); U.journal.update();
+  U.hud.update(dt, now); U.maps.update(dt); U.tracker.update(dt); U.chat.update(dt); U.notify.update(dt); U.inv.update(); U.npc.update(dt); U.journal.update(); updatePortraits(dt);
   if ((nearT -= dt) <= 0) { nearT = .2; near = findNear(); U.ctl.updateNear(U.wm.blocking() ? null : near); }
 }

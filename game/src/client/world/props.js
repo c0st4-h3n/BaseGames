@@ -22,17 +22,41 @@ function paint(geo, hex, glow = 0, grad = 0.55) {
 }
 const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
 
+const PI2 = Math.PI;
+/** lírio-aranha: pétalas finas recurvadas e estames longos */
+function flower() {
+  const P = [], C = [], tri = (a, b, c, ca, cb, cc) => { P.push(...a, ...b, ...c); C.push(...ca, ...cb, ...cc); }, st = [0.05, 0.03, 0.03], lo = [0.2, 0.004, 0.006], hi = [0.85, 0.03, 0.03], ti = [1, 0.3, 0.12];
+  tri([-0.014, 0, 0], [0.014, 0, 0], [0, 0.62, 0], st, st, st); tri([0, 0, -0.014], [0, 0, 0.014], [0, 0.62, 0], st, st, st);
+  for (let i = 0; i < 7; i++) { const a = i * 0.8976, c = Math.cos(a), s = Math.sin(a), w = 0.036, L = (r, y, k) => [c * r - s * k, y, s * r + c * k]; const b0 = L(0.02, 0.6, 0), m0 = L(0.17, 0.72, -w), m1 = L(0.17, 0.72, w), e = L(0.27, 0.56, 0); tri(b0, m0, m1, lo, hi, hi); tri(m0, e, m1, hi, hi, hi); if (i % 2 === 0) { const q = a + 0.45, x = Math.cos(q), z = Math.sin(q); tri([0, 0.6, 0], [x * 0.2 - z * 0.008, 0.8, z * 0.2 + x * 0.008], [x * 0.3, 0.92, z * 0.3], lo, hi, ti); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); g.setAttribute('aGlow', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3), 1)); return g;
+}
 /** Substituto simples enquanto o modelo real não existe: tamanho e cor aproximados de docs/ART.md. */
 function placeholder(name) {
   const P = PROPS[name], [w, h, d] = P.dim, t = P.tint, parts = [], B = (x, y, z, a, b, c, col = t, gl = 0) => parts.push(paint(at(new THREE.BoxGeometry(a, b, c), x, y, z), col, gl)), C = (x, y, z, r0, r1, hh, s, col = t, gl = 0) => parts.push(paint(at(new THREE.CylinderGeometry(r0, r1, hh, s), x, y, z), col, gl));
-  if (P.tree === 2) { C(0, h * 0.12, 0, 0.2, 0.35, h * 0.25, 5, 0x2b2422); for (let i = 0; i < 4; i++) C(0, h * (0.28 + i * 0.19), 0, 0, (w / 2) * (1 - i * 0.2), h * 0.32, 7); }
+  if (name === 'flower_blood') return flower();
+  if (name === 'hand_colossal' || /hand_ground/.test(name)) { const k = h / 12; parts.push(paint(at(new THREE.CylinderGeometry(1.9 * k, 2.4 * k, 4.6 * k, 7), 0, 2.2 * k, 0), t), paint(at(new THREE.BoxGeometry(5 * k, 3.6 * k, 1.9 * k), 0, 5.6 * k, 0.1 * k), t)); for (let i = 0; i < 5; i++) { const th = i === 4, x = th ? 3 : -1.9 + i * 1.27, L = th ? 2.4 : 2.5 + Math.sin(i * 1.2) * 0.7, b = th ? 4.4 : 7.2; parts.push(paint(at(new THREE.CylinderGeometry(0.5 * k, 0.62 * k, L * k, 5).translate(0, (L / 2) * k, 0), x * k, b * k, 0, 0.12, 0, th ? -0.7 : -x * 0.06), t), paint(at(new THREE.CylinderGeometry(0.2 * k, 0.5 * k, L * k, 5).translate(0, (L / 2) * k, 0), (x + (th ? L * 0.62 : x * 0.06 * L * 0.3)) * k, (b + L * (th ? 0.75 : 0.98)) * k, L * 0.12 * k, 0.75, 0, th ? -0.2 : 0), t)); } }
+  else if (name === 'stair_floating') for (let i = 0; i < 12; i++) B(0, i * 0.33 + 0.1, -2.75 + i * 0.5, w, 0.34 + (i % 3) * 0.2, 0.52);
+  else if (name === 'door_lone') { for (const s2 of [-1, 1]) B(s2 * 1.15, h * 0.45, 0, 0.3, h * 0.9, 0.5); B(0, h * 0.95, 0, 2.7, 0.35, 0.55); B(0.1, h * 0.45, -0.05, 1.7, h * 0.84, 0.06, 0xffd890, 1); B(-0.55, h * 0.45, 0.4, 1.1, h * 0.84, 0.1); }
+  else if (/obelisk|monolith/.test(name)) { parts.push(paint(at(new THREE.CylinderGeometry(w * 0.22, w * 0.6, h * 0.88, 4), 0, h * 0.44, 0, 0, 0.785), t), paint(at(new THREE.ConeGeometry(w * 0.22, h * 0.12, 4), 0, h * 0.94, 0, 0, 0.785), t)); if (name === 'eye_obelisk') parts.push(paint(at(new THREE.SphereGeometry(0.42, 8, 6).scale(1.2, 0.7, 0.4), 0, 4.4, 0.42), 0xffc860, 1)); else B(0.1, h * 0.42, w * 0.38, 0.08, h * 0.6, 0.1, 0xffb040, 1); }
+  else if (name === 'statue_weeping' || name === 'statue_knight') { C(0, h * 0.08, 0, w * 0.42, w * 0.5, h * 0.16, 8, 0x2c282a); C(0, h * 0.46, 0, w * 0.17, w * 0.38, h * 0.62, 8); parts.push(paint(at(new THREE.SphereGeometry(h * 0.075, 8, 6).scale(1, 1.35, 1), 0, h * 0.86, 0.05), t)); B(0, h * 0.62, w * 0.2, w * 0.3, h * 0.05, 0.3); if (name === 'statue_weeping') for (const s2 of [-1, 1]) B(s2 * 0.12, h * 0.76, h * 0.077, 0.05, h * 0.22, 0.05, 0xd01414, 1); }
+  else if (name === 'candle_field' || /mushroom/.test(name)) { const r = makeRng(hashStr(name)), n = name === 'candle_field' ? 26 : 6; for (let i = 0; i < n; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * w * 0.48, ch = 0.12 + r() * h * 0.6; C(Math.cos(a) * q, ch / 2, Math.sin(a) * q, 0.045, 0.055, ch, 5, 0xc8b89a); parts.push(paint(at(new THREE.ConeGeometry(0.035, 0.13, 4), Math.cos(a) * q, ch + 0.07, Math.sin(a) * q), 0xffc060, 1)); } }
+  else if (name === 'chain_censer') { for (let i = 0; i < 22; i++) parts.push(paint(at(new THREE.TorusGeometry(0.16, 0.045, 3, 6).scale(0.7, 1.5, 0.7), 0, 3.4 + i * 0.49, 0, 0, i % 2 ? 1.57 : 0), t)); C(0, 2.5, 0, 0.14, 0.34, 0.6, 6, 0x8a6428); C(0, 2.12, 0, 0.3, 0.12, 0.2, 6, 0xffb040, 1); }
+  else if (name === 'ruin_floating') { for (const s2 of [-1, 1]) B(s2 * 2.8, -0.8, 0, 1.3, 5.2, 1.6); for (let i = 0; i < 7; i++) { const a = (i / 6) * PI2; B(Math.cos(a) * 2.8, 1.8 + Math.sin(a) * 2.4, 0, 1.3, 1.5, 1.5); } parts.push(paint(at(new THREE.ConeGeometry(3.2, 2.6, 6).rotateX(Math.PI), -1, -4.2, 0), t)); }
+  else if (name === 'spire_black') { C(0, h * 0.22, 0, 2.2, 3.3, h * 0.44, 8); C(0, h * 0.72, 0, 0, 2, h * 0.56, 8); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; C(Math.cos(a) * 2.9, h * 0.22, Math.sin(a) * 2.9, 0.35, 0.6, h * 0.44, 5); C(Math.cos(a) * 2.9, h * 0.52, Math.sin(a) * 2.9, 0, 0.5, h * 0.16, 5); B(Math.cos(a + 0.785) * 2.35, h * 0.3, Math.sin(a + 0.785) * 2.35, 0.5, 3, 0.5, 0xffb850, 1); } }
+  else if (name === 'mirror_tall') { parts.push(paint(at(new THREE.CylinderGeometry(w * 0.5, w * 0.5, 0.16, 14).rotateX(Math.PI / 2).scale(1, 2, 1), 0, h * 0.5, 0), 0x9a7434), paint(at(new THREE.CylinderGeometry(w * 0.42, w * 0.42, 0.05, 14).rotateX(Math.PI / 2).scale(1, 2, 1), 0, h * 0.5, 0.09), 0x8a7a60, 1)); }
+  else if (name === 'face_buried') { parts.push(paint(at(new THREE.SphereGeometry(4, 12, 9).scale(0.92, 1.15, 0.85), 0, 1.6, 0, -0.35), t), paint(at(new THREE.ConeGeometry(0.7, 2.6, 4), 0, 2.4, 3.3, -0.35), t), paint(at(new THREE.SphereGeometry(0.62, 8, 6).scale(1.3, 0.7, 0.5), 1.4, 3.4, 2.75), 0xffc050, 1), paint(at(new THREE.SphereGeometry(0.62, 8, 6).scale(1.3, 0.3, 0.5), -1.4, 3.4, 2.75), 0x2a2224)); }
+  else if (name === 'cage_hanging') { C(0, h * 0.5, 0, 0.08, 0.13, h, 5); B(0.5, h * 0.96, 0, 1.1, 0.1, 0.1); for (let i = 0; i < 6; i++) B(0.9 + Math.cos(i * 1.047) * 0.42, 2.7, Math.sin(i * 1.047) * 0.42, 0.05, 1.3, 0.05); C(0.9, 3.5, 0, 0, 0.5, 0.4, 6); C(0.9, 2.25, 0, 0.06, 0.07, 0.3, 5, 0xc8b89a); C(0.9, 2.5, 0, 0, 0.05, 0.2, 4, 0xffc060, 1); }
+  else if (name === 'thorn_coil') for (let i = 0; i < 4; i++) parts.push(paint(at(new THREE.TorusGeometry(0.75, 0.07, 4, 9), -1 + i * 0.65, 0.7, 0, 0, 1.2 + i * 0.2), t));
+  else if (name === 'rock_floating') parts.push(paint(new THREE.OctahedronGeometry(1, 0).scale(1.1, 2, 0.9), t));
+  else if (name === 'ribcage_giant') { for (let i = 0; i < 6; i++) for (const s2 of [-1, 1]) for (let j = 0; j < 5; j++) { const a0 = j * 0.32, a1 = a0 + 0.32, X = (a) => Math.cos(a) * 4.6, Y = (a) => Math.sin(a) * 7.8; const dx = X(a1) - X(a0), dy = Y(a1) - Y(a0); parts.push(paint(at(new THREE.CylinderGeometry(0.2, 0.26, Math.hypot(dx, dy) * 1.08, 5), s2 * (X(a0) + dx / 2), Y(a0) + dy / 2, -3.6 + i * 1.44, 0, 0, s2 * Math.atan2(-dx, dy)), t)); } B(0, 7.9, 0, 0.7, 0.6, 8.4); }
+  else if (name === 'eye_stalk') { C(0, h * 0.42, 0, 0.05, 0.1, h * 0.84, 5); parts.push(paint(at(new THREE.SphereGeometry(0.2, 7, 5), 0, h * 0.9, 0), 0xb8a890), paint(at(new THREE.SphereGeometry(0.13, 6, 5), 0, h * 0.9, 0.1), 0xffc050, 1)); }
+  else if (P.tree === 2) { C(0, h * 0.12, 0, 0.2, 0.35, h * 0.25, 5, 0x2b2422); for (let i = 0; i < 4; i++) C(0, h * (0.28 + i * 0.19), 0, 0, (w / 2) * (1 - i * 0.2), h * 0.32, 7); }
   else if (P.tree) { C(0, h * 0.3, 0, 0.18, P.tree === 3 ? 0.9 : 0.42, h * 0.6, 6); const r = makeRng(hashStr(name)); for (let i = 0; i < 7; i++) { const a = r() * 6.28, l = h * (0.25 + r() * 0.2); parts.push(paint(at(new THREE.CylinderGeometry(0.02, 0.13, l, 4).translate(0, l / 2, 0), 0, h * (0.35 + r() * 0.22), 0, Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9), t)); } if (P.tree === 3) for (let i = 0; i < 4; i++) { const a = i * 1.6; parts.push(paint(at(new THREE.IcosahedronGeometry(2, 0), Math.cos(a) * 2.6, h * 0.8 + (i % 2), Math.sin(a) * 2.6), t)); } }
   else if (/rock|bush|bone|hay/.test(name)) parts.push(paint(at(new THREE.IcosahedronGeometry(0.5, name === 'rock_c' ? 1 : 0).scale(w, h * 1.3, d), 0, h * 0.42, 0), t));
   else if (/fern|reed/.test(name)) { for (let i = 0; i < 5; i++) { const a = i * 1.26; parts.push(paint(at(new THREE.ConeGeometry(0.06, h, 3).translate(0, h / 2, 0), 0, 0, 0, Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6), t)); } }
-  else if (/mushroom/.test(name)) { C(0, h * 0.35, 0, 0.07, 0.12, h * 0.7, 5, 0x9aa79a); C(0, h * 0.8, 0, 0.05, w / 2, h * 0.4, 7, 0x35dfe0, 1); }
   else if (name === 'gate_arch') { for (const s of [-1, 1]) { B(s * 6.6, 5, 0, 4.2, 10, 4.4); parts.push(paint(at(new THREE.ConeGeometry(3.2, 3.6, 4), s * 6.6, 11.6, 0, 0, 0.785), 0x2c3140)); B(s * 5.2, 3.4, 2.4, 0.3, 0.6, 0.3, 0xffa040, 1); } B(0, 8.4, 0, 9.4, 2.6, 3); }
-  else if (/arch/.test(name)) { for (const s of [-1, 1]) B(s * (w / 2 - 0.5), h * 0.42, 0, 0.9, h * 0.84, d * 0.7); B(0, h * 0.9, 0, w, h * 0.18, d * 0.75); if (name === 'portal_arch') for (const s of [-1, 1]) B(s * (w / 2 - 0.5), h * 0.45, d * 0.36, 0.16, h * 0.5, 0.06, 0x38e0e8, 1); }
-  else if (/house|crypt|apoth|forge/.test(name)) { B(0, h * 0.3, 0, w * 0.86, h * 0.6, d * 0.86); parts.push(paint(at(new THREE.ConeGeometry(w * 0.72, h * 0.42, 4), 0, h * 0.8, 0, 0, 0.785), 0x2b3040)); const g = name === 'forge' ? 0xff5a14 : name === 'crypt' ? 0x38e0e8 : 0xffa94d; for (const s of [-1, 1]) B(s * w * 0.22, h * 0.26, d * 0.435, 0.8, 1.1, 0.08, g, 1); }
+  else if (/arch/.test(name)) { for (const s of [-1, 1]) B(s * (w / 2 - 0.5), h * 0.42, 0, 0.9, h * 0.84, d * 0.7); B(0, h * 0.9, 0, w, h * 0.18, d * 0.75); if (name === 'portal_arch') for (const s of [-1, 1]) B(s * (w / 2 - 0.5), h * 0.45, d * 0.36, 0.16, h * 0.5, 0.06, 0xffc060, 1); }
+  else if (/house|crypt|apoth|forge/.test(name)) { B(0, h * 0.3, 0, w * 0.86, h * 0.6, d * 0.86); parts.push(paint(at(new THREE.ConeGeometry(w * 0.72, h * 0.42, 4), 0, h * 0.8, 0, 0, 0.785), 0x2b3040)); const g = name === 'forge' ? 0xff5a14 : name === 'crypt' ? 0xffc060 : 0xffa94d; for (const s of [-1, 1]) B(s * w * 0.22, h * 0.26, d * 0.435, 0.8, 1.1, 0.08, g, 1); }
   else if (/tower/.test(name)) { C(0, h * 0.37, 0, w / 2, w / 2 + 0.3, h * 0.74, 10); C(0, h * 0.87, 0, 0, w * 0.6, h * 0.28, 10, 0x2c3140); B(0, h * 0.5, w / 2, 0.3, 1.2, 0.2, 0xffa040, 1); }
   else if (/lamp|lantern/.test(name)) { const lx = name === 'lantern_post' ? 0.5 : 0; C(0, h * 0.45, 0, 0.06, 0.09, h * 0.9, 5); B(lx, P.lum[0].y, 0, 0.3, 0.42, 0.3, 0xffa040, 1); if (lx) B(0.25, h * 0.9, 0, 0.7, 0.08, 0.08); }
   else if (/campfire|brazier/.test(name)) { C(0, h * 0.12, 0, w * 0.42, w / 2, h * 0.24, 9); if (/braz/.test(name)) C(0, h * 0.6, 0, 1.3, 0.7, h * 0.4, 8, 0x26272e); C(0, name === 'campfire' ? 0.2 : h * 0.8, 0, w * 0.16, w * 0.18, 0.2, 7, 0xff6a1e, 1); }
@@ -74,11 +98,11 @@ export function propSource(name) {
 }
 
 // ---------------------------------------------------------------- material
-export function propMaterial({ tall = 0, sway = 0, web = 0, dim = 1 } = {}) {
+export function propMaterial({ tall = 0, sway = 0, web = 0, dim = 1, float = 0, swing = 0 } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(dim, dim, dim), side: web || sway > 1.2 ? THREE.DoubleSide : THREE.FrontSide }), uSway = { value: sway };
-  if (tall) m.defines = { SEE_THROUGH: 1 };
+  m.defines = {}; if (tall) m.defines.SEE_THROUGH = 1; if (float) m.defines.FLOATING = float.toFixed(2); if (swing) m.defines.SWING = swing.toFixed(3);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, pick('uHalf', 'uFlick', 'uLight', 'uTime', 'uWind', 'uPlayer', 'uMoonCol'), { uSway });
+    Object.assign(s.uniforms, pick('uHalf', 'uFlick', 'uLight', 'uTime', 'uWind', 'uPlayer', 'uMoonCol', 'uGold', 'uSunAt'), { uSway });
     s.vertexShader = s.vertexShader.replace('void main() {', /* glsl */`
       attribute float aGlow; varying float vGlow; varying vec3 vWarm; varying float vTone; uniform float uTime, uWind, uSway;
       #ifdef SEE_THROUGH
@@ -89,6 +113,12 @@ export function propMaterial({ tall = 0, sway = 0, web = 0, dim = 1 } = {}) {
       .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
         vec3 iPos = instanceMatrix[3].xyz; float iS = length( instanceMatrix[0].xyz );
         float ph = iPos.x * 0.21 + iPos.z * 0.17;
+        #ifdef FLOATING // à deriva: sobe, desce e gira muito devagar
+          { float fa = 0.22 * sin( uTime * 0.11 + ph * 3.0 ), fc = cos( fa ), fs = sin( fa ); transformed.xz = vec2( transformed.x * fc + transformed.z * fs, transformed.z * fc - transformed.x * fs ); transformed.y += FLOATING * sin( uTime * 0.37 + ph * 4.0 ); }
+        #endif
+        #ifdef SWING // pêndulo preso no alto
+          { float fl = 14.0 - transformed.y; transformed.x += fl * SWING * sin( uTime * 0.62 + ph * 4.0 ); transformed.z += fl * SWING * 0.7 * cos( uTime * 0.51 + ph * 3.0 ); }
+        #endif
         float gust = sin( uTime * 0.9 + ph ) + 0.5 * sin( uTime * 2.3 + ph * 2.7 );
         float bend = uSway * uWind * transformed.y * transformed.y * iS;
         transformed.x += bend * gust * 0.0016 + uSway * uWind * sin( uTime * 3.1 + position.x * 2.0 + position.y * 1.3 + ph * 5.0 ) * 0.012 * step( 0.5, transformed.y );
@@ -102,7 +132,7 @@ export function propMaterial({ tall = 0, sway = 0, web = 0, dim = 1 } = {}) {
           vEye = mvPosition.xyz; vPl = ( viewMatrix * vec4( uPlayer + vec3( 0.0, 1.1, 0.0 ), 1.0 ) ).xyz;
         #endif`);
     s.fragmentShader = s.fragmentShader.replace('void main() {', /* glsl */`
-      varying float vGlow; varying vec3 vWarm; varying float vTone; uniform float uFlick; uniform vec3 uMoonCol;
+      varying float vGlow; varying vec3 vWarm; varying float vTone; uniform float uFlick; uniform vec3 uMoonCol, uGold, uSunAt;
       #ifdef SEE_THROUGH
         varying vec3 vEye; varying vec3 vPl;
       #endif
@@ -123,12 +153,12 @@ export function propMaterial({ tall = 0, sway = 0, web = 0, dim = 1 } = {}) {
       #endif`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix( vTone, 1.0, vGlow );')
       .replace('#include <emissivemap_fragment>', /* glsl */`
-        // contraluz: borda fria de luar nas faces rasantes, separa a silhueta do fundo
-        float rim = pow( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-        totalEmissiveRadiance += diffuseColor.rgb * ( vWarm + uMoonCol * rim * 0.75 ) * ( 1.0 - vGlow );`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb * 1.7 * mix( 1.0, uFlick, 0.6 ), vGlow );\n#include <opaque_fragment>');
+        // contraluz: a coroa do sol negro acende as bordas de quem está entre ela e a câmera
+        float rim = 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ); rim *= rim * rim; vec3 sunV = mat3( viewMatrix ) * uSunAt; float back = pow( max( dot( -normalize( vViewPosition ), sunV ), 0.0 ), 2.0 );
+        totalEmissiveRadiance += ( diffuseColor.rgb * ( vWarm + uMoonCol * rim * 0.7 ) + uGold * rim * back * ( 0.03 + diffuseColor.rgb * 0.8 ) ) * ( 1.0 - vGlow );`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb * 1.3 * mix( 1.0, uFlick, 0.6 ), vGlow );\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'vdc-prop-' + (tall ? 't' : 's');
+  m.customProgramCacheKey = () => 'vdc-prop-' + JSON.stringify(m.defines);
   return m;
 }
 
@@ -144,7 +174,7 @@ export function itemMatrix(it, y, out) {
 /** quanto afundar para não flutuar em terreno inclinado */
 function sink(it, hAt) {
   const P = PROPS[it.prop], r = Math.min(3.2, Math.max(P.dim[0], P.dim[2]) * 0.4 * it.scale) * (P.tree ? 0.22 : 1), h = hAt(it.x, it.z);
-  if (it.prop === 'flagstone') return h;
+  if (it.prop === 'flagstone' || it.y > 1) return h;
   const lo = Math.min(h, hAt(it.x + r, it.z), hAt(it.x - r, it.z), hAt(it.x, it.z + r), hAt(it.x, it.z - r));
   return h + (lo - h) * 0.85 - (P.tree ? 0.06 : 0);
 }
@@ -159,7 +189,7 @@ export function buildProps(decor, hAt) {
       const y = sink(it, hAt); it._y = y; itemMatrix(it, y, _m).toArray(mats, i * 16);
       _p.copy(bs.center).applyMatrix4(_m); sph[i * 4] = _p.x; sph[i * 4 + 1] = _p.y; sph[i * 4 + 2] = _p.z; sph[i * 4 + 3] = bs.radius * it.scale * Math.max(1, it.sx || 1);
     });
-    const mat = propMaterial({ dim: P.dimmer || 1, tall: P.tall, sway: P.sway || 0, web: name === 'web_cluster' || name === 'banner_pole' || name === 'fern' });
+    const mat = propMaterial({ dim: P.dimmer || 1, tall: P.tall, sway: P.sway || 0, float: P.float, swing: P.swing, web: name === 'web_cluster' || name === 'banner_pole' || name === 'fern' });
     const mesh = new THREE.InstancedMesh(src.geo, mat, n); mesh.name = name; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.visible = false;
     if (name === 'flagstone') { mat.polygonOffset = true; mat.polygonOffsetFactor = -1; }
     mesh.renderOrder = P.tall ? 0 : 1; group.add(mesh);
@@ -208,7 +238,7 @@ export function bakeShadows(renderer, field, colliders, half, moonDir, size) {
     vertexShader: 'uniform float uHalf; uniform vec2 uDir; void main(){ vec3 p = ( instanceMatrix * vec4( position, 1.0 ) ).xyz; vec2 q = p.xz + uDir * max( p.y - instanceMatrix[3].y, 0.0 ); gl_Position = vec4( q / uHalf, 0.0, 1.0 ); }',
     fragmentShader: 'void main(){ gl_FragColor = vec4( 0.0, 1.0, 1.0, 1.0 ); }' });
   const tmp = [];
-  for (const s of field.sets) { if (PROPS[s.name].dim[1] < 0.9 || /reed|web|grass|fern/.test(s.name)) continue; const im = new THREE.InstancedMesh(s.src.geo, mat, s.n); im.instanceMatrix.array.set(s.mats); im.frustumCulled = false; scene.add(im); tmp.push(im); }
+  for (const s of field.sets) { if (PROPS[s.name].dim[1] < 0.9 || PROPS[s.name].float || /spire_black|chain|reed|web|grass|fern/.test(s.name)) continue; const im = new THREE.InstancedMesh(s.src.geo, mat, s.n); im.instanceMatrix.array.set(s.mats); im.frustumCulled = false; scene.add(im); tmp.push(im); }
   // contato
   const cm = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uHalf: U.uHalf },
     vertexShader: 'uniform float uHalf; varying vec2 v; varying float vR; void main(){ v = position.xy; vR = instanceMatrix[0].x; vec2 q = vec2( instanceMatrix[3].x, instanceMatrix[3].z ) + position.xy * ( vR * 1.25 + 0.9 ); gl_Position = vec4( q / uHalf, 0.0, 1.0 ); }',

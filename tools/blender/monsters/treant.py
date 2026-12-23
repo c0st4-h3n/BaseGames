@@ -1,122 +1,105 @@
-"""mob_treant — Ent Apodrecido (elite)."""
-from mlib import *
-m = Model('mob_treant', 21); m.gain = 1.32; m.ao_dist = .75; m.ao_strength = .8; m.grad = (0., 3.6, .66, 1.14); m.edge = .3; m.glows = [((0, -.85, 2.42), '#5cff2e', .7, .5)]; R = m.rng; B = m.bone
-BARK0, BARK1, BARK2, MOSS, MOSS2, ROT, ROT2, CAP, CAP2, INK = '#3a3236', '#75645c', '#b8a48c', '#3f5a2c', '#86a44a', '#5cff2e', '#eaff8a', '#5c2f55', '#b4698f', '#0b0d0c'
-SD = (('l', 1), ('r', -1))
-B('root', (0, 0, 0), (0, 0, .4)); B('hips', (0, .10, 1.20), (0, .08, 1.65), 'root'); B('spine', (0, .08, 1.65), (.04, .02, 2.25), 'hips'); B('chest', (.04, .02, 2.25), (.02, -.10, 2.80), 'spine'); B('head', (.02, -.05, 2.72), (-.04, -.18, 3.45), 'chest'); B('jaw', (.02, -.45, 2.62), (.02, -.75, 2.30), 'chest')
-SH = {'l': (.78, .0, 2.72), 'r': (-.72, .0, 2.62)}; EL = {'l': (1.34, .10, 1.86), 'r': (-1.24, .12, 1.72)}; WR = {'l': (1.46, -.32, .98), 'r': (-1.36, -.26, .86)}
-HP, KN, AN = (.36, .08, 1.22), (.50, -.10, .68), (.50, .06, .20)
-sx = lambda p, x: V((p[0] * x, p[1], p[2]))
+"""mob_treant — O Suplicante (elite): vulto curvado feito de braços e mãos em prece; vão negro no lugar do rosto, coroa de espinhos de ouro."""
+from nkit import *
+m = Model('mob_treant', 13); m.ao_dist = .55; m.ao_strength = .8; m.grad = (0., 3.6, .62, 1.12); m.edge = .28; m.gain = 1.1; m.rim = ('#ffe2b4', .38); R = m.rng; B = m.bone
+SD = (('l', 1), ('r', -1)); sx = lambda p, x: V((p[0] * x, p[1], p[2]))
+B('root', (0, 0, 0), (0, 0, .4)); B('hips', (0, .15, 1.15), (0, .18, 1.65), 'root'); B('spine', (0, .18, 1.65), (0, .20, 2.25), 'hips'); B('chest', (0, .20, 2.25), (0, -.02, 2.85), 'spine'); B('head', (0, -.08, 2.90), (0, -.30, 3.45), 'chest'); B('crown', (0, -.24, 3.42), (0, -.24, 3.7), 'head')
+SH, EL, WR = (.44, .02, 2.72), (.88, .08, 1.86), (.98, -.28, 1.05)
+for s, x in SD: B('arm_' + s, sx(SH, x), sx(EL, x), 'chest'); B('fore_' + s, sx(EL, x), sx(WR, x), 'arm_' + s); h = sx(WR, x) + V((0, -.06, -.28)); B('hand_' + s, sx(WR, x), h, 'fore_' + s); B('fing_' + s, h, h + V((0, -.09, -.42)), 'hand_' + s)
+m.glows = [((0, -.62, 2.75), '#ff2a1c', .5, .35), ((0, -.24, 3.55), '#ffb040', .42, .35)]
+def fl(d0=.0, d1=.0):  # pele: raiz escura -> mão pálida
+    f = flesh(0)
+    return lambda p, u, n: mix(f(p, .2, n), '#241a1c', lerp(d0, d1, u))
+def arm(pts, rs, w, sides=4, d=(.75, .05), **kw): m.loft([(V(p), r, r) for p, r in zip(pts, rs)], w, fl(*d), sides=sides, cap0=False, cap1=False, **kw)
+# --- tronco: obsidiana costelada, cortada por braços que a abraçam
+m.loft([((0, .15, 1.10), .34, .30), ((0, .18, 1.55), .27, .24), ((0, .24, 1.95), .25, .22), ((0, .22, 2.35), .34, .27), ((0, .10, 2.70), .40, .25), ((0, -.04, 2.92), .20, .18), ((0, -.14, 3.05), .13, .13)], ['hips', 'spine', 'chest', 'head'], cloth, sides=8, up=(0, -1, 0), cap0=False, noise_amp=.08)
+# saia/manto ajoelhado
+m.loft([((0, .16, 1.62), .29, .26), ((0, .17, 1.15), .46, .42), ((0, .16, .60), .62, .60), ((0, .14, .18), .80, .80), ((0, .14, .02), .92, .90)], lambda p: {'hips': clamp((p.z - .15) / .9), 'root': 1 - clamp((p.z - .15) / .9)}, cloth, sides=8, up=(0, -1, 0), cap0=False, cap1=False, noise_amp=.10, jit=.12, prof=[1.08, .88, 1.08, .88, 1.08, .88, 1.08, .88])
+drape(m, [(-.15, -.14, 1.95), (0, -.17, 1.92), (.15, -.14, 1.95)], [(-.24, -.86, .10), (-.02, -.96, .03), (.20, -.86, .12)], lambda p: {'hips': clamp((p.z - .15) / .9), 'root': 1 - clamp((p.z - .15) / .9)}, red, th=.03, trim=C(AU1))
+ring(m, (0, .21, 1.76), (0, 0, 1), .27, .030, 'spine', gold, n=8, sides=3, up=(0, -1, 0), ty=.035)
+# braços que abraçam o tronco
+for x, z0, z1, yy in ((1, 2.60, 2.22, 0), (-1, 2.36, 1.92, .02)):
+    p = [(x * .22, .46, z0), (x * .46, .20, (z0 + z1) / 2 + .02), (x * .30, -.12, z1 + .02), (x * .10, -.13 + yy, z1)]; w = 'chest' if z1 > 2.1 else 'spine'; arm(p, (.085, .075, .056, .048), w, sides=3, d=(.7, .1)); hand(m, V(p[3]), (-x, .10, .05), (0, 1, 0), .30, w, th=x, curl=(.12, .25), spread=.18, lod=0, col=fl(.05, .0), thumb=(.8, .1))
+# --- cabeça: capuz ogival, vão negro, dedos que o abrem
+H = V((0, -.26, 3.22)); hd = lambda p, u, n: mix('#212024', '#5a5658', .4 + .5 * n.z + .4 * n3(p, 3))
+pr = lambda k: [1.0, 1.0, .92, .8, .72, .8, .92, 1.0]
+m.loft([(H + V((0, .30, -.22)), .16, .20), (H + V((0, .22, .02)), .25, .32), (H + V((0, .04, .03)), .27, .36), (H + V((0, -.12, .0)), .225, .33), (H + V((0, -.17, -.01)), .165, .265)], 'head', hd, sides=8, up=(0, 0, 1), cap0=True, cap1=False, prof=[1.22, .92, 1, .92, .95, .92, 1, .92])
+m.loft([(H + V((0, -.17, -.01)), .165, .265), (H + V((0, .06, -.01)), .14, .22), (H + V((0, .16, 0)), 0, 0)], 'head', lambda p, u, n: mix('#2a0608', '#020101', clamp(u * 3)), sides=8, up=(0, 0, 1), cap0=False, mat='mat_vc~', prof=[1.22, .92, 1, .92, .95, .92, 1, .92])
+for x in (1, -1):  # mãos agarradas à borda do capuz
+    a = H + V((x * .30, .06, .02)); arm([(x * .20, .22, 2.86), (x * .37, .16, 3.04), a], (.06, .055, .042), ['chest', 'head'], d=(.7, .05)); hand(m, a, (-x * .42, -.85, .25), (-x, .35, 0), .27, 'head', th=x if 0 else -x, curl=(.25, .75), spread=.20, lod=0, col=fl(.05, .0), thumb=None)
+# --- coroa de espinhos: ouro trançado e aro aceso
+c = V((0, -.17, 3.46)); ax = V((0, -.22, 1)); ring(m, c, ax, .25, .020, 'crown', gold, n=12, sides=3, up=(0, -1, 0), wob=.07, ty=.022); ring(m, c + V((0, 0, .055)), ax, .262, .016, 'crown', gold, n=12, sides=3, up=(0, -1, 0), wob=-.08); ring(m, c + V((0, 0, .025)), ax, .285, .010, 'crown', gglow, n=12, sides=3, mat='mat_glow', up=(0, -1, 0))
+f = frame(c, ax, (0, -1, 0))
+for i in range(10): a = 2 * math.pi * i / 10; d = f.x * math.sin(a) + f.y * math.cos(a); m.spike(c + d * .25 + V((0, 0, .03)), d * (.75 if i % 2 else .30) + V((0, 0, .5 if i % 2 else 1)), (.30, .15)[i % 2] * (1.25 if i == 0 else 1), .045, .030, 'crown', gold, mat='mat_metal', side=d.cross(V((0, 0, 1))))
+# --- leque de braços às costas: mandorla de mãos
+FAN = []
+for i, (a, L, tw) in enumerate(((13, 1.00, 0), (-13, 1.00, 0), (47, 1.12, .3), (-47, 1.08, .3), (80, 1.0, .5), (-80, 1.06, .5))):
+    x = 1 if a > 0 else -1; r = math.radians(a); o = V((x * .20, .32, 2.62)); d = V((math.sin(r), .10, math.cos(r))); side = V((math.cos(r), 0, -math.sin(r))) * x; e = o + d * L * .52 + side * .16 + V((0, .10, 0)); w = o + d * L * (1.02 if i > 1 else .98) - side * (.02 if i > 1 else .16); fd = (d - side * (.35 if i > 1 else .0) + V((0, -.25, 0))).normalized() if i > 1 else V((-x * .04, -.05, 1)); b = B(f'fan{i}', o, e, 'chest'); b2 = B(f'fanh{i}', e, w, b); FAN.append((b, b2, a, x))
+    arm([o, o.lerp(e, .55), e, e.lerp(w, .5), w], (.09, .075, .07, .055, .045), [b, b2], sides=3, d=(.85, .12)); hand(m, w, fd, (-x, 0, 0) if i < 2 else (-side.x * .3, -1, -side.z * .3), .40, b2, th=-x if i > 1 else -x, curl=(.05, .10) if i < 2 else (.18, .32), spread=.05 if i < 2 else .22, lod=0, col=fl(.05, .0), thumb=None if i < 2 else (.8, .3))
+# --- braços-pernas: brotam do manto e rastejam
+LEG = []
+for i, (a, r, k) in enumerate(((24, 1.12, .92), (88, 1.10, 1.0), (146, 1.12, .92))):
+    for s, x in SD:
+        t = math.radians(a); d = V((math.sin(t) * x, -math.cos(t), 0)); o = V((0, .14, .78)) + d * .42; w = V((0, .14, .13)) + d * r; e = o.lerp(w, .42) + V((0, 0, .46 * k)); n = f'{i}{s}'; B('leg' + n, o, e, 'hips'); B('lgf' + n, e, w, 'leg' + n); B('lgh' + n, w, w + d * .3, 'lgf' + n); LEG.append((n, i, x, d, o, e, w))
+        arm([o - d * .08, o.lerp(e, .5), e, e.lerp(w, .45), w], (.095, .078, .074, .056, .046), ['leg' + n, 'lgf' + n], d=(.8, .15)); hand(m, w, d + V((0, 0, -.20)), (0, 0, -1), .46, 'lgh' + n, th=-x, curl=(-.02, .22), spread=.26, lod=0, col=fl(.12, .0), thumb=(.9, .15))
+# --- os dois grandes braços
 for s, x in SD:
-    B('arm_' + s, SH[s], EL[s], 'chest'); B('fore_' + s, EL[s], WR[s], 'arm_' + s); h = V(WR[s]) + V((0, -.10, -.28)); B('hand_' + s, WR[s], h, 'fore_' + s); B('fing_' + s, h, h + V((0, -.06, -.40)), 'hand_' + s)
-    B('thigh_' + s, sx(HP, x), sx(KN, x), 'hips'); B('shin_' + s, sx(KN, x), sx(AN, x), 'thigh_' + s); B('foot_' + s, sx(AN, x), sx((.50, -.35, .05), x), 'shin_' + s)
-B('twig', (-.10, .05, 3.40), (-.2, .1, 4.0), 'head')
-def bark(p, u, n):
-    c = mix(BARK0, BARK1, .55 + .8 * noise.noise(V((p.x * 3, p.y * 3, p.z * .9)))); c = mix(c, BARK2, .30 * clamp(.4 + n.z) + .18 * noise.noise(p * 6))
-    return mix(c, mix(MOSS, MOSS2, .5 + noise.noise(p * 4)), sm((n.z - .25 + .5 * noise.noise(p * 1.7)) / .5) * .9)
-deep = lambda p, u, n: mix(BARK0, BARK1, .25)
-def ridges(n, a=1.14, b=.86, seed=0): r = random.Random(seed); return [(a if i % 2 == 0 else b) * r.uniform(.94, 1.06) for i in range(n)]
-# --- tronco retorcido
-m.loft([((0, .10, 1.02), .40, .36), ((0, .10, 1.22), .56, .47), ((0, .08, 1.50), .50, .42), ((.03, .05, 1.85), .52, .44), ((.05, .02, 2.20), .66, .54), ((.03, -.03, 2.55), .74, .58), ((0, -.08, 2.86), .64, .53), ((-.03, -.12, 3.12), .52, .46), ((-.05, -.14, 3.34), .44, .40)],
-       ['hips', 'spine', 'chest', 'head'], bark, sides=12, up=(0, -1, 0), prof=ridges(12), twist=50, jit=.12)
-# coroa lascada: estilhaços de casca + galhos quebrados
-for i in range(9): a = i / 9 * 6.283 + .2; r = .38; m.spike((-.05 + math.sin(a) * r, -.14 - math.cos(a) * r * .9, 3.24), (math.sin(a) * .28, -math.cos(a) * .28, 1), (.62, .36, .5, .3, .72, .4, .58, .34, .46)[i], .15, .075, 'head', bark, side=(math.cos(a), math.sin(a), 0))
-def branch(pts, r0, w, twigs=(), sides=5, r1=0., leaf=0):
-    P = [V(p) for p in pts]; m.tube(P, r0, r1, w, bark, sides=sides, seg=len(P) + 1, gnarl=.18, cap0=False)
-    for u, d, L in twigs:
-        q = V(catmull(P, 21)[int(u * 20)]); rr = lerp(r0, r1, u); m.spike(q, d, L, rr * .62, rr * .62, w, bark, bend=(0, 0, .12 * L)); e = q + V(d).normalized() * L * .9
-        for k in range(leaf): m.spike(e - V(d).normalized() * L * .22 * k, (R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-1., .1)), R.uniform(.16, .24), .06, .012, w, (MOSS, MOSS2))
-branch([(.18, -.08, 3.25), (.48, .02, 3.60), (.62, .10, 3.92), (.98, .06, 4.22)], .13, 'head', [(.45, (.9, -.3, .3), .42), (.72, (-.3, .1, 1), .36)], leaf=2)
-branch([(-.26, -.05, 3.25), (-.52, .08, 3.55), (-.95, .10, 3.62), (-1.20, .0, 3.95)], .12, 'twig', [(.5, (-.1, .1, 1), .44), (.78, (-.9, -.4, .1), .30)], leaf=2)
-branch([(-.02, .12, 3.25), (.02, .32, 3.62), (-.12, .46, 3.95)], .10, 'head', [(.6, (.5, .5, .7), .3)], leaf=1)
-# --- rosto oco
-fy = lambda x, z: -.66 - .02 * (z < 2.9) + abs(x) * .42 + (z - 2.7) * .10
-def patch(pts, off, w, col, mat='mat_vc', deep_=.12):  # placa escura/luminosa que acompanha a frente do tronco
-    P = [V((x, fy(x, z) - off, z)) for x, z in pts]; n = len(P); c = sum(P, V()) / n; m.add(P + [c] + [p + V((0, deep_, 0)) for p in P], [(i, (i + 1) % n, n) for i in range(n)] + [(i, n + 1 + i, n + 1 + (i + 1) % n, (i + 1) % n) for i in range(n)], w, col, mat, us=[0.] * n + [1.] + [0.] * n, jit=0)
-gl = lambda p, u, n: mix(ROT, ROT2, u)
-patch([(-.24, 2.66), (-.13, 2.80), (.02, 2.76), (.17, 2.81), (.25, 2.64), (.20, 2.40), (.10, 2.22), (-.06, 2.18), (-.19, 2.36)], .045, 'chest', INK)   # boca
-patch([(-.12, 2.44), (-.05, 2.54), (.03, 2.47), (.10, 2.56), (.14, 2.42), (.05, 2.28), (-.06, 2.27)], .070, 'chest', gl, 'mat_glow')
-for x, ez, k in ((1, 3.00, 1.15), (-1, 2.95, .92)):
-    patch([(x * .06, ez - .03), (x * .10, ez + .07 * k), (x * .25 * k, ez + .13 * k), (x * .31 * k, ez + .02), (x * .22 * k, ez - .09 * k), (x * .11, ez - .09 * k)], .06, 'head', INK)
-    patch([(x * .105, ez - .025), (x * .17, ez + .055 * k), (x * .255 * k, ez + .065 * k), (x * .215 * k, ez - .035 * k)], .095, 'head', gl, 'mat_glow')
-lip = lambda pts, r0, w, rm=None, **k: m.tube([V((x, fy(x, z) - o, z)) for x, z, o in pts], r0, k.pop('r1', r0 * .5), w, bark, sides=5, rmid=rm, **k)
-lip([(-.42, 3.20, -.02), (-.24, 3.17, .08), (-.05, 3.02, .11), (.02, 2.97, .12)], .05, 'head', .095, r1=.05); lip([(.46, 3.28, -.02), (.28, 3.24, .08), (.08, 3.05, .11), (0, 2.97, .12)], .05, 'head', .115, r1=.06)   # sobrancelhas
-lip([(.0, 3.05, .10), (.02, 2.92, .17), (-.02, 2.80, .15)], .07, 'head', .085, r1=.03)   # nariz-nó
-lip([(-.34, 2.86, .02), (-.30, 2.66, .07), (-.27, 2.44, .06), (-.16, 2.20, .06)], .07, 'chest', .075, r1=.05); lip([(.36, 2.90, .02), (.31, 2.66, .07), (.27, 2.42, .06), (.16, 2.18, .06)], .075, 'chest', .08, r1=.05)
-m.hull([V((x, fy(x, z) - o, z)) for x, z, o in ((-.24, 2.30, .05), (.24, 2.32, .05), (-.15, 2.33, .20), (.13, 2.35, .20), (-.16, 2.10, .16), (.15, 2.12, .16), (0, 2.02, .10), (-.22, 2.14, .0), (.22, 2.16, .0))], 'jaw', bark)
-for x, L, z, w, d in ((-.16, .19, 2.80, 'chest', -1), (-.05, .26, 2.79, 'chest', -1), (.07, .20, 2.80, 'chest', -1), (.17, .16, 2.80, 'chest', -1), (-.12, .15, 2.30, 'jaw', 1), (.0, .20, 2.29, 'jaw', 1), (.12, .14, 2.31, 'jaw', 1)): m.spike((x, fy(x, z) - .10 - .02 * (d > 0), z), (x * -.3, -.05, d), L, .042, .035, w, (BARK2, '#d9c7a0'))
-# barba de musgo
-for i in range(8): x = -.21 + i * .06; m.spike((x, fy(x, 2.1) - .10 + abs(x) * .2, 2.12), (x * .4, .10, -1), R.uniform(.28, .5), .05, .02, 'jaw', (MOSS, MOSS2), side=(1, 0, 0))
-# --- braços
-for s, x in SD:
-    k = 1.22 if s == 'l' else 1.; a, e, w = V(SH[s]), V(EL[s]), V(WR[s]); W = ['arm_' + s, 'fore_' + s]
-    m.loft([((x * .42, -.02, a.z + .02), .22 * k, .26 * k), (a + V((0, 0, .06)), .27 * k, .29 * k), (a.lerp(e, .42) + V((x * .03, .03, 0)), .165 * k, .17 * k), (a.lerp(e, .78), .15 * k, .155 * k), (e + V((x * .03, .03, 0)), .19 * k, .185 * k), (e.lerp(w, .40), .155 * k, .16 * k), (e.lerp(w, .80), .18 * k, .185 * k), (w, .13 * k, .13 * k)], ['chest', 'arm_' + s, 'fore_' + s], bark, sides=8, prof=ridges(8, 1.12, .88, 3), twist=70, jit=.12, wfix=None)
-    h = w + V((0, -.08, -.18)); m.rock(h, (.17 * k, .16 * k, .19 * k), 'hand_' + s, bark, n=12)
-    for i in range(4):
-        d = V(((i - 1.5) * .19, -.16 + .10 * abs(i - 1.5), 0)); b = h + d * .62 * k + V((0, -.02, -.10)); L = (.44, .56, .60, .46)[i] * k ** .5; m.loft([(b, .058 * k, .055 * k), (b + d * .55 + V((0, -.03, -L * .48)), .050 * k, .046 * k), (b + d * .60 + V((0, .06, -L)), 0, 0)], lambda p, s=s, z=b.z: {'hand_' + s: 1.} if p.z > z - .05 else {'fing_' + s: 1.}, lambda p, u, n: mix(bark(p, u, n), '#cdb893', sm((u - .5) / .5) * .7), sides=5, cap0=False)
-    b = h + V((-x * .13 * k, -.08, .0)); m.loft([(b, .055 * k, .05 * k), (b + V((-x * .13, -.10, -.14)), .046, .044), (b + V((-x * .10, -.16, -.34)), 0, 0)], 'hand_' + s, bark, sides=5, cap0=False)
-    m.spike(e + V((x * .08, .10, .04)), (x * .55, .9, .5), .50 * k, .085, .075, 'fore_' + s, bark, bend=(0, 0, .14)); m.spike(e.lerp(w, .45) + V((x * .08, .08, 0)), (x * .8, .5, .35), .30, .055, .05, 'fore_' + s, bark)
-    for i in range(5): q = a.lerp(e, .15 + .2 * i); m.spike(q + V((0, 0, -.10)), (0, .08, -1), R.uniform(.24, .46), .065, .018, 'arm_' + s, (MOSS, MOSS2), side=(1, 0, 0) if i % 2 else (.5, 1, 0))
-    for i in range(3): q = e.lerp(w, .15 + .22 * i); m.spike(q + V((0, .06, -.08)), (0, .1, -1), R.uniform(.2, .36), .055, .016, 'fore_' + s, (MOSS, MOSS2), side=(0, 1, 0))
-    # pernas-raiz
-    H, K, A = sx(HP, x), sx(KN, x), sx(AN, x)
-    m.loft([(H + V((-x * .06, 0, .18)), .26, .28), (H + V((0, 0, -.05)), .27, .29), (H.lerp(K, .6), .21, .22), (K, .23, .235), (K.lerp(A, .55), .19, .20), (A + V((0, 0, .0)), .24, .25), (A + V((0, 0, -.20)), .30, .32)], ['thigh_' + s, 'shin_' + s, 'foot_' + s], bark, sides=8, up=(0, -1, 0), prof=ridges(8, 1.12, .88, 5), twist=40, jit=.12)
-    for i in range(6): t = i / 6 * 6.283 + .5; d = V((math.sin(t), -math.cos(t), 0)); L = .46 if d.y < 0 else .32; m.loft([(A + d * .16 + V((0, 0, -.03)), .10, .09), (A + d * (.16 + L * .5) + V((0, 0, -.11)), .068, .06), (A + d * (.2 + L) + V((0, 0, -.19)), 0, 0)], 'foot_' + s, bark, sides=4, up=(0, 0, 1), cap0=False)
-# --- cogumelos nos ombros, pústulas
-def shroom(p, r, w, d=(0, 0, 1), st=.18):
-    p = V(p); d = V(d).normalized(); t = p + d * st; pr = [1, 1.06, .95, 1.04, .96, 1.05, .98]
-    m.loft([(p, r * .26, r * .26), (t, r * .22, r * .22)], w, ('#8f8468', '#d8caa0'), sides=5, cap0=False, cap1=False)
-    m.loft([(t - d * r * .06, r * .20, r * .20), (t - d * r * .10, r * .92, r * .92)], w, (ROT2, ROT), sides=7, prof=pr, mat='mat_glow', cap0=False, cap1=False)
-    m.loft([(t - d * r * .13, r * .93, r * .93), (t + d * r * .02, r, r), (t + d * r * .34, r * .66, r * .66), (t + d * r * .50, 0, 0)], w, lambda p_, u, n: mix(CAP, CAP2, .25 + .7 * u), sides=7, prof=pr, cap0=False)
-shroom((.72, -.10, 2.98), .30, 'arm_l', (.25, -.15, 1), .26); shroom((1.0, .06, 2.88), .21, 'arm_l', (.6, .1, 1), .20); shroom((.60, .24, 2.95), .20, 'arm_l', (.0, .4, 1), .30); shroom((.88, -.28, 2.80), .13, 'arm_l', (.5, -.7, 1), .14)
-shroom((-.74, .12, 2.84), .19, 'arm_r', (-.4, .3, 1), .20); shroom((-.92, -.06, 2.74), .13, 'arm_r', (-.7, -.2, 1), .14); shroom((.30, .50, 2.2), .17, 'spine', (.3, 1, .7), .14)
-def pus(p, r, w, d): # pústula: colar de casca + bolha luminosa
-    p = V(p); d = V(d).normalized(); m.loft([(p - d * r * .5, r * 1.5, r * 1.5), (p + d * r * .32, r * 1.12, r * 1.12)], w, bark, sides=6, cap0=False, cap1=False); m.loft([(p - d * .02, r * 1.05, r * 1.05), (p + d * r * .6, r * .78, r * .78), (p + d * r * .98, 0, 0)], w, (ROT, ROT2), sides=6, mat='mat_glow', cap0=False)
-pus((.34, -.43, 1.78), .11, 'spine', (.55, -1, .1)); pus((.18, -.42, 1.55), .075, 'spine', (.3, -1, -.1)); pus((-.40, -.34, 1.92), .085, 'spine', (-.8, -.8, .1)); pus((-.34, .52, 2.45), .13, 'chest', (-.4, 1, .3)); pus((-.02, .52, 1.95), .10, 'spine', (.1, 1, .1))
-pus((-1.40, .02, 1.40), .10, 'fore_r', (-1, .1, .3)); pus((-1.42, -.16, 1.16), .07, 'fore_r', (-1, -.3, 0)); pus((1.24, -.12, 2.20), .10, 'arm_l', (.7, -.8, .3)); pus((-.62, -.10, .80), .075, 'thigh_r', (-1, -.4, .1))
+    S_, E, W_ = sx(SH, x), sx(EL, x), sx(WR, x)
+    arm([S_ + V((-x * .16, .04, .04)), S_ + V((x * .02, 0, -.04)), S_.lerp(E, .5), E + V((0, .02, .04)), E.lerp(W_, .18), E.lerp(W_, .65), W_], (.13, .140, .095, .088, .098, .066, .056), ['chest', 'arm_' + s, 'fore_' + s], sides=5, d=(.55, .0))
+    m.spike(E + V((0, .06, 0)), (x * .2, 1, .3), .20, .08, .05, 'fore_' + s, gold, mat='mat_metal', side=(1, 0, 0)); ring(m, W_ + V((0, 0, .03)), E - W_, .070, .022, 'fore_' + s, gold, n=7, sides=3, up=(0, -1, 0), ty=.03); ring(m, S_.lerp(E, .42), E - S_, .115, .020, 'arm_' + s, gold, n=7, sides=3, up=(0, -1, 0), ty=.03)
+    fd = V((0, -.21, -1)); hand(m, W_, fd, (-x, 0, 0), .86, 'hand_' + s, th=x if 0 else -x * 1, curl=(.06, .10), spread=.10, sides=4, lod=1, col=fl(.0, .0), wf='fing_' + s, nail=gold, thumb=(.55, .15))
+    f = frame(W_, (-x, 0, 0), -fd * -1); q = f(0, .19, .052 + .012); g0 = frame(q, (-x, 0, 0), fd); m.hull([g0(0, .075, .012), g0(.035, 0, .012), g0(0, -.075, .012), g0(-.035, 0, .012), g0(0, 0, .035)], 'hand_' + s, bglow, 'mat_glow', dissolve=0)
 
 # ================= animação
-def feet(P, L=(0, 0, 0, 0), Rr=(0, 0, 0, 0)):
-    for (s, x), (dx, dy, dz, pt) in zip(SD, (L, Rr)):
-        c = abs(math.sin(math.radians(pt))) * .36; P.ik('thigh_' + s, 'shin_' + s, (x * .50 + dx, .06 + dy, .20 + dz + c), (x * .35, -1, 0)); P.world('foot_' + s, pt)
-POSE = {'hips@': (0, 0, -.05), 'spine': (6, 0, 0), 'chest': (8, 0, 0), 'head': (-8, 0, 0), 'jaw': (6, 0, 0), 'arm_l': (-12, 0, 0), 'arm_r': (-10, 0, 0), 'fore_l': (-14, 0, 0), 'fore_r': (-16, 0, 0), 'fing_l': (14, 0, 0), 'fing_r': (14, 0, 0)}
+def legs(P, fn=lambda n, i, x: (0, 0, 0, 0), lift=0.):
+    for n, i, x, d, o, e, w in LEG:
+        dx, dy, dz, pt = fn(n, i, x); k = max(0, math.sin(math.radians(pt))) * .30; T = w + V((dx, dy, dz + k)); P.ik('leg' + n, 'lgf' + n, T, d * .5 + V((0, 0, 1)), d * .5 + V((0, 0, 1))); ax = V((0, 0, 1)).cross(d); P.q['lgh' + n] = (P.G('lgf' + n).to_3x3().normalized().transposed() @ Matrix.Rotation(math.radians(pt), 3, ax)).to_quaternion()
+def pray(P, k=1., spread=0., up=0., t=0.):
+    """leva as duas grandes mãos à posição de prece diante do vão, com peso k."""
+    if k <= 0: return
+    for s, x in SD:
+        bs = ['arm_' + s, 'fore_' + s, 'hand_' + s, 'fing_' + s]; q0 = [(P.q[b] if b in P.q else euler((0, 0, 0)).to_quaternion()).copy() for b in bs]; c = P.G('chest') @ V((x * (.062 + spread), -.98, 2.20 + up)); c.x = c.x * 1.
+        P.ik(bs[0], bs[1], c, (x * 1.0, .25, -.55), (x * .1, 1, 0)); P.q[bs[2]] = (P.G(bs[1]).to_3x3().normalized().transposed() @ P.G('chest').to_3x3().normalized() @ euler((-146, 0, 0))).to_quaternion(); P.q[bs[3]] = euler((0, -x * 1.5, 0)).to_quaternion()
+        for b, q in zip(bs, q0): P.q[b] = q.slerp(P.q[b], k)
+def fan(P, op=0., curl=0., t=0., T=1., amp=0., drop=0.):
+    for i, (b, b2, a, x) in enumerate(FAN): P.rot(b, y=op * (a / 80) * 22 + amp * 2.5 * S(t, T, i * .17), x=drop * 40 + amp * 2 * S(t, T, i * .13 + .2)); P.rot(b2, x=curl + amp * 4 * S(t, T, i * .17 - .15), y=-op * x * 10 + amp * 3 * S(t, T, i * .21))
+POSE = {'hips@': (0, 0, -.02), 'spine': (4, 0, 0), 'chest': (6, 0, 0), 'head': (6, 0, 0), 'arm_l': (-12, 0, 0), 'arm_r': (-10, 0, 0), 'fore_l': (-14, 0, 0), 'fore_r': (-16, 0, 0), 'fing_l': (0, 0, 0), 'fing_r': (0, 0, 0)}
 def idle(P, t):
-    T = 3.6; b = S(t, T); P.apply(POSE); P.apply({'hips@': (.03 * S(t, T, .1), 0, .015 * b), 'hips': (0, 1.2 * S(t, T, .1), 0), 'spine': (1.6 * b, -1.5 * S(t, T, .05), 1.5 * S(t, T, .2)), 'chest': (1.8 * S(t, T, -.08), 0, 2 * S(t, T, .15)), 'chest*': (1 + .012 * b, 1, 1 + .015 * b), 'head': (2 * S(t, T, -.15), 5 * S(t, T, .02), 6 * S(t, T, .2)), 'jaw': (7 + 6 * S(t, T, -.1), 0, 0), 'twig': (0, 3 * S(t, T, 0, 2), 0)})
-    for s, x in SD: P.apply({'arm_' + s: (3 * S(t, T, -.1 + .05 * x), -x * (1.5 + 1.5 * b), 0), 'fore_' + s: (3.5 * S(t, T, -.18 + .05 * x), 0, 0), 'hand_' + s: (5 * S(t, T, -.26 + .05 * x), 0, 0), 'fing_' + s: (10 * S(t, T, -.32 + .1 * x), 0, 0)})
-    feet(P, (.04, -.06, 0, 0), (-.04, .08, 0, 0))
+    T = 3.6; b = S(t, T); P.apply(POSE); P.apply({'hips@': (0, 0, .02 * b), 'hips': (0, 1.5 * S(t, T, .1), 0), 'spine': (1.8 * b, -1.8 * S(t, T, .05), 0), 'chest': (2.2 * S(t, T, -.08), 0, 2 * S(t, T, .15)), 'chest*': (1 + .014 * b, 1, 1 + .015 * b), 'head': (4 * S(t, T, -.15), 7 * S(t, T, .02), 5 * S(t, T, .2)), 'crown': (0, 0, 0), 'crown@': (0, 0, .015 * S(t, T, .3))})
+    e = math.exp(-((t - 2.3) / .10) ** 2); P.rot('head', y=-9 * e)
+    pray(P, 1., .008 + .008 * b, .03 * S(t, T, -.1)); fan(P, .25 * S(t, T, -.1), 0, t, T, 1.); legs(P, lambda n, i, x: (0, 0, 0, 0))
 def gait(ph, stride, lift, st):
     ph %= 1
-    if ph < st: k = ph / st; return (0, lerp(-stride / 2, stride / 2, k), 0, 0 if k < .7 else 22 * ((k - .7) / .3) ** 2)
-    k = (ph - st) / (1 - st); return (0, lerp(stride / 2, -stride / 2, sm(k)), lift * math.sin(math.pi * k ** .8), lerp(22, -8, sm(k * 1.2)) if k < .8 else lerp(-8, 0, (k - .8) / .2))
+    if ph < st: k = ph / st; return (0, lerp(-stride / 2, stride / 2, k), 0, 0 if k < .7 else 26 * ((k - .7) / .3) ** 2)
+    k = (ph - st) / (1 - st); return (0, lerp(stride / 2, -stride / 2, sm(k)), lift * math.sin(math.pi * k ** .8), lerp(26, -8, sm(k * 1.2)) if k < .8 else lerp(-8, 0, (k - .8) / .2))
 def walk(P, t):
-    T = 1.4; p = t / T; P.apply(POSE); P.apply({'hips@': (.09 * S(t, T, .02), 0, -.03 + .05 * S(t, T, .10, 2)), 'hips': (3, 5 * S(t, T, .02), 8 * S(t, T, .22)), 'spine': (4 + 2 * S(t, T, 0, 2), -6 * S(t, T, .0), -6 * S(t, T, .2)), 'chest': (2 * S(t, T, -.05, 2), -4 * S(t, T, -.03), -9 * S(t, T, .18)), 'head': (3 * S(t, T, -.12, 2), 5 * S(t, T, -.05), 7 * S(t, T, .18)), 'jaw': (8 + 5 * S(t, T, 0, 2), 0, 0), 'twig': (4 * S(t, T, -.2, 2), 5 * S(t, T, -.1), 0)})
-    for s, x in SD: q = x * S(t, T, .22); P.apply({'arm_' + s: (-22 * q - 4, -x * 5, 0), 'fore_' + s: (-13 - 13 * x * S(t, T, .14), 0, 0), 'hand_' + s: (-12 * x * S(t, T, .06), 0, 0), 'fing_' + s: (-14 * x * S(t, T, .0), 0, 0)})
-    feet(P, gait(p, .84, .24, .60), gait(p + .5, .84, .24, .60))
-def attack(P, t):
-    k = keys(t, [(0, dict(POSE, **{'#l': (0, 0), '#r': (0, 0)})),
-        (.33, {'hips@': (-.10, .14, .02), 'hips': (-6, -5, 22), 'spine': (-10, -6, 14), 'chest': (-14, -8, 22), 'head': (-2, 6, -34), 'jaw': (30, 0, 0), 'arm_l': (-142, -16, 0), 'fore_l': (-28, 0, 0), 'hand_l': (18, 0, 0), 'fing_l': (-24, 0, 0), 'arm_r': (14, 26, 0), 'fore_r': (-46, 0, 0), '#l': (-.10, .20), '#r': (.12, 0)}, 'out'),
-        (.42, {'spine': (-12, -6, 16), 'chest': (-17, -8, 25), 'arm_l': (-150, -16, 0)}, 'lin'),
-        (.55, {'hips@': (.06, -.24, -.29), 'hips': (12, 5, -14), 'spine': (24, 4, -10), 'chest': (31, 6, -20), 'head': (-40, 0, 22), 'jaw': (44, 0, 0), 'arm_l': (-99, 4, 0), 'fore_l': (-10, 0, 0), 'hand_l': (10, 0, 0), 'fing_l': (30, 0, 0), 'arm_r': (34, 30, 0), 'fore_r': (-30, 0, 0), 'twig': (16, 0, 0), '#l': (-.40, 0), '#r': (.24, 0)}, 'hard'),
-        (.64, {'hips@': (.06, -.24, -.30), 'spine': (27, 4, -11), 'chest': (31, 6, -20), 'arm_l': (-100, 4, 0), 'twig': (-10, 0, 0), '#l': (-.40, 0), '#r': (.24, 0)}, 'out'), (.80, {'jaw': (16, 0, 0), 'arm_l': (-98, 2, 0), 'twig': (4, 0, 0), '#l': (-.40, 0)}),
-        (1.2, dict(POSE, **{'hips': (0, 0, 0), 'hand_l': (0, 0, 0), 'twig': (0, 0, 0), '#l': (0, 0), '#r': (0, 0)}))]); P.apply(k)
-    (ly, lz), (ry, _) = k['#l'], k['#r']; w = .10 * math.sin(math.pi * clamp((t - .88) / .26)); feet(P, (.06, ly, lz + w, -22 * min(1, lz * 5)), (-.05, ry, 0, 0)); P.clear('arm_l', ['hand_l', 'fing_l']); P.clear('arm_r', ['hand_r', 'fing_r'], 0)
-def special(P, t):
-    k = keys(t, [(0, dict(POSE, **{'#l': (0, 0), '#r': (0, 0)})),
-        (.30, {'hips@': (0, .02, -.22), 'spine': (20, 0, 0), 'chest': (18, 0, 0), 'head': (-14, 0, 0), 'jaw': (2, 0, 0), 'arm_l': (22, -16, 0), 'arm_r': (22, 16, 0), 'fore_l': (-40, 0, 0), 'fore_r': (-40, 0, 0)}),
-        (.85, {'hips@': (0, .16, .06), 'hips': (-8, 0, 0), 'spine': (-14, 0, 0), 'chest': (-22, 0, 0), 'head': (-20, 0, 0), 'jaw': (40, 0, 0), 'arm_l': (-134, -20, 0), 'arm_r': (-137, 20, 0), 'fore_l': (-26, 0, 0), 'fore_r': (-26, 0, 0), 'hand_l': (10, 0, 0), 'hand_r': (10, 0, 0), 'fing_l': (-30, 0, 0), 'fing_r': (-30, 0, 0)}, 'io'),
-        (1.28, {'hips@': (0, .20, .09), 'spine': (-17, 0, 0), 'chest': (-26, 0, 0), 'head': (-24, 0, 0), 'jaw': (52, 0, 0), 'arm_l': (-144, -18, 0), 'arm_r': (-146, 18, 0)}, 'lin'),
-        (1.46, {'hips@': (0, -.30, -.36), 'hips': (18, 0, 0), 'spine': (30, 0, 0), 'chest': (32, 0, 0), 'head': (-48, 0, 0), 'jaw': (30, 0, 0), 'arm_l': (-118, 8, 0), 'arm_r': (-120, -8, 0), 'fore_l': (-8, 0, 0), 'fore_r': (-8, 0, 0), 'hand_l': (6, 0, 0), 'hand_r': (6, 0, 0), 'fing_l': (34, 0, 0), 'fing_r': (34, 0, 0), 'twig': (18, 0, 0), '#l': (-.16, 0), '#r': (-.10, 0)}, 'hard'), (1.5, {'hips@': (0, -.31, -.40), 'chest': (34, 0, 0)}, 'out')]); P.apply(k)
-    q = sm((t - .5) / .4) * (t < 1.3); P.apply({'spine': (0, 0, 1.6 * math.sin(t * 74) * q), 'arm_l': (2.4 * math.sin(t * 67) * q, 0, 0), 'arm_r': (2.4 * math.sin(t * 71 + 1) * q, 0, 0), 'twig': (0, 6 * math.sin(t * 60) * q, 0)}); feet(P, (.10, k['#l'][0], 0, 0), (-.10, k['#r'][0], 0, 0)); P.clear('arm_l', ['hand_l', 'fing_l']); P.clear('arm_r', ['hand_r', 'fing_r'])
+    T = 1.4; p = t / T; P.apply(POSE); P.apply({'hips@': (.05 * S(t, T, .02), 0, .01 + .04 * S(t, T, .10, 2)), 'hips': (4, 4 * S(t, T, .02), 5 * S(t, T, .22)), 'spine': (4 + 2 * S(t, T, 0, 2), -5 * S(t, T, .0), -4 * S(t, T, .2)), 'chest': (2 * S(t, T, -.05, 2), -3 * S(t, T, -.03), -5 * S(t, T, .18)), 'head': (2 + 3 * S(t, T, -.12, 2), 6 * S(t, T, -.05), 5 * S(t, T, .18))})
+    pray(P, 1., .01, .04 * S(t, T, -.1, 2)); fan(P, .3 * S(t, T, 0, 2), 4, t, T, 1.4); legs(P, lambda n, i, x: gait(p + (0 if (i % 2) ^ (x > 0) else .5) + .05 * i, .56, .20, .56))
+def attack(P, t):  # quebra a prece: a mão esquerda sobe com o estigma aceso e desaba
+    k = keys(t, [(0, dict(POSE, **{'#p': (1, 0), '#f': (0, 0)})), (.10, {'#p': (.9, 0)}, 'io'),
+        (.33, {'hips@': (-.06, .12, .06), 'hips': (-5, -4, 16), 'spine': (-10, -5, 12), 'chest': (-13, -7, 18), 'head': (0, 8, -26), 'arm_l': (-140, -14, 0), 'fore_l': (-26, 0, 0), 'hand_l': (14, 0, -50), 'fing_l': (-16, 0, 0), 'arm_r': (4, 22, 0), 'fore_r': (-46, 0, 0), 'hand_r': (0, 0, 0), '#p': (0, 0), '#f': (.8, 0)}, 'out'), (.42, {'spine': (-12, -6, 14), 'chest': (-16, -8, 21), 'arm_l': (-148, -14, 0)}, 'lin'),
+        (.55, {'hips@': (.04, -.22, -.18), 'hips': (12, 4, -12), 'spine': (24, 4, -10), 'chest': (32, 6, -20), 'head': (-30, 0, 18), 'arm_l': (-99, 4, 0), 'fore_l': (-8, 0, 0), 'hand_l': (4, 0, -80), 'fing_l': (0, 0, 0), 'arm_r': (34, 30, 0), 'fore_r': (-30, 0, 0), '#f': (-.5, 0), 'crown@': (0, 0, .06)}, 'hard'),
+        (.64, {'hips@': (.04, -.22, -.19), 'spine': (27, 4, -11), 'arm_l': (-100, 4, 0), 'crown@': (0, 0, 0)}, 'out'), (.78, {'arm_l': (-99, 2, 0), '#p': (0, 0), '#f': (-.4, 0)}), (1.2, dict(POSE, **{'hips': (0, 0, 0), 'hand_l': (0, 0, 0), 'hand_r': (0, 0, 0), '#p': (1, 0), '#f': (0, 0)}))]); P.apply(k); legs(P)
+    if k['#p'][0] < .5: P.clear('arm_l', ['hand_l', 'fing_l'], .02)
+    pray(P, sm(k['#p'][0]), .012); fan(P, k['#f'][0], -18 * k['#f'][0], t, 1.2, .5)
+def special(P, t):  # todos os braços se abrem ao céu; as duas mãos descem no fim
+    k = keys(t, [(0, dict(POSE, **{'#p': (1, 0), '#f': (0, 0)})), (.30, {'hips@': (0, .02, -.14), 'spine': (18, 0, 0), 'chest': (16, 0, 0), 'head': (18, 0, 0), '#p': (1, 0), '#f': (-.9, 0)}),
+        (.85, {'hips@': (0, .14, .10), 'hips': (-8, 0, 0), 'spine': (-14, 0, 0), 'chest': (-20, 0, 0), 'head': (-22, 0, 0), 'arm_l': (-134, -20, 0), 'arm_r': (-137, 20, 0), 'fore_l': (-24, 0, 0), 'fore_r': (-24, 0, 0), 'hand_l': (10, 0, -60), 'hand_r': (10, 0, 60), 'fing_l': (-12, 0, 0), 'fing_r': (-12, 0, 0), '#p': (0, 0), '#f': (1.2, 0), 'crown@': (0, 0, .12)}, 'io'), (1.28, {'hips@': (0, .17, .13), 'spine': (-17, 0, 0), 'chest': (-24, 0, 0), 'head': (-26, 0, 0), 'arm_l': (-143, -18, 0), 'arm_r': (-145, 18, 0), '#f': (1.4, 0), 'crown@': (0, 0, .16)}, 'lin'),
+        (1.46, {'hips@': (0, -.28, -.24), 'hips': (16, 0, 0), 'spine': (30, 0, 0), 'chest': (32, 0, 0), 'head': (-40, 0, 0), 'arm_l': (-118, 8, 0), 'arm_r': (-120, -8, 0), 'fore_l': (-8, 0, 0), 'fore_r': (-8, 0, 0), 'hand_l': (4, 0, -80), 'hand_r': (4, 0, 80), 'fing_l': (0, 0, 0), 'fing_r': (0, 0, 0), '#f': (-.6, 0), 'crown@': (0, 0, .03)}, 'hard'), (1.5, {'hips@': (0, -.29, -.27), 'chest': (34, 0, 0)}, 'out')]); P.apply(k)
+    q = sm((t - .5) / .4) * (t < 1.3); P.apply({'spine': (0, 0, 1.6 * math.sin(t * 74) * q), 'arm_l': (2.4 * math.sin(t * 67) * q, 0, 0), 'arm_r': (2.4 * math.sin(t * 71 + 1) * q, 0, 0)}); legs(P)
+    if t > 1.3: P.clear('arm_l', ['hand_l', 'fing_l'], .02); P.clear('arm_r', ['hand_r', 'fing_r'], .02)
+    pray(P, sm(k['#p'][0]), .010); fan(P, k['#f'][0], -22 * max(0, k['#f'][0]), t, .25, 1.6 * q)
 def hit(P, t):
-    P.apply(keys(t, [(0, POSE), (.08, {'hips@': (0, .09, -.06), 'spine': (-6, 0, 6), 'chest': (-8, 5, 12), 'head': (-20, -10, 14), 'jaw': (34, 0, 0), 'arm_l': (-18, -14, 0), 'arm_r': (-16, 14, 0), 'fing_l': (-20, 0, 0), 'fing_r': (-20, 0, 0), 'twig': (-16, 0, 0)}, 'out'), (.4, dict(POSE, twig=(0, 0, 0)))])); feet(P, (0, 0, 0, 0), (0, 0, 0, 0))
-def death(P, t):
-    k = keys(t, [(0, dict(POSE, **{'#k': (0, 0)})), (.22, {'hips@': (0, .08, .02), 'hips': (-4, 0, 0), 'spine': (-14, 0, 8), 'chest': (-18, 6, 10), 'head': (-30, 10, 0), 'jaw': (52, 0, 0), 'arm_l': (-70, -50, 0), 'arm_r': (-60, 56, 0), 'fore_l': (-60, 0, 0), 'fore_r': (-70, 0, 0), 'fing_l': (-30, 0, 0), 'fing_r': (-30, 0, 0), '#k': (0, 0)}, 'out'),
-        (.52, {'hips@': (0, -.06, -.62), 'hips': (8, 0, 0), 'spine': (10, 0, 4), 'chest': (12, 0, 4), 'head': (-14, 0, 8), 'arm_l': (-20, -20, 0), 'arm_r': (-20, 24, 0), 'fore_l': (-30, 0, 0), 'fore_r': (-30, 0, 0), '#k': (1, 0)}, 'in'), (.62, {'hips@': (0, -.06, -.58), 'spine': (4, 0, 0)}, 'out'),
-        (1.0, {'hips@': (0, -.30, -.78), 'hips': (62, 6, 0), 'spine': (16, 0, 0), 'chest': (8, 4, 0), 'head': (-16, 14, 0), 'jaw': (30, 0, 0), 'arm_l': (-118, -34, 0), 'arm_r': (-96, 46, 0), 'fore_l': (-10, 0, 0), 'fore_r': (-40, 0, 0), 'fing_l': (0, 0, 0), 'fing_r': (30, 0, 0), 'twig': (-14, 0, 0), '#k': (1, 0)}, 'in'), (1.09, {'hips': (57, 6, 0), 'head': (-20, 14, 0), 'twig': (16, 0, 0)}, 'out'), (1.2, {'hips': (62, 6, 0), 'head': (-10, 16, 0), 'jaw': (18, 0, 0), 'twig': (0, 0, 0)}, 'in')]); P.apply(k); q = k['#k'][0]
-    feet(P, (.06 * q, .10 * q, 0, 0), (-.06 * q, .22 * q, 0, 0))
-    if q > 0:
-        for s, x in SD: P.ik('thigh_' + s, 'shin_' + s, V((x * .5, .06, .20)).lerp(V((x * .58, .62, .38)), q), (x * .3, -1, -.5)); P.world('foot_' + s, 60 * q)
-    if t > .6: P.ground('hips', bones=['chest', 'head', 'spine', 'jaw', 'arm_l', 'arm_r'], pct=2)
-    for s, x in SD: P.clear('arm_' + s, ['fore_' + s, 'hand_' + s, 'fing_' + s], -.10)
+    k = keys(t, [(0, dict(POSE, **{'#s': (0, 0)})), (.08, {'hips@': (0, .09, -.03), 'spine': (-8, 0, 6), 'chest': (-10, 5, 12), 'head': (-24, -12, 14), 'crown': (-14, 8, 0), 'crown@': (0, .03, .08), '#s': (1, 0)}, 'out'), (.4, dict(POSE, **{'crown': (0, 0, 0), 'crown@': (0, 0, 0), '#s': (0, 0)}))]); P.apply(k); q = k['#s'][0]; legs(P); pray(P, 1., .012 + .13 * q, .05 * q); fan(P, .9 * q, -30 * q)
+def death(P, t):  # a prece se rompe, os braços caem um a um, o manto desaba para a frente e a coroa rola
+    k = keys(t, [(0, dict(POSE, **{'#p': (1, 0), '#f': (0, 0), '#d': (0, 0)})), (.22, {'hips@': (0, .08, .10), 'hips': (-4, 0, 0), 'spine': (-14, 0, 6), 'chest': (-20, 6, 8), 'head': (-34, 10, 0), 'arm_l': (-86, -52, 0), 'arm_r': (-78, 56, 0), 'fore_l': (-46, 0, 0), 'fore_r': (-56, 0, 0), 'hand_l': (-20, 0, -40), 'hand_r': (-20, 0, 40), 'fing_l': (-14, 0, 0), 'fing_r': (-14, 0, 0), '#p': (0, 0), '#f': (1.5, 0), '#d': (0, 0)}, 'out'),
+        (.55, {'hips@': (0, .0, -.42), 'hips': (10, 0, 0), 'spine': (12, 0, 4), 'chest': (14, 0, 4), 'head': (-6, 0, 8), 'arm_l': (-26, -24, 0), 'arm_r': (-26, 28, 0), 'fore_l': (-30, 0, 0), 'fore_r': (-30, 0, 0), '#f': (.6, 0), '#d': (.5, 0)}, 'in'),
+        (.98, {'hips@': (0, -.10, -.66), 'hips': (42, 4, 0), 'spine': (30, 0, 0), 'chest': (20, 4, 0), 'head': (6, 14, 0), 'arm_l': (-128, -34, 0), 'arm_r': (-110, 46, 0), 'fore_l': (-8, 0, 0), 'fore_r': (-26, 0, 0), 'hand_l': (0, 0, -70), 'hand_r': (0, 0, 70), 'fing_l': (0, 0, 0), 'fing_r': (0, 0, 0), '#f': (.3, 0), '#d': (1, 0)}, 'in'), (1.07, {'hips': (38, 4, 0), '#d': (.92, 0)}, 'out'), (1.2, {'hips': (42, 4, 0), 'head': (10, 16, 0), '#d': (1, 0)}, 'in')]); P.apply(k); d = k['#d'][0]
+    legs(P, lambda n, i, x: (x * .12 * d, 0, .0, 0)); pray(P, sm(k['#p'][0]), .02)
+    for i, (b, b2, a, x) in enumerate(FAN): j = clamp(d * 1.5 - .1 * i); P.rot(b, y=k['#f'][0] * a / 80 * 22 + x * 34 * j, x=(18 + 16 * (i % 3)) * j); P.rot(b2, x=30 * j, y=x * 22 * j)
+    if t > .6: P.ground('hips', bones=['chest', 'head', 'spine'], pct=3) if P.low(['chest', 'head', 'spine'], 3) < 0 else None
+    for s, x in SD: P.clear('arm_' + s, ['fore_' + s, 'hand_' + s, 'fing_' + s], .0)
+    if t > .30:
+        G = P.pt('crown', m.bones['crown'][0]); 
+        p, sp = fall(t, .30, V((.0, -.35, 3.45)), (.55, -1.1, 1.4), .10, .30); u = sm((t - .30) / .8); P.place('crown', p + V((0, 0, .0)), (24 * u, 300 * (1 - sm((t - .30) / .85)) - 0 + 8 * u, 60 * u), sm((t - .30) / .08))
 m.action('idle', 3.6, idle, True); m.action('walk', 1.4, walk, True); m.action('attack', 1.2, attack); m.action('special', 1.5, special); m.action('hit', .4, hit); m.action('death', 1.2, death)
 m.build()

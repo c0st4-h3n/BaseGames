@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ZONES } from '../../shared/data/zones.js';
 import { roadDist, heightAt, WATER, HALF } from '../../shared/terrain.js';
 import { clamp, fbm, valueNoise, makeRng } from '../../shared/util.js';
+import { flowerDensity } from './flowers.js';
 
 let tile = null;
 /** 512² RGBA repetível: R = calçamento (0 = junta, 1 = topo da pedra), G = ruído suave, B = grão/seixos, A = rachaduras */
@@ -38,7 +39,7 @@ export function tileTexture() {
   return tile;
 }
 
-/** Pesos do chão da zona: R = estrada (campo de distância: 1 no eixo, 0 a 8 m), G = terra batida, B = queimado/lama, A = variação de musgo. */
+/** Pesos do chão da zona: R = estrada (campo de distância: 1 no eixo, 0 a 8 m), G = terra batida, B = queimado/lama, A = tapete de flores de sangue. */
 export function splatTexture(zoneId) {
   const N = 512, half = HALF[zoneId], data = new Uint8Array(N * N * 4), Z = ZONES[zoneId];
   const near = (x, z, cx, cz, r0, r1) => clamp((r1 - Math.hypot(x - cx, z - cz)) / (r1 - r0), 0, 1);
@@ -59,7 +60,7 @@ export function splatTexture(zoneId) {
       burn = near(x, z, 0, 150, 27, 38);
       for (const w of WATER.bosque) { const h = heightAt(zoneId, x, z) - w.y; if (Math.hypot(x - w.x, z - w.z) < w.r + 10) dirt = Math.max(dirt, clamp(1 - (h - 0.1) / 0.7, 0, 1)); }
     }
-    data[k] = road * 255; data[k + 1] = dirt * 255; data[k + 2] = burn * 255; data[k + 3] = clamp((valueNoise(x / 17, z / 17, 8) * 0.6 + valueNoise(x / 6, z / 6, 15) * 0.4 - 0.5) * 1.6 + 0.5, 0, 1) * 255;
+    data[k] = road * 255; data[k + 1] = dirt * 255; data[k + 2] = burn * 255; data[k + 3] = flowerDensity(zoneId, x, z) * 255;
   }
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.userData = { data, N, half };
   return t;

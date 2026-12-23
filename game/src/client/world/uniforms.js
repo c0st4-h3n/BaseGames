@@ -24,7 +24,9 @@ export const U = {
   uWind: { value: 1 },
   uCamRight: { value: new THREE.Vector3(1, 0, 0) },
   uPix: { value: 600 },                         // altura do alvo em px / (2*tan(fov/2)) para tamanho de pontos
-  uDissolve: { value: 1 },
+  uGold: { value: new THREE.Color(1, 0.6, 0.2) }, // ouro da coroa do sol negro
+  uHor: { value: new THREE.Color(0.1, 0, 0) },    // horizonte (reflexos)
+  uSunAt: { value: new THREE.Vector3(0, 0.25, 0.97) }, // direção do sol negro no céu (norte)
 };
 export const pick = (...names) => Object.fromEntries(names.map((n) => [n, U[n]]));
 

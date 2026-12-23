@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { fxMaterial } from './common.js';
 
-export const DK = { CIRCLE: 0, CONE: 1, LINE: 2, SHOCK: 3, CRATER: 4, TARGET: 5, RUNES: 6, GLOW: 7, SWIRL: 8, SCORCH: 9 };
-const SLOTS = 24, N = 15, V = N * N, LIFT = 0.05;
+export const DK = { CIRCLE: 0, CONE: 1, LINE: 2, SHOCK: 3, CRATER: 4, TARGET: 5, RUNES: 6, GLOW: 7, SWIRL: 8, SCORCH: 9, SIGIL: 10, BLOOD: 11 };
+const SLOTS = 28, N = 15, V = N * N, LIFT = 0.05;
 
 const VERT = /* glsl */`
 #define SLOTS ${SLOTS}
@@ -19,7 +19,7 @@ void main() {
   vQ = vec2(o.x * c - o.y * s, o.x * s + o.y * c);   // y = para frente (direção de rot)
   vec3 p = vec3(A.x + o.x, A.y + position.y + dot(o, vD.zw), A.z + o.y);
   vec4 mv = viewMatrix * vec4(p, 1.0); float d = length(mv.xyz);
-  mv.xyz *= 1.0 - min(0.22, d * 0.3) / d;
+  mv.xyz *= 1.0 - min(vB.x < 2.5 ? 0.60 : 0.26, d * 0.3) / d; // vence o capim baixo; os avisos de área vencem até as flores
   gl_Position = projectionMatrix * mv;
   float k = vB.x; vFog = k < 2.5 ? mix(1.0, fogKeep(d), 0.35) : fogKeep(d);
   vB.x = k; vB.z = t; vD.zw = vec2(A.w, vB.y);
@@ -55,13 +55,15 @@ void main() {
     float lead = exp(-abs(s - q) * sz * 3.2) * inside * (1.0 - done);
     float haz = smoothstep(0.35, 0.65, vnoise(vQ * 1.3 + vec2(0.0, age * 0.5))) ;
     float stripes = smoothstep(0.42, 0.5, abs(fract(s * sz * 0.55 - age * 0.9) - 0.5));
-    a = inside * 0.36 + fill * (0.30 + 0.14 * haz) + stripes * inside * 0.10;
-    col = mix(c1, c0, fill * 0.55 + 0.1 * haz);
+    float ally = step(0.5, add);               // aliado: ouro discreto sobre sombra; inimigo: sangue cheio com borda de ouro
+    a = inside * mix(0.40, 0.30, ally) + fill * (0.32 + 0.14 * haz) * (1.0 - 0.55 * ally) + stripes * inside * 0.10 * (1.0 - ally);
+    col = mix(c1, c0, fill * 0.55 + 0.1 * haz) * mix(1.0, 0.45, ally);
     float b = border * (0.75 + 0.25 * pulse) + lead * 0.75 + halo * (0.22 + 0.2 * pulse);
-    col = mix(col, mix(c0, vec3(1.0, 0.72, 0.34), 0.35 * pulse + 0.45 * lead) * 1.5, sat(b)); a = max(a, sat(b));
+    col = mix(col, mix(vec3(0.86, 0.52, 0.13), vec3(1.0, 0.80, 0.42), 0.35 * pulse + 0.45 * lead) * (1.25 + 0.25 * pulse), sat(b - halo * 0.3)); col = mix(col, c0 * 1.3, sat(halo * 0.6) * (1.0 - inside)); a = max(a, sat(b));
     a *= smoothstep(0.0, 0.05, t);
     float f = done * (1.0 - smoothstep(vD.y, 1.0, t)); // clarão final
-    if (done > 0.5) { a = (inside * 0.3 + halo * 0.4 + border * 0.5) * f * f; col = mix(c0, vec3(1.0, 0.75, 0.4), 0.5 * f) * 1.2; }
+    if (done > 0.5) { a = (inside * 0.22 + halo * 0.25 * (1.0 - inside) + border * 0.6) * f * f; col = mix(c0 * 0.9, vec3(1.0, 0.72, 0.32) * 1.2, border * 0.8); }
+    add = 0.12;
   } else if (k == 3) {                           // --- onda de choque. D.x = espessura relativa
     float e = 1.0 - pow(1.0 - t, 2.6); float head = e * 0.94; float x = r / R; vec2 cd = vQ / max(r, 0.001); float n = vnoise(cd * 5.0 + vec2(r * 0.5 - age * 1.6, birth));
     float w = vD.x * (1.0 - 0.55 * t);
@@ -89,23 +91,30 @@ void main() {
     float tri = smoothstep(aa, -aa, max(abs(tp.x) - ty * 0.62, ty - 0.15)) * step(0.0, ty);
     float gl = exp(-abs(x - 0.9) * 9.0) * 0.32 + smoothstep(0.9, 0.2, x) * 0.10;
     a = max(max(outer, inner), tri) + gl * (0.75 + 0.25 * pul); col = mix(c1, c0, sat(max(outer, tri))) ; a *= smoothstep(1.22, 1.12, r / R * 1.22);
-  } else if (k == 6) {                           // --- círculo rúnico
-    float x = r / R; float aa = fwidth(x) + 0.003; float rot = ang + age * vD.x;
-    float ringA = (1.0 - smoothstep(0.014, 0.014 + aa, abs(x - 0.95))), ringB = (1.0 - smoothstep(0.009, 0.009 + aa, abs(x - 0.74)));
-    float cell = rot / 6.2832 * 14.0; float ci = mod(floor(cell), 14.0); vec2 g = vec2(fract(cell) - 0.5, (x - 0.845) / 0.15);
-    float h = hash2(vec2(ci, 3.0)); vec2 gg = g * vec2(1.6, 1.0); float gw = 0.055 + aa * 2.0;
-    float gl = 1.0 - smoothstep(gw * 0.5, gw, abs(gg.x)); gl *= step(abs(gg.y), 0.36);
-    float d1 = abs(gg.y - gg.x * (h > 0.5 ? 1.0 : -1.0) * 0.9 - (h - 0.5) * 0.4); gl = max(gl, (1.0 - smoothstep(gw * 0.5, gw, d1)) * step(abs(gg.x), 0.26) * step(abs(gg.y), 0.4));
-    float r2 = ang - age * vD.x * 1.6; vec2 pq = vec2(sin(r2), cos(r2)) * x; float tri = 9.0;
-    for (int i = 0; i < 2; i++) { float b = float(i) * 3.14159; for (int j = 0; j < 3; j++) { float an = b + float(j) * 2.0944; float dd = dot(pq, vec2(sin(an), cos(an))) - 0.37; tri = min(tri, abs(dd) + step(0.74, x)); } }
-    float star = (1.0 - smoothstep(0.008, 0.008 + aa, tri)) * 0.55;
-    float grow = smoothstep(0.0, min(life * 0.14, 0.3), age), env = grow * (1.0 - smoothstep(life - min(life * 0.25, 0.6), life, age)); 
-    a = (max(max(ringA, ringB), max(gl, star)) + 0.16 * exp(-abs(x - 0.85) * 9.0) + 0.06) * env * step(x, 1.0); col = mix(c1, c0, ringA + gl) ;
+  } else if (k == 6) {                           // --- auréola sagrada: aros, raios de eclipse, losangos e um miolo de vazio
+    float x = r / R; float aa = fwidth(x) + 0.003; float rot = ang + age * vD.x * 0.35, rt2 = ang - age * vD.x * 0.55; float tau = 6.2831853;
+    float ringA = 1.0 - smoothstep(0.013, 0.013 + aa, abs(x - 0.955)), ringB = 1.0 - smoothstep(0.007, 0.007 + aa, abs(x - 0.905)), ringC = 1.0 - smoothstep(0.009, 0.009 + aa, abs(x - 0.52));
+    float c24 = fract(rot / tau * 24.0) - 0.5, lg = step(0.5, fract(floor(rot / tau * 24.0) * 0.5 + 0.25)); float rx = (x - 0.56) / mix(0.13, 0.29, lg); float ray = smoothstep(aa * 1.6, 0.0, abs(c24) / 24.0 * tau * x - 0.020 * (1.0 - rx)) * step(0.0, rx) * step(rx, 1.0);
+    float c8 = (fract(rt2 / tau * 8.0) - 0.5) / 8.0 * tau * x; float dm = abs(c8) * 1.5 + abs(x - 0.52); float dia = 1.0 - smoothstep(0.042, 0.042 + aa * 1.5, dm); float dih = 1.0 - smoothstep(0.018, 0.018 + aa * 1.5, dm);
+    float tick = (1.0 - smoothstep(0.004, 0.004 + aa, abs(fract(rt2 / tau * 72.0) - 0.5) / 72.0 * tau * x)) * step(0.915, x) * step(x, 0.945);
+    float inr = (1.0 - smoothstep(0.006, 0.006 + aa, abs(x - 0.30))) + exp(-abs(x - 0.30) * 40.0) * 0.35;
+    float grow = smoothstep(0.0, min(life * 0.14, 0.3), age), env = grow * (1.0 - smoothstep(life - min(life * 0.25, 0.6), life, age));
+    float ln = max(max(max(ringA, ringB * 0.7), max(ringC, ray * 0.85)), max(max(dia - dih * 0.9, 0.0), max(tick * 0.6, inr * 0.8)));
+    a = (ln + 0.10 * exp(-abs(x - 0.93) * 16.0)) * env * step(x, 1.0); col = mix(c1, c0, sat(ringA + ray * (1.0 - rx * 0.6) + dia));
     a *= smoothstep(grow * 1.1, grow * 1.1 - 0.1, x);
-    // fundo escurecido: o círculo lê bem também em pedra clara
-    float und = max(a, 0.42 * env * smoothstep(1.0, 0.9, x) * grow); col *= a / max(und, 0.001); a = und; add = 0.35;
+    float und = max(a, (0.40 + 0.35 * smoothstep(0.32, 0.28, x)) * env * smoothstep(1.0, 0.9, x) * grow); col *= a / max(und, 0.001); a = und; add = 0.25;
   } else if (k == 7) {                           // --- mancha de luz
     float x = r / R; a = pow(sat(1.0 - x), 1.8) * (0.88 + 0.12 * sin(age * 5.0)) * smoothstep(0.0, min(life * 0.1, 0.3), age) * (1.0 - smoothstep(vD.x, 1.0, t)); col = mix(c1, c0, sat(1.0 - x));
+  } else if (k == 10) {                          // --- sombra do eclipse no chão: disco negro, coroa de ouro e raios que giram devagar
+    float x = r / R; float aa = fwidth(x) + 0.003; float env = smoothstep(0.0, min(0.35, life * 0.2), age) * (1.0 - smoothstep(0.86, 1.0, t)); float rad = 0.70 * mix(0.6, 1.0, smoothstep(0.0, 0.3, age)); float d = x - rad; vec2 dir = vQ / max(r, 0.001);
+    float n = vnoise(dir * 4.0 + vec2(age * 0.4, birth)); float o = max(d, 0.0) / (1.0 - rad); float k16 = abs(fract(ang / 6.2831853 * 20.0 + age * 0.05) - 0.5) * 2.0; float alt = step(0.5, fract(floor(ang / 6.2831853 * 20.0 + age * 0.05 + 0.5) * 0.5 + 0.25));
+    float gl = (exp(-abs(d) * R * 9.0) * 1.3 + (exp(-o * 4.0) * (0.15 + 0.7 * n * n) + smoothstep(0.75, 1.0, k16) * exp(-o * mix(6.0, 2.6, alt)) * 0.9) * step(0.0, d)) * smoothstep(1.0, 0.85, x) * env;
+    float inn = exp(-abs(x - rad * 0.86) * R * 16.0) * 0.4 * env; float blk = smoothstep(aa, -aa, d) * env * (0.80 + 0.15 * n); gl += inn; a = max(blk, sat(gl)) * vFog; if (a < 0.004) discard;
+    fxOut(mix(c1, c0, sat(gl)) * I * gl / max(max(blk, sat(gl)), 0.001), a, sat(1.0 - blk) * 0.7); return;
+  } else if (k == 11) {                          // --- sangue derramado: mancha viva que se espalha e seca
+    float x = r / R; float g = 1.0 - pow(1.0 - min(age / 0.28, 1.0), 3.0); vec2 dir = vQ / max(r, 0.001); float lob = vnoise(dir * 2.6 + birth * 7.0) * 0.42 + vnoise(dir * 7.0 + birth * 3.0) * 0.26; float ed = (0.32 + lob) * g; float d = ed - x; vec2 cl = vQ * 3.1 / R * 1.6 + birth * 5.0; float dr = vnoise(cl * 2.3); float drops = smoothstep(0.80, 0.86, dr) * step(x, 0.95 * g) * step(ed, x);
+    float m = max(smoothstep(0.0, 0.035, d), drops); float wet = 1.0 - smoothstep(0.1, 0.7, t); float lip = smoothstep(0.10, 0.0, d) * step(0.0, d); a = m * (1.0 - smoothstep(0.62, 1.0, t)) * 0.92 * vFog; if (a < 0.004) discard;
+    float sh = smoothstep(0.62, 0.8, vnoise(vQ * 4.0 + birth)) * wet; fxOut((mix(c1, c0, 0.25 + 0.55 * lip * wet + 0.2 * drops) + c0 * sh * 0.5) * I, a, 0.0); return;
   } else {                                       // --- redemoinho
     float x = r / R; float sp = ang + age * 9.0 + log(max(x, 0.05)) * 2.6; float n = vnoise(vec2(sin(sp), cos(sp)) * 2.4 + vec2(x * 7.0, 0.0));
     float arms = pow(0.5 + 0.5 * cos(sp * 3.0), 3.0); float env = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.8, 1.0, t));
@@ -130,12 +139,13 @@ export function createDecals(scene, H) {
   const mat = fxMaterial(VERT, FRAG, { uA: { value: A }, uB: { value: B }, uC: { value: C }, uD: { value: D } });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.name = 'vfx_decals'; scene.add(mesh);
   const prio = new Int8Array(SLOTS), gen = new Int32Array(SLOTS), end = new Float64Array(SLOTS), tilt = new Uint8Array(SLOTS);
-  let now = 0;
+  let now = 0, born = 0;
   const free = (i) => end[i] <= now;
   const api = {
-    mesh,
+    mesh, dropped: 0,
     /** Coloca um decalque. pr: 0 enfeite, 1 normal, 2 aviso de área (nunca é despejado por prioridade menor). follow: usa plano inclinado (barato) em vez de conformar. Devolve handle (>0) ou 0. */
     put(kind, x, z, size, rot, life, c0, c1, inten, add, p0 = 0, p1 = 0, pr = 1, follow = false) {
+      if (++born > SLOTS * 0.6 && pr < 2) { api.dropped++; return 0; } // proteção: enfeite nunca lota os lugares num quadro só
       let s = -1; for (let i = 0; i < SLOTS; i++) if (free(i)) { s = i; break; }
       if (s < 0) { let bp = pr + 1, be = Infinity; for (let i = 0; i < SLOTS; i++) if (prio[i] < bp || (prio[i] === bp && end[i] < be)) { bp = prio[i]; be = end[i]; s = i; } if (s < 0 || prio[s] > pr) return 0; }
       gen[s] = (gen[s] + 1) & 0xffff; prio[s] = pr; end[s] = now + life; tilt[s] = follow ? 1 : 0;
@@ -157,7 +167,7 @@ export function createDecals(scene, H) {
     recolor(h, c0, c1) { if (api.ok(h)) { const o = ((h % 64) - 1) * 4; C[o] = c0; C[o + 1] = c1; } },
     kill(h, fade = 0) { if (!api.ok(h)) return; const s = (h % 64) - 1; end[s] = now + fade; if (!fade) B[s * 4 + 1] = -1e4; },
     update(t, warm) {
-      now = t; let top = 0; for (let i = 0; i < SLOTS; i++) { if (end[i] > t) top = i + 1; else if (B[i * 4 + 1] > -1e3) B[i * 4 + 1] = -1e4; }
+      now = t; born = 0; let top = 0; for (let i = 0; i < SLOTS; i++) { if (end[i] > t) top = i + 1; else if (B[i * 4 + 1] > -1e3) B[i * 4 + 1] = -1e4; }
       mesh.visible = warm || top > 0; geo.setDrawRange(0, Math.max(top, 1) * (N - 1) * (N - 1) * 6);
     },
     clear() { for (let i = 0; i < SLOTS; i++) { end[i] = 0; B[i * 4 + 1] = -1e4; } },

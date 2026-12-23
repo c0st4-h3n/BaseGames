@@ -18,16 +18,17 @@ def smooth(a, b, x):
     t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t)
 
 
-# ---- paleta (sRGB) : valores médios, o clima do jogo escurece
-STONE = (.47, .49, .56); STONE_L = (.60, .61, .66); STONE_D = (.33, .35, .43)
-WOOD = (.45, .33, .25); WOOD_D = (.33, .25, .22); WOOD_L = (.60, .46, .33)
-PLASTER = (.84, .76, .66); SLATE = (.30, .35, .49); SLATE_T = (.27, .41, .46); SLATE_P = (.40, .32, .50)
-CRIM = (.72, .11, .15); CRIM_D = (.46, .07, .12); GOLD = (.84, .62, .28); BONE = (.80, .76, .66)
-IRON = (.32, .34, .41); IRON_L = (.50, .53, .61); STEEL = (.66, .70, .78); LEATHER = (.46, .30, .20)
-ASH = (.70, .71, .76); MOSS = (.31, .47, .29); MOSS_C = (.27, .47, .36); HAY = (.76, .60, .30)
-BARK = (.33, .31, .36); BARK_L = (.52, .48, .51); BARK_W = (.38, .31, .28); DEADW = (.52, .47, .44)
-G_AMB = (1., .60, .16); G_YEL = (1., .84, .42); G_ORG = (1., .34, .05); G_RED = (1., .16, .04)
-G_CYAN = (.16, .92, 1.); G_CYL = (.62, 1., 1.); G_PUR = (.74, .26, 1.); G_GRN = (.30, 1., .48); G_TEAL = (.10, 1., .74)
+# ---- paleta v2 (sRGB): preto, ouro e sangue. Carvões com borda clara; nada de verde/azul/roxo
+STONE = (.315, .303, .318); STONE_L = (.45, .43, .43); STONE_D = (.225, .216, .232); OBS = (.175, .165, .182)
+WOOD = (.25, .215, .20); WOOD_D = (.17, .15, .148); WOOD_L = (.34, .295, .27)
+SLATE = (.255, .247, .268)
+CRIM = (.62, .055, .075); CRIM_D = (.34, .03, .05); GOLD = (.90, .64, .24); GOLD_D = (.56, .345, .125); BONE = (.82, .775, .70); BONE_D = (.56, .52, .475)
+IRON = (.20, .195, .21); IRON_L = (.34, .33, .345); STEEL = (.62, .60, .60); LEATHER = (.26, .20, .18)
+ASH = (.50, .475, .47); MOSS = (.36, .335, .33); MOSS_C = (.30, .25, .25); HAY = (.62, .56, .47)
+BARK = (.20, .185, .195); BARK_L = (.36, .335, .34); DEADW = (.60, .55, .50)
+G_PALE = (1., .94, .70); G_GOLD = (1., .74, .24); G_AMB = (1., .52, .10); G_DEEP = (.78, .30, .04)
+G_BLOOD = (.98, .045, .05); G_BLD2 = (1., .26, .16); G_BLK = (.05, .035, .04)
+G_YEL = G_PALE; G_ORG = G_AMB; G_RED = G_BLOOD
 
 REG = []
 
@@ -46,7 +47,7 @@ def samples(P, n):
 
 
 class Prop:
-    def __init__(s, name, moss=0., ash=0., moss_col=MOSS, grad=(.72, 1.08), jit=.055, ao=1.6, ao_k=.6, spill=.55, ground=True, gain=1.16):
+    def __init__(s, name, moss=0., ash=0., moss_col=MOSS, grad=(.72, 1.08), jit=.055, ao=1.6, ao_k=.6, spill=.55, ground=True, gain=1.36):
         s.name = name; s.r = random.Random(zlib.crc32(name.encode())); s.F = []; s.M = Matrix(); s.L = []
         s.moss, s.ash, s.moss_col, s.grad, s.jit, s.ao, s.ao_k, s.spill, s.ground, s.gain = moss, ash, moss_col, grad, jit, ao, ao_k, spill, ground, gain
         REG.append(s)
@@ -70,7 +71,7 @@ class Prop:
 
     def rnd(s, a, b): return s.r.uniform(a, b)
 
-    def light(s, pos, col, k=1.): s.L.append([s.M @ V(pos), col, k])
+    def light(s, pos, col, k=1., R=4.5): s.L.append([s.M @ V(pos), col, k, R])
 
     # ---- faces
     def face(s, pts, col, k=None, glow=False, up=0., moss=1., jit=1., two=False):
@@ -349,16 +350,19 @@ class Prop:
                     a = clamp(upf * (.75 + q) * s.moss + smooth(.25, 0, h) * s.moss * clamp(.35 + q) * .8) * f['m']; c = mixc(c, mul(s.moss_col, 1 + r.uniform(-.1, .1)), clamp(a, 0, .92))
                 if s.ash and f['m']: c = mixc(c, ASH, clamp(upf * (.45 + q * 1.3) * s.ash * f['m'], 0, .8))
                 v = s.gain * jv * lerp(s.grad[0], s.grad[1], smooth(0, 1, h)) * ao * (1 + .10 * n.z)
-                c = [c[0] * v * (1 + jh), c[1] * v, c[2] * v * (1 - jh) + (1 - ao) * .02]
-                for lp, lc, lk in s.L:
+                w = c[0] - c[2]; dk = clamp(1 - v) * clamp(w * 2.2)   # ouro/osso na sombra puxa para o vermelho, nunca para o oliva
+                c = [c[0] * v * (1 + jh), c[1] * v * (1 - .12 * dk), c[2] * v * (1 - jh) * (1 - .15 * dk) + (1 - ao) * .02]
+                for lp, lc, lk, LR in s.L:
                     d = lp - o; D = d.length
-                    if D > 4.5 or D < 1e-4: continue
+                    if D > LR or D < 1e-4: continue
                     nd = n.dot(d / D)
                     if nd <= .02 and not f['up']: continue
                     hit = bvh.ray_cast(o, d / D, D - .02)
                     vis = 1 if hit[0] is None or F[hit[2]]['g'] else .15
-                    e = s.spill * lk * vis * (nd * .7 + .3) / (.55 + D * D * .8) * (1 - D / 4.5)
-                    for x in range(3): c[x] += lc[x] * e * (.35 + c[x])
+                    e = s.spill * lk * vis * (nd * .7 + .3) / (.55 + (D * 4.5 / LR) ** 2 * .8) * (1 - D / LR)
+                    for x in range(3): c[x] += (lc[x], lc[1] * .80, lc[2] * .9)[x] * e * (.35 + c[x])
+                mx = max(c)
+                if mx > .72: k = (.72 + .24 * (1 - math.exp(-(mx - .72) * 2.2))) / mx; c = [x * k for x in c]   # ombro suave: preserva o matiz
                 cs.append(tuple(clamp(x) for x in c))
             out[f['g']][0].append(P); out[f['g']][1].append((cs, nn if f['up'] else None))
         obs = []
@@ -392,10 +396,29 @@ def mat(name):
     return m
 
 
-def export(path):
+def export(path, rows=True):
+    """rows=False: só mede (não grava), para iterar em props isolados"""
     import os
     bpy.ops.wm.read_factory_settings(use_empty=True)
     tot = sum(p.build() for p in REG)
+    if not rows: return
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_apply=True,
                               export_animations=False, export_skins=False, export_morph=False, export_materials='EXPORT', export_texcoords=False)
+    shrink(path)
     print(f'{path}: {len(REG)} props, {tot} tris, {os.path.getsize(path)/1024:.0f} KB')
+
+
+def shrink(path):
+    """normais em int8 normalizado (KHR_mesh_quantization): -25% no arquivo, three lê direto"""
+    import json, struct
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[28 + n:]
+    NR = {p['attributes']['NORMAL'] for m in j['meshes'] for p in m['primitives']}; byview = {j['accessors'][i]['bufferView']: j['accessors'][i] for i in NR}; out = bytearray()
+    for i, v in enumerate(j['bufferViews']):
+        d = B[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]
+        if i in byview:
+            a = byview[i]; f = struct.unpack(f'<{a["count"] * 3}f', d[:a['count'] * 12]); d = b''.join(struct.pack('<3bx', *(max(-127, min(127, round(x * 127))) for x in f[k:k + 3])) for k in range(0, len(f), 3))
+            a.update(componentType=5120, normalized=True); a.pop('min', 0); a.pop('max', 0); v['byteStride'] = 4
+        v['byteOffset'] = len(out); v['byteLength'] = len(d); out += d + b'\0' * (-len(d) % 4)
+    for k in ('extensionsUsed', 'extensionsRequired'): j[k] = sorted(set(j.get(k, []) + ['KHR_mesh_quantization']))
+    j['buffers'][0]['byteLength'] = len(out); J = json.dumps(j, separators=(',', ':')).encode(); J += b' ' * (-len(J) % 4)
+    open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(J) + len(out)) + struct.pack('<II', len(J), 0x4E4F534A) + J + struct.pack('<II', len(out), 0x004E4942) + out)

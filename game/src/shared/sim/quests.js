@@ -1,6 +1,7 @@
 // Missões: aceitar, progresso, entregar, abandonar. Regras puras em shared/questlogic.js.
 import { S } from '../protocol.js';
 import { QUESTS } from '../data/quests.js';
+import { resolveItem } from '../data/items.js';
 import { NPCS } from '../data/npcs.js';
 import { canAccept, isComplete, countItem } from '../questlogic.js';
 import { own } from './world.js';
@@ -54,10 +55,11 @@ export function turnInQuest(W, p, id) {
   if (!nearNpc(W, p, q.turnin)) return err(p, 'range', `Chegue mais perto de ${NPCS[q.turnin].name}.`);
   if (!isComplete(p, q)) return err(p, 'quest', 'Os objetivos ainda não foram cumpridos.');
   const take = q.objectives.filter((o) => o.type === 'collect').map((o) => ({ item: o.item, qty: o.count }));
-  if (!canFit(p, q.rewards.items, take)) return err(p, 'bag', 'Mochila cheia. Libere espaço para a recompensa.');
+  const gifts = q.rewards.items.map((i) => ({ item: resolveItem(i.item, p.cls), qty: i.qty })).filter((i) => i.item);
+  if (!canFit(p, gifts, take)) return err(p, 'bag', 'Mochila cheia. Libere espaço para a recompensa.');
   for (const t of take) takeItem(p, t.item, t.qty);
   st.state = 'done'; st.prog = q.objectives.map((o) => o.count);
-  const items = q.rewards.items.map((i) => ({ item: i.item, qty: addItem(p, i.item, i.qty) }));
+  const items = gifts.map((i) => ({ item: i.item, qty: addItem(p, i.item, i.qty) }));
   addGold(p, q.rewards.gold);
   say(p, id, 'done', `Missão concluída: ${q.name}`);
   tell(p, { t: S.LOOT, from: 0, gold: q.rewards.gold, items });

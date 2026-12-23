@@ -40,11 +40,11 @@ export class Plates {
             float d = length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - 3.0; float aa = 256.0 / vSize.x;
             float outer = 1.0 - smoothstep( 1.6, 1.6 + aa, d ), inner = 1.0 - smoothstep( -1.0, -1.0 + aa, d );
             float x = ( p.x - 51.0 ) / 154.0;
-            vec3 bar = vec3( 0.07, 0.07, 0.1 );
-            bar = mix( bar, vec3( 1.0, 0.86, 0.66 ), step( x, vPar.z ) );
+            vec3 bar = vec3( 0.045, 0.03, 0.032 );
+            bar = mix( bar, vec3( 0.93, 0.85, 0.7 ), step( x, vPar.z ) );
             vec3 fill = vCol * ( 1.12 - 0.5 * smoothstep( 48.0, 60.0, p.y ) ); fill += 0.16 * ( 1.0 - smoothstep( 49.0, 52.0, p.y ) );
             bar = mix( bar, fill, step( x, vPar.y ) * step( 0.0001, vPar.y ) );
-            vec3 edge = mix( vec3( 0.02, 0.02, 0.035 ), vec3( 0.95, 0.85, 0.6 ), vPar.w );
+            vec3 edge = mix( vec3( 0.32, 0.23, 0.09 ), vec3( 0.95, 0.74, 0.32 ), vPar.w );
             t = mix( t, vec4( mix( edge, bar, inner ), 1.0 ), outer );
           }
           t.a *= vPar.x; if ( t.a < 0.01 ) discard; gl_FragColor = vec4( t.rgb, t.a ); }`,
@@ -58,7 +58,7 @@ export class Plates {
   _upload(x, y) { this.dst.set(x, y); this.renderer.copyTextureToTexture(this.src, this.atlas, null, this.dst); }
   _markers() {
     this.markersDone = true; const g = this.g;
-    const kinds = [['?', '#fff3b8', '#f0a81c', '#5a2c00'], ['!', '#fff3b8', '#f0a81c', '#5a2c00'], ['?', '#d8dbe4', '#8b909e', '#22242c']];
+    const kinds = [['?', '#fff3b8', '#f0a81c', '#5a2c00'], ['!', '#fff3b8', '#f0a81c', '#5a2c00'], ['?', '#d9cfbb', '#8d8272', '#1c1613']];
     g.clearRect(0, 0, CW, CH); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 54px Georgia, "Times New Roman", serif`; g.lineJoin = 'round';
     kinds.forEach(([ch, a, b, o], i) => {
       const x = 32 + i * 64, gr = g.createLinearGradient(0, 8, 0, 56); gr.addColorStop(0, a); gr.addColorStop(1, b);
@@ -83,15 +83,15 @@ export class Plates {
     const lvl = l.level ? `${l.level}` : '', big = l.tag ? 30 : 28; let fs = big, wl = 0, wn = 0, gap = lvl ? 8 : 0; const icon = l.tag ? 20 : 0;
     for (; fs > 13; fs--) { g.font = `700 ${fs - 3}px ${FONT}`; wl = lvl ? g.measureText(lvl).width : 0; g.font = `700 ${fs}px ${FONT}`; wn = g.measureText(l.name).width; if (wn + wl + gap + icon <= 246) break; }
     const y = l.title ? 25 : 38; let x = (CW - (wn + wl + gap + icon)) / 2;
-    const text = (s, px, py, c, lw) => { g.lineWidth = lw; g.strokeStyle = 'rgba(5,6,10,.88)'; g.strokeText(s, px, py); g.fillStyle = c; g.fillText(s, px, py); };
+    const text = (s, px, py, c, lw) => { g.lineWidth = lw; g.strokeStyle = 'rgba(6,3,4,.9)'; g.strokeText(s, px, py); g.fillStyle = c; g.fillText(s, px, py); };
     if (l.tag) { // losango (elite) ou coroa de chifres (chefe)
       const cx = x + 7, cy = y - 9; g.beginPath();
       if (l.tag === 'boss') { g.moveTo(cx - 9, cy - 8); g.lineTo(cx - 4, cy - 1); g.lineTo(cx, cy - 10); g.lineTo(cx + 4, cy - 1); g.lineTo(cx + 9, cy - 8); g.lineTo(cx + 6, cy + 8); g.lineTo(cx - 6, cy + 8); } else { g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy); g.lineTo(cx, cy + 9); g.lineTo(cx - 7, cy); }
-      g.closePath(); g.lineWidth = 5; g.strokeStyle = 'rgba(5,6,10,.88)'; g.stroke(); g.fillStyle = l.tag === 'boss' ? '#ffb23e' : '#d9a6ff'; g.fill(); x += icon;
+      g.closePath(); g.lineWidth = 5; g.strokeStyle = 'rgba(6,3,4,.9)'; g.stroke(); g.fillStyle = l.tag === 'boss' ? '#f2b13c' : '#c81a22'; g.fill(); x += icon;
     }
-    if (lvl) { g.font = `700 ${fs - 3}px ${FONT}`; text(lvl, x, y, '#ffd98a', 5); x += wl + gap; }
+    if (lvl) { g.font = `700 ${fs - 3}px ${FONT}`; text(lvl, x, y, '#d6a445', 5); x += wl + gap; }
     g.font = `700 ${fs}px ${FONT}`; text(l.name, x, y, l.color, 5.5);
-    if (l.title) { g.font = `600 19px ${FONT}`; g.textAlign = 'center'; text(l.title, CW / 2, 46, '#d9c9a0', 4.5); }
+    if (l.title) { g.font = `600 19px ${FONT}`; g.textAlign = 'center'; text(l.title, CW / 2, 46, '#cdbf9f', 4.5); }
   }
   begin(size) { this.n = 0; this.uView.value.copy(size); if (!this.markersDone) this._markers(); }
   plate(v, x, y, z, w, alpha, hp, lag, col, focus) {
@@ -116,7 +116,7 @@ export class Shadows {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, toneMapped: false,
       vertexShader: `attribute vec3 iPos; attribute vec4 iPar; varying vec2 vP; varying float vA; void main(){ vP = position.xz; vA = iPar.y; vec2 o = position.xz * iPar.x; gl_Position = projectionMatrix * viewMatrix * vec4( iPos.x + o.x, iPos.y + dot( o, iPar.zw ) + 0.045, iPos.z + o.y, 1.0 ); }`,
-      fragmentShader: `varying vec2 vP; varying float vA; void main(){ float r = length( vP ); float a = ( 1.0 - smoothstep( 0.15, 1.0, r ) ) * vA; if ( a < 0.004 ) discard; gl_FragColor = vec4( 0.004, 0.005, 0.012, a ); }`,
+      fragmentShader: `varying vec2 vP; varying float vA; void main(){ float r = length( vP ); float a = ( 1.0 - smoothstep( 0.15, 1.0, r ) ) * vA; if ( a < 0.004 ) discard; gl_FragColor = vec4( 0.004, 0.002, 0.003, a ); }`,
     }));
     this.mesh.name = 'blobs'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; scene.add(this.mesh); this.n = 0;
   }

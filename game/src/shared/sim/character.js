@@ -1,7 +1,7 @@
 // Ficha do jogador (humano ou bot): atributos, inventário, equipamento, XP e save.
 import { S, BAG_SIZE, SAVE_VERSION, LOOK_SKIN, LOOK_HAIR, LOOK_DYE, HAIR_STYLES } from '../protocol.js';
 import { CLASSES, MAX_LEVEL, xpForLevel } from '../data/classes.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, canEquip } from '../data/items.js';
 import { QUESTS } from '../data/quests.js';
 import { emit, own, zoneOf, fire } from './world.js';
 import { questsChanged } from './quests.js';
@@ -9,6 +9,8 @@ import { questsChanged } from './quests.js';
 export const SLOTS = ['weapon', 'helm', 'chest'];
 const MAX_GOLD = 9999999;
 const int = (v, a, b, d) => (Number.isFinite(v) ? Math.max(a, Math.min(b, Math.floor(v))) : d);
+
+const LEGACY = { axe_bone: 'sword_knight', chest_leather: 'chest_iron' }; // itens da v1 que deixaram de existir
 
 export function sanitizeName(raw) {
   let s = typeof raw === 'string' ? raw : '';
@@ -26,23 +28,30 @@ export function sanitizeLook(l) {
 
 /** Cria o registro de um jogador. `save` já pode vir malformado: tudo é validado. */
 export function createPlayer(W, { name, look, cls, save, bot = false, send = null }) {
+  const saved = save && typeof save === 'object' && save.v === SAVE_VERSION;
+  if (saved) cls = save.cls; // a classe do save manda; save antigo sem classe = cavaleiro
   cls = own(CLASSES, cls) ? cls : 'knight';
   const C = CLASSES[cls];
   const p = {
     id: W.nextId++, kind: 'player', bot, send, name: sanitizeName(name), cls, look: sanitizeLook(look), zone: null, x: 0, z: 0, rot: 0,
     level: 1, xp: 0, gold: 20, inv: [], equip: { weapon: null, helm: null, chest: null }, quests: {}, nextUid: 1,
     hp: 1, maxHp: 1, mp: 1, maxMp: 1, atk: 1, armor: 0, crit: 0, speed: C.base.speed, dead: false, auto: false, moving: false, combatUntil: 0,
-    target: 0, nextAtk: 0, gcdUntil: 0, busyUntil: 0, cds: [0, 0, 0, 0, 0, 0], potUntil: 0, buffs: [], dots: [], stunUntil: 0,
+    target: 0, nextAtk: 0, gcdUntil: 0, busyUntil: 0, cds: [0, 0, 0, 0, 0, 0], potUntil: 0, buffs: [], dots: [], hidden: false, stunUntil: 0,
     lockUntil: 0, protectUntil: 0, moveBudget: 6, lastPos: W.time, regenAt: W.time + 500, attackers: 0, sitting: false,
     dirty: new Set(), dirtyHp: false, saveAt: 0, chatTokens: 4, chatAt: W.time, xpMul: 1,
   };
-  if (save && typeof save === 'object' && save.v === SAVE_VERSION) {
+  if (saved) {
+    const real = (id) => own(LEGACY, id) || id;
     p.level = int(save.level, 1, MAX_LEVEL, 1);
     p.xp = p.level >= MAX_LEVEL ? 0 : int(save.xp, 0, xpForLevel(p.level) - 1, 0);
     p.gold = int(save.gold, 0, MAX_GOLD, 0);
-    if (Array.isArray(save.inv)) for (const s of save.inv.slice(0, BAG_SIZE * 2)) if (s && own(ITEMS, s.item)) addItem(p, s.item, int(s.qty, 1, 999, 1));
+    if (Array.isArray(save.inv)) for (const s of save.inv.slice(0, BAG_SIZE * 2)) if (s && own(ITEMS, real(s.item))) addItem(p, real(s.item), int(s.qty, 1, 999, 1));
     const eq = save.equip && typeof save.equip === 'object' ? save.equip : {};
-    for (const slot of SLOTS) { const it = own(ITEMS, eq[slot]); if (it && it.slot === slot && it.level <= p.level) p.equip[slot] = { uid: p.nextUid++, item: it.id, qty: 1 }; }
+    for (const slot of SLOTS) {
+      const it = own(ITEMS, real(eq[slot])); if (!it || it.slot !== slot) continue;
+      if (it.level <= p.level && canEquip(it, cls)) p.equip[slot] = { uid: p.nextUid++, item: it.id, qty: 1 };
+      else if (own(LEGACY, eq[slot])) addItem(p, it.id, 1); // convertido, mas ainda sem nível: vai para a mochila
+    }
     const qs = save.quests && typeof save.quests === 'object' ? save.quests : {};
     for (const q of Object.values(QUESTS)) {
       const st = own(qs, q.id); if (!st || !['active', 'ready', 'done'].includes(st.state)) continue;
@@ -86,6 +95,7 @@ function field(p, k) {
     case 'quests': { const o = {}; for (const id of Object.keys(p.quests)) o[id] = { state: p.quests[id].state, prog: p.quests[id].prog.slice() }; return o; }
     case 'xpNext': return p.level >= MAX_LEVEL ? 0 : xpForLevel(p.level);
     case 'def': return p.armor;
+    case 'speed': { let v = p.speed; for (const b of p.buffs) v *= b.speedMul; return Math.round(v * 100) / 100; }
     case 'mp': return Math.floor(p.mp);
     case 'look': return { ...p.look, gear: { ...p.look.gear } };
     default: return p[k];
@@ -130,6 +140,7 @@ export function equipUid(W, p, uid) {
   const i = findUid(p, uid); if (i < 0) return err(p, 'item', 'Item não encontrado na mochila.');
   const it = ITEMS[p.inv[i].item];
   if (!it.slot) return err(p, 'item', 'Isso não pode ser equipado.');
+  if (!canEquip(it, p.cls)) return err(p, 'class', `Só ${CLASSES[it.cls].name} pode usar isto.`);
   if (p.level < it.level) return err(p, 'level', `Requer nível ${it.level}.`);
   const old = p.equip[it.slot];
   p.equip[it.slot] = p.inv[i]; if (old) p.inv[i] = old; else p.inv.splice(i, 1);

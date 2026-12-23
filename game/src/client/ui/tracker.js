@@ -15,7 +15,7 @@ export function createTracker(U) {
 
   function rebuild() {
     dirty = false; const s = state.self; if (!s) return;
-    const max = state.isTouch ? (innerHeight < 700 ? 2 : 3) : 4, act = activeQuests(s).slice(0, max), items = [];
+    const max = state.isTouch ? 2 : 4, act = activeQuests(s).slice(0, max), items = [];
     for (const { q, ready } of act) items.push({ id: q.id, name: q.name, ready, q, lines: ready ? [['Entregar para', NPCS[q.turnin].name, true]] : q.objectives.map((o, i) => { const [a, b] = objectiveProgress(s, q, i); return [o.text, `${a}/${b}`, a >= b, a / b]; }) });
     if (!act.length) { const q = availableQuests(s)[0]; if (q) items.push({ id: 'new_' + q.id, name: q.name, fresh: q, lines: [['Fale com', NPCS[q.giver].name]] }); }
     const k = JSON.stringify(items.map((i) => [i.id, i.ready, i.lines])); if (k === key) return;

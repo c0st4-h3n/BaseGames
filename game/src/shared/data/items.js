@@ -2,11 +2,11 @@
 // `icon` = id de ícone desenhado pela UI.
 
 export const RARITY = {
-  common: { id: 'common', name: 'Comum', color: '#b9bcc4' },
-  uncommon: { id: 'uncommon', name: 'Incomum', color: '#5fd37a' },
-  rare: { id: 'rare', name: 'Raro', color: '#4aa3ff' },
-  epic: { id: 'epic', name: 'Épico', color: '#b667ff' },
-  legendary: { id: 'legendary', name: 'Lendário', color: '#ffb23e' },
+  common: { id: 'common', name: 'Comum', color: '#a89d8a' },
+  uncommon: { id: 'uncommon', name: 'Incomum', color: '#d8c48e' },
+  rare: { id: 'rare', name: 'Raro', color: '#f0b030' },
+  epic: { id: 'epic', name: 'Épico', color: '#e6384a' },
+  legendary: { id: 'legendary', name: 'Lendário', color: '#fff4d6' },
 };
 
 /**

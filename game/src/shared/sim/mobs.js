@@ -3,7 +3,7 @@ import { S } from '../protocol.js';
 import { MONSTERS } from '../data/monsters.js';
 import { dist, dist2, yawTo, angDiff } from '../util.js';
 import { addEnt, after, emit, fire, inSafeArea, pick, r2, rand, removeEnt, stepTo, turnTo } from './world.js';
-import { addBuff, addPoison, buffMul, clearBuffs, forceMove, miss, strike, tickEffects } from './combat.js';
+import { addBuff, addDot, buffMul, clearBuffs, forceMove, miss, strike, tickEffects } from './combat.js';
 
 export const BASIC = 'basic'; // id de skill usado no ataque comum de monstro (o cliente distingue por src.def)
 
@@ -31,18 +31,18 @@ function spawnMob(W, Z, sp, i) {
 function createMob(W, Z, m, x, z, rot, spawn, spawnIdx) {
   const e = {
     id: W.nextId++, kind: 'mob', def: m.id, m, name: m.name, x, z, rot, hx: x, hz: z, hp: m.hp, maxHp: m.hp, level: m.level, dead: false,
-    atk: m.atk, armor: m.def, crit: m.attack ? 0.05 : 0, moving: false, combatUntil: 0, buffs: [], stunUntil: 0, busyUntil: 0, nextAtk: 0,
+    atk: m.atk, armor: m.def, crit: m.attack ? 0.05 : 0, moving: false, combatUntil: 0, buffs: [], dots: [], hidden: false, searchUntil: 0, stunUntil: 0, busyUntil: 0, nextAtk: 0,
     mode: 'idle', threat: new Map(), dmgBy: new Map(), target: 0, thinkAt: W.time + rand(W, 0, 400), wanderAt: W.time + rand(W, 1000, 9000), wx: x, wz: z,
     special: null, spAt: null, used: null, minions: null, summoned: false, spawn, spawnIdx, wake: false, stuck: 0,
   };
   addEnt(W, Z, e); return e;
 }
 
-const canTarget = (W, Z, p) => p && !p.dead && p.zone === Z.id && !(Z.safeAreas.length && inSafeArea(Z, p.x, p.z));
+const canTarget = (W, Z, p) => p && !p.dead && !p.hidden && p.zone === Z.id && !(Z.safeAreas.length && inSafeArea(Z, p.x, p.z));
 
 export function tickMob(W, Z, e, dt) {
   if (e.dead) return;
-  if (e.buffs.length) tickEffects(W, Z, e);
+  if (e.buffs.length || e.dots.length) { tickEffects(W, Z, e); if (e.dead) return; }
   if (e.m.immortal) { if (e.threat.size && e.combatUntil < W.time) { e.threat.clear(); e.dmgBy.clear(); } return; }
   if (e.mode === 'return') return goHome(W, Z, e, dt);
   if (e.stunUntil > W.time) return;
@@ -108,6 +108,7 @@ function chase(W, Z, e, dt) {
   let t = W.players.get(e.target);
   if (now >= e.thinkAt || !canTarget(W, Z, t)) {
     e.thinkAt = now + 250; t = selectTarget(W, Z, e);
+    if (!t && now < e.searchUntil) { e.moving = false; e.rot += Math.sin(now / 350 + e.id) * 0.12; return; } // perdeu de vista: procura em volta
     if (!t || dist(e.x, e.z, e.hx, e.hz) > m.leash) return giveUp(W, Z, e);
   }
   e.combatUntil = now + 2000;
@@ -147,6 +148,7 @@ function attack(W, Z, e, t) {
   cast(Z, e, BASIC, t, at.windup);
   after(W, at.windup, () => {
     if (e.dead || e.mode !== 'chase' || e.stunUntil > W.time || t.dead || t.zone !== Z.id) return;
+    if (t.hidden) return miss(Z, e, t, BASIC);
     if (at.ranged) {
       emit(Z, { t: S.PROJECTILE, src: e.id, dst: t.id, skill: BASIC, ms: at.projMs });
       after(W, at.projMs, () => { if (!t.dead && t.zone === Z.id && e.mode !== 'return') strike(W, Z, e, t, 1, BASIC, at.kind); });
@@ -154,7 +156,7 @@ function attack(W, Z, e, t) {
     }
     if (dist(e.x, e.z, t.x, t.z) > at.range * 1.3 + 0.5) return miss(Z, e, t, BASIC);
     strike(W, Z, e, t, 1, BASIC, at.kind);
-    if (at.poison) addPoison(W, e, t, at.poison, BASIC);
+    if (at.poison) addDot(W, e, t, at.poison, 'poison', BASIC);
   });
 }
 

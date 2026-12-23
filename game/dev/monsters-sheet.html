@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Folha de contato dos monstros</title><style>html,body{margin:0;background:#1a1d26;overflow:hidden}canvas{display:block}div{position:fixed;color:#dfe4ee;font:12px monospace;text-shadow:0 1px 2px #000;pointer-events:none}</style>
+<html><head><meta charset="utf-8"><title>Folha de contato dos monstros</title><style>html,body{margin:0;background:#1a1012;overflow:hidden}canvas{display:block}div{position:fixed;color:#dfe4ee;font:12px monospace;text-shadow:0 1px 2px #000;pointer-events:none}</style>
 <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script></head><body>
 <script type="module">
 // Folha de contato: ?model=mob_wolf&cols=4&d=4&cy=.6&cells=idle:0:0.6:0.2;attack:0.3s:1.5:0.1  (anim:tempo:yaw:pitch[:dist[:cy]]; tempo em fração, ou segundos com "s"; anim "-" = repouso)
@@ -9,10 +9,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { applyGameMaterials } from '../src/client/assets.js';
 const q = new URLSearchParams(location.search), R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 R.setSize(innerWidth, innerHeight); document.body.appendChild(R.domElement); R.autoClear = false; R.setScissorTest(true);
-const sc = new THREE.Scene(), dark = q.get('dark') === '1'; sc.background = new THREE.Color(dark ? 0x141a22 : 0x232733);
-if (dark) sc.fog = new THREE.FogExp2(0x1a2530, .025);
-sc.add(new THREE.HemisphereLight(dark ? 0x8fb0d0 : 0xaab4d8, 0x2a2420, dark ? .9 : 1.15)); const sun = new THREE.DirectionalLight(dark ? 0xbcd4ff : 0xffe2c0, dark ? 1.3 : 1.9); sun.position.set(4, 8, 5); sc.add(sun);
-const fl = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: dark ? 0x1b2420 : 0x2b2f3a })); fl.rotation.x = -Math.PI / 2; fl.position.y = -.002; sc.add(fl); const gr = new THREE.GridHelper(40, 40, 0x59607a, 0x3a4050); sc.add(gr);
+const sc = new THREE.Scene(), dark = q.get('dark') === '1'; sc.background = new THREE.Color(dark ? 0x1a0c0e : 0x2b2627);
+if (dark) sc.fog = new THREE.FogExp2(0x24100f, .022);
+sc.add(new THREE.HemisphereLight(dark ? 0xb4a8a6 : 0xc0bcbc, 0x2a2020, dark ? 1.5 : 1.5)); const sun = new THREE.DirectionalLight(dark ? 0xffe0b8 : 0xfff0dc, dark ? 1.6 : 1.9); sun.position.set(4, 8, 5); sc.add(sun); const bk = new THREE.DirectionalLight(0xffb860, 1.6); bk.position.set(-3, 4, -6); sc.add(bk);
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: dark ? 0x1c1314 : 0x2a2829 })); fl.rotation.x = -Math.PI / 2; fl.position.y = -.002; sc.add(fl); const gr = new THREE.GridHelper(40, 40, 0x4a3c3a, 0x3a3030); sc.add(gr);
 const L = new GLTFLoader(), names = (q.get('row') || q.get('model')).split(','), gs = await Promise.all(names.map((n) => L.loadAsync(`../assets/models/${n}.glb`)));
 let x = 0; const gap = +(q.get('gap') || 3), mix = gs.map((g, i) => { applyGameMaterials(g.scene); g.scene.position.x = names.length > 1 ? (i - (names.length - 1) / 2) * gap : 0; sc.add(g.scene); return new THREE.AnimationMixer(g.scene); });
 if (q.get('ref')) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.25, 1.3, 4, 8), new THREE.MeshLambertMaterial({ color: 0xaa6644 })); m.position.set(+q.get('ref'), .9, 0); sc.add(m); }

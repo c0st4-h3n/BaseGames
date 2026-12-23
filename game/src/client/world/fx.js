@@ -25,10 +25,10 @@ export function createHalos(list) {
         float fl = 1.0 + aC.a * ( 0.10 * sin( uTime * 9.0 + aP.x * 3.0 ) + 0.07 * sin( uTime * 23.0 + aP.z ) ) + ( 1.0 - aC.a ) * 0.16 * sin( uTime * 1.4 + aP.x + aP.z );
         float s = aP.w * fl * ( 1.0 + z * 0.012 ); m.z += min( 0.35, z * 0.3 ); m.xy += position.xy * s * 2.0;
         vC = aC.rgb * mix( ${FOGF}, 1.0, 0.16 ) * smoothstep( 1.5, 8.0, z ) * smoothstep( 150.0, 90.0, z ) * fl; gl_Position = z > 150.0 ? vec4( 0.0, 0.0, -2.0, 1.0 ) : projectionMatrix * m; }`,
-    fragmentShader: `uniform float uAdd; varying vec2 vU; varying vec3 vC; void main(){ float d = length( vU ) * 2.0; if ( d > 1.0 ) discard; float q = 1.0 - d; float a = q * q * 0.22 + pow( q, 7.0 ) * 0.75; gl_FragColor = vec4( vC * a, 1.0 ); ${SOFT} }` }, 9));
+    fragmentShader: `uniform float uAdd; varying vec2 vU; varying vec3 vC; void main(){ float d = length( vU ) * 2.0; if ( d > 1.0 ) discard; float q = 1.0 - d; float a = q * q * 0.13 + pow( q, 7.0 ) * 0.5; gl_FragColor = vec4( vC * a, 1.0 ); ${SOFT} }` }, 9));
 }
 
-/** chamas: [{x,y,z,w,h,seed,k}]  k = 1 Chama Cinzenta (núcleo pálido), 0 = fogo comum */
+/** chamas: [{x,y,z,w,h,seed,k}]  k = 1 a Chama (ouro-branca, sagrada), 0 = fogo comum */
 export function createFlames(list) {
   if (!list.length) return null;
   const P = [], S = []; for (const f of list) { P.push(f.x, f.y, f.z, f.seed); S.push(f.w, f.h, f.k || 0); }
@@ -42,7 +42,7 @@ export function createFlames(list) {
         x += ( n - 0.5 ) * 1.5 * y + ( n2 - 0.5 ) * 0.6 * y; float w = mix( 0.62, 0.05, pow( y, 0.85 ) ) * smoothstep( -0.05, 0.16, y );
         float body = 1.0 - abs( x ) / max( w, 0.001 ); float tear = ( n * 0.44 + n2 * 0.44 ) + 0.17 - y * 0.66; float f = clamp( min( body * 1.3, tear * 3.2 + body * 0.5 ), 0.0, 1.0 ) * smoothstep( 1.0, 0.7, y );
         if ( f < 0.01 ) discard;
-        vec3 c = mix( vec3( 0.75, 0.09, 0.012 ), vec3( 1.0, 0.36, 0.05 ), smoothstep( 0.05, 0.4, f ) ); c = mix( c, vec3( 1.0, 0.72, 0.28 ), smoothstep( 0.35, 0.75, f ) ); c = mix( c, mix( vec3( 1.0, 0.9, 0.6 ), vec3( 0.86, 0.92, 1.0 ), vK.y ), smoothstep( 0.62, 1.0, f ) );
+        vec3 c = mix( mix( vec3( 0.62, 0.05, 0.012 ), vec3( 0.7, 0.26, 0.03 ), vK.y ), mix( vec3( 1.0, 0.4, 0.07 ), vec3( 1.0, 0.6, 0.17 ), vK.y ), smoothstep( 0.05, 0.4, f ) ); c = mix( c, mix( vec3( 1.0, 0.7, 0.28 ), vec3( 1.0, 0.82, 0.46 ), vK.y ), smoothstep( 0.35, 0.72, f ) ); c = mix( c, vec3( 1.0, 0.95, 0.8 ), smoothstep( 0.6, 1.0, f ) );
         gl_FragColor = vec4( c * smoothstep( 0.0, 0.3, f ) * ( 0.8 + 0.45 * f ) * vF * pow( uAdd, 0.85 ), 1.0 ); ${OUT} }` }, 10));
 }
 
@@ -61,34 +61,47 @@ export function createPortals(list) {
   if (!list.length) return null;
   const P = [], S = []; for (const p of list) { P.push(p.x, p.y, p.z, p.rot); S.push(p.w, p.h); }
   return mk(quadGeo([['aP', P, 4], ['aS', S, 2]], list.length), { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...pick('uTime', 'uTile'), uDens: FX.uDens },
-    vertexShader: `attribute vec4 aP; attribute vec2 aS; varying vec2 vU; varying float vF; uniform float uDens; void main(){ vU = uv; float c = cos( aP.w ), s = sin( aP.w ); vec2 q = position.xy * aS + vec2( 0.0, aS.y * 0.5 ); vec4 m = viewMatrix * vec4( aP.xyz + vec3( q.x * c, q.y, -q.x * s ), 1.0 ); float z = -m.z; vF = mix( ${FOGF}, 1.0, 0.3 ); gl_Position = projectionMatrix * m; }`,
-    fragmentShader: `varying vec2 vU; varying float vF; uniform sampler2D uTile; uniform float uTime;
-      void main(){ vec2 p = ( vU - vec2( 0.5, 0.46 ) ) * vec2( 1.0, 1.32 ); vec2 q = abs( vU - 0.5 ) * 2.0;
-        float arch = vU.y < 0.56 ? q.x : length( vec2( q.x, ( vU.y - 0.56 ) / 0.44 ) ); if ( arch > 1.0 ) discard;
-        float r = length( p ) * 2.0, a = atan( p.y, p.x ); float tw = a / 6.2831853 + 0.55 / ( r + 0.35 ) - uTime * 0.045;
+    vertexShader: `attribute vec4 aP; attribute vec2 aS; varying vec2 vU; varying float vF, vNear; uniform float uDens; void main(){ vU = uv; float c = cos( aP.w ), s = sin( aP.w ); vec2 q = position.xy * aS + vec2( 0.0, aS.y * 0.5 ); vec4 m = viewMatrix * vec4( aP.xyz + vec3( q.x * c, q.y, -q.x * s ), 1.0 ); float z = -m.z; vF = mix( ${FOGF}, 1.0, 0.3 ); vNear = smoothstep( 4.5, 10.5, length( aP.xyz - cameraPosition ) ); gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `varying vec2 vU; varying float vF, vNear; uniform sampler2D uTile; uniform float uTime;
+      void main(){ vec2 p = vU - 0.5; vec2 q = abs( vU - 0.5 ) * 2.0;
+        float arch = length( q ); if ( arch > 1.0 ) discard;
+        float r = length( p ) * 2.0, a = atan( p.x, p.y ) / 6.2831853; float tw = a + 0.42 / ( r + 0.35 ) - uTime * 0.02;
         float n = texture2D( uTile, vec2( tw * 2.0, r * 0.22 - uTime * 0.03 ) ).g, n2 = texture2D( uTile, vec2( tw * 3.0 + 0.4, r * 0.4 + uTime * 0.05 ) ).g;
-        float s = smoothstep( 0.42, 0.78, n * 0.62 + n2 * 0.46 ); float edge = smoothstep( 0.62, 1.0, arch + ( n2 - 0.5 ) * 0.2 );
-        vec3 c = mix( vec3( 0.004, 0.05, 0.085 ), vec3( 0.03, 0.42, 0.5 ), s ); c += vec3( 0.5, 1.0, 0.96 ) * pow( s, 3.0 ) * 0.75; c += vec3( 0.12, 0.85, 0.9 ) * edge * ( 0.8 + 0.5 * n ); c += vec3( 0.35, 0.9, 1.0 ) * exp( -r * 5.5 ) * 0.65;
-        gl_FragColor = vec4( c * vF, 0.86 ); ${OUT} }` }, 7);
+        // um eclipse em pé: disco de vazio, aro de diamante, coroa que escorre em sangue
+        float x = max( r - 0.56, 0.0 ), ray = texture2D( uTile, vec2( a * 6.0, 0.3 + uTime * 0.01 ) ).g, s = smoothstep( 0.35, 0.75, n * 0.6 + n2 * 0.45 );
+        vec3 c = vec3( 0.02, 0.003, 0.004 ) + vec3( 0.34, 0.02, 0.012 ) * s * smoothstep( 0.5, 0.9, r );
+        c += mix( vec3( 1.0, 0.66, 0.24 ), vec3( 0.75, 0.08, 0.02 ), smoothstep( 0.0, 0.45, x ) ) * exp( -x * mix( 9.0, 3.4, smoothstep( 0.35, 0.7, ray ) ) ) * 1.15; c += vec3( 1.0, 0.92, 0.7 ) * exp( -abs( r - 0.56 ) * 42.0 );
+        c = mix( c, vec3( 0.006, 0.001, 0.002 ) + vec3( 0.12, 0.01, 0.008 ) * s * s, smoothstep( 0.565, 0.545, r ) );
+        c += vec3( 1.0, 0.62, 0.2 ) * smoothstep( 0.84, 1.0, arch + ( n2 - 0.5 ) * 0.16 ) * 0.55;
+        float al = mix( 0.12, 1.0, vNear ); gl_FragColor = vec4( c * vF, 0.95 ) * al; ${OUT} }` }, 7);
 }
 
-/** partículas de ambiente numa caixa que acompanha a câmera */
+/** cinza que cai, pétalas de sangue rodopiando e brasas de ouro que sobem: um único Points numa caixa em volta da câmera */
 export function createParticles(n) {
   const rng = makeRng(31), a = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) a[i] = rng();
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aR', new THREE.BufferAttribute(a, 4));
-  const u = { ...pick('uTime', 'uPix', 'uHeight', 'uHalf'), uDens: FX.uDens, uHN: { value: 2 }, uBox: { value: new THREE.Vector3(38, 13, 38) }, uC: { value: new THREE.Vector3() }, uA: { value: cur.ash }, uB: { value: cur.ash2 }, uK: { value: new THREE.Vector4() }, uSz: { value: 0.05 }, uT2: { value: 0 } };
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ ...ADD, uniforms: u,
-    vertexShader: `attribute vec4 aR; varying vec3 vC; varying float vS; uniform float uTime, uPix, uDens, uSz, uT2, uHalf; uniform vec3 uBox, uC, uA, uB; uniform vec4 uK; ${GRID_UV}
-      void main(){ vec3 o = aR.xyz * uBox; float ff = uK.y * step( aR.w, 0.55 ); float sp = 0.5 + aR.w; // ff = vaga-lume
-        o.y += uT2 * sp * ( 1.0 - ff ); o.x += sin( uTime * 0.5 * sp + aR.y * 40.0 ) * ( 0.7 + ff * 1.6 ) + uTime * 0.22; o.z += cos( uTime * 0.43 * sp + aR.x * 40.0 ) * ( 0.7 + ff * 1.6 ); o.y += sin( uTime * 0.8 * sp + aR.z * 30.0 ) * ( 0.25 + ff * 0.4 );
-        vec3 p = o + uBox * floor( ( uC - o ) / uBox + 0.5 ); 
-        if ( ff > 0.5 ) p.y = groundInfo( p.xz ).x + 0.35 + aR.z * 2.4 + sin( uTime * 0.8 * sp + aR.z * 30.0 ) * 0.5;
-        vec4 mv = viewMatrix * vec4( p, 1.0 ); float z = -mv.z; float bl = ff > 0.5 ? smoothstep( 0.1, 0.8, sin( uTime * ( 0.8 + aR.y ) + aR.x * 50.0 ) ) : 0.45 + 0.55 * sin( uTime * ( 2.0 + aR.y * 4.0 ) + aR.x * 50.0 ) * 0.6;
-        vC = mix( uB, uA, ff > 0.5 ? 1.0 : step( 0.45, aR.w ) ) * bl * ${FOGF} * smoothstep( 0.6, 2.4, z ) * uK.x * smoothstep( uBox.x * 0.5, uBox.x * 0.36, length( p.xz - uC.xz ) ) * ( ff > 0.5 ? 1.5 : 0.8 );
-        vS = 1.0; gl_PointSize = clamp( ( uSz * ( 0.6 + aR.x ) * ( 1.0 + ff * 2.6 ) ) * uPix / z, 1.5, 40.0 ); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 vC; void main(){ float d = length( gl_PointCoord - 0.5 ) * 2.0; float a = smoothstep( 1.0, 0.0, d ); a = a * a * 0.6 + smoothstep( 0.45, 0.2, d ); gl_FragColor = vec4( vC * a, 1.0 ); ${OUT} }` }));
+  const u = { ...pick('uTime', 'uPix', 'uHalf', 'uSkyCol', 'uGold', 'uWind', 'uLight'), uDens: FX.uDens, uBox: { value: new THREE.Vector3(36, 15, 36) }, uC: { value: new THREE.Vector3() }, uK: { value: new THREE.Vector3() } };
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: u,
+    vertexShader: `attribute vec4 aR; varying vec4 vC; varying vec3 vS; uniform float uTime, uPix, uDens, uHalf, uWind; uniform vec3 uBox, uC, uSkyCol, uGold, uK; uniform sampler2D uLight;
+      void main(){ float k = fract( aR.w * 7.31 ), kind = aR.w < 0.34 ? 0.0 : aR.w < 0.72 ? 1.0 : 2.0; // 0 pétala, 1 cinza, 2 brasa
+        float on = step( k, kind < 0.5 ? uK.x * 0.6 : kind < 1.5 ? uK.y * 0.7 : uK.z * 0.62 ); if ( on < 0.5 ) { gl_Position = vec4( 0.0, 0.0, -2.0, 1.0 ); gl_PointSize = 1.0; return; }
+        vec3 o = aR.xyz * uBox; float sp = 0.6 + k, ph = aR.x * 40.0, t = uTime;
+        if ( kind < 0.5 ) o += vec3( sin( t * 0.9 * sp + ph ) * 0.9 + t * 0.5 * uWind, -t * 0.62 * sp, cos( t * 0.7 * sp + ph ) * 0.8 + t * 0.2 );
+        else if ( kind < 1.5 ) o += vec3( sin( t * 0.35 * sp + ph ) * 0.7 + t * 0.24 * uWind, -t * 0.36 * sp, cos( t * 0.3 * sp + ph ) * 0.6 );
+        else o += vec3( sin( t * 0.8 * sp + ph ) * 0.6 + t * 0.2 * uWind, t * 0.55 * sp, cos( t * 0.7 * sp + ph ) * 0.6 );
+        vec3 p = o + uBox * floor( ( uC - o ) / uBox + 0.5 ); vec4 mv = viewMatrix * vec4( p, 1.0 ); float z = -mv.z;
+        float f = ${FOGF} * smoothstep( 0.7, 2.2, z ) * smoothstep( uBox.x * 0.5, uBox.x * 0.38, length( p.xz - uC.xz ) ) * smoothstep( uBox.y * 0.5, uBox.y * 0.4, abs( p.y - uC.y ) );
+        vec3 lm = texture2D( uLight, p.xz / ( 2.0 * uHalf ) + 0.5 ).rgb; float flip = abs( sin( t * 2.1 * sp + ph ) ), size;
+        if ( kind < 0.5 ) { size = 0.12 + 0.08 * k; vC = vec4( vec3( 0.42, 0.012, 0.014 ) * ( 0.5 + 0.9 * flip + lm ), 1.0 ) * f; vS = vec3( t * 1.3 * sp + ph, 0.25 + 0.75 * flip, 0.0 ); }
+        else if ( kind < 1.5 ) { size = 0.05 + 0.05 * k; vC = vec4( vec3( 0.34, 0.31, 0.29 ) * ( uSkyCol + lm ), 0.75 ) * f; vS = vec3( t * 0.5 + ph, 0.6, 0.0 ); }
+        else { size = 0.075; float bl = 0.55 + 0.45 * sin( t * ( 2.0 + k * 4.0 ) + ph ); vC = vec4( uGold * bl * 1.5, 0.0 ) * f; vS = vec3( 0.0, 1.0, 1.0 ); }
+        gl_PointSize = clamp( size * uPix / z, 1.5, 46.0 ); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec4 vC; varying vec3 vS; void main(){ vec2 p = ( gl_PointCoord - 0.5 ) * 2.0; float a;
+      if ( vS.z > 0.5 ) { float d = length( p ); a = smoothstep( 1.0, 0.0, d ); a = a * a * 0.5 + smoothstep( 0.4, 0.15, d ); }
+      else { float c = cos( vS.x ), s = sin( vS.x ); p = vec2( p.x * c - p.y * s, p.x * s + p.y * c ); p.y /= max( vS.y, 0.15 ); p.y += p.x * p.x * 0.35; a = smoothstep( 1.0, 0.72, length( p * vec2( 1.0, 1.5 + 0.9 * p.x ) ) ); }
+      if ( a < 0.01 ) discard; gl_FragColor = vC * a; ${OUT} }` }));
   m.name = 'particulas'; m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 11;
-  return { mesh: m, u, update(dt, cam, dir) { u.uT2.value += dt * cur.rise; u.uSz.value = cur.pSize; u.uK.value.set(cur.pAmt, cur.firefly, 0, 0); const e = cam.matrixWorld.elements; u.uC.value.set(e[12] + dir.x * 15, e[13] + 2, e[14] + dir.z * 15); } };
+  return { mesh: m, u, update(dt, cam, dir) { u.uK.value.set(cur.petal, cur.ash, cur.ember); const e = cam.matrixWorld.elements; u.uC.value.set(e[12] + dir.x * 14, e[13] + 1.5, e[14] + dir.z * 14); } };
 }
 
 /** névoa rasteira: grandes nuvens baixas que enrolam em volta da câmera */
@@ -106,7 +119,7 @@ export function createMist(n) {
   return { mesh: m, u, update(cam, dir) { const e = cam.matrixWorld.elements; u.uC.value.set(e[12] + dir.x * 26, e[14] + dir.z * 26); } };
 }
 
-/** fachos de luar */
+/** fachos de luz do eclipse */
 export function createRays(n, dirU) {
   const rng = makeRng(171), a = []; for (let i = 0; i < n * 4; i++) a.push(rng());
   const u = { ...pick('uTime', 'uTile', 'uHeight', 'uHalf', 'uMoonCol'), uDens: FX.uDens, uHN: { value: 2 }, uC: { value: new THREE.Vector2() }, uSize: { value: 84 }, uDir: dirU, uAmt: { value: 0 } };
@@ -115,7 +128,7 @@ export function createRays(n, dirU) {
       void main(){ vU = uv; vec2 p = aR.xy * uSize; p += uSize * floor( ( uC - p ) / uSize + 0.5 ); vec3 b = vec3( p.x, groundInfo( p ).x - 0.5, p.y ); float w = 1.1 + aR.z * 3.4, h = 24.0; vec3 mid = b + uDir * h * 0.5; vec3 side = normalize( cross( uDir, cameraPosition - mid ) );
         vec3 q = b + uDir * ( position.y + 0.5 ) * h + side * position.x * w * ( 1.0 + 0.5 * ( 0.5 - position.y ) ); vec4 mv = viewMatrix * vec4( q, 1.0 ); float z = -( viewMatrix * vec4( mid, 1.0 ) ).z;
         vA = smoothstep( 6.0, 20.0, -mv.z ) * smoothstep( uSize * 0.5, uSize * 0.3, length( p - uC ) ) * ( 0.55 + 0.45 * sin( uTime * 0.25 + aR.w * 30.0 ) ); vS = aR.w; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uAdd; varying vec2 vU; varying float vA, vS; uniform vec3 uMoonCol; uniform float uTime, uAmt; uniform sampler2D uTile; void main(){ float e = 1.0 - abs( vU.x - 0.5 ) * 2.0; float n = texture2D( uTile, vec2( vU.x * 0.22 + vS + uTime * 0.002, vS ) ).g; float a = e * e * smoothstep( 0.3, 0.75, n ) * smoothstep( 1.0, 0.45, vU.y ) * smoothstep( 0.0, 0.16, vU.y ) * vA * uAmt; gl_FragColor = vec4( uMoonCol * a * 0.15, 1.0 ); ${SOFT} }` }, 8));
+    fragmentShader: `uniform float uAdd; varying vec2 vU; varying float vA, vS; uniform vec3 uMoonCol; uniform float uTime, uAmt; uniform sampler2D uTile; void main(){ float e = 1.0 - abs( vU.x - 0.5 ) * 2.0; float n = texture2D( uTile, vec2( vU.x * 0.22 + vS + uTime * 0.002, vS ) ).g; float a = e * e * smoothstep( 0.3, 0.75, n ) * smoothstep( 1.0, 0.45, vU.y ) * smoothstep( 0.0, 0.16, vU.y ) * vA * uAmt; gl_FragColor = vec4( uMoonCol * vec3( 1.0, 0.72, 0.42 ) * a * 0.17, 1.0 ); ${SOFT} }` }, 8));
   m.name = 'fachos';
   return { mesh: m, u, update(cam, dir) { const e = cam.matrixWorld.elements; u.uC.value.set(e[12] + dir.x * 32, e[14] + dir.z * 32); u.uAmt.value = cur.ray; } };
 }
@@ -129,7 +142,7 @@ export function createSmoke(src) {
       void main(){ vU = uv; float t = fract( uTime * 0.055 + aR.x ); vT = t; vR = aR.x * 17.0; vW = aR.y; vec3 p = aP.xyz + vec3( ( t * t * 3.6 + sin( uTime * 0.4 + aR.x * 20.0 ) * 0.3 * t ) * uWind, t * 7.5, t * 1.4 ) * aP.w;
         float s = ( 0.55 + t * 2.7 ) * aP.w; vec4 m = viewMatrix * vec4( p, 1.0 ); float z = -m.z; m.xy += position.xy * s * 1.6; vA = smoothstep( 0.0, 0.12, t ) * ( 1.0 - t ) * ${FOGF}; gl_Position = projectionMatrix * m; }`,
     fragmentShader: `varying vec2 vU; varying float vA, vT, vR, vW; uniform sampler2D uTile; uniform vec3 uSkyCol; void main(){ vec2 p = ( vU - 0.5 ) * 2.0; float d = 1.0 - dot( p, p ); if ( d < 0.0 ) discard; float n = texture2D( uTile, vU * 0.17 + vR ).g; float a = d * smoothstep( 0.22, 0.75, n * 0.8 + d * 0.3 ) * vA * 0.42;
-      vec3 c = uSkyCol * 0.16 * ( 0.6 + n ) + vec3( 0.5, 0.16, 0.04 ) * vW * pow( 1.0 - vT, 5.0 ); gl_FragColor = vec4( c, a ); ${OUT} }` }, 7);
+      vec3 c = uSkyCol * 0.16 * ( 0.6 + n ) + vec3( 0.5, 0.22, 0.05 ) * vW * pow( 1.0 - vT, 5.0 ); gl_FragColor = vec4( c, a ); ${OUT} }` }, 7);
 }
 
 /** corvos em voo largo: planam em círculos em volta da câmera, um triângulo por asa */
@@ -143,6 +156,6 @@ export function createBirds(n, y) {
         vec3 p = vec3( c.x + cos( a ) * R, uY + aR.z * 8.0 + sin( uTime * 0.6 + aR.x * 9.0 ) * 1.4, c.y + sin( a ) * R ); vec2 f = vec2( -sin( a ), cos( a ) ) * dirn; float beat = smoothstep( -0.2, 0.5, sin( uTime * 0.7 + aR.y * 20.0 ) ); float w = sin( uTime * 11.0 + aR.y * 30.0 ) * 0.75 * beat + 0.18;
         vec3 q = position * ( 0.75 + aR.w * 0.35 ); q.y = abs( position.x ) * w * 0.8 - q.x * dirn * 0.35; vec3 o = vec3( f.x * q.z + f.y * q.x, q.y, f.y * q.z - f.x * q.x );
         vec4 mv = viewMatrix * vec4( p + o, 1.0 ); float z = mv.z; vF = ${FOGF}; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying float vF; uniform vec3 uF; void main(){ gl_FragColor = vec4( mix( uF, vec3( 0.006, 0.007, 0.012 ), max( vF, 0.35 ) ), 1.0 ); ${OUT} }` }, 3);
+    fragmentShader: `varying float vF; uniform vec3 uF; void main(){ gl_FragColor = vec4( mix( uF, vec3( 0.007, 0.003, 0.004 ), max( vF, 0.35 ) ), 1.0 ); ${OUT} }` }, 3);
   m.name = 'corvos'; return { mesh: m, u: m.material.uniforms, update(cam) { const e = cam.matrixWorld.elements; m.material.uniforms.uC.value.set(e[12], e[14]); } };
 }

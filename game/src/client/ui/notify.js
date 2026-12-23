@@ -1,13 +1,19 @@
 // Avisos: ganhos (loot/XP), erros, missões, área/zona, nível novo, morte e cortina de transição.
 import { h, setClass, pulse, esc, num } from './dom.js';
-import { art, FLAME } from './icons.js';
+import { art, EYE } from './icons.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { ZONES } from '../../shared/data/zones.js';
 import { SKILLS, CLASSES } from '../../shared/data/classes.js';
 import { QUESTS, NPCS } from '../../shared/questlogic.js';
 import { rarityOf } from './data.js';
 
-const TIPS = ['Saia do círculo vermelho antes que o golpe caia.', 'A Investida Sombria atordoa. Guarde para o ataque pesado do inimigo.', 'Julgamento Final causa o dobro em inimigos quase mortos.', 'O Brado do Bastião também fortalece aliados por perto.', 'A Batedora Lin vende poções dentro do bosque.', 'Materiais que você não precisa valem ouro com qualquer mercador.', 'Longe do combate, sua vida se recupera sozinha.'];
+const TIPS = ['Saia do círculo vermelho antes que o golpe caia.', 'A Batedora Lin vende poções dentro do bosque.', 'Materiais que você não precisa valem ouro com qualquer mercador.', 'Longe do combate, sua vida se recupera sozinha.', 'As flores vermelhas crescem onde alguém parou de rezar.'];
+const CLASS_TIPS = {
+  knight: ['A Investida Sombria atordoa. Guarde para o ataque pesado do inimigo.', 'Julgamento Final causa o dobro em inimigos quase mortos.', 'O Brado do Bastião também fortalece aliados por perto.'],
+  mage: ['O Passo do Véu tira você de dentro do círculo vermelho.', 'A Coroa de Espinhos retarda: prenda o inimigo e continue longe.', 'Erga o Véu Dourado antes do golpe, não depois.'],
+  assassin: ['O Passo Sombrio leva às costas do alvo, com crítico garantido.', 'Suma e ataque: o primeiro golpe vale por dois e meio.', 'As Presas Gêmeas fazem sangrar. Reabra a ferida sempre que puder.'],
+};
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
 export function createNotify(U) {
   const { state, bus, layers } = U;
@@ -55,7 +61,7 @@ export function createNotify(U) {
   bus.on('s:levelup', (m) => {
     if (m.id !== state.selfId) return;
     const c = CLASSES[state.self?.cls] || CLASSES.knight, i = c.unlock.findIndex((v, k) => k > 0 && v === m.level && m.level > 1), sk = i > 0 ? SKILLS[c.skills[i]] : null;
-    lvl.innerHTML = `<i class="rays"></i><small>Nível</small><b>${m.level}</b>${sk ? `<div class="lv-sk">${art(sk.icon)}<span><small>Nova habilidade</small>${esc(sk.name)}</span></div>` : '<span class="lv-t">Vida e vigor restaurados</span>'}`;
+    lvl.innerHTML = `<i class="rays"></i><div class="lv-sun"><b>${ROMAN[m.level] || m.level}</b></div><small>Nível ${m.level}</small>${sk ? `<div class="lv-sk">${art(sk.icon)}<span><small>Nova habilidade</small>${esc(sk.name)}</span></div>` : '<span class="lv-t">Vida e vigor restaurados</span>'}`;
     pulse(lvl, 'show'); lvlT = sk ? 4.6 : 3.4; banner.classList.remove('show'); cur = 0;
   });
 
@@ -64,13 +70,14 @@ export function createNotify(U) {
   bus.on('s:die', (m) => { if (m.id === state.selfId) { const k = state.ents.get(m.killer); killer = k && k.id !== m.id ? k.name : ''; U.wm.closeAll(); setTimeout(showDeath, 900); } });
   function showDeath() {
     if (!state.self?.dead) return;
-    death.innerHTML = `<div class="dt"><b>Você tombou</b><i class="orn"></i><p>${killer ? `Derrotado por <em>${esc(killer)}</em>.` : 'A névoa cobrou o seu preço.'} A Chama ainda lembra o seu nome.</p></div>`;
+    death.innerHTML = `<div class="dt"><span class="dt-e">${EYE}</span><b>Você tombou</b><i class="orn"></i><p>${killer ? `Derrotado por <em>${esc(killer)}</em>.` : 'O Olho se fechou sobre você.'} A Chama ainda lembra o seu nome.</p></div>`;
     const b = h('button.btn.primary.big', { text: 'Renascer no Bastião', onclick: () => { U.send('RESPAWN', {}); U.sound('click'); b.disabled = true; setTimeout(() => { b.disabled = false; }, 2500); } }); death.firstChild.append(b); death.classList.add('on');
   }
 
   // ------------------------------------------------------------ cortina
+  const tip = () => { const l = [...TIPS, ...(CLASS_TIPS[state.self?.cls] || [])]; return l[Math.floor(Math.random() * l.length)]; };
   let safety = 0;
-  bus.on('zone:loading', ({ zone }) => { const z = ZONES[zone]; curtain.innerHTML = `<div class="ct"><span class="ct-f">${FLAME}</span><b>${esc(z?.name || '')}</b><i class="orn"></i><p>${TIPS[Math.floor(Math.random() * TIPS.length)]}</p></div>`; curtain.classList.add('on'); safety = 25; U.wm.closeAll(); });
+  bus.on('zone:loading', ({ zone }) => { const z = ZONES[zone]; curtain.innerHTML = `<div class="ct"><span class="ct-f">${EYE}</span><b>${esc(z?.name || '')}</b><i class="orn"></i><p>${tip()}</p></div>`; curtain.classList.add('on'); safety = 25; U.wm.closeAll(); });
   bus.on('zone:ready', ({ zone }) => { safety = 0; setTimeout(() => curtain.classList.remove('on'), 420); const z = ZONES[zone]; q = []; quietUntil = performance.now() + 3500; if (z) showBanner({ title: z.name, sub: z.subtitle, cls: 'zone', ms: 4200 }); if (!state.self?.dead) death.classList.remove('on'); });
 
   function toast(text, kind = 'info') { if (kind === 'error') { error(text); U.sound('error'); } else note(text, kind === 'quest' ? 'quest' : 'info', 3); }

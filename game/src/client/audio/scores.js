@@ -1,201 +1,221 @@
-// As três peças do jogo. Todas nascem do mesmo leitmotiv ("Cinzalva": 1–5–4–3–1, salto de quinta e queda),
-// que é nobre no Bastião (ré menor, 3/4), corrompido por um trítono no Bosque (mi frígio) e marcial no Chefe (dó menor).
-// Cada peça: {bpm, bpb, tonic, space, strips, form(pass) → [seções], bar(E, sec, i, st)}.
-// E(inst, midi, tempo, duração, força, opções) — opções: c = camada de combate; x = ornamento (cortado no modo leve);
-// a/r = ataque/soltura em s; sl = portamento.
+// As peças do jogo — direção "pesadelo lúcido": sacro, silencioso e errado.
+// Todas nascem do mesmo leitmotiv ("Cinzalva": 1–5–4–3–1, salto de quinta e queda):
+//   title   caixinha de música torta que canta o tema numa sala imensa, hesita e fica sem corda antes da última nota
+//   bastion catedral vazia: ré menor, 3/4 lento; piano de feltro, órgão ao longe, coro em "u", violoncelo
+//   forest  quase sem pulso: pedal de mi, vidro, notas sugadas, voz solitária com a quinta quebrada em trítono; combate = valsa macabra
+//   boss    missa do sol negro: dó menor; pedal de órgão, cantochão em quintas paralelas, coro, tímpanos; no meio, o vazio
+// Peça: {bpm, bpb, tonic, gain?, space, start, strips, form(pass) → [[seção, opções]...], tempo?(sec,i,o), bar(E, sec, i, o, r)}.
+// E(inst, midi, tempo, duração, força, opções) — c = camada de combate; x = ornamento (cortado no perfil leve);
+// a/r = ataque/soltura (s); sl = portamento; gl = glissando em semitons; end = o som TERMINA no tempo dado; h = humanização (s).
 import { chord, melody, voiceLead, bassOf, ladder } from './theory.js';
 
 const bars = (s) => s.trim().split(/\s*\|\s*/);
-function section(name, chords, o = {}) {
-  const ch = bars(chords); return { name, ch, n: ch.length, ...o, pad: voiceLead(ch, 53, 70, 3), hi: voiceLead(ch, 62, 79, 3), full: voiceLead(ch, 48, 69, 4) };
-}
+function section(name, chords, o = {}) { const ch = bars(chords); return { name, ch, n: ch.length, ...o, pad: voiceLead(ch, 53, 70, 3), hi: voiceLead(ch, 62, 79, 3), full: voiceLead(ch, 48, 69, 4) }; }
 
-// ============================================================ BASTIÃO — "O Último Fogo Aceso"
-const bA = 'Dm | Bb | F | C | Gm | Dm/F | Em7b5 | A | Dm | Bb | F | C | Bb | Gm | A7 | Dm';
+// ------------------------------------------------------------ tema
+const chA1 = 'Dm | Bb | F | C | Gm | Dm/F | Em7b5 | A', chA2 = 'Dm | Bb | F | C | Bb | Gm | A7 | Dm';
 const bB = 'F | C/E | Dm | Am/C | Bb | F/A | Gm7 | C | F | C/E | Dm | Am/C | Bb | Gm | Asus4 | A';
-const bC = 'Dm | Dm/C | Bbmaj7 | Gm | Dm/A | Em7b5 | Asus4 | A7';
-const mA = melody(`D4:1 A4:1.5 G4:.5 | F4:2 D4:1 | F4:1 C5:1.5 Bb4:.5 | G4:2 E4:1 | Bb4:1 D5:1.5 C5:.5 | A4:2 F4:1 | G4:1 Bb4:1.5 G4:.5 | A4:3
- | D4:1 A4:1.5 G4:.5 | F4:2 D4:1 | F4:1 C5:1.5 Bb4:.5 | G4:1 C5:1 E5:1 | F5:1.5 E5:.5 D5:1 | D5:1 Bb4:1 G4:1 | A4:1.5 G4:.5 E4:1 | D4:3`, 3);
+const mA1 = melody('D4:1 A4:1.5 G4:.5 | F4:2 D4:1 | F4:1 C5:1.5 Bb4:.5 | G4:2 E4:1 | Bb4:1 D5:1.5 C5:.5 | A4:2 F4:1 | G4:1 Bb4:1.5 G4:.5 | A4:3', 3);
+const mA2 = melody('D4:1 A4:1.5 G4:.5 | F4:2 D4:1 | F4:1 C5:1.5 Bb4:.5 | G4:1 C5:1 E5:1 | F5:1.5 E5:.5 D5:1 | D5:1 Bb4:1 G4:1 | A4:1.5 G4:.5 E4:1 | D4:3', 3);
 const mB = melody(`A4:1 C5:2 | G4:2 A4:.5 Bb4:.5 | A4:1 D5:2 | E5:2 C5:1 | D5:1.5 C5:.5 Bb4:1 | C5:2 A4:1 | Bb4:1 A4:.5 G4:1.5 | G4:3
  | A4:1 C5:2 | G4:1 C5:1 E5:1 | F5:2 E5:.5 D5:.5 | E5:1 C5:2 | D5:1 F5:1.5 D5:.5 | Bb4:1 D5:1 G4:1 | A4:1 D5:2 | C#5:3`, 3);
-const mCounter = melody(`F5:3 | D5:2 F5:1 | A5:2 F5:1 | E5:3 | D5:2 Bb4:1 | D5:3 | E5:2 D5:1 | C#5:3 | F5:2 E5:1 | D5:2 F5:1 | A5:2 F5:1 | G5:3 | Bb5:2 F5:1 | G5:2 D5:1 | E5:2 C#5:1 | D5:3`, 3);
 const mBcello = melody(`F3:3 | E3:2 G3:1 | F3:2 A3:1 | C4:3 | Bb3:2 D4:1 | C4:3 | Bb3:2 D4:1 | E4:3 | F3:2 A3:1 | G3:3 | A3:2 D4:1 | C4:3 | Bb3:2 F3:1 | G3:2 Bb3:1 | D4:3 | C#4:2 E4:1`, 3);
-const mCbell = melody(`D5:1 A5:2 | r:1 G5:1 F5:1 | D5:3 | r:1 Bb5:1 G5:1 | A5:3 | r:1 G5:1 Bb5:1 | A5:3 | r:1 G5:1 E5:1`, 3);
-const B = {
-  intro: section('intro', 'Dm | Dm/C | Bb | A7', { lead: 0 }),
-  A: section('A', bA), B: section('B', bB), C: section('C', bC),
-};
-const HARP = [[0, 2, 3, 4, 3, 2], [0, 2, 4, 5, 4, 3], [0, 3, 2, 4, 3, 5], [0, -1, 2, 3, 4, -1]];
 
-const bastion = {
-  title: 'O Último Fogo Aceso', bpm: 80, bpb: 3, tonic: 62, space: 'stone',
+// ============================================================ TÍTULO — "O Olho que Sonha"
+const bT = 'Dm | Gm/D | Eb/G | A7 | Dm | Bb | Eb | A7';
+const T = {
+  breath: section('sopro', 'Dm | Dm | Dm'), box: section('caixinha', chA1), hush: section('silêncio', 'Dm | Dm'), voice: section('voz', chA2),
+  sun: section('sol negro', bT), wind: section('corda acabando', 'Dm | Dm | Dm | Dm | Dm'),
+};
+const mWind = melody('r:3 | D5:1 A5:1.5 G5:.5 | F5:2 D5:1 | D5:1 A5:1.5 G5:.5 | F5:2 E5:1', 3); // falta o ré final: a corda acaba antes
+const mT = melody('A4:3 | Bb4:2 G4:1 | Bb4:2 Eb5:1 | C#5:3 | D5:2 F5:1 | F5:2 D5:1 | G5:2 Eb5:1 | E5:2 C#5:1', 3);
+const title = {
+  title: 'O Olho que Sonha', bpm: 62, bpb: 3, tonic: 62, gain: 1.8, space: 'cathedral', start: ['drone', 'box', 'toll'],
   strips: {
-    warm: { g: 0.11, send: 0.35, pan: 0, lp: 1800 }, strings: { g: 0.16, send: 0.4, pan: -0.15, lp: 5200 }, bass: { g: 0.36, send: 0.1, pan: 0, lp: 700 },
-    harp: { g: 0.6, send: 0.32, pan: 0.28, lp: 9500 }, cello: { g: 0.58, send: 0.34, pan: -0.12, lp: 6800 }, flute: { g: 0.46, send: 0.42, pan: 0.2, lp: 6000 },
-    oo: { g: 0.17, send: 0.6, pan: 0.05, lp: 3000 }, bell: { g: 0.24, send: 0.6, pan: 0.35, lp: 7000 }, toll: { g: 0.36, send: 0.6, pan: -0.3, lp: 2600 },
-    drums: { g: 0.55, send: 0.25, pan: 0, lp: 6000 }, stac: { g: 0.42, send: 0.25, pan: -0.1, lp: 4500 },
+    drone: { g: 0.2, send: 0.12, pan: 0, lp: 900 }, box: { g: 0.42, send: 0.75, pan: 0.12, lp: 8000 }, toll: { g: 0.4, send: 0.8, pan: -0.25, lp: 1700 }, revpiano: { g: 0.3, send: 0.8, pan: 0.2, lp: 2600 }, piano: { g: 0.46, send: 0.7, pan: -0.15, lp: 4000 },
+    oo: { g: 0.2, send: 0.8, pan: -0.05, lp: 2600 }, whisper: { g: 0.1, send: 0.7, pan: 0.3, lp: 7000 }, soprano: { g: 0.27, send: 0.8, pan: 0.05, lp: 4800 }, organ: { g: 0.15, send: 0.5, pan: 0, lp: 3200 }, choir: { g: 0.17, send: 0.7, pan: 0, lp: 4200 }, drums: { g: 0.4, send: 0.6, pan: 0, lp: 3000 },
+  },
+  form: () => [[T.breath, {}], [T.box, {}], [T.hush, {}], [T.voice, {}], [T.sun, {}], [T.wind, {}]],
+  tempo(s, i) { return s === T.box ? [1, 1, 1, 1.07, 1, 1.05, 1.14, 1.35][i] : s === T.wind ? [1, 1.15, 1.35, 1.75, 2.5][i] : s === T.voice ? [1.05, 1.05, 1.05, 1.1, 1.05, 1.05, 1.12, 1.3][i] : s === T.sun && i === 7 ? 1.15 : 1; },
+  bar(E, s, i, o, r) {
+    const c = chord(s.ch[i]), b = bassOf(c, 38);
+    if (s !== T.wind) E('drone', 26, 0, 3.4, s === T.sun ? 1 : 0.7, { a: 1.4, r: 2 });
+    if (s === T.breath) { if (i === 0) E('toll', 38, 0, 6, 0.75); if (i === 1) E('whisper', 62, 0, 5, 0.6, { a: 2, r: 2.4 }); if (i === 2) E('revpiano', 62, 3, 1, 0.75, { end: 1 }); return; }
+    if (s === T.box) {
+      for (const n of mA1[i]) E('box', n.m + 12, n.b, 3, 0.8 * r.range(0.85, 1.05), { h: 0.022 });
+      if (i % 2 === 0) E('box', b + 24, 0.02, 3, 0.42); else E('box', s.pad[i][1] + 12, 1.5, 3, 0.26);
+      if (i === 3) E('box', 65, 2.6, 3, 0.2); if (i === 7) { E('box', 80, 1.6, 3, 0.42); E('revpiano', 57, 3, 1, 0.55, { end: 1 }); } // o lá responde como lá bemol
+      return;
+    }
+    if (s === T.hush) { if (i === 0) { E('whisper', 57, 0, 4.4, 0.85, { a: 1.6, r: 2.6 }); E('toll', 37, 1, 6, 0.4); } else E('revpiano', 62, 3, 1, 0.7, { end: 1 }); return; }
+    if (s === T.voice) {
+      for (const n of mA2[i]) { E('soprano', n.m + 12, n.b, n.d * 1.02, 0.66 + 0.02 * (n.m - 62), { a: 0.18, r: 0.5, sl: 1 }); if (i % 2) E('box', n.m + 24, n.b + 1.02, 2, 0.2, { x: 1 }); }
+      s.pad[i].forEach((m, k) => E('oo', m, 0, 3.2, (0.45 + i * 0.05) * (k ? 1 : 0.9), { a: 0.9, r: 1.4 })); E('piano', b, 0, 4, 0.62); E('piano', s.pad[i][2], 1.5 + r.range(0, 0.08), 3, 0.3); return;
+    }
+    if (s === T.sun) {
+      const g = 0.5 + 0.5 * i / 7; s.full[i].forEach((m) => { E('organ', m, 0, 3.02, g, { a: 0.25, r: 0.35 }); E('choir', m, 0, 3.05, g * 0.9, { a: 0.6, r: 0.4 }); }); E('organ', b - 12 < 36 ? b : b - 12, 0, 3.02, g * 1.05, { a: 0.2, r: 0.4 });
+      for (const n of mT[i]) E('soprano', n.m, n.b, n.d, 0.6 + 0.4 * g, { a: 0.15, r: 0.35, sl: 1 }); if (i % 4 === 0) { E('toll', 38, 0, 6, 0.85); E('d:odaiko', 55, 0, 2, 0.8); } if (i === 6) E('whisper', 62, 0, 6, 1, { a: 3, r: 0.08 }); return;
+    }
+    if (i === 0) { E('toll', 38, 0, 6, 0.5); return; } // silêncio depois do clarão
+    for (const n of mWind[i]) E('box', n.m, n.b, 3, 0.66 - i * 0.09, { h: 0.03, gl: -0.12 * i * i }); if (i === 4) E('box', 63, 2.4, 3, 0.12, { gl: -3 });
+  },
+};
+
+// ============================================================ BASTIÃO — "Catedral Vazia"
+const B = {
+  intro: section('nave', 'Dm | Dm | Bb/D | A7'), A1: section('lamento', chA1), A2: section('lamento-2', chA2), B: section('vitral', bB), C: section('sussurro', 'Dm | Dm/C | Bbmaj7 | Gm | Dm/A | Em7b5 | Eb/G | A7'), S: section('silêncio', 'Dm | Dm | Dm'),
+};
+const mCbox = melody('D5:1 A5:2 | r:3 | F5:1 D5:2 | r:3 | D5:1 Ab5:2 | r:3 | Bb5:1 G5:2 | r:2 E5:1', 3);
+const bastion = {
+  title: 'Catedral Vazia', bpm: 60, bpb: 3, tonic: 62, gain: 1.35, space: 'cathedral', start: ['drone', 'piano', 'toll', 'oo'],
+  strips: {
+    drone: { g: 0.18, send: 0.12, pan: 0, lp: 800 }, piano: { g: 0.62, send: 0.6, pan: -0.12, lp: 4600 }, revpiano: { g: 0.26, send: 0.8, pan: 0.3, lp: 2400 }, toll: { g: 0.36, send: 0.85, pan: -0.35, lp: 1500 }, oo: { g: 0.19, send: 0.75, pan: 0.05, lp: 2600 }, whisper: { g: 0.085, send: 0.7, pan: 0.35, lp: 6500 },
+    organ: { g: 0.1, send: 0.75, pan: 0.1, lp: 1700 }, cello: { g: 0.5, send: 0.5, pan: -0.1, lp: 5200 }, soprano: { g: 0.25, send: 0.8, pan: 0.15, lp: 4600 }, strings: { g: 0.15, send: 0.5, pan: -0.2, lp: 3600 }, bass: { g: 0.3, send: 0.15, pan: 0, lp: 600 }, box: { g: 0.26, send: 0.85, pan: 0.45, lp: 7000 },
+    drums: { g: 0.42, send: 0.45, pan: 0, lp: 4000 }, stac: { g: 0.36, send: 0.35, pan: -0.1, lp: 3800 },
   },
   form(pass) {
-    const v = pass % 2; const f = [];
-    if (pass === 0) f.push([B.intro, {}]);
-    f.push([B.A, { lead: v ? 'flute' : 'cello', harp: v ? 2 : 0, str: v ? 1 : 0, drum: v }], [B.B, { lead: v ? 'strings8' : 'flute', harp: 1, str: 1, cel: 1, drum: 1 }], [B.C, { oo: 1, harp: 3, bell: 1 }],
-      [B.A, { lead: 'cello', harp: 1, str: 1, counter: 1, oo: v, drum: 1 }], [B.B, { lead: v ? 'flute' : 'strings8', harp: v ? 0 : 2, str: 1, oo: 1, cel: v ? 0 : 1, drum: 1 }], [B.C, { oo: 1, harp: 3, bell: 1, soft: 1 }]);
-    return f;
+    const v = pass % 2; const f = pass === 0 ? [[B.intro, {}]] : [[B.S, {}]];
+    f.push([B.A1, { lead: 'piano' }], [B.A2, { lead: v ? 'soprano' : 'piano', oo: 1 }], [B.S, { box: 1 }], [B.B, { lead: v ? 'cello' : 'soprano', oo: 1, str: 1, cel: !v }], [B.C, {}], [B.A1, { lead: 'cello', oo: 1, org: 1 }], [B.A2, { lead: 'cello', oo: 1, org: 1, str: 1, dbl: 1 }]);
+    if (v) f.push([B.S, {}], [B.B, { lead: 'piano', cel: 1, oo: 1 }]); return f;
   },
+  tempo(s, i) { return i === s.n - 1 ? 1.18 : i === s.n - 2 ? 1.07 : s === B.A1 && i === 3 ? 1.06 : 1; },
   bar(E, s, i, o, r) {
-    const c = chord(s.ch[i]), b = bassOf(c, 38), last = i === s.n - 1, first = i === 0; const arc = 0.88 + 0.16 * Math.sin(Math.PI * ((i % 8) + 0.5) / 8); // respiração da frase de 8 compassos
-    // cama
-    s.pad[i].forEach((m) => E('warm', m, 0, 3.1, 0.8 * arc, { a: 0.35, r: 0.9 }));
-    E('bass', b - (b > 45 ? 12 : 0), 0, 2.9, (o.str ? 0.9 : 0.62) * arc, { a: 0.12, r: 0.5 });
-    if (o.str) { s.pad[i].forEach((m, k) => E('strings', m + (k === 0 ? 0 : 0), 0, 3.05, 0.72 * arc, { a: 0.4, r: 0.8 })); if ((i >> 2) % 2) E('strings', s.hi[i][2], 0, 3.05, 0.42 * arc, { a: 0.6, r: 0.9, x: 1 }); }
-    if (o.oo) s.hi[i].forEach((m, k) => E('oo', m - (k === 2 ? 12 : 0), 0, 3.1, 0.7 * arc, { a: 0.5, r: 1.1, x: k === 1 ? 1 : 0 }));
-    // harpa
-    const T = [b, ...ladder(c, b + 7, 6)], pt = HARP[o.harp ?? 0];
-    if (s === B.intro) { [0, 2, 3, 4, 5, 6].forEach((k, n) => E('harp', T[k], n * 0.5, 2, 0.55 + n * 0.05)); if (first) { E('toll', 38, 0, 5, 0.9); } if (i % 2 === 0) { E('bell', i ? 82 - 8 : 81, 1, 3, 0.6); E('bell', i ? 77 - 8 + 1 : 77, 2, 3, 0.4); } if (last) E('cello', 57, 0, 2.9, 0.4, { a: 0.8, r: 0.5 }); return; }
-    if (last && s === B.A) { [0, 2, 3, 4, 5].forEach((k, n) => E('harp', T[k], n * 0.33, 2, 0.62 - n * 0.05)); } else pt.forEach((k, n) => { if (k >= 0) E('harp', T[k], n * 0.5, 1.6, (n === 0 ? 0.72 : n === 3 ? 0.56 : 0.46) * arc * r.range(0.9, 1.08), n % 2 ? { x: 0 } : undefined); });
-    // melodia
-    const M = s === B.A ? mA : s === B.B ? mB : null;
-    if (M && o.lead) for (const n of M[i]) {
-      const v = (0.74 + 0.16 * (n.m - 62) / 15) * arc * (n.b === 0 ? 1.04 : 0.96); const long = n.d >= 2;
-      if (o.lead === 'cello') E('cello', n.m, n.b, n.d * 1.02, v, { a: long ? 0.12 : 0.07, r: 0.22, sl: 1 });
-      else if (o.lead === 'flute') E('flute', n.m + (s === B.A ? 12 : 12), n.b, n.d * 0.97, v, { a: 0.07, r: 0.18 });
-      else { E('strings', n.m + 12, n.b, n.d, v * 0.72, { a: 0.1, r: 0.3 }); E('cello', n.m, n.b, n.d * 1.02, v * 0.9, { a: 0.09, r: 0.25, sl: 1 }); }
-    }
-    if (o.counter) for (const n of mCounter[i]) E('flute', n.m, n.b, n.d * 0.98, 0.5 * arc, { a: 0.16, r: 0.3 });
-    if (o.cel && s === B.B) for (const n of mBcello[i]) E('cello', n.m, n.b, n.d, 0.5 * arc, { a: 0.18, r: 0.3 });
-    if (o.bell && s === B.C) for (const n of mCbell[i]) E('bell', n.m, n.b, 3, (o.soft ? 0.5 : 0.7) * (n.b ? 0.85 : 1));
-    if (first && s !== B.C) E('toll', 38, 0, 5, 0.5);
-    if (last || i === 7) { const h = ladder(c, 74, 3); h.forEach((m, k) => E('bell', m, 1 + k * 0.5, 2, 0.34, { x: 1 })); }
-    if (o.drum) { E('d:frame', 60, 0, 1, 0.62 * arc); E('d:tap', 60, 1, 1, 0.3); E('d:tap', 60, 2, 1, 0.36); if (i % 4 === 3) E('d:frame', 62, 2.5, 1, 0.4); }
-    // combate (treino no pátio)
-    for (let k = 0; k < 6; k++) E('stac', k % 3 === 0 ? b : k % 3 === 1 ? b + 12 : T[1], k * 0.5, 0.4, k % 2 ? 0.55 : 0.8, { c: 1 });
-    E('d:taiko', 60, 0, 1, 0.75, { c: 1 }); E('d:tom', 60, 1.5, 1, 0.45, { c: 1 }); E('d:tom', 60, 2, 1, 0.6, { c: 1 }); if (i % 2) E('d:taiko', 62, 2.5, 1, 0.55, { c: 1 });
-  },
-};
-
-// ============================================================ BOSQUE — "Onde a Névoa Lembra Nomes"
-const F = {
-  mist: section('mist', 'Em | Em | Fmaj7/E | Em | Ab/Eb | Ab/Eb | Em | Em'),
-  lament: section('lament', 'Em | Cm/Eb | G/D | C#dim | Cmaj7 | Am6 | Bsus4 | B7b9'),
-  lull: section('lull', 'Em | Bb/F | Em | C/E | Em | Bb/F | F#m7b5 | B7'),
-};
-// o tema do Bastião, corrompido: a quinta vira trítono (mi–si♭)
-const fLull = melody(`E5:1 Bb5:1.5 A5:.5 G5:1 | F5:3 r:1 | E5:1 B5:1.5 A5:.5 G5:1 | E5:4 | E5:1 Bb5:1.5 A5:.5 B5:1 | D6:2 Bb5:2 | A5:1.5 G5:.5 F#5:1 E5:1 | D#5:4`, 4);
-const fFlute = melody(`E5:3 F5:1 | Eb5:3 C5:1 | D5:2 B4:2 | C#5:3 E5:1 | B4:3 C5:1 | F#5:2 E5:2 | E5:3 F#5:1 | D#5:4`, 4);
-const fMist = melody(`r:4 | B4:3 C5:1 | B4:4 | r:4 | C5:3 Eb5:1 | D5:.5 C5:3.5 | B4:4 | r:4`, 4);
-const forest = {
-  title: 'Onde a Névoa Lembra Nomes', bpm: 60, bpb: 4, tonic: 64, space: 'forest',
-  strips: {
-    warm: { g: 0.14, send: 0.35, pan: 0, lp: 900 }, glass: { g: 0.13, send: 0.7, pan: 0.3, lp: 5000 }, bass: { g: 0.5, send: 0.12, pan: 0, lp: 420 }, strings: { g: 0.16, send: 0.5, pan: -0.25, lp: 2300 },
-    oo: { g: 0.15, send: 0.75, pan: 0.15, lp: 2200 }, flute: { g: 0.38, send: 0.65, pan: -0.3, lp: 4200 }, box: { g: 0.34, send: 0.6, pan: 0.4, lp: 6500 }, harp: { g: 0.5, send: 0.55, pan: 0.2, lp: 6000 }, cello: { g: 0.36, send: 0.5, pan: -0.1, lp: 2800 },
-    toll: { g: 0.34, send: 0.8, pan: -0.5, lp: 1100 }, drums: { g: 0.52, send: 0.3, pan: 0, lp: 7000 }, stac: { g: 0.6, send: 0.22, pan: -0.05, lp: 4800 }, horn: { g: 0.26, send: 0.4, pan: 0.15, lp: 2600 }, timp: { g: 0.4, send: 0.3, pan: 0, lp: 3000 },
-  },
-  form(pass) { const a = [[F.mist, { fl: 1 }], [F.lament, { v: 0 }], [F.lull, {}], [F.mist, { fl: 1 }], [F.lament, { v: 1 }]], b = [[F.lull, { thin: 1 }], [F.mist, { fl: 1 }], [F.lament, { v: 1 }], [F.mist, { fl: 0 }], [F.lull, {}]]; return pass % 2 ? b : a; },
-  bar(E, s, i, o, r) {
-    const c = chord(s.ch[i]), root = 28 + ((c.bass - 4) % 12 + 12) % 12, rb = root > 33 ? root - 12 + 12 : root; const swell = 0.75 + 0.25 * Math.sin(Math.PI * ((i % 4) + 0.5) / 4);
-    E('bass', 28, 0, 4.2, 0.55, { a: 1, r: 1.5 }); // pedal de mi: a floresta nunca sai do lugar
-    if (s === F.mist) {
-      s.pad[i].forEach((m, k) => E('warm', m - (k === 0 ? 12 : 0), 0, 4.2, 0.62 * swell, { a: 1.2, r: 1.8 }));
-      if (i % 2 === 0) { E('glass', 76, 0.5, 5, 0.6 * swell, { a: 2.2, r: 2.5 }); E('glass', i % 4 ? 77 : 82, 2, 4, 0.42, { a: 2, r: 2.5, x: 1 }); } // segunda menor / trítono
-      if (i === 4) s.hi[i].forEach((m) => E('oo', m - 12, 0, 7.5, 0.7, { a: 2.2, r: 2.5 }));
-      if (o.fl) for (const n of fMist[i]) E('flute', n.m + 12 * (n.m < 60 ? 1 : 0), n.b, n.d, 0.66, { a: 0.18, r: 0.5, sl: 1 });
-      if (i % 4 === 3) { const L = ladder(c, 52, 5); [0, 2, 4].forEach((k, n) => E('harp', L[k], 1 + n * 0.75 + r.range(-0.05, 0.05), 3, 0.5 - n * 0.08)); }
-      if (i === 0) E('toll', 40, 0, 5, 0.6); if (i === 5) E('box', 88, 2.5, 3, 0.35, { x: 1 });
-    } else if (s === F.lament) {
-      s.full[i].forEach((m, k) => E(o.v && k > 1 ? 'oo' : 'strings', m, 0, 4.15, (k === 0 ? 0.8 : 0.66) * swell, { a: 0.9, r: 1.4 }));
-      E('cello', bassOf(c, 40), 0, 4.1, 0.62 * swell, { a: 0.5, r: 0.8, sl: 1 });
-      if (o.v || i > 3) for (const n of fFlute[i]) E('flute', n.m, n.b, n.d * 1, 0.7, { a: 0.14, r: 0.4, sl: 1 });
-      const L = ladder(c, 57, 5); E('harp', L[(i * 2) % 3 + 1], 1.5, 3, 0.4); E('harp', L[(i * 2 + 1) % 3 + 2], 2.75, 3, 0.32, { x: 1 });
-      if (i % 2) E('glass', L[4] + 12, 2, 3.5, 0.4, { a: 1.6, r: 2, x: 1 });
+    const c = chord(s.ch[i]), b = bassOf(c, 38), first = i === 0, last = i === s.n - 1, arc = 0.84 + 0.2 * Math.sin(Math.PI * ((i % 8) + 0.5) / 8);
+    E('drone', 26, 0, 3.4, s === B.S || s === B.intro ? 0.85 : 0.45, { a: 1.2, r: 2 });
+    if (first) E('toll', 38, 0, 6, s === B.S ? 0.75 : 0.45);
+    if (s === B.intro) { if (i === 1) E('revpiano', 57, 3, 1, 0.6, { end: 1 }); if (i > 1) s.pad[i].forEach((m) => E('oo', m, 0, 3.2, 0.45, { a: 1.3, r: 1.6 })); if (i === 2) { E('piano', 58, 0, 4, 0.5); E('piano', 65, 1, 4, 0.42); } if (last) { E('piano', 57, 0, 4, 0.5); E('piano', 61, 1, 4, 0.4); E('piano', 64, 2, 4, 0.36); } }
+    else if (s === B.S) { if (o.box && i === 1) [[74, 0], [81, 1], [79, 2.6]].forEach(([m, t]) => E('box', m, t, 3, 0.42, { h: 0.04 })); if (i === 1 && !o.box) E('whisper', 62, 0, 4, 0.7, { a: 1.6, r: 2 }); if (last) E('revpiano', 62, 3, 1, 0.6, { end: 1 }); }
+    else if (s === B.C) {
+      s.pad[i].forEach((m, k) => E('whisper', m, 0, 3.1, 0.75 * arc, { a: 0.6, r: 1.2, x: k === 1 ? 1 : 0 })); s.pad[i].forEach((m) => E('oo', m, 0, 3.1, 0.5 * arc, { a: 1.1, r: 1.5 })); for (const n of mCbox[i]) E('box', n.m, n.b, 3, 0.62, { h: 0.03 }); E('bass', b, 0, 2.9, 0.6, { a: 0.4, r: 0.9 });
+      if (i === 5) E('piano', 88, 1.5, 3, 0.25); if (i === 6) E('toll', 37, 0, 6, 0.4); // sino um semitom abaixo: a napolitana
     } else {
-      E('warm', s.pad[i][0] - 12, 0, 4.2, 0.6, { a: 1, r: 1.6 }); E('warm', s.pad[i][1], 0, 4.2, 0.42, { a: 1.2, r: 1.6 });
-      for (const n of fLull[i]) { E('box', n.m, n.b + r.range(0, 0.035), 3, 0.72 * r.range(0.85, 1.05)); if (!o.thin && n.b === 0) E('box', n.m - 12, n.b + 0.02, 3, 0.34); }
-      const L = ladder(c, 64, 3); E('box', L[0], 2.5, 2, 0.26, { x: 1 }); if (!o.thin && i % 2) E('oo', s.hi[i][1] - 12, 0, 4.2, 0.5, { a: 1.6, r: 2 });
-      if (i === 7) E('strings', 76, 0, 4, 0.4, { a: 2.5, r: 1.5 }), E('strings', 77, 1, 3, 0.35, { a: 2, r: 1.5 });
+      const M = s === B.A1 ? mA1 : s === B.A2 ? mA2 : mB, L = ladder(c, b + 7, 5);
+      // mão esquerda: um baixo e duas notas que chegam tarde
+      const pv = (o.lead === 'piano' ? 0.62 : 0.48) * arc; E('piano', b - (b > 44 ? 12 : 0), 0, 4, pv); E('piano', L[1], 1 + r.range(0, 0.06), 3, pv * 0.6); if (i % 2 === 0 || s === B.B) E('piano', L[2], 2 + r.range(0, 0.06), 3, pv * 0.55);
+      if (o.oo) s.pad[i].forEach((m, k) => E('oo', m, 0, 3.15, 0.58 * arc, { a: 0.7, r: 1.2, x: k === 1 && o.str ? 1 : 0 })); if (o.org) { E('organ', b, 0, 3.1, 0.7 * arc, { a: 0.5, r: 0.8 }); s.pad[i].forEach((m) => E('organ', m, 0, 3.1, 0.5 * arc, { a: 0.6, r: 0.8 })); }
+      if (o.str) s.pad[i].forEach((m) => E('strings', m, 0, 3.05, 0.62 * arc, { a: 0.5, r: 0.9 })); if (o.str || o.org) E('bass', b, 0, 2.95, 0.7 * arc, { a: 0.2, r: 0.6 });
+      for (const n of M[i]) {
+        const v = (0.7 + 0.012 * (n.m - 62)) * arc * (n.b ? 0.95 : 1.03);
+        if (o.lead === 'piano') { E('piano', n.m + 12, n.b, 4, v * 1.05, { h: 0.012 }); if (n.d >= 2) E('piano', n.m, n.b + 0.015, 4, v * 0.45); }
+        else if (o.lead === 'cello') E('cello', n.m - (s === B.B ? 12 : 0), n.b, n.d * 1.03, v, { a: n.d >= 2 ? 0.16 : 0.09, r: 0.3, sl: 1 }); else E('soprano', n.m + (s === B.B ? 0 : 12), n.b, n.d * 1.02, v * 0.95, { a: 0.18, r: 0.5, sl: 1 });
+        if (o.dbl) E('soprano', n.m + 12, n.b, n.d, v * 0.6, { a: 0.25, r: 0.5, sl: 1 });
+      }
+      if (o.cel && s === B.B) for (const n of mBcello[i]) E('cello', n.m, n.b, n.d * 1.02, 0.5 * arc, { a: 0.25, r: 0.4 });
+      if ((i === 7 || last) && r() < 0.75) { const m = M[i][0].m + 12; E('box', m, 1.5, 3, 0.42); E('box', m + 1, 2.2, 3, 0.26); } // eco que erra por um semitom
+      if (i === 11 || i === 3) E('revpiano', L[3], 3, 1, 0.3, { end: 1, x: 1 });
     }
-    if (i % 4 === 0 && r() < 0.6) { E('d:odaiko', 57, 0, 2, 0.26); E('d:odaiko', 57, 0.42, 2, 0.17); } // coração distante
-    // ---- combate: semicolcheias graves, taikos em 3+3+2, metais nos acentos
-    const lo = bassOf(c, 40), fifth = c.pcs.includes((c.bass + 7) % 12) ? 7 : 6, O = [0, 0, 12, 0, 0, fifth, 0, 12, 0, 0, 13, 0, 12, 0, fifth, 1], ac = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0];
-    for (let k = 0; k < 16; k++) E('stac', lo + O[k], k * 0.25, 0.22, ac[k] ? 0.92 : 0.52, { c: 1 });
-    if (i % 2) for (let k = 0; k < 8; k++) E('stac', s.pad[i][k % 3] + 12 > 76 ? s.pad[i][k % 3] : s.pad[i][k % 3] + 12, k * 0.5, 0.3, 0.42, { c: 1, x: 1 });
-    [0, 0.75, 1.5, 2, 2.75, 3.5].forEach((b, k) => E(k % 3 === 0 ? 'd:odaiko' : 'd:taiko', 60, b, 1, k % 3 === 0 ? 0.85 : 0.68, { c: 1 }));
-    [0.5, 1.25, 2.5, 3.25].forEach((b) => E('d:tom', 60 + (b > 2 ? 2 : 0), b, 1, 0.42, { c: 1, x: 1 })); [1, 3].forEach((b) => E('d:rim', 60, b, 1, 0.34, { c: 1 }));
-    if (i % 4 === 3) [3, 3.25, 3.5, 3.75].forEach((b, k) => E('d:taiko', 60 + k, b, 1, 0.5 + k * 0.1, { c: 1 }));
-    if (i % 2 === 0) { E('horn', lo + 12, 0, 1.6, 0.8, { c: 1, a: 0.05, r: 0.4 }); E('horn', lo + 12 + fifth, 0, 1.6, 0.62, { c: 1, a: 0.05, r: 0.4 }); E('horn', lo + 13, 3, 0.9, 0.7, { c: 1, a: 0.04, r: 0.3 }); }
-    E('timp', rb < 36 ? rb + 12 : rb, 0, 1, 0.75, { c: 1 });
+    // treino no pátio: coração e cordas secas
+    E('d:heart', 60, 0, 1, 0.8, { c: 1 }); E('d:heart', 60, 1.5, 1, 0.65, { c: 1 }); for (let k = 0; k < 6; k++) E('stac', k % 3 === 0 ? b : k % 3 === 1 ? b + 12 : b + 13 - (c.minor ? 1 : 0), k * 0.5, 0.4, k % 3 ? 0.42 : 0.75, { c: 1 }); E('d:taiko', 58, 0, 1, 0.6, { c: 1 }); if (i % 2) E('d:taiko', 60, 2.5, 1, 0.45, { c: 1 });
   },
 };
 
-// ============================================================ CHEFE — "Morvak, o Colosso Oco"
-const X = {
-  dread: section('dread', 'Cm | Cm | Cm | Db/C'),
-  A: section('A', 'Cm | Cm | Ab | Ab | Fm | Fm | G | G'),
-  A2: section('A2', 'Cm | Ab | Eb/G | Bb | Fm | Cm/Eb | Db | G'),
-  B: section('B', 'Fm | Cm/Eb | Db | Ab/C | Fm | Cm | Dm7b5 | G7'),
-  brk: section('brk', 'Cm | F#dim/C | Cm | Db/C | Cm | F#dim/C | Ab | G7'),
-};
-const xA = melody(`C4:1 G4:2 F4:1 | Eb4:3 C4:1 | Eb4:1 C5:2 Bb4:1 | Ab4:4 | Ab4:1 C5:2 Bb4:1 | Ab4:2 F4:2 | G4:2 F4:1 D4:1 | G4:3 r:1`, 4);
-const xA2 = melody(`C5:3 D5:1 | Eb5:2 C5:2 | Bb4:3 G4:1 | D5:2 F5:2 | F5:3 Eb5:1 | Eb5:2 C5:2 | Db5:3 F5:1 | D5:2 B4:2`, 4);
-const xB = melody(`C5:1.5 Ab4:.5 F5:2 | Eb5:3 C5:1 | F5:1.5 Eb5:.5 Db5:2 | C5:4 | C5:1.5 Ab4:.5 F5:2 | G5:3 Eb5:1 | F5:1.5 D5:.5 Ab5:2 | G5:2 F5:1 D5:1`, 4);
-const OST = [[0, 0, 7, 0, 0, 8, 7, 0], [0, 0, 12, 0, 0, 7, 3, 0], [0, 12, 0, 7, 0, 12, 0, 8]];
-const boss = {
-  title: 'Morvak, o Colosso Oco', bpm: 144, bpb: 4, tonic: 60, space: 'stone',
+// ============================================================ BOSQUE — "Jardim Morto"
+const F = { still: section('imóvel', 'Em | Em | Ab/Eb | Em'), lure: section('chamado', 'Em | Cm/Eb | Em | Bb/F'), stuck: section('caixinha presa', 'Em | Em | Fmaj7/E | Em'), lament: section('procissão', 'Em | Cm/Eb | G/D | C#dim | Cmaj7 | B7b9'), none: section('nada', 'Em | Em') };
+// o tema com a quinta quebrada (mi–si♭), cantado de longe
+const fLure = melody('E5:.75 Bb5:1.75 A5:.5 r:1 | G5:1 Eb5:2 r:1 | E5:.75 B5:1.75 A5:.5 r:1 | F5:3 r:1', 4), fLam = melody('E4:1 B4:1.5 A4:.5 G4:1 | G4:2 Eb4:2 | D4:1 B4:1.5 A4:.5 G4:1 | G4:2 E4:2 | E4:1 G4:1 F#4:2 | F#4:2 D#4:2', 4);
+const ODD = [64, 70, 71, 75, 76, 77, 82, 87, 59, 58]; // notas soltas: mi, si♭/si, mi♭, fá — sempre a um semitom do repouso
+const forest = {
+  title: 'Jardim Morto', bpm: 40, bpb: 4, tonic: 64, gain: 1.25, space: 'void', start: ['drone', 'glass', 'piano'],
   strips: {
-    bass: { g: 0.36, send: 0.08, pan: 0, lp: 650 }, stac: { g: 0.56, send: 0.2, pan: -0.12, lp: 5200 }, strings: { g: 0.24, send: 0.35, pan: -0.2, lp: 4500 }, horn: { g: 0.33, send: 0.38, pan: 0.15, lp: 4000 }, choir: { g: 0.15, send: 0.5, pan: 0, lp: 5000 },
-    timp: { g: 0.38, send: 0.28, pan: 0.05, lp: 3500 }, drums: { g: 0.47, send: 0.22, pan: 0, lp: 9000 }, warm: { g: 0.13, send: 0.3, pan: 0, lp: 1000 }, toll: { g: 0.36, send: 0.5, pan: -0.2, lp: 2500 }, bell: { g: 0.2, send: 0.5, pan: 0.3, lp: 6000 },
+    drone: { g: 0.26, send: 0.1, pan: 0, lp: 700 }, glass: { g: 0.13, send: 0.8, pan: 0.35, lp: 4600 }, piano: { g: 0.56, send: 0.85, pan: -0.3, lp: 3600 }, revpiano: { g: 0.34, send: 0.8, pan: 0.35, lp: 2600 }, whisper: { g: 0.12, send: 0.6, pan: -0.4, lp: 7000 }, soprano: { g: 0.2, send: 0.95, pan: 0.3, lp: 3000 }, oo: { g: 0.16, send: 0.85, pan: -0.15, lp: 1900 }, box: { g: 0.24, send: 0.85, pan: 0.5, lp: 6000 },
+    toll: { g: 0.3, send: 0.95, pan: -0.55, lp: 1000 }, cello: { g: 0.4, send: 0.6, pan: -0.1, lp: 3000 }, warm: { g: 0.15, send: 0.4, pan: 0, lp: 800 }, drums: { g: 0.5, send: 0.3, pan: 0, lp: 6000 }, stac: { g: 0.56, send: 0.28, pan: -0.05, lp: 4600 }, organ: { g: 0.13, send: 0.4, pan: 0.1, lp: 2600 }, timp: { g: 0.38, send: 0.35, pan: 0, lp: 2600 },
   },
-  form(pass) { const t = pass % 2 ? 2 : 0; const f = pass === 0 ? [[X.dread, { t }]] : []; f.push([X.A, { t, horn: 1 }], [X.A2, { t, choir: 1, horn: pass % 2 }], [X.B, { t, choir: 1, horn: 1, big: 1 }], [X.brk, { t, brk: 1 }], [X.A, { t, horn: 1, choir: 1, big: 1 }], [X.A2, { t, choir: 1, str: 1, big: 1 }]); return f; },
-  bar(E0, s, i, o, r) {
-    const E = (inst, m, b, d, v, q) => E0(inst, inst[0] === 'd' && inst[1] === ':' ? m : m + o.t, b, d, v, q);
-    const c = chord(s.ch[i]), lo = bassOf(c, 36), maj = !c.minor, last = i === s.n - 1, soft = o.brk ? 0.72 : 1; const pick = OST[s === X.B ? 2 : s === X.A2 ? 1 : 0];
-    // ostinato: colcheias com acento 3+3+2, grau adaptado ao acorde
-    for (let k = 0; k < 8; k++) { let d = pick[k]; if (d === 3 && maj) d = 4; if (d === 8 && maj) d = 9; if (d === 7 && !c.pcs.includes((c.bass + 7) % 12)) d = c.pcs.includes((c.bass + 6) % 12) ? 6 : 8; const acc = k === 0 || k === 3 || k === 6; E('stac', lo + d, k * 0.5, 0.4, (acc ? 0.95 : 0.62) * soft); if (acc) E('stac', lo + 12 + d, k * 0.5, 0.4, 0.55 * soft, { x: 1 }); }
-    E('bass', lo > 41 ? lo - 12 : lo, 0, 3.9, 0.85, { a: 0.05, r: 0.2 });
-    const tm = lo >= 36 && lo <= 48 ? lo : lo - 12; E('timp', tm, 0, 1, 0.85 * soft); if (i % 2) { E('timp', tm, 2.5, 1, 0.5); E('timp', tm, 3, 1, 0.65); } if (last) for (let k = 0; k < 8; k++) E('timp', tm, 2 + k * 0.25, 0.3, 0.35 + k * 0.07);
-    [0, 1.5, 3].forEach((b, k) => E('d:taiko', 58 + k, b, 1, (k ? 0.5 : 0.8) * soft));
-    s.full[i].forEach((m, k) => { if (o.choir) { if (k) E('choir', m + (k === 3 ? 0 : 0), 0, 4, 0.72, { a: 0.09, r: 0.35 }); } else if (k < 3) E('warm', m, 0, 4, 0.7, { a: 0.3, r: 0.5 }); });
-    if (s === X.dread) { if (i === 0) { E('toll', 36, 0, 5, 0.9); E('d:odaiko', 58, 0, 2, 0.9); } E('horn', 48, 0, 4, 0.5 + i * 0.12, { a: 0.6, r: 0.3 }); if (i === 3) { E('horn', 49, 0, 4, 0.7, { a: 0.5, r: 0.2 }); E('d:swell', 60, 4 - 2.1 * 2.4, 2, 0.6); } }
-    const lead = s === X.A ? xA : s === X.A2 ? xA2 : s === X.B ? xB : null;
-    if (lead) for (const n of lead[i]) {
-      const v = 0.85 * (n.b === 0 ? 1.05 : 0.97), up = s === X.A ? 0 : -12;
-      if (o.horn) { E('horn', n.m + up, n.b, n.d * 0.95, v, { a: 0.045, r: 0.18 }); if (s === X.A) E('horn', n.m - 12, n.b, n.d * 0.95, v * 0.6, { a: 0.05, r: 0.18, x: 1 }); }
-      if (o.choir && s !== X.A) E('choir', n.m, n.b, n.d, v, { a: 0.07, r: 0.25 }); if (o.choir && s === X.A) E('choir', n.m + 12, n.b, n.d, v * 0.7, { a: 0.07, r: 0.25 });
-      if (o.big || o.str) E('strings', n.m + 12, n.b, n.d, v * 0.75, { a: 0.05, r: 0.2 });
+  form(pass) { const a = [[F.still, {}], [F.lure, {}], [F.none, {}], [F.stuck, {}], [F.lament, {}]], b = [[F.stuck, { far: 1 }], [F.still, {}], [F.lament, {}], [F.none, {}], [F.lure, { oo: 1 }]], c = [[F.none, {}], [F.lure, { oo: 1 }], [F.still, {}], [F.lament, {}], [F.stuck, {}]]; return [a, b, c][pass % 3]; },
+  tempo(s, i) { return s === F.lure ? 1.12 : s === F.stuck ? [1, 1, 1.08, 1.25][i] : 1; },
+  bar(E, s, i, o, r) {
+    const c = chord(s.ch[i]), far = (m, t, v) => E('piano', m, t, 4, v, { h: 0.08 });
+    if (s !== F.none || i === 0) E('drone', 28, 0, 4.6, s === F.none ? 0.35 : 0.72, { a: 2.4, r: 3 });
+    if (s === F.still) {
+      E('glass', 76, r.range(0, 1), 3.4, 0.55, { a: 2.4, r: 3, gl: i % 2 ? -1 : 0 }); if (i % 2) E('glass', 77, 1.5, 2.8, 0.45, { a: 2, r: 3, gl: 1 }); // semitons que se cruzam escorregando
+      const n = 1 + (r() * 2.4 | 0); for (let k = 0; k < n; k++) far(r.pick(ODD), r.range(0.2, 3.4), r.range(0.3, 0.6)); if (i === 2) { s.pad[i].forEach((m) => E('oo', m, 0, 5.2, 0.62, { a: 2.6, r: 3 })); E('toll', 39, 0, 6, 0.5); } if (r() < 0.6) E('revpiano', r.pick([59, 64, 70]), 4, 1, 0.55, { end: 1 });
+    } else if (s === F.lure) {
+      for (const n of fLure[i]) E('soprano', n.m, n.b, n.d, 0.72, { a: 0.35, r: 0.9, sl: 1, h: 0.05, gl: n.d > 2.5 ? -0.6 : 0 }); s.pad[i].forEach((m, k) => E(o.oo ? 'oo' : 'warm', m - (k ? 0 : 12), 0, 4.2, 0.5, { a: 1.6, r: 2.2 })); if (i % 2) far(r.pick([40, 41]), 3, 0.5); if (i === 3) E('whisper', 64, 0.5, 3.5, 0.9, { a: 2.2, r: 0.15 });
+    } else if (s === F.stuck) { // três notas presas no mesmo dente do cilindro, cada vez mais devagar
+      const v = o.far ? 0.4 : 0.62, seq = i < 3 ? [[76, 0], [82, 0.5], [81, 1.25], [76, 2], [82, 2.5], [81, 3.25]] : [[76, 0], [82, 0.8], [81, 2.1]]; seq.forEach(([m, t]) => E('box', m, t, 3, v * r.range(0.85, 1.05), { h: 0.02, gl: i === 3 ? -0.5 : 0 })); if (i === 2) E('glass', 65, 0, 4, 0.6, { a: 2, r: 3 }); if (i === 1) E('toll', 40, 2, 6, 0.4); if (i === 3) E('whisper', 57, 1, 4, 0.8, { a: 2.5, r: 2 });
+    } else if (s === F.lament) {
+      s.full[i].forEach((m, k) => { if (k < 3) E('oo', m, 0, 4.1, 0.6, { a: 1.1, r: 1.8 }); }); for (const n of fLam[i]) E('cello', n.m, n.b, n.d * 1.02, 0.62, { a: 0.3, r: 0.6, sl: 1 }); far(bassOf(c, 40), 0, 0.55); far(ladder(c, 71, 3)[i % 3], 2.5, 0.35); if (i % 3 === 0) E('toll', 40, 0, 6, 0.45); if (i === 5) E('glass', 84, 0, 4, 0.5, { a: 3, r: 2 });
+    } else if (i === 1 && r() < 0.7) far(r.pick([88, 87]), 1.5, 0.3);
+    if (s === F.none && i === 0) { E('d:heart', 60, 1, 1, 0.42); E('d:heart', 60, 2, 1, 0.34); E('d:heart', 60, 3, 1, 0.26); }
+    // ---- combate: valsa macabra (cada tempo lento vale um compasso de 3 a 120)
+    const lo = bassOf(c, 40), dim = c.pcs.includes((c.bass + 6) % 12) && !c.pcs.includes((c.bass + 7) % 12), q = 1 / 3, up = s.pad[i];
+    for (let g = 0; g < 4; g++) {
+      const root = lo + (g === 3 ? 1 : 0), W = { c: 1 }; E('stac', root, g, 0.3, 0.95, W); E('stac', root + 12, g, 0.3, 0.55, { c: 1, x: 1 });
+      for (const k of [1, 2]) { E('stac', up[1] + (g === 3 ? 1 : 0), g + k * q, 0.25, 0.6, W); E('stac', up[2] + (g === 3 ? 1 : 0), g + k * q, 0.25, 0.55, { c: 1, x: 1 }); }
+      if (g % 2) for (let k = 0; k < 6; k++) E('stac', root + 12 + [0, 1, 3, dim ? 6 : 7, 3, 1][k], g + k * q / 2, 0.15, 0.55, W); else E('stac', root + 7 - (dim ? 1 : 0), g + 2.5 * q, 0.15, 0.6, W);
+      E('d:odaiko', g === 3 ? 58 : 60, g, 1, g ? 0.72 : 0.95, W); E('d:taiko', 60, g + q, 1, 0.45, W); E('d:taiko', 62, g + 2 * q, 1, 0.55, W); E('d:tom', 60, g + 2.5 * q, 1, 0.42, { c: 1, x: 1 }); if (g % 2) E('d:chain', 60, g + q, 1, 0.4, W); E('d:heart', 60, g + 0.02, 1, 0.5, W);
     }
-    if (o.big && !o.brk) s.hi[i].forEach((m) => { for (const b of [0, 1.5, 3]) E('strings', m, b, b === 3 ? 0.9 : 1.3, 0.4, { a: 0.02, r: 0.12, x: 1 }); });
-    if (o.brk) { if (i % 2 === 0) { E('toll', 36, 0, 4, 0.6); E('choir', 60, 0, 7.6, 0.6, { a: 0.5, r: 0.6 }); E('choir', i % 4 ? 61 : 54, 4, 3.8, 0.6, { a: 0.4, r: 0.6 }); } if (i > 3) E('horn', 48 + (i - 4) * 2 - (i === 7 ? 0 : 0), 0, 3.8, 0.5 + 0.1 * (i - 4), { a: 0.2, r: 0.2 }); }
-    if (last) E('d:swell', 60, 4 - 2.1 * 2.4, 2, 0.75); if (i === 0 && s !== X.dread) { E('d:crash', 60, 0, 3, 0.7); E('d:odaiko', 58, 0, 2, 0.95); }
-    // ---- combate: bateria completa, cordas agudas em semicolcheias, metais curtos
-    [0, 1.5, 3].forEach((b) => E('d:odaiko', 60, b, 1, b ? 0.72 : 0.95, { c: 1 })); [0.5, 1, 2, 2.5, 3.5].forEach((b, k) => E('d:tom', 60 + (k % 3), b, 1, 0.42 + 0.06 * k, { c: 1 })); [0.75, 1.75, 2.75, 3.75].forEach((b) => E('d:tom', 64, b, 0.5, 0.3, { c: 1, x: 1 }));
-    [1, 3].forEach((b) => { E('d:rim', 58, b, 1, 0.5, { c: 1 }); E('d:taiko', 63, b, 1, 0.8, { c: 1 }); }); if (i % 2 === 0) E('d:anvil', 60, 2, 1, 0.36, { c: 1 });
-    for (let k = 0; k < 8; k++) E('d:shaker', 60, k * 0.5, 0.2, k % 2 ? 0.5 : 0.32, { c: 1, x: 1 });
-    const H = s.hi[i]; for (let k = 0; k < 16; k++) if (k % 4 !== 3 || !o.brk) E('stac', Math.min(78, H[[0, 1, 2, 1][k % 4]]), k * 0.25, 0.2, k % 4 === 0 ? 0.55 : 0.36, { c: 1, x: k % 2 });
-    if (i % 4 === 0) E('d:crash', 62, 0, 2, 0.42, { c: 1 }); if (i % 2 === 1) { E('horn', lo + 12, 3, 0.4, 0.8, { c: 1, a: 0.02, r: 0.1 }); E('horn', lo + 12, 3.5, 0.45, 0.9, { c: 1, a: 0.02, r: 0.12 }); }
+    E('timp', lo - 4 < 36 ? lo : lo - 4 + 4, 0, 1, 0.8, { c: 1 }); if (i % 2 === 0) { [0, 12, 13].forEach((d) => E('organ', lo + d, 3, 0.85, 0.7, { c: 1, a: 0.03, r: 0.25 })); E('organ', lo + 12, 0, 1.2, 0.6, { c: 1, a: 0.03, r: 0.4 }); }
+    [0, 1, 2, 3].forEach((g) => { if (g !== 1) E('cello', lo + 12 + [0, 0, 7 - (dim ? 1 : 0), 8][g], g, 0.9, 0.62, { c: 1, a: 0.05, r: 0.2, sl: 1 }); });
   },
 };
 
-export const PIECES = { bastion, forest, boss };
-export const MELODIES = { mA: [mA, bA], mB: [mB, bB], mCounter: [mCounter, bA], mBcello: [mBcello, bB], mCbell: [mCbell, bC], fLull: [fLull, F.lull.ch.join('|')], fFlute: [fFlute, F.lament.ch.join('|')], fMist: [fMist, F.mist.ch.join('|')], xA: [xA, X.A.ch.join('|')], xA2: [xA2, X.A2.ch.join('|')], xB: [xB, X.B.ch.join('|')] };
-
-// ============================================================ VINHETAS (tempo em segundos; tônica do clima atual)
-const MAJ = [0, 2, 4, 7, 9];
-export const STINGERS = {
-  levelup: { len: 4.2, duck: 0.12, hold: 3, play(E, k) {
-    for (let n = 0; n < 11; n++) E('harp', k - 12 + MAJ[n % 5] + 12 * Math.floor(n / 5), n * 0.042, 1.2, 0.45 + n * 0.035);
-    const seq = [[0.46, 0.38, -4, [0, 4, 7]], [0.86, 0.38, -2, [0, 4, 7]], [1.26, 2.2, 0, [0, 4, 7]]];
-    for (const [t, d, off, iv] of seq) { const big = d > 1; iv.forEach((q, j) => { E('horn', k - 12 + off + q, t, d, big ? 0.95 : 0.8, { a: 0.03, r: big ? 0.9 : 0.12 }); E('strings', k + off + q, t, d, 0.8, { a: 0.05, r: big ? 1 : 0.15 }); if (big) E('choir', k + q, t, d, 0.8, { a: 0.12, r: 1.1 }); }); E('bass', k - 24 + off, t, d, 1, { a: 0.02, r: big ? 0.8 : 0.1 }); E('timp', k - 24 + off, t, 1, 0.9); }
-    E('d:crash', 60, 1.26, 3, 0.7); E('d:odaiko', 60, 1.26, 2, 0.8); [0, 4, 7, 12, 16, 19].forEach((q, n) => E('bell', k + 12 + q, 1.3 + n * 0.11, 2, 0.6 - n * 0.05)); } },
-  quest: { len: 3.2, duck: 0.35, hold: 1.8, play(E, k) {
-    [[0, -7, [0, 4, 7]], [0.42, -5, [0, 4, 7]], [0.84, 0, [0, 4, 7]]].forEach(([t, off, iv], n) => { iv.forEach((q) => E('strings', k + off + q, t, n === 2 ? 1.4 : 0.44, 0.75, { a: 0.06, r: n === 2 ? 1 : 0.2 })); E('bass', k - 24 + off + (off < -4 ? 12 : 0), t, n === 2 ? 1.3 : 0.4, 0.8, { a: 0.03, r: 0.5 }); iv.forEach((q, j) => E('harp', k + off + q, t + j * 0.05, 1.5, 0.75)); });
-    [[0, 9], [0.42, 11], [0.84, 12], [1.02, 16], [1.2, 19], [1.38, 24]].forEach(([t, q]) => E('bell', k + q, t, 2, 0.6)); E('d:frame', 60, 0.84, 1, 0.8); } },
-  death: { len: 6.5, duck: 0.05, hold: 5, play(E, k) {
-    E('toll', 38, 0, 5, 1); E('d:odaiko', 56, 0, 2, 1); E('bass', k - 24, 0, 4.6, 1, { a: 0.05, r: 1.6 });
-    [[0.35, 12, 3], [1.35, 10, 2], [2.35, 8, 0], [3.35, 7, -1]].forEach(([t, q, h], n) => { E('cello', k + q, t, n === 3 ? 1.8 : 1.05, 0.85 - n * 0.1, { a: 0.1, r: n === 3 ? 1.5 : 0.25, sl: 1 }); E('oo', k + h, t, n === 3 ? 1.8 : 1.05, 0.8, { a: 0.2, r: 1 }); E('strings', k + h - 5, t, n === 3 ? 1.8 : 1.05, 0.7, { a: 0.2, r: 1 }); });
-    E('toll', 38, 3.35, 5, 0.6); } },
-  victory: { len: 10.5, duck: 0.03, hold: 9, play(E, k) {
-    const q = 0.5, chords = [[0, 0, 3, [0, 4, 7]], [3, -5, 3, [0, 4, 7]], [6, -4, 1.5, [0, 4, 7]], [7.5, -2, 1.5, [0, 4, 7]], [9, 0, 6, [0, 4, 7, 12]]];
-    [[0, 0, 1], [1, 7, 1.5], [2.5, 5, 0.5], [3, 4, 2], [5, 2, 1], [6, 8, 1.5], [7.5, 10, 1], [8.5, 11, 0.5], [9, 12, 6]].forEach(([b, m, d]) => { E('horn', k + m, b * q, d * q * 0.96, 0.95, { a: 0.03, r: d > 3 ? 1.2 : 0.15 }); E('strings', k + 12 + m, b * q, d * q, 0.85, { a: 0.05, r: d > 3 ? 1.4 : 0.2 }); if (b >= 6) E('choir', k + m, b * q, d * q, 0.9, { a: 0.08, r: d > 3 ? 1.5 : 0.2 }); });
-    chords.forEach(([b, off, d, iv], n) => { iv.forEach((v) => { E('choir', k - 12 + off + v + (off < -3 ? 12 : 0), b * q, d * q, 0.75, { a: 0.1, r: n === 4 ? 1.6 : 0.25 }); E('horn', k - 12 + off + v, b * q, d * q, 0.55, { a: 0.05, r: n === 4 ? 1.4 : 0.2 }); }); E('bass', k - 24 + off + (off < -3 ? 12 : 0), b * q, d * q, 1, { a: 0.03, r: 0.4 }); E('timp', k - 24 + off, b * q, 1, 0.95); E('d:odaiko', 60, b * q, 1, 0.85); });
-    for (let n = 0; n < 6; n++) E('timp', k - 26 + 2 - 2, (8 + n / 6) * q, 0.3, 0.4 + n * 0.08); E('d:crash', 60, 0, 3, 0.8); E('d:swell', 60, 9 * q - 2.1, 2, 0.7); E('d:crash', 60, 9 * q, 3, 1); E('toll', 38 + (k - 62), 9 * q, 5, 0.6);
-    [0, 4, 7, 12, 16, 19, 24].forEach((v, n) => E('bell', k + 12 + v, 9 * q + 0.1 + n * 0.12, 2, 0.6)); } },
+// ============================================================ CHEFE — "Missa do Sol Negro"
+const X = {
+  introit: section('introito', 'Cm | Cm | Db/C | Cm'), dies: section('cantochão', 'Cm | Cm | Cm | Cm | Cm | Cm | Cm | G'), A: section('tema', 'Cm | Cm | Ab | Ab | Fm | Fm | G | G'), B: section('sanctus', 'Fm | Cm/Eb | Db | Ab/C | Fm | Cm | Dm7b5 | G7'), hollow: section('oco', 'Cm | Cm | Cm | Db/C'), A2: section('coroação', 'Cm | Ab | Eb/G | Bb | Fm | Cm/Eb | Db | G'),
 };
+const xD = melody('Eb4:1 D4:1 Eb4:1 C4:1 | D4:1 Bb3:1 C4:2 | Eb4:1 Eb4:1 F4:1 Eb4:1 | D4:1 C4:1 Bb3:2 | C4:1 G4:2 F4:1 | Eb4:2 D4:1 C4:1 | Ab4:1 G4:1 F4:1 Eb4:1 | D4:2 B3:2', 4);
+const xA = melody('C4:1 G4:2 F4:1 | Eb4:3 C4:1 | Eb4:1 C5:2 Bb4:1 | Ab4:4 | Ab4:1 C5:2 Bb4:1 | Ab4:2 F4:2 | G4:2 F4:1 D4:1 | G4:3 r:1', 4);
+const xA2 = melody('C5:3 D5:1 | Eb5:2 C5:2 | Bb4:3 G4:1 | D5:2 F5:2 | F5:3 Eb5:1 | Eb5:2 C5:2 | Db5:3 F5:1 | D5:2 B4:2', 4);
+const xB = melody('C5:1.5 Ab4:.5 F5:2 | Eb5:3 C5:1 | F5:1.5 Eb5:.5 Db5:2 | C5:4 | C5:1.5 Ab4:.5 F5:2 | G5:3 Eb5:1 | F5:1.5 D5:.5 Ab5:2 | G5:2 F5:1 D5:1', 4);
+const xH = [[72, 0, 0], [79, 1, 0], [77, 3, 0], [75, 0, 1], [72, 2, 1], [72, 0, 2], [78, 1, 2], [77, 3, 2]]; // caixinha: a quinta já quebrada na segunda vez
+const boss = {
+  title: 'Missa do Sol Negro', bpm: 104, bpb: 4, tonic: 60, space: 'cathedral', start: ['organ', 'choir', 'timp', 'toll'],
+  strips: {
+    organ: { g: 0.17, send: 0.32, pan: 0, lp: 4200 }, choir: { g: 0.17, send: 0.5, pan: 0, lp: 5000 }, soprano: { g: 0.2, send: 0.5, pan: 0.1, lp: 5200 }, bass: { g: 0.34, send: 0.08, pan: 0, lp: 600 }, horn: { g: 0.28, send: 0.35, pan: 0.18, lp: 3800 }, strings: { g: 0.18, send: 0.35, pan: -0.2, lp: 4500 }, stac: { g: 0.55, send: 0.16, pan: -0.1, lp: 5000 },
+    timp: { g: 0.42, send: 0.26, pan: 0.05, lp: 3200 }, drums: { g: 0.47, send: 0.2, pan: 0, lp: 9000 }, toll: { g: 0.42, send: 0.6, pan: -0.2, lp: 2200 }, drone: { g: 0.3, send: 0.1, pan: 0, lp: 700 }, box: { g: 0.3, send: 0.85, pan: 0.3, lp: 7000 }, whisper: { g: 0.11, send: 0.6, pan: -0.3, lp: 7000 },
+  },
+  form(pass) { const t = pass % 2 ? 1 : 0; const f = pass === 0 ? [[X.introit, { t }]] : []; f.push([X.dies, { t, low: 1 }], [X.A, { t }], [X.B, { t }], [X.hollow, { t }], [X.dies, { t, big: 1 }], [X.A2, { t, big: 1 }]); return f; },
+  bar(E0, s, i, o, r) {
+    const E = (inst, m, b, d, v, q) => E0(inst, inst[1] === ':' ? m : m + o.t, b, d, v, q); const c = chord(s.ch[i]), lo = bassOf(c, 36), maj = !c.minor, last = i === s.n - 1, first = i === 0;
+    if (s === X.hollow) { // o vazio dentro do colosso
+      E('drone', 24, 0, 4.4, 0.9, { a: 0.6, r: 1.2 }); E('d:heart', 58, 0, 1, 0.85); E('d:heart', 58, 2, 1, 0.7); for (const [m, b, k] of xH) if (k === i) E('box', m, b, 3, 0.75, { h: 0.02 }); if (first) E('toll', 36, 0, 6, 0.8); if (i === 1) E('whisper', 60, 0, 9, 1, { a: 3.5, r: 0.1 }); if (last) { E('d:swell', 58, 4, 2, 0.85, { end: 1 }); for (let k = 0; k < 8; k++) E('timp', 36, 2 + k * 0.25, 0.3, 0.3 + k * 0.08); }
+    } else {
+      E('bass', lo > 41 ? lo - 12 : lo, 0, 3.95, 0.9, { a: 0.05, r: 0.25 });
+      if (s === X.introit) { E('organ', 36, 0, 4.05, 0.9, { a: 0.4, r: 0.4 }); s.full[i].forEach((m) => { E('organ', m, 0, 4.05, 0.45 + i * 0.13, { a: 0.8, r: 0.4 }); if (i > 1) E('choir', m, 0, 4, 0.4 + i * 0.12, { a: 1, r: 0.6 }); }); if (i % 2 === 0) { E('toll', 36, 0, 6, 0.9); E('d:odaiko', 56, 0, 2, 0.9); } }
+      else if (s === X.dies) { // cantochão em quintas paralelas sobre pedal
+        for (const n of xD[i]) { const v = n.b ? 0.84 : 0.95; E('choir', n.m, n.b, n.d * 0.96, v, { a: 0.05, r: 0.22 }); E('choir', n.m - 5 < 45 ? n.m + 7 : n.m - 5, n.b, n.d * 0.96, v * 0.8, { a: 0.05, r: 0.22 }); E('organ', n.m - 12 < 36 ? n.m : n.m - 12, n.b, n.d * 0.97, 0.8, { a: 0.03, r: 0.12 }); if (o.big) { E('choir', n.m + 12, n.b, n.d * 0.96, v * 0.8, { a: 0.05, r: 0.25 }); E('horn', n.m, n.b, n.d * 0.95, v * 0.8, { a: 0.04, r: 0.15 }); } }
+        E('organ', 36, 0, 4.02, 0.8, { a: 0.05, r: 0.15 }); E('organ', 43, 0, 4.02, 0.5, { a: 0.05, r: 0.15 });
+      } else {
+        const lead = s === X.A ? xA : s === X.A2 ? xA2 : xB; s.full[i].forEach((m, k) => { E('organ', m, 0, 4.02, 0.62, { a: 0.04, r: 0.15 }); if (s !== X.A || i > 3) E('choir', m, 0, 4, 0.66, { a: 0.1, r: 0.35, x: k === 1 ? 1 : 0 }); }); E('organ', lo, 0, 4.02, 0.85, { a: 0.04, r: 0.15 });
+        for (const n of lead[i]) { const v = 0.9 * (n.b ? 0.96 : 1.05); if (s === X.A) { E('horn', n.m, n.b, n.d * 0.96, v, { a: 0.05, r: 0.2 }); E('horn', n.m - 12, n.b, n.d * 0.96, v * 0.6, { a: 0.05, r: 0.2, x: 1 }); E('choir', n.m + 12, n.b, n.d, v * 0.62, { a: 0.09, r: 0.3 }); } else { E('soprano', n.m, n.b, n.d * 1.01, v * 0.95, { a: 0.09, r: 0.3, sl: 1 }); E('choir', n.m, n.b, n.d, v * 0.85, { a: 0.07, r: 0.3 }); E('strings', n.m + (s === X.B ? 0 : 12), n.b, n.d, v * 0.7, { a: 0.06, r: 0.25 }); if (o.big) E('horn', n.m - 12, n.b, n.d * 0.96, v * 0.85, { a: 0.05, r: 0.2 }); } }
+      }
+      const tm = lo <= 48 ? lo : lo - 12; E('timp', tm, 0, 1, 0.95); E('d:odaiko', 58, 0, 2, 0.85); E('timp', tm, 2, 1, 0.6); if (i % 2) { E('timp', tm, 3, 1, 0.6); E('timp', tm, 3.5, 1, 0.75); } if (last) for (let k = 0; k < 8; k++) E('timp', tm, 2 + k * 0.25, 0.3, 0.35 + k * 0.07);
+      if (first && s !== X.introit) { E('toll', 36, 0, 6, 0.8); E('d:crash', 58, 0, 3, 0.62); } if (last) E('d:swell', 60, 4, 2, 0.7, { end: 1 });
+    }
+    // ---- combate: marcha esmagadora 3+3+2, ostinato nos graves, corrente no contratempo
+    const pick = [0, 0, 7, 0, 0, 8, 7, 1], fifth = c.pcs.includes((c.bass + 7) % 12) ? 7 : c.pcs.includes((c.bass + 6) % 12) ? 6 : 8, C = { c: 1 }, CX = { c: 1, x: 1 };
+    for (let k = 0; k < 8; k++) { let d = pick[k]; if (d === 7) d = fifth; else if (d === 8 && maj) d = 9; const ac = k === 0 || k === 3 || k === 6; E('stac', lo + d, k * 0.5, 0.4, ac ? 1 : 0.66, C); E('stac', lo + d, k * 0.5 + 0.25, 0.2, 0.42, CX); if (ac) E('stac', lo + 12 + d, k * 0.5, 0.4, 0.62, C); }
+    [0, 1.5, 3].forEach((b) => E('d:odaiko', 60, b, 1, b ? 0.78 : 1, C)); [0.5, 1, 2, 2.5, 3.5].forEach((b, k) => E('d:taiko', 60 + (k % 3), b, 1, 0.46 + 0.05 * k, C)); [1.75, 2.75, 3.25, 3.75].forEach((b) => E('d:tom', 62, b, 0.5, 0.42, CX)); [1, 3].forEach((b) => E('d:chain', 58, b, 1, 0.6, C)); if (i % 2 === 0) E('d:anvil', 56, 2, 1, 0.34, C);
+    const H = s.hi[i]; if (s !== X.hollow) for (let k = 0; k < 8; k++) E('stac', Math.min(78, H[[2, 1, 0, 1][k % 4]]), k * 0.5 + 0.25, 0.2, 0.42, C); if (i % 4 === 0) E('d:crash', 62, 0, 2, 0.42, C); if (i % 2) { E('horn', lo + 12, 3, 0.45, 0.85, { c: 1, a: 0.02, r: 0.1 }); E('horn', lo + 13, 3.5, 0.45, 0.9, { c: 1, a: 0.02, r: 0.12 }); }
+  },
+};
+
+export const PIECES = { title, bastion, forest, boss };
+const j = (s) => s.ch.join('|');
+export const MELODIES = { mA1: [mA1, chA1], mA2: [mA2, chA2], mB: [mB, bB], mBcello: [mBcello, bB], mT: [mT, bT], mCbox: [mCbox, j(B.C)], fLure: [fLure, j(F.lure)], fLam: [fLam, j(F.lament)], xA: [xA, j(X.A)], xA2: [xA2, j(X.A2)], xB: [xB, j(X.B)] };
+
+// ============================================================ VINHETAS (tempo em s; k = tônica do clima atual)
+export const STINGERS = {
+  // epifania: do menor para um maior lídio — ouro demais, um pouco errado
+  levelup: { need: ['choir', 'organ', 'bell', 'box', 'toll'], len: 5, duck: 0.08, hold: 3.6, play(E, k) {
+    [0, 7, 12, 14, 18, 19, 24, 26].forEach((q, n) => E('box', k + 12 + q, n * 0.07, 1.5, 0.5 + n * 0.03));
+    [[0, 0.62, [0, 3, 7]], [0.62, 0.55, [-4, 0, 3]], [1.17, 2.7, [0, 4, 7, 14]]].forEach(([t, d, iv], n) => { const big = n === 2; iv.forEach((q) => { E('choir', k + q, t, d, big ? 0.95 : 0.7, { a: big ? 0.08 : 0.12, r: big ? 1.6 : 0.2 }); E('organ', k + q, t, d, big ? 0.9 : 0.6, { a: 0.05, r: big ? 1 : 0.12 }); }); E('organ', k - 24 + iv[0] < 36 ? k - 12 + iv[0] : k - 24 + iv[0], t, d, 0.9, { a: 0.04, r: big ? 1 : 0.12 }); });
+    E('d:crash', 58, 1.17, 3, 0.6); E('d:odaiko', 58, 1.17, 2, 0.95); E('toll', k - 24, 1.17, 6, 0.7); [12, 16, 18, 19, 24].forEach((q, n) => E('bell', k + q, 1.25 + n * 0.14, 2, 0.55)); } },
+  quest: { need: ['oo', 'piano', 'bell', 'box'], len: 4.2, duck: 0.25, hold: 2.4, play(E, k) {
+    [[0, [0, 3, 7]], [0.55, [-4, 0, 3]], [1.1, [0, 4, 7]]].forEach(([t, iv], n) => { iv.forEach((q, j2) => { E('piano', k + q, t + j2 * 0.03, 2, 0.66); E('oo', k + q, t, n === 2 ? 1.6 : 0.6, 0.85, { a: 0.12, r: n === 2 ? 1.6 : 0.35 }); }); E('piano', k - 24 + iv[0], t, 2, 0.7); }); [[0, 12], [0.55, 15], [1.1, 16], [1.4, 19], [1.7, 24]].forEach(([t, q]) => E('bell', k + q, t, 2, 0.5)); E('box', k + 30, 2.3, 2, 0.3); } },
+  // o mundo se apaga: sino, voz caindo, nota sugada, silêncio
+  death: { need: ['toll', 'soprano', 'oo', 'drone', 'revpiano'], len: 7.5, duck: 0, hold: 6, play(E, k) {
+    E('toll', 38, 0, 6, 1); E('d:odaiko', 54, 0, 2, 1); E('drone', k - 36 < 24 ? k - 24 : k - 36, 0, 5, 1, { a: 0.2, r: 2 }); [[0.5, 12, 0.9], [1.4, 11, 0.9], [2.3, 8, 0.9], [3.2, 6, 1.9]].forEach(([t, q, d], n) => { E('soprano', k + q, t, d, 0.8 - n * 0.1, { a: 0.18, r: n === 3 ? 1.6 : 0.35, sl: 1, gl: n === 3 ? -1 : 0 }); E('oo', k + q - 9, t, d, 0.7, { a: 0.3, r: 1.2 }); }); E('revpiano', k - 5, 5.6, 1, 0.75, { end: 1 }); E('toll', 37, 5.62, 6, 0.6); } },
+  victory: { need: ['organ', 'choir', 'horn', 'timp', 'toll', 'box'], len: 13, duck: 0, hold: 11.5, play(E, k) {
+    const q = 0.6, ch = [[0, 0, 3, [0, 3, 7]], [3, -4, 3, [0, 4, 7]], [6, 1, 3, [0, 4, 7]], [9, 0, 6, [0, 4, 7, 12]]];
+    [[0, 0, 1], [1, 7, 1.5], [2.5, 5, 0.5], [3, 3, 2], [5, 0, 1], [6, 8, 1.5], [7.5, 5, 1], [8.5, 1, 0.5], [9, 4, 6]].forEach(([b, m, d]) => { const l = d > 3; E('choir', k + 12 + m, b * q, d * q, 0.95, { a: 0.07, r: l ? 2 : 0.25 }); E('horn', k + m, b * q, d * q * 0.97, 0.95, { a: 0.04, r: l ? 1.4 : 0.15 }); });
+    ch.forEach(([b, off, d, iv], n) => { iv.forEach((v) => { E('organ', k + off + v, b * q, d * q, 0.85, { a: 0.04, r: n === 3 ? 1.6 : 0.15 }); E('choir', k + off + v, b * q, d * q, 0.7, { a: 0.1, r: n === 3 ? 2 : 0.25 }); }); E('organ', k - 24 + off < 36 ? k - 12 + off : k - 24 + off, b * q, d * q, 1, { a: 0.03, r: n === 3 ? 1.6 : 0.15 }); E('timp', k - 24 + off + (off < 0 ? 12 : 0), b * q, 1, 0.95); E('d:odaiko', 58, b * q, 1, 0.9); });
+    for (let n = 0; n < 8; n++) E('timp', k - 24, (8 + n / 8) * q, 0.3, 0.35 + n * 0.07); E('d:crash', 58, 9 * q, 3, 0.9); E('toll', k - 24, 9 * q, 6, 0.9); E('toll', k - 24, 0, 6, 0.7); [[12, 0], [19, 0.5], [17, 1.25], [16, 1.6], [13, 2.5]].forEach(([m, t]) => E('box', k + m, 10.2 + t, 3, 0.5)); } }, // a caixinha termina na nota errada
+};
+
+/** Tudo que uma peça toca (instrumentos + percussões), descoberto pela própria partitura. */
+export function pieceNeeds(name) {
+  const p = PIECES[name], base = new Set(p.start), cmb = new Set(); const r = () => 0.5; r.range = (a, b) => (a + b) / 2; r.bi = () => 0; r.pick = (a) => a[0];
+  for (let pass = 0; pass < 3; pass++) for (const [s, o] of p.form(pass)) for (let i = 0; i < s.n; i++) p.bar((inst, m, b, d, v, q) => (q?.c ? cmb : base).add(inst), s, i, o, r);
+  return { base: [...base], combat: [...cmb].filter((x) => !base.has(x)) };
+}

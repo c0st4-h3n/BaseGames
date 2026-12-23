@@ -20,7 +20,7 @@ export function createChat(U) {
   function send() {
     const t = input.value.trim(); input.value = ''; if (!state.isTouch) input.blur(); if (!t) return;
     if (t[0] === '/') { const e = EMOTES[t.slice(1).toLowerCase().split(' ')[0]]; if (e) { if (ctx.actions?.emote) ctx.actions.emote(e); else U.send('EMOTE', { name: e }); return; } }
-    U.send('CHAT', { text: t[0] === '/' || tab === 'say' ? t : '/m ' + t }); // a sim lê o canal do prefixo stick = true;
+    U.send('CHAT', { text: t[0] === '/' || tab === 'say' ? t : '/m ' + t }); stick = true; // a sim lê o canal do prefixo
   }
   let peekAt = 0;
   function add(m) {

@@ -2,18 +2,19 @@
 import { LOOK_SKIN, LOOK_HAIR, LOOK_DYE, HAIR_STYLES } from '../protocol.js';
 import { MONSTERS } from '../data/monsters.js';
 import { ITEMS } from '../data/items.js';
-import { MAX_LEVEL } from '../data/classes.js';
+import { CLASSES, MAX_LEVEL, SKILLS } from '../data/classes.js';
 import { dist, dist2, yawTo } from '../util.js';
 import { after, on, pick, rand, randInt, removeEnt, stepTo, turnTo, zoneOf } from './world.js';
 import { countOf, addItem, createPlayer, gearChanged } from './character.js';
-import { edgeDist, hostile, setAuto, useItem, useSkill } from './combat.js';
+import { buffMul, edgeDist, hostile, setAuto, useItem, useSkill } from './combat.js';
 import { doEmote, enterZone, respawn, travel } from './players.js';
 import { inTele } from './mobs.js';
-import { BOT_GEAR, BOT_NAMES } from './botdata.js';
+import { BOT_NAMES } from './botdata.js';
 import { createBotChat } from './botchat.js';
 import { createRaids } from './raids.js';
 
 const LEVELS = [6, 3, 7, 2, 8, 5, 7, 4, 6, 1, 9, 4, 8, 2];
+const CLS = ['knight', 'mage', 'assassin']; // em rodízio com LEVELS: proporção igual em todas as faixas de nível
 const HUB = 'bastiao', WILD = 'bosque', CAMP_GATE = [3, -150];
 const XP_MUL = 0.15;
 const POIS = [ // [x, z, raio, peso, tipo, olha para x,z]
@@ -33,15 +34,15 @@ export function createBots(W, count) {
     const free = BOT_NAMES.filter((n) => !usedNames.has(n)); const n = free.length ? pick(W, free) : 'Vigia ' + randInt(W, 100, 9999);
     usedNames.add(n); return n;
   }
-  const gearFor = (slot, level, lag) => { const l = BOT_GEAR[slot].filter(([lv]) => lv <= level); return l[Math.max(0, l.length - 1 - lag)][1]; };
-  function spawnBot(level, first) {
+  /** Peça típica do nível para a classe; lag = quantos tiers atrás. */
+  function gearFor(cls, slot, level, lag) { const l = Object.values(ITEMS).filter((i) => i.slot === slot && i.cls === cls && i.level <= level && (i.tier < 5 || level > 8)).sort((a, b) => a.tier - b.tier); const i = l.length - 1 - lag; return i >= 0 ? l[i].id : slot === 'helm' ? null : l[0].id; }
+  function spawnBot(level, cls, first) {
     const look = { skin: randInt(W, 0, LOOK_SKIN.length - 1), hair: randInt(W, 0, LOOK_HAIR.length - 1), hairStyle: randInt(W, 0, HAIR_STYLES - 1), primary: randInt(W, 0, LOOK_DYE.length - 1), secondary: randInt(W, 0, LOOK_DYE.length - 1) };
-    const eq = {}; for (const s of ['weapon', 'helm', 'chest']) eq[s] = gearFor(s, level, W.rng() < 0.45 ? 1 : 0);
-    if (level < 9 && eq.weapon === 'blade_morvak') eq.weapon = 'greatsword_ember';
-    const p = createPlayer(W, { name: pickName(), look, cls: 'knight', bot: true, save: { v: 1, level, xp: randInt(W, 0, 60), gold: 100, inv: [], equip: eq, quests: {} } });
+    const eq = {}; for (const s of ['weapon', 'helm', 'chest']) eq[s] = gearFor(cls, s, level, W.rng() < 0.45 ? 1 : 0);
+    const p = createPlayer(W, { name: pickName(), look, bot: true, save: { v: 1, cls, level, xp: randInt(W, 0, 60), gold: 100, inv: [], equip: eq, quests: {} } });
     p.xpMul = XP_MUL; p.speed *= rand(W, 0.93, 1); restock(p);
     p.brain = {
-      state: 'stay', until: 0, path: null, pi: 0, goal: null, then: null, thinkAt: W.time + rand(W, 0, 300), skillAt: 0, holdUntil: 0, stuckAt: W.time, sx: 0, sz: 0, fails: 0,
+      state: 'stay', until: 0, kiteUntil: 0, path: null, pi: 0, goal: null, then: null, thinkAt: W.time + rand(W, 0, 300), skillAt: 0, holdUntil: 0, stuckAt: W.time, sx: 0, sz: 0, fails: 0,
       camp: null, mob: 0, kills: 0, wantKills: 0, dodge: null, raid: null, escort: null, slot: rand(W, -Math.PI, Math.PI), skill: rand(W, 0.72, 0.95), upgrade: false, activities: randInt(W, 1, 4),
       bye: W.time + rand(W, 25, 70) * 60000, baseLevel: level, deadFor: 0, face: null,
     };
@@ -83,7 +84,7 @@ export function createBots(W, count) {
     for (const o of POIS) { r -= o[3]; if (r <= 0) return visit(p, o); }
   }
   function visit(p, o) {
-    if (o[4] === 'treino') { const d = pick(W, W.zones[HUB].mobs); if (!d) return stay(p, 3000); const [x, z] = randomIn(d.x, d.z, 2.4, 2.2); return goTo(p, HUB, x, z, () => { p.brain.state = 'train'; p.brain.mob = d.id; p.brain.until = W.time + rand(W, 9000, 26000); }); }
+    if (o[4] === 'treino') { const d = pick(W, W.zones[HUB].mobs); if (!d) return stay(p, 3000); const [x, z] = randomIn(d.x, d.z, p.cls === 'mage' ? 9 : 2.4, p.cls === 'mage' ? 7 : 2.2); return goTo(p, HUB, x, z, () => { p.brain.state = 'train'; p.brain.mob = d.id; p.brain.until = W.time + rand(W, 9000, 26000); }); }
     const [x, z] = randomIn(o[0], o[1], o[2], o[4] === 'praca' ? 5 : 0);
     goTo(p, HUB, x, z, () => {
       const kind = o[4], face = o[5] !== undefined ? [o[5], o[6]] : W.rng() < 0.7 ? [0, 0] : null;
@@ -96,12 +97,12 @@ export function createBots(W, count) {
   }
   function upgrade(p) {
     if (p.dead || p.zone !== HUB) return;
-    for (const s of ['weapon', 'chest', 'helm']) { const id = gearFor(s, p.level, 0); if (id && id !== 'blade_morvak' && worth(p, ITEMS[id])) { wear(p, id); return; } }
+    for (const s of ['weapon', 'chest', 'helm']) { const id = gearFor(p.cls, s, p.level, 0); if (id && ITEMS[id].tier < 5 && worth(p, ITEMS[id])) { wear(p, id); return; } }
     p.brain.upgrade = false;
   }
   function logout(p) {
     bots.splice(bots.indexOf(p), 1); removeEnt(W, zoneOf(W, p), p); W.players.delete(p.id); p.dead = true; p.gone = true; usedNames.delete(p.name);
-    after(W, rand(W, 4000, 20000), () => spawnBot(p.brain.baseLevel, false));
+    after(W, rand(W, 4000, 20000), () => spawnBot(p.brain.baseLevel, p.cls, false));
   }
 
   // --- caça ---
@@ -168,6 +169,7 @@ export function createBots(W, count) {
       const i = hpf < 0.45 ? p.inv.findIndex((s) => ITEMS[s.item].heal) : p.mp < 12 ? p.inv.findIndex((s) => ITEMS[s.item].mana) : -1; if (i >= 0) useItem(W, p, i);
     }
     const foe = attackerOf(p);
+    if (foe && p.cls === 'mage' && hpf < 0.3 && !p.buffs.some((x) => x.id === 'gilded_veil')) useSkill(W, p, 4);
     if (b.state === 'flee') { if (!foe && (b.raid || p.combatUntil < W.time + 2500)) rest(p); return; }
     if (hpf < (b.raid ? 0.22 : 0.26) && foe && W.rng() < b.skill) return flee(p);
     if (b.raid && raids.think(p)) return;
@@ -198,27 +200,53 @@ export function createBots(W, count) {
   function fight(p, m) { const b = p.brain; b.state = 'fight'; b.mob = m.id; b.goal = b.path = null; b.stuckAt = W.time; b.sx = p.x; b.sz = p.z; p.target = m.id; p.sitting = false; b.skillAt = Math.max(b.skillAt, W.time + rand(W, 100, 500)); }
   function fightSkills(p, m) {
     const b = p.brain; if (!hostile(m) || W.time < b.skillAt || b.dodge) return;
-    p.target = m.id; const e = edgeDist(p, m), reach = e <= 2.6;
-    if (reach) setAuto(p, true);
+    p.target = m.id; const e = edgeDist(p, m), basic = SKILLS[CLASSES[p.cls].skills[0]], reach = e <= basic.range + 0.3;
+    if (reach && !p.hidden) setAuto(p, true);
     if (p.gcdUntil > W.time || p.busyUntil > W.time) return;
     b.skillAt = W.time + rand(W, 250, 900);
-    const ready = (s, lv, mp) => p.level >= lv && p.cds[s] <= W.time && p.mp >= mp, big = m.m.boss || m.m.elite;
-    if (e > 4 && e < 14 && ready(2, 2, 12) && !zoneOf(W, p).teles.length && dist(p.x, p.z, m.x, m.z) > 4.2 && (m.m.boss || m.mode === 'chase' || W.rng() < 0.7)) return void useSkill(W, p, 2);
-    if (!reach) return;
-    let around = 0; for (const o of zoneOf(W, p).mobs) if (!o.dead && edgeDist(p, o) < 3.8) around++;
-    if (ready(5, 7, 30) && (big ? m.hp / m.maxHp < 0.3 || p.mp > 60 : m.hp > p.atk * 2.5)) return void useSkill(W, p, 5);
-    if (big && ready(4, 5, 18) && !p.buffs.some((x) => x.id === 'warcry')) return void useSkill(W, p, 4);
-    if ((around >= 2 || big) && ready(3, 3, 22)) return void useSkill(W, p, 3);
-    if (ready(1, 1, 8) && (big || around > 1 || m.hp > p.atk)) return void useSkill(W, p, 1);
+    let around = 0; for (const o of zoneOf(W, p).mobs) if (!o.dead && dist(o.x, o.z, m.x, m.z) - o.m.radius < 4) around++;
+    const slot = TACTICS[p.cls]({ p, m, e, reach, around, big: m.m.boss || m.m.elite, calm: !zoneOf(W, p).teles.length, hunted: m.target === p.id && m.mode === 'chase', low: m.hp / m.maxHp < 0.3,
+      ready: (s) => { const sk = SKILLS[CLASSES[p.cls].skills[s]]; return p.level >= CLASSES[p.cls].unlock[s] && p.cds[s] <= W.time && p.mp >= sk.mp; } });
+    if (slot) useSkill(W, p, slot, slot === 2 && p.cls === 'mage' ? yawTo(m.x, m.z, p.x, p.z) : undefined);
   }
+  /** Tática mínima por classe: devolve o slot a usar (0 = nenhum). */
+  const TACTICS = {
+    knight({ p, m, e, reach, around, big, calm, low, ready }) {
+      if (e > 4 && e < 14 && ready(2) && calm && (m.m.boss || m.mode === 'chase' || W.rng() < 0.7)) return 2;
+      if (!reach) return 0;
+      if (ready(5) && (big ? low || p.mp > 60 : m.hp > p.atk * 2.5)) return 5;
+      if (big && ready(4) && !p.buffs.some((x) => x.id === 'warcry')) return 4;
+      if ((around >= 2 || big) && ready(3)) return 3;
+      return ready(1) && (big || around > 1 || m.hp > p.atk) ? 1 : 0;
+    },
+    mage({ p, m, e, around, big, calm, hunted, ready }) {
+      if (hunted && e < 3.5 && calm && ready(2)) return 2; // foge pelo véu, de costas para o monstro
+      if (ready(4) && p.hp < p.maxHp * 0.75 && (hunted || big && !calm)) return 4;
+      if (e > 15) return 0;
+      if (ready(5) && (big || around >= 3)) return 5;
+      if (ready(3) && (around >= 2 || big || hunted && e < 6)) return 3;
+      return ready(1) && m.hp > p.atk ? 1 : 0;
+    },
+    assassin({ p, m, e, reach, around, big, calm, hunted, ready }) {
+      if (hunted && ready(4) && p.hp < p.maxHp * 0.5) return 4; // apanhando: some e volta pelas costas
+      if (e < 13 && (e > 1.5 || big || p.hidden) && ready(2) && (calm || !big)) return 2;
+      if (!reach) return 0;
+      if (ready(5) && (big || m.hp > p.atk * 4)) return 5;
+      if (ready(3) && (around >= 2 || big)) return 3;
+      return ready(1) && m.hp > p.atk ? 1 : 0;
+    },
+  };
   function fightMove(p, Z, m, dt) {
-    const b = p.brain, want = m.m.radius + 1.7, e = edgeDist(p, m);
+    const b = p.brain, mage = p.cls === 'mage', want = m.m.radius + (mage ? 10 : 1.7), e = edgeDist(p, m);
     let tx = m.x, tz = m.z;
-    if (m.m.boss || m.m.elite) { tx += Math.sin(b.slot) * want; tz += Math.cos(b.slot) * want; if (dist2(tx, tz, p.x, p.z) < 0.6 || (e < 2.3 && p.auto && !crowded(p, Z))) return face(p, m, dt); } // cerca o bicho
-    else if (e <= 1.9) return face(p, m, dt);
+    if (m.m.boss || m.m.elite) { tx += Math.sin(b.slot) * want; tz += Math.cos(b.slot) * want; if (dist2(tx, tz, p.x, p.z) < 0.6 || (mage ? e > 7 && e < 13 : e < 2.1 && p.auto && !crowded(p, Z))) return face(p, m, dt); } // cerca o bicho
+    else if (mage) {
+      if (m.mode === 'chase' && m.target === p.id && e < 5 && !m.m.attack.ranged && W.time < b.kiteUntil) { const a = yawTo(m.x, m.z, p.x, p.z) + 0.5 * (p.id & 1 ? 1 : -1); p.moving = true; stepTo(Z, p, p.x + Math.sin(a) * 4, p.z + Math.cos(a) * 4, p.speed, dt, 0.45); return; } // recua, mas não para sempre
+      if (e <= 12) { if (e > 6) b.kiteUntil = W.time + 2500; return face(p, m, dt); }
+    } else if (e <= 1.7) return face(p, m, dt);
     if (Z.teles.length) { const d = dist(p.x, p.z, tx, tz) || 1, nx = p.x + (tx - p.x) / d * 1.2, nz = p.z + (tz - p.z) / d * 1.2; if (danger(Z, nx, nz, 0.5) && !danger(Z, p.x, p.z, 0)) return face(p, m, dt); }
     if (b.path) { if (follow(p, Z, dt)) b.path = null; return; }
-    p.moving = true; const left = stepTo(Z, p, tx, tz, p.speed, dt, 0.45);
+    p.moving = true; const left = stepTo(Z, p, tx, tz, p.speed * buffMul(p, 'speedMul'), dt, 0.45);
     if (W.time - b.stuckAt > 900) {
       if (dist2(p.x, p.z, b.sx, b.sz) < 1 && left > 2.5) { if (pathBudget > 0) { pathBudget--; b.path = Z.nav.path(p.x, p.z, tx, tz); b.pi = 0; if (!b.path || ++b.fails > 4) { b.fails = 0; b.mob = 0; b.path = null; b.state = 'hunt'; b.until = W.time + 1500; p.moving = false; } } }
       b.stuckAt = W.time; b.sx = p.x; b.sz = p.z;
@@ -288,7 +316,7 @@ export function createBots(W, count) {
   on(W, 'emote', (h, name) => { if (!h.bot && name === 'wave') waveAt(h, 3, 500, 2200); });
 
   const order = LEVELS; for (let i = 0; i < count; i++) spots.push(order[i % order.length]);
-  for (const lv of spots) spawnBot(lv, true);
+  spots.forEach((lv, i) => spawnBot(lv, CLS[i % 3], true));
   W.zones[WILD].nav.warm(); W.zones[HUB].nav.warm(); // monta as grades de A* já na criação, não no meio do jogo
 
   return {
