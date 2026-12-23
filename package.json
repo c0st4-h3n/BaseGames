@@ -1,0 +1,12 @@
+{
+  "name": "veu-de-cinzas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "three": "^0.188.0"
+  }
+}

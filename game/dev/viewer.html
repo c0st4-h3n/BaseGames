@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Visualizador de modelos</title>
+<style>html,body{margin:0;height:100%;background:#15171e;overflow:hidden}canvas{display:block}#info{position:fixed;left:8px;top:8px;color:#cfd3dc;font:12px monospace;white-space:pre;pointer-events:none;text-shadow:0 1px 2px #000}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head><body><div id="info"></div>
+<script type="module">
+// Visualizador de modelos com os MESMOS materiais do jogo. Parâmetros de URL:
+//  model=hero            arquivo em assets/models/<model>.glb
+//  node=tree_dead_a      mostra só este nó (para kits). grid=1 mostra TODOS os filhos do kit lado a lado
+//  anim=run  t=0.35      animação e instante (fração 0..1 da duração). Sem t: toca em loop
+//  yaw=0.6 pitch=0.3 dist=auto   câmera (radianos). dist em metros (auto = enquadra)
+//  show=sword_iron,helm_iron   malhas de equipamento visíveis (hero): esconde as outras weapon/helm/chest/hair não listadas
+//  bg=15171e  light=1     cor de fundo; light=0 usa luz neutra forte (para checar cores)
+// window.__info = {animations:[{name,duration}], nodes:[...], meshes:[{name,tris,material}], tris, bbox}
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { applyGameMaterials } from '../src/client/assets.js';
+import { LOOK_SKIN, LOOK_HAIR, LOOK_DYE } from '../src/shared/protocol.js';
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#' + (q.get('bg') || '15171e'));
+scene.add(new THREE.HemisphereLight(0xaab4d8, 0x2a2420, q.get('light') === '0' ? 2.2 : 1.15));
+const sun = new THREE.DirectionalLight(0xffe2c0, q.get('light') === '0' ? 0.6 : 1.9); sun.position.set(4, 8, 5); scene.add(sun);
+const grid = new THREE.GridHelper(40, 40, 0x3a3f4b, 0x23262e); scene.add(grid);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 500);
+const gltf = await new GLTFLoader().loadAsync(`../assets/models/${q.get('model') || 'hero'}.glb`);
+let root = gltf.scene;
+const tints = { mat_skin: LOOK_SKIN[+(q.get('skin') || 0)], mat_hair: LOOK_HAIR[+(q.get('hair') || 1)], mat_primary: LOOK_DYE[+(q.get('primary') || 0)], mat_secondary: LOOK_DYE[+(q.get('secondary') || 5)] };
+applyGameMaterials(root, tints);
+if (q.get('node')) { const n = root.getObjectByName(q.get('node')); root = new THREE.Group(); if (n) { n.position.set(0, 0, 0); root.add(n); } }
+else if (q.get('grid')) {
+  const kids = [...root.children]; const cols = Math.ceil(Math.sqrt(kids.length)); const g = new THREE.Group(); let x = 0, z = 0, rowD = 0, i = 0;
+  for (const k of kids) { const b = new THREE.Box3().setFromObject(k); const s = b.getSize(new THREE.Vector3()); const w = Math.max(s.x, 1) + 1.5; k.position.set(x + w / 2, 0, z); x += w; rowD = Math.max(rowD, s.z + 2); g.add(k); if (++i % cols === 0) { x = 0; z += rowD; rowD = 0; } }
+  root = g;
+}
+scene.add(root);
+if (q.get('show') !== null) { const show = new Set(q.get('show').split(',')); root.traverse((o) => { if (o.isMesh && /^(sword_|axe_|greatsword_|blade_|helm_|chest_|hair_|shield_|cape_)/.test(o.name)) o.visible = show.has(o.name); }); }
+const meshes = []; let tris = 0;
+root.traverse((o) => { if (o.isMesh) { const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; tris += t; meshes.push({ name: o.name, tris: t, material: [].concat(o.material).map((m) => m.name).join('+'), skinned: !!o.isSkinnedMesh, hasColor: !!o.geometry.attributes.color }); } });
+const box = new THREE.Box3().setFromObject(root); const size = box.getSize(new THREE.Vector3()); const center = box.getCenter(new THREE.Vector3());
+const bones = []; root.traverse((o) => { if (o.isBone) bones.push(o.name); });
+window.__info = { animations: gltf.animations.map((a) => ({ name: a.name, duration: +a.duration.toFixed(3) })), nodes: root.children.map((c) => c.name), meshes, tris, bones, bbox: { min: box.min.toArray().map((v) => +v.toFixed(2)), max: box.max.toArray().map((v) => +v.toFixed(2)) } };
+document.getElementById('info').textContent = `${q.get('model') || 'hero'}  tris:${tris}  size:${size.toArray().map((v) => v.toFixed(2)).join(' x ')}\nanims: ${gltf.animations.map((a) => a.name).join(', ')}`;
+const mixer = new THREE.AnimationMixer(root); let action = null;
+const clip = q.get('anim') && gltf.animations.find((a) => a.name === q.get('anim'));
+if (clip) { action = mixer.clipAction(clip); action.play(); if (q.get('t') !== null) { mixer.setTime(clip.duration * +q.get('t')); } }
+const yaw = +(q.get('yaw') ?? 0.6), pitch = +(q.get('pitch') ?? 0.25);
+const d = q.get('dist') && q.get('dist') !== 'auto' ? +q.get('dist') : Math.max(size.x, size.y, size.z) * 1.9 + 1;
+camera.position.set(center.x + Math.sin(yaw) * Math.cos(pitch) * d, center.y + Math.sin(pitch) * d, center.z + Math.cos(yaw) * Math.cos(pitch) * d); camera.lookAt(center);
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => { const dt = clock.getDelta(); if (action && q.get('t') === null) mixer.update(dt); renderer.render(scene, camera); });
+</script></body></html>

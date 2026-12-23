@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Véu de Cinzas</title>
+<meta name="claude:search" content="Véu de Cinzas é um MMORPG 3D de fantasia sombria para navegador, em português. Você cria um cavaleiro, explora um bastião e um bosque enevoado, luta com alvo e barra de habilidades, cumpre missões, coleta equipamentos e enfrenta um chefe ao lado de outros aventureiros. Visual low-poly estilizado com névoa e luzes mágicas; funciona no PC e no celular.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b0c11">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0c11; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #ui-root { position: fixed; inset: 0; pointer-events: none; }
+  #boot-error { position: fixed; left: 12px; right: 12px; bottom: 12px; padding: 10px 14px; background: #3a1016; color: #ffd9d9; font: 14px system-ui, sans-serif; border-radius: 8px; z-index: 9999; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<div id="ui-root"></div>
+<div id="boot-error" hidden></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
