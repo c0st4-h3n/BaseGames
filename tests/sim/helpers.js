@@ -33,4 +33,6 @@ export function place(sim, c, x, z, zone) {
   if (zone && p.zone !== zone) { const po = ZONES[p.zone].portals.find((q) => q.to === zone); run(sim, 1100); p.x = po.x; p.z = po.z; c.send('travel', { portal: po.id }); }
   p.x = c.x = x; p.z = c.z = z; p.lockUntil = 0; p.protectUntil = 0; return p;
 }
+/** Tira todos os sólidos da zona: testes de regra não podem depender da decoração do mapa. */
+export function openField(sim, zone = 'bosque') { const Z = sim._debug.world.zones[zone]; Z.nav = createNav(Z.def, []); return Z; }
 export const navOf = (cache, zone) => (cache[zone] ||= createNav(ZONES[zone]));

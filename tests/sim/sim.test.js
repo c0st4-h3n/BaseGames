@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Client, createSim, place, run } from './helpers.js';
+import { Client, createSim, openField, place, run } from './helpers.js';
 import { CLASSES, SKILLS } from '../../game/src/shared/data/classes.js';
 import { ITEMS, resolveItem } from '../../game/src/shared/data/items.js';
 import { MONSTERS } from '../../game/src/shared/data/monsters.js';
@@ -13,7 +13,7 @@ const solo = (o = {}, seed = 3) => { const sim = createSim({ seed, bots: 0 }); c
 const save = (o = {}) => ({ v: 1, name: 'Salvo', cls: 'knight', look: {}, level: 1, xp: 0, gold: 0, inv: [], equip: { weapon: 'sword_rusty', helm: null, chest: 'chest_cloth' }, quests: {}, ...o });
 /** isola um monstro: remove os demais da zona e o põe perto do jogador */
 function arena(sim, c, def, n = 1, d = 2.5) {
-  const W = sim._debug.world, Z = W.zones.bosque, l = Z.mobs.filter((m) => m.def === def).slice(0, n);
+  const Z = openField(sim), l = Z.mobs.filter((m) => m.def === def).slice(0, n);
   place(sim, c, 20, -135, 'bosque');
   for (const m of [...Z.mobs]) if (!l.includes(m)) { m.dead = true; }
   l.forEach((m, i) => { m.x = m.hx = 20 + Math.cos(i * 2.1) * d; m.z = m.hz = -135 + Math.sin(i * 2.1) * d; m.wx = m.x; m.wz = m.z; }); run(sim, 150);
@@ -65,14 +65,22 @@ test('lobo morre em ~4–6 s sem risco; ataque automático e golpe crescente', (
   }
 });
 
-test('três lobos são perigosos para um novato, mas dá para vencer', () => {
-  let lost = 0, dead = 0; const N = 8;
-  for (let seed = 1; seed <= N; seed++) {
-    const { sim, c } = solo({}, seed); const l = arena(sim, c, 'wolf', 3);
-    run(sim, 40000, () => { const w = l.find((m) => !m.dead); if (!w || c.self.dead) return true; if (!c.self.auto) c.send('attack', { id: w.id }); if (!(c.state.cds[1]?.at > sim.time)) { c.send('skill', { slot: 1 }); } });
-    lost += 1 - c.self.hp / c.self.maxHp; dead += c.self.dead ? 1 : 0;
+test('três cães são perigosos para um novato, mas dá para vencer', () => {
+  const N = 20;
+  for (const cls of ['knight', 'mage', 'assassin']) for (const potions of [false, true]) {
+    let lost = 0, dead = 0, used = 0;
+    for (let seed = 1; seed <= N; seed++) {
+      const { sim, c, p } = solo({ cls }, seed), l = arena(sim, c, 'wolf', 3);
+      run(sim, 60000, () => {
+        const w = l.find((m) => !m.dead); if (!w || c.self.dead) return true;
+        if (!c.self.auto) c.send('attack', { id: w.id }); if (p.cds[1] <= sim.time) c.send('skill', { slot: 1 });
+        const pot = potions && p.hp < p.maxHp / 2 && p.potUntil <= sim.time && c.self.inv.find((i) => i.item === 'potion_hp_s'); if (pot) { c.send('use', { uid: pot.uid }); used++; }
+      });
+      lost += 1 - c.self.hp / c.self.maxHp; dead += c.self.dead ? 1 : 0;
+    }
+    if (potions) assert.ok(dead <= 1 && used >= N, `${cls} com as poções iniciais: ${dead}/${N} mortes, ${used} poções`); // perigo real, mas vencível
+    else { assert.ok(lost / N > 0.5, `${cls} perda média ${lost / N}`); if (cls === 'knight') assert.ok(dead <= N * 0.25, `cavaleiro sem poção: ${dead}/${N}`); }
   }
-  assert.ok(lost / N > 0.3, `perda média ${lost / N}`); assert.ok(dead <= N * 0.6, `mortes ${dead}/${N}`);
 });
 
 test('habilidades: nível, vigor, recarga, alcance, investida, redemoinho, brado, execução', () => {

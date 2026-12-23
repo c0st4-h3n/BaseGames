@@ -6,12 +6,12 @@ const HASH = 8;    // m por célula do hash de colisores
 const CELL = 2;    // m por célula da grade de A*
 const BOT_R = 0.55;
 
-export function createNav(def) {
+export function createNav(def, solids = null) { // solids: colisores alternativos (testes)
   const half = def.size / 2;
   const hx = def.bounds?.type === 'rect' ? def.bounds.hx : def.bounds?.r ?? half;
   const hz = def.bounds?.type === 'rect' ? def.bounds.hz : def.bounds?.r ?? half;
   const circleR = def.bounds?.type === 'circle' ? def.bounds.r : 0;
-  const cols = getColliders(def.id) || [];
+  const cols = solids || getColliders(def.id) || [];
   const hn = Math.ceil(def.size / HASH) + 2;
   const hash = new Array(hn * hn);
   const hc = (v) => clamp(Math.floor((v + half) / HASH) + 1, 0, hn - 1);

@@ -1,17 +1,18 @@
 // Mecânicas do mago e do assassino, itens por classe e especiais do Morvak.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Client, createSim, place, run } from './helpers.js';
+import { Client, createSim, openField, place, run } from './helpers.js';
 import { CLASSES, SKILLS } from '../../game/src/shared/data/classes.js';
 import { ITEMS, resolveItem } from '../../game/src/shared/data/items.js';
 import { ZONES } from '../../game/src/shared/data/zones.js';
 import { QUESTS } from '../../game/src/shared/data/quests.js';
+import { createNav } from '../../game/src/shared/sim/nav.js';
 import { inTele } from '../../game/src/shared/sim/mobs.js';
 
 const save = (cls, level = 8, o = {}) => ({ v: 1, name: 'Teste', cls, look: {}, level, xp: 0, gold: 0, inv: [], equip: {}, quests: {}, ...o });
 /** Jogador numa clareira vazia do bosque + `n` monstros `def`, parados e dóceis a `d` m. */
 function arena(cls, def = 'treant', { n = 1, d = 8, level = 8, seed = 3, atk = 1 } = {}) {
-  const sim = createSim({ seed, bots: 0 }), c = new Client(sim).join({ save: save(cls, level) }), W = sim._debug.world, Z = W.zones.bosque, l = Z.mobs.filter((m) => m.def === def).slice(0, n);
+  const sim = createSim({ seed, bots: 0 }), c = new Client(sim).join({ save: save(cls, level) }), W = sim._debug.world, Z = openField(sim), l = Z.mobs.filter((m) => m.def === def).slice(0, n);
   const p = place(sim, c, 20, -135, 'bosque'); for (const m of Z.mobs) if (!l.includes(m)) m.dead = true;
   l.forEach((m, i) => { m.x = m.hx = m.wx = 20 + i * 1.5; m.z = m.hz = m.wz = -135 + d; m.rot = 0; m.atk = atk; m.hp = m.maxHp = 1e6; m.thinkAt = m.wanderAt = Infinity; }); p.rot = 0; p.crit = 0; run(sim, 50); c.clear();
   return { sim, c, p, W, Z, m: l[0], l, hits: (k) => c.got('hit', (h) => h.skill === k && h.src === p.id && h.kind !== 'miss'), cast: (slot, o) => { p.mp = p.maxMp; p.gcdUntil = 0; p.cds[slot] = 0; c.send('skill', { slot, ...o }); } };
@@ -54,8 +55,11 @@ test('mago: ataque básico e lança são projéteis que ferem na chegada', () =>
 
 test('mago: Passo do Véu teleporta na direção do olhar, respeita colisores e o POS atrasado', () => {
   const a = arena('mage'); const x0 = a.p.x, z0 = a.p.z; a.cast(2, { rot: Math.PI }); run(a.sim, 200);
-  const m = a.c.got('move')[0]; assert.equal(m.kind, 'teleport'); assert.equal(m.skill, 'veil_step'); const d = Math.hypot(m.x - x0, m.z - z0); assert.ok(d > 1.5 && d <= 9.01, 'distância ' + d); assert.ok(m.z < z0);
+  const m = a.c.got('move')[0]; assert.equal(m.kind, 'teleport'); assert.equal(m.skill, 'veil_step'); const d = Math.hypot(m.x - x0, m.z - z0); assert.ok(Math.abs(d - 9) < 0.05, 'distância ' + d); assert.ok(m.z < z0);
   a.c.send('pos', { x: x0, z: z0, rot: 0, moving: true }); assert.ok(Math.abs(a.p.z - m.z) < 0.02); run(a.sim, 600); a.c.send('pos', { x: m.x, z: m.z + 0.5, rot: 0, moving: true }); assert.equal(a.c.got('move').length, 1, 'sem correção depois');
+  // blink curto (árvore no caminho): o POS antigo, mesmo a menos de 3,5 m, também não desfaz o teleporte
+  const b = arena('mage'); b.Z.nav = createNav(b.Z.def, [{ x: b.p.x, z: b.p.z - 3.5, r: 0.8 }]); const bz = b.p.z; b.cast(2, { rot: Math.PI }); run(b.sim, 200); const s = b.c.got('move')[0]; assert.ok(bz - s.z >= 1.5 && bz - s.z < 2.5, 'parou antes da árvore: ' + (bz - s.z));
+  b.c.send('pos', { x: b.p.x, z: bz, rot: 0, moving: true }); assert.ok(Math.abs(b.p.z - s.z) < 0.02);
   // contra a muralha do bastião nunca passa para o outro lado
   const sim = createSim({ seed: 1, bots: 0 }), c = new Client(sim).join({ save: save('mage') }), p = sim._debug.world.players.get(c.conn.id), nav = sim._debug.world.zones.bastiao.nav; let tried = 0;
   for (let k = 0; k < 40; k++) { const an = k * 0.157; if (Math.abs(Math.sin(an)) < 0.35 && Math.cos(an) > 0) continue; place(sim, c, Math.sin(an) * 41, Math.cos(an) * 41); if (nav.solidAt(p.x, p.z, 0.4)) continue; p.mp = 99; p.cds[2] = p.gcdUntil = 0; c.send('skill', { slot: 2, rot: an }); run(sim, 200); assert.ok(Math.hypot(p.x, p.z) < 47, `atravessou a muralha em ${an}`); assert.ok(!nav.solidAt(p.x, p.z, 0.3)); tried++; }
@@ -98,6 +102,13 @@ test('assassino: Sumir faz os monstros esquecerem, acelera, quebra ao atacar e m
   run(a.sim, 3000); assert.equal(a.m.target, 0); assert.equal(a.m.mode, 'chase', 'procura, não volta curado'); assert.equal(a.c.got('hit', (h) => h.dst === a.p.id && h.dmg > 0).length, 0); assert.ok(a.m.hp <= hp);
   a.c.send('attack', { id: a.m.id }); run(a.sim, 1300); const h = a.hits('a_basic').map((x) => x.dmg); assert.equal(h.length, 2); assert.ok(h[0] > h[1] * 1.9, h.join()); assert.equal(a.p.hidden, false); assert.equal(a.c.self.speed, sp); assert.equal(a.m.target, a.p.id);
   a.cast(4); run(a.sim, 9000); assert.equal(a.p.hidden, false, 'expira'); assert.equal(a.m.mode === 'chase' && a.m.target === 0, false, 'desiste depois de procurar');
+});
+
+test('assassino: Sumir cancela o golpe em andamento em vez de quebrar a furtividade', () => {
+  for (let wait = 0; wait <= 800; wait += 50) { // qualquer fase do ciclo do golpe básico
+    const a = arena('assassin', 'treant', { d: 3.4 }); a.c.send('attack', { id: a.m.id }); run(a.sim, 1000 + wait); a.cast(4); run(a.sim, 150); assert.equal(a.p.hidden, true); a.c.clear(); run(a.sim, 2000); assert.equal(a.p.hidden, true, 'quebrou com espera ' + wait); assert.equal(a.hits('a_basic').length, 0);
+  }
+  const b = arena('assassin', 'treant', { d: 3.4 }); target(b); b.cast(5); run(b.sim, 400); b.cast(4); run(b.sim, 150); b.c.clear(); run(b.sim, 1500); assert.equal(b.p.hidden, true); assert.equal(b.hits('thousand_cuts').length, 0);
 });
 
 test('quem está oculto não puxa monstros ao passar', () => {

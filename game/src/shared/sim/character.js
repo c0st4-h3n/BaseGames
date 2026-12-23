@@ -37,7 +37,7 @@ export function createPlayer(W, { name, look, cls, save, bot = false, send = nul
     level: 1, xp: 0, gold: 20, inv: [], equip: { weapon: null, helm: null, chest: null }, quests: {}, nextUid: 1,
     hp: 1, maxHp: 1, mp: 1, maxMp: 1, atk: 1, armor: 0, crit: 0, speed: C.base.speed, dead: false, auto: false, moving: false, combatUntil: 0,
     target: 0, nextAtk: 0, gcdUntil: 0, busyUntil: 0, cds: [0, 0, 0, 0, 0, 0], potUntil: 0, buffs: [], dots: [], hidden: false, stunUntil: 0,
-    lockUntil: 0, protectUntil: 0, moveBudget: 6, lastPos: W.time, regenAt: W.time + 500, attackers: 0, sitting: false,
+    strikeSeq: 0, lockUntil: 0, lockFrom: null, protectUntil: 0, moveBudget: 6, lastPos: W.time, regenAt: W.time + 500, attackers: 0, sitting: false,
     dirty: new Set(), dirtyHp: false, saveAt: 0, chatTokens: 4, chatAt: W.time, xpMul: 1,
   };
   if (saved) {

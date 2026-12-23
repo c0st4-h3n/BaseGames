@@ -23,7 +23,7 @@ export function enterZone(W, p, zoneId, x, z, rot) {
   if (p.zone) { const old = zoneOf(W, p); clearBuffs(W, p); removeEnt(W, old, p); }
   const Z = W.zones[zoneId], q = Z.nav.collide(x, z, 0.5);
   p.x = q.x; p.z = q.z; p.rot = rot; p.moving = false; p.sitting = false; p.target = 0; p.combatUntil = 0;
-  p.nextAtk = 0; p.busyUntil = 0; p.lockUntil = W.time + 1500; p.moveBudget = 6; p.lastPos = W.time; p.protectUntil = W.time + 4000; p.arrivedAt = W.time;
+  p.nextAtk = 0; p.busyUntil = 0; p.lockUntil = W.time + 1500; p.lockFrom = null; p.moveBudget = 6; p.lastPos = W.time; p.protectUntil = W.time + 4000; p.arrivedAt = W.time;
   if (p.auto) setAuto(p, false);
   addEnt(W, Z, p); // avisa quem já estava lá e só então entra na lista
   if (p.send) {
@@ -140,6 +140,8 @@ function onPos(W, p, m) {
   const Z = zoneOf(W, p), q = Z.nav.clampBounds(x, z), nx = q.x, nz = q.z, d = dist(p.x, p.z, nx, nz), sp = p.speed * buffMul(p, 'speedMul');
   p.moveBudget = Math.min(sp * 1.6 + 2, p.moveBudget + sp * 1.25 * (W.time - p.lastPos) / 1000);
   p.lastPos = W.time;
+  const f = p.lockFrom; // logo após um movimento forçado, POS mais perto da origem que do destino é mensagem atrasada
+  if (W.time < p.lockUntil && f && dist(f[0], f[1], nx, nz) < d) return;
   if (d > p.moveBudget || W.time < p.lockUntil && d > 3.5) {
     if (W.time < p.lockUntil) return; // posições antigas ainda em trânsito depois de investida/portal/correção
     return forceMove(W, Z, p, p.x, p.z, p.rot, 0, 'teleport');

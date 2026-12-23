@@ -175,8 +175,9 @@ function shoot(W, Z, p, t, sk) {
 export const basicOf = (p) => SKILLS[CLASSES[p.cls].skills[0]];
 function basicAttack(W, p, t, sk) {
   const Z = begin(W, p, sk, t, sk.windup);
-  p.nextAtk = W.time + sk.cd;
+  p.nextAtk = W.time + sk.cd; const seq = p.strikeSeq;
   after(W, sk.windup, () => {
+    if (seq !== p.strikeSeq) return; // cancelado (entrou em furtividade)
     if (sk.type === 'ranged') return shoot(W, Z, p, t, sk);
     if (alive(p, Z) && hostile(t)) { if (edgeDist(p, t) <= sk.range + RANGE_SLACK + 1.2) strike(W, Z, p, t, sk.power, sk.id); else miss(Z, p, t, sk.id); }
   });
@@ -238,8 +239,9 @@ export function useSkill(W, p, slot, rot) {
     if (!t) return err(p, 'target', 'Selecione um inimigo.');
     if (reach > sk.range + RANGE_SLACK) return err(p, 'range', 'Alvo fora de alcance.');
     begin(W, p, sk, t, ms); p.nextAtk = Math.max(p.nextAtk, W.time + ms + sk.hits * sk.tickMs + 100);
+    const seq = p.strikeSeq;
     for (let i = 0; i < sk.hits; i++) after(W, ms + i * sk.tickMs, () => {
-      if (!alive(p, Z) || !hostile(t)) return;
+      if (seq !== p.strikeSeq || !alive(p, Z) || !hostile(t)) return;
       if (edgeDist(p, t) > sk.range + RANGE_SLACK + 1.5) { if (!i) miss(Z, p, t, sk.id); return; }
       const last = i === sk.hits - 1;
       strike(W, Z, p, t, sk.power * (last && sk.finisher ? sk.finisher : 1), sk.id, sk.kind);
@@ -309,12 +311,13 @@ function blinkSpot(Z, p, max) {
 }
 /** Os monstros esquecem o jogador; quem só lutava com ele fica procurando por um instante antes de desistir. */
 function vanish(W, Z, p, ms) {
+  p.strikeSeq++; // golpes já em andamento são cancelados: não podem quebrar a furtividade recém-ativada
   for (const m of Z.mobs) if (!m.dead && m.threat.delete(p.id)) { if (m.target === p.id) m.target = 0; m.searchUntil = W.time + ms + 1000; }
 }
 
 /** Movimento forçado (investida, empurrão, correção). O servidor já assume o destino; POS antigo é ignorado por um instante. */
 export function forceMove(W, Z, p, x, z, rot, ms, kind, skill) {
-  p.x = x; p.z = z; p.rot = rot; p.lockUntil = W.time + ms + 350; if (skill || kind !== 'teleport') p.moveBudget = Math.max(p.moveBudget, 3);
+  p.lockFrom = [p.x, p.z]; p.x = x; p.z = z; p.rot = rot; p.lockUntil = W.time + ms + 350; if (skill || kind !== 'teleport') p.moveBudget = Math.max(p.moveBudget, 3);
   if (p.brain) p.brain.holdUntil = W.time + ms;
   const msg = { t: S.MOVE, id: p.id, x: r2(x), z: r2(z), rot: r2(rot), ms, kind }; if (skill) msg.skill = skill;
   emit(Z, msg);
