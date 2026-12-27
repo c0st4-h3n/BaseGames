@@ -1,0 +1,107 @@
+# Conceito do jogo (documento vivo)
+
+> Ainda em debate. **Decidido** é o que já foi definido. **Proposta** é ideia que apareceu na conversa e ainda precisa de um "sim". Última atualização: 27/12/2026.
+
+## Em uma frase
+
+Jogo de fazenda em 3D visto de cima, que começa manual e evolui para automação e cadeias de derivados, com uma vila que precisa ser defendida em ataques no estilo tower defense.
+
+## Ponto de partida
+
+**Referência: Stardew Valley.** O que fica: a estética bonita e a lógica de ciclos.
+
+O que a gente quer resolver:
+
+| No Stardew | No nosso jogo |
+|---|---|
+| A escala para no trabalho manual | A fazenda cresce até a automação |
+| Derivados pouco explorados | Cadeias de produção de verdade |
+| Combate fraco | Vila + tower defense |
+
+## Decidido
+
+### Ataques
+- Acontecem **de vez em quando**, em ondas, com tempo para o jogador respirar.
+- Têm que **surpreender**, sem ficar repetitivos nem chatos.
+- Podem acontecer **enquanto o personagem dorme**.
+- O jogador pode **se preparar**, sabendo que vem um ataque.
+- Depois do ataque, o jogador **vê o estrago** e pode **assistir ao replay** para achar as fragilidades e melhorar a defesa.
+
+### Progressão
+- **Pesquisa** desenvolve os novos aprimoramentos.
+- **Dinheiro** compra e produz esses aprimoramentos.
+- A pesquisa vem de um **laboratório que consome derivados**. Os **restos dos inimigos derrotados** também contam como derivados.
+
+Ciclo principal:
+
+```
+plantar e criar → derivados ──→ vender ──→ dinheiro ──┐
+                      │                               ├──→ máquinas e defesas ──→ produzir mais
+                      └──→ laboratório ──→ pesquisa ──┘
+                               ↑                                 │
+                      restos de inimigos ←── ataque à vila ←─────┘
+```
+
+### Tecnologia e câmera
+- Motor: **Godot**.
+- **3D com vista de cima.**
+- Testes de arte feitos no **Blender**.
+
+## Propostas (falta confirmar)
+
+- **Sinais antes do ataque:** bichos fugindo ou céu estranho, um ou dois dias antes.
+- **Inimigos com alvos diferentes:** uns vão na plantação, outros no estoque, outros nas máquinas.
+- **Degraus da automação:** enxada → ferramentas melhores → máquinas simples → esteiras ligando tudo.
+- **Replay por simulação determinística:** guardar a semente e o estado inicial, e rodar o ataque de novo com o mesmo resultado. Para isso, o ataque deve rodar em passos fixos, com regras próprias, sem depender da física do motor.
+- **Plantas, máquinas e receitas em arquivos de dados**, com as regras separadas do visual e salvamento desde o começo.
+- **Plataforma:** PC primeiro.
+
+- **Clima e apego** *(da conversa por voz)*: fazenda muito customizável, inspirada em Animal Crossing, para o jogador criar afeto pelo que construiu e voltar sempre. Perder uma defesa tem que doer e dar vontade de se preparar para a próxima.
+- **Dano sem destruir o afeto:** o ataque estraga plantação, estoque e máquinas. A decoração só fica danificada e dá para consertar.
+
+## Como vamos desenvolver: papéis e subagentes
+
+Vale para o planejamento e para a execução. A ideia é acelerar e acertar mais, com cada papel usando um contexto limpo e dedicado à sua área, e com menos viés na revisão.
+
+**Sessão principal.** Conversa com o dono do projeto, guarda este documento, toma as decisões, divide o trabalho e junta os resultados.
+
+| Papel | Cuida de | Entrega |
+|---|---|---|
+| Design e economia | Regras, progressão, preços, receitas, ritmo dos ataques | Regras e tabelas de dados prontas para implementar |
+| Especialista em Godot | Código, cenas, desempenho, salvamento | Funcionalidade rodando, com testes e as referências usadas |
+| Arte | Modelos no Blender, materiais, luz, exportação para a Godot | Arquivos no estilo escolhido, com imagem de conferência |
+| Revisor | Testar e procurar falhas, sem ter participado da criação | Lista de problemas com o passo a passo para reproduzir |
+
+### Regra do especialista em Godot: pesquisar antes de executar
+
+Antes de **qualquer** execução:
+
+1. Pesquisar na internet referências **atualizadas** sobre aquela função, começando pela documentação oficial da versão da Godot usada no projeto.
+2. Conferir se a abordagem é **otimizada para aquela função** e se vale para a nossa versão.
+3. Anotar na entrega o que escolheu, por quê e os links.
+4. Só então implementar.
+
+### Quando chamar um subagente
+
+- **Chamar** quando a tarefa é fechada (entrada e saída claras) e encheria o contexto principal, quando dá para tocar partes independentes ao mesmo tempo ou quando precisa de um olhar independente.
+- **Não chamar** para ajuste pequeno, consulta rápida ou decisão que depende da conversa. Isso a sessão principal faz direto.
+- Todo pedido leva: objetivo, trecho deste documento que importa, arquivos que pode mexer e como saber que terminou.
+- Dois subagentes não mexem nos mesmos arquivos ao mesmo tempo.
+
+### Fluxo de cada funcionalidade
+
+```
+design define a regra → Godot pesquisa e implementa ─┐
+                        arte produz os modelos ──────┴→ revisor testa → sessão principal integra
+```
+
+## Em aberto
+
+- [ ] Estilo visual (5 testes em `arte/testes-visuais/`)
+- [ ] Quem ataca a vila, e por quê?
+- [ ] O que é a vila: moradores com função, loja, algo que cresce junto?
+- [ ] Quais são as primeiras cadeias de derivados?
+- [ ] Com que frequência os ataques vêm, e o que se perde neles?
+- [ ] O jogador luta junto ou só monta a defesa?
+- [ ] Ideias da pesquisa que ainda não foram escolhidas nem descartadas: feira de sábado, folclore (Saci, Curupira) e recuperação de terra degradada
+- [ ] Nome do jogo
