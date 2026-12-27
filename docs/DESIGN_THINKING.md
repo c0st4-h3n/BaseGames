@@ -67,7 +67,7 @@ Quando houver dúvida numa funcionalidade, estas cinco regras desempatam:
 |---|---|---|---|
 | Quem ataca? | Animais selvagens, folclore, bandidos, **criaturas de massa seca** | **Ressecados** | Nascem do estilo: num mundo de massinha, o inimigo é a massa que secou e quer a massa fresca da sua fazenda. São exclusivos do nosso jogo e deixam restos que servem no laboratório |
 | O jogador luta? | Luta junto, só monta a defesa, conserta durante | **Só monta a defesa** | A diversão fica em planejar, e não se cria um segundo jogo de ação. O teste vai dizer se faz falta |
-| Como avisar? | Contagem na tela, bichos inquietos, pegadas, rádio | **A vaca fica inquieta e olha para o lado do ataque**, com um aviso curto na tela | Dá para ler sem número, e ensina a olhar para a fazenda |
+| Como avisar? | Contagem na tela, bichos inquietos, pegadas, rádio | **Pegadas secas na véspera e a vaca inquieta desde a manhã do dia**, com um aviso curto na tela | Dá para ler sem número, e ensina a olhar para a fazenda |
 | Como mostrar a perda? | Lista, câmera passeando, replay | **Resumo de manhã + replay** com os momentos importantes marcados | Primeiro o estrago em dez segundos, depois o porquê para quem quiser |
 | O que o ataque tira? | Tudo, dinheiro, produção, nada | **Parte da plantação e máquina rachada**, que se conserta | Dói, mas a fazenda continua de pé |
 | Como automatizar? | Ajudantes, máquinas soltas, esteiras | **Máquinas ligadas por esteira** | Visível, dá orgulho de olhar e cria um ponto frágil interessante para defender |
@@ -80,7 +80,7 @@ Quando houver dúvida numa funcionalidade, estas cinco regras desempatam:
 |---|---|---|
 | Manhã | Colhe, planta e abastece as máquinas | Calma e capricho |
 | Tarde | Produz, vende, pesquisa e constrói | "Está crescendo" |
-| Fim do dia | A vaca olha para leste, inquieta | "Eita. Hoje?" |
+| Fim da tarde | A luz muda e a vaca, inquieta desde cedo, não tira o olho do leste | "Eita. É hoje" |
 | Noite | Dorme, ou fica acordada e assiste | Tensão, sem precisar correr |
 | Manhã seguinte | Vê o estrago e abre o replay | "Ah, foi por ali!" |
 | Depois | Muda a defesa de lugar | "Agora quero ver" |
@@ -94,7 +94,8 @@ Quando houver dúvida numa funcionalidade, estas cinco regras desempatam:
 | 5 estilos no Blender | Qual cara o jogo tem? | **Massinha**, escolhido por você |
 | Animação de 78 poses | Stop motion combina? | **Sim**, aprovado por você |
 | [Telas da V0](GUIA_VISUAL.md#telas) | Cabe numa tela de celular? | Pronto para você olhar |
-| [Simulador da economia](ferramentas/economia_v0.py) | Os preços deixam chegar na automação em 10 dias? | Na conta, sim. Falta gente jogando |
+| [Simulador da economia](ferramentas/economia_v0.py) | Os preços deixam chegar na automação em 10 dias? | Na conta, sim, e dá para reagir depois de cada ataque. O ganho da automação é tempo livre, não moeda. Falta gente jogando |
+| [Conta do combate](ferramentas/combate_v0.py) | Reforçar a defesa muda o resultado? | Na conta, sim: com duas bestas, o segundo ataque vai de 4 para 9 derrubados em 10 |
 | Exportação de um APK de teste | Dá para gerar o APK por aqui? | **Sim**: 27 MB, assinado. Falta abrir num celular |
 | **V0** | O ciclo inteiro diverte? | É o próximo passo: [PLANO_V0.md](PLANO_V0.md) |
 

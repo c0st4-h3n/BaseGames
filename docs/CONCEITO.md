@@ -56,8 +56,8 @@ plantar e criar → derivados ──→ vender ──→ dinheiro ──┐
 
 ## Propostas (falta confirmar)
 
-- **Sinais antes do ataque:** bichos fugindo ou céu estranho, um ou dois dias antes.
-- **Inimigos com alvos diferentes:** uns vão na plantação, outros no estoque, outros nas máquinas.
+- **Sinais antes do ataque:** pegadas secas na véspera e a vaca inquieta no dia.
+- **Inimigos com alvos diferentes:** uns vão na plantação, outros nas máquinas. Sem plantação, sobra para o estoque.
 - **Degraus da automação:** enxada → ferramentas melhores → máquinas simples → esteiras ligando tudo.
 - **Replay por simulação determinística:** guardar a semente e o estado inicial, e rodar o ataque de novo com o mesmo resultado. Para isso, o ataque deve rodar em passos fixos, com regras próprias, sem depender da física do motor.
 - **Receita do stop motion** (usada no teste do Blender, falta provar na Godot):

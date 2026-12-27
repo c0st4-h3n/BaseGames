@@ -33,15 +33,17 @@
 
 **A regra de ouro:** o visual **lê** o estado e **escuta** avisos. Só muda alguma coisa mandando um *comando* (`plantar`, `construir`, `pesquisar`). Assim as regras rodam em teste automático, sem abrir o jogo.
 
+**O toque não espera o relógio.** O personagem anda a cada quadro, e o comando do jogador vale na hora. Só produção e ataque usam o passo fixo, e a tela suaviza a posição entre um passo e outro.
+
 ## Os sistemas
 
 | Sistema | Cuida de | Não cuida de |
 |---|---|---|
-| **Relógio** | Passos fixos (10 por segundo), dia, noite, pausa | Animação |
+| **Relógio** | Passos fixos (10 por segundo) para produção e ataque, dia, noite, pausa | Toque e personagem |
 | **Grade** | O que ocupa cada quadrado de 1 metro | Desenhar |
 | **Cultivos** | Regar, crescer na virada do dia, colher | Preço |
 | **Produção** | Moinho, forno, fila, esteira empurrando item | Receita (vem dos dados) |
-| **Economia** | Dinheiro, vender, comprar | Onde construir |
+| **Economia** | Caixote, mochila, dinheiro, vender, comprar | Onde construir |
 | **Pesquisa** | Consumir derivados e raspas, liberar coisas | Preço de construir |
 | **Agenda de ataques** | Sortear noite e lado, disparar os sinais | O combate |
 | **Ataque** | Ondas, caminho, alvo, tiro, dano, resultado | Mostrar |
@@ -56,8 +58,10 @@
 2. O ataque roda **em passos fixos**, sem física do motor e com um sorteador só dele. Mesma foto e mesma semente dão sempre o mesmo resultado.
 3. **Dormindo:** calcula tudo em sequência e só mostra o resultado de manhã. O cálculo é dividido em pedaços para o jogo não travar.
 4. **Acordado:** a mesma conta roda em tempo real na tela. Na V0 a pessoa assiste, sem interferir.
-5. **Replay:** roda de novo a partir da foto, com velocidade 1x, 2x e 4x. Os avisos importantes (perdeu plantação, quebrou máquina) viram marcas na linha do tempo.
+5. **Replay:** roda de novo a partir da foto, com velocidade 1x, 2x e 4x. Os avisos importantes (perdeu plantação, rachou máquina) viram marcas na linha do tempo.
 6. **Voltar no tempo:** uma foto a cada 5 segundos de ataque, para não recalcular do zero.
+
+A produção da noite fica fora da foto: máquina que rachar simplesmente não produz naquela noite. Assim o ataque não depende da fila das máquinas.
 
 **Como saber que não quebrou:** um teste roda o mesmo ataque cem vezes e compara o resultado final. Se uma atualização do jogo mudar as regras, replays antigos são descartados em vez de mostrar algo errado.
 
@@ -81,8 +85,8 @@ Tudo isso está na documentação, mas **ainda não foi testado junto num celula
 
 | Cuidado | Motivo |
 |---|---|
-| Plantas, cercas e grama desenhadas em lote (`MultiMesh`) | A Godot só agrupa sozinha no Forward+, [não no Mobile](https://docs.godotengine.org/en/4.8/tutorials/performance/optimizing_3d_performance.html) |
-| Uma luz principal com sombra; lampiões sem sombra | O Mobile aceita [8 luzes por objeto](https://docs.godotengine.org/en/4.8/tutorials/3d/lights_and_shadows.html). O chão é dividido em pedaços por isso |
+| Plantas, cercas e grama desenhadas em lote (`MultiMesh`) | Um lote é [desenhado inteiro ou não é desenhado](https://docs.godotengine.org/en/4.8/tutorials/performance/using_multimesh.html), então cada um cobre um pedaço do mapa. A Godot só agrupa sozinha no Forward+, [não no Mobile](https://docs.godotengine.org/en/4.8/tutorials/performance/optimizing_3d_performance.html) |
+| Uma luz principal com sombra; lampiões sem sombra | O Mobile aceita [8 luzes por objeto](https://docs.godotengine.org/en/4.8/tutorials/3d/lights_and_shadows.html). O chão e os lotes usam os mesmos pedaços por isso |
 | Sombrinha de contato pintada no modelo | O Mobile não tem a sombra de contato automática (SSAO) |
 | Marca de dedo em textura repetida | Mais barato que calcular na hora |
 | Texturas compactadas para celular (ASTC) | Menos memória |
@@ -120,7 +124,7 @@ Rodam sem abrir a tela, a cada entrega:
 - **Regras:** plantar, crescer, produzir, vender, pesquisar.
 - **Replay:** o mesmo ataque cem vezes, sempre com o mesmo final.
 - **Salvamento:** salvar, carregar e comparar; abrir arquivo corrompido e cair na cópia reserva.
-- **Partida inteira:** um jogador automático vive os 10 dias e confere se as metas do [simulador](ferramentas/economia_v0.py) se confirmam nas regras reais.
+- **Partida inteira:** um jogador automático vive os 10 dias e confere se as metas da [economia](ferramentas/economia_v0.py) se confirmam nas regras reais.
 
 ## Como sai o APK
 

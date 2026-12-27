@@ -62,9 +62,9 @@ Eles são rabugentos, não assustadores. **Sem sangue e sem susto:** massinha am
 
 ## Telas
 
-São imagens de conceito, para acertar a cara e o tamanho dos botões. Ainda não é o jogo rodando.
+São imagens de conceito, para acertar a cara e a posição das coisas. Ainda não é o jogo rodando, e o tamanho final dos botões se confere no aparelho.
 
-**De dia.** Direcional na esquerda, ação na direita. O botão grande **muda sozinho** conforme o que está na frente: Colher, Plantar, Regar, Abastecer. O aviso mostra de que lado vem.
+**De dia.** Direcional na esquerda, ação na direita. O botão grande **muda sozinho** conforme o que está na frente: Colher, Plantar, Regar, Abastecer. A barra mostra ferramentas e sementes. O aviso mostra de que lado vem.
 
 ![Tela de dia](imagens/dia.jpg)
 
@@ -78,7 +78,7 @@ São imagens de conceito, para acertar a cara e o tamanho dos botões. Ainda nã
 
 ### Regras de interface
 
-- Botão de toque com no mínimo **9 mm** de lado no aparelho. O de ação tem o dobro.
+- Botão de toque com no mínimo **9 mm** de lado no aparelho. O de ação tem por volta do dobro.
 - Nada importante embaixo dos polegares nem no recorte da câmera do celular.
 - Letra **Baloo 2**, arredondada e gratuita. Frases curtas, no máximo duas linhas.
 - Painel de massinha creme, com borda grossa embaixo, que afunda ao apertar.
@@ -96,4 +96,4 @@ O celular não calcula tudo que o Blender calcula. O que muda:
 | Várias luzes com sombra | Só o sol e a lua fazem sombra |
 | Desfoque caprichado | Desfoque leve, que pode ser desligado |
 
-Então o jogo vai ficar **parecido, não idêntico** a estas imagens. O quanto, a gente descobre no [Marco 0](PLANO_V0.md#marco-0--prova-no-celular-m).
+Então o jogo vai ficar **parecido, não idêntico** a estas imagens. O quanto, a gente descobre no [Marco 0](PLANO_V0.md#marco-0--prova-no-celular-g).
