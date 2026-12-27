@@ -1,6 +1,8 @@
 # Conceito do jogo (documento vivo)
 
 > Ainda em debate. **Decidido** é o que já foi definido. **Proposta** é ideia que apareceu na conversa e ainda precisa de um "sim". Última atualização: 27/12/2026.
+>
+> **Continua em:** [Design thinking](DESIGN_THINKING.md) · [Guia visual](GUIA_VISUAL.md) · [Arquitetura](ARQUITETURA.md) · [Plano da V0](PLANO_V0.md)
 
 ## Em uma frase
 
@@ -46,6 +48,7 @@ plantar e criar → derivados ──→ vender ──→ dinheiro ──┐
 - Motor: **Godot**.
 - **3D com vista de cima.**
 - Testes de arte feitos no **Blender**.
+- A primeira versão testável (**V0**) termina num **APK de Android**.
 
 ### Estética
 - Estilo visual: **massinha**, escolhido entre os 5 testes de `arte/testes-visuais/`.
@@ -62,8 +65,11 @@ plantar e criar → derivados ──→ vender ──→ dinheiro ──┐
   - A superfície de quem se mexe muda um pouco a cada pose, e quem está parado fica parado.
   - Marcas de dedo na massa, troca de peças de rosto (olhos e boca) e corpo que estica e achata.
 - **Plantas, máquinas e receitas em arquivos de dados**, com as regras separadas do visual e salvamento desde o começo.
-- **Plataforma:** PC primeiro.
-
+- **Android primeiro, na horizontal e sem internet.** PC pode vir depois, com o mesmo projeto.
+- **Inimigos: os Ressecados**, criaturas de massa que secou e quer a massa fresca da fazenda. Detalhes no [guia visual](GUIA_VISUAL.md#inimigos-proposta).
+- **Na V0, o jogador só monta a defesa**, sem lutar.
+- **Primeiras cadeias:** milho → fubá → broa, e abóbora → doce.
+- **Ritmo na V0:** três ataques em dez dias, sempre de noite. Perde no máximo metade da plantação, e máquina racha mas não some.
 - **Clima e apego** *(da conversa por voz)*: fazenda muito customizável, inspirada em Animal Crossing, para o jogador criar afeto pelo que construiu e voltar sempre. Perder uma defesa tem que doer e dar vontade de se preparar para a próxima.
 - **Dano sem destruir o afeto:** o ataque estraga plantação, estoque e máquinas. A decoração só fica danificada e dá para consertar.
 
@@ -105,11 +111,10 @@ design define a regra → Godot pesquisa e implementa ─┐
 
 ## Em aberto
 
-- [ ] A massinha com stop motion funciona em tempo real na Godot, com muita coisa na tela?
-- [ ] Quem ataca a vila, e por quê?
-- [ ] O que é a vila: moradores com função, loja, algo que cresce junto?
-- [ ] Quais são as primeiras cadeias de derivados?
-- [ ] Com que frequência os ataques vêm, e o que se perde neles?
-- [ ] O jogador luta junto ou só monta a defesa?
+- [ ] A massinha com stop motion funciona em tempo real na Godot, num celular, com muita coisa na tela? *(Marco 0 do plano)*
+- [ ] Quem ataca, e por quê? *(proposta: Ressecados)*
+- [ ] O jogador luta junto ou só monta a defesa? *(proposta: só monta, na V0)*
+- [ ] Em qual celular vamos testar?
+- [ ] O que é a vila: moradores com função, loja, algo que cresce junto? *(fica para depois da V0, que se passa só na fazenda)*
 - [ ] Ideias da pesquisa que ainda não foram escolhidas nem descartadas: feira de sábado, folclore (Saci, Curupira) e recuperação de terra degradada
 - [ ] Nome do jogo

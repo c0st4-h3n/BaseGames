@@ -1,3 +1,6 @@
 __pycache__/
 *.blend1
 arte/testes-visuais/quadros/
+node_modules/
+package-lock.json
+arte/telas-v0/interface/package.json

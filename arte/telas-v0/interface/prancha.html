@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf8"><style>
+@font-face{font-family:B;src:url(node_modules/@fontsource-variable/baloo-2/files/baloo-2-latin-wght-normal.woff2);font-weight:400 800}
+*{box-sizing:border-box;margin:0}body{font-family:B;color:#4A3327}
+#prancha{width:1600px;background:#FFF4E2;padding:56px}
+h1{font-size:56px;line-height:1;font-weight:800}h2{font-size:28px;font-weight:800;margin-bottom:14px;line-height:1.1}
+p{font-size:21px;line-height:1.35;font-weight:500;color:#6a4e3d}
+.im{border-radius:22px;background-size:cover;background-position:center}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}.sw div{font-size:18px;font-weight:600;line-height:1.2}.sw i{display:block;height:84px;border-radius:20px;margin-bottom:6px;box-shadow:inset 0 -6px 0 #0002,inset 0 3px 0 #fff5}.sw small{font-size:15px;color:#8a6c58;font-weight:500}
+.c{display:grid;gap:28px}.leg{font-size:19px;font-weight:600;margin-top:10px;line-height:1.25}
+</style><div id="prancha">
+<div style="display:grid;grid-template-columns:1fr 1.25fr;gap:44px;align-items:end;margin-bottom:44px">
+ <div><h1>Uma fazenda feita<br>à mão</h1><p style="margin-top:18px;font-size:24px">Tudo parece modelado em massinha numa mesa: marca de dedo, borda arredondada, luz de estúdio. Quem se mexe, se mexe a 12 poses por segundo.</p></div>
+ <div class="im" style="height:330px;background-image:url(../../testes-visuais/imagens/4_massinha_perto.png)"></div></div>
+<h2>Cores</h2><div class="sw" id="cores"></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:44px" id="poses"></div>
+<p style="margin-top:12px">Poucas poses, bem diferentes entre si. O rosto troca de peça, a planta cresce trocando de modelo e o corpo estica e achata.</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:44px">
+ <div><h2>Vida: massa fresca</h2><div class="im" style="height:400px;background-image:url(../cenas/dia.png);background-size:235%;background-position:21% 72%"></div><p class="leg">Lisa, colorida, arredondada e com marca de dedo. É a fazenda e tudo que se quer proteger.</p></div>
+ <div><h2>Ameaça: massa seca</h2><div class="im" style="height:400px;background-image:url(../cenas/inimigos.png);background-position:50% 55%"></div><p class="leg">Sem cor, rachada e fosca. Só os olhos brilham, para achar no escuro. Farelo e Torrão.</p></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:44px">
+ <div><h2>Dia: calma</h2><div class="im" style="height:300px;background-image:url(../cenas/dia.png)"></div><p class="leg">Luz quente, sombra macia, cores claras.</p></div>
+ <div><h2>Noite: tensão</h2><div class="im" style="height:300px;background-image:url(../cenas/noite.png)"></div><p class="leg">Azul em volta, amarelo nos lampiões. O que importa continua legível.</p></div></div>
+</div><script>
+const c=[['Grama','#8CC465'],['Terra','#8F5E42'],['Caminho','#EBC596'],['Copa das árvores','#5BAA62'],['Madeira','#CD9763'],['Água','#5CC3E0'],['Camisa e ação','#F0694F'],['Portas e máquinas','#4A8CC9'],['Cal e painéis','#FFF4E2'],['Telha','#E07A55'],['Massa seca','#D9C6AC'],['Olho aceso','#FFB347']];
+cores.innerHTML=c.map(([n,h])=>`<div><i style="background:${h}${h=='#FFF4E2'?';outline:2px solid #E9D3AF;outline-offset:-2px':''}"></i>${n}<br><small>${h}</small></div>`).join('');
+poses.innerHTML=['003','014','016','051'].map(n=>`<div class="im" style="height:215px;background-image:url(poses/${n}.jpg)"></div>`).join('');
+</script>
