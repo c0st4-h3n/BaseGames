@@ -47,12 +47,20 @@ plantar e criar → derivados ──→ vender ──→ dinheiro ──┐
 - **3D com vista de cima.**
 - Testes de arte feitos no **Blender**.
 
+### Estética
+- Estilo visual: **massinha**, escolhido entre os 5 testes de `arte/testes-visuais/`.
+- Animação que remeta a **stop motion** (primeiro teste em `arte/testes-visuais/animacao.py`).
+
 ## Propostas (falta confirmar)
 
 - **Sinais antes do ataque:** bichos fugindo ou céu estranho, um ou dois dias antes.
 - **Inimigos com alvos diferentes:** uns vão na plantação, outros no estoque, outros nas máquinas.
 - **Degraus da automação:** enxada → ferramentas melhores → máquinas simples → esteiras ligando tudo.
 - **Replay por simulação determinística:** guardar a semente e o estado inicial, e rodar o ataque de novo com o mesmo resultado. Para isso, o ataque deve rodar em passos fixos, com regras próprias, sem depender da física do motor.
+- **Receita do stop motion** (usada no teste do Blender, falta provar na Godot):
+  - 12 poses por segundo, sem suavizar entre elas. O jogo em si roda liso: câmera, controle e interface não travam em 12.
+  - A superfície de quem se mexe muda um pouco a cada pose, e quem está parado fica parado.
+  - Marcas de dedo na massa, troca de peças de rosto (olhos e boca) e corpo que estica e achata.
 - **Plantas, máquinas e receitas em arquivos de dados**, com as regras separadas do visual e salvamento desde o começo.
 - **Plataforma:** PC primeiro.
 
@@ -97,7 +105,7 @@ design define a regra → Godot pesquisa e implementa ─┐
 
 ## Em aberto
 
-- [ ] Estilo visual (5 testes em `arte/testes-visuais/`)
+- [ ] A massinha com stop motion funciona em tempo real na Godot, com muita coisa na tela?
 - [ ] Quem ataca a vila, e por quê?
 - [ ] O que é a vila: moradores com função, loja, algo que cresce junto?
 - [ ] Quais são as primeiras cadeias de derivados?

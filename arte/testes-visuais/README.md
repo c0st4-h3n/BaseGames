@@ -17,3 +17,7 @@ A mesma cena em 5 estilos, modelada no Blender 5.3 por script. Todas têm person
 Para gerar de novo: `pip install bpy pillow numpy` e `python gerar.py` (`--rapido` faz um rascunho; `python gerar.py voxel` faz só um estilo).
 
 As imagens saem do Cycles, o renderizador de qualidade do Blender. Na Godot, o resultado vai ser parecido, não idêntico.
+
+## Animação em stop motion
+
+`python animacao.py` anima o estilo massinha: capinar, brotar, colher e comemorar, em 78 poses (6,5 segundos, em loop). `--rapido` faz uma prévia, `--camera jogo` usa a vista de cima e `--blend` salva `blend/animacao_massinha.blend`, com o boneco articulado e as chaves de animação.
