@@ -25,8 +25,10 @@ var roupas: Array[Roupa]:
 @export var canteiros := 12                     ## quantos a pessoa pode abrir
 @export_group("Terra")
 @export var lote := 6                           ## quantos canteiros vem em cada compra
-@export var preco_lote := 20
-@export var maximo := 36
+@export var preco_lote := 20                    ## na fazenda do comeco
+@export var maximo := 36                        ## na fazenda do comeco. Cada terra viva traz mais (terras.json: canteiros)
+@export var preco_longe := 80                   ## o primeiro lote nas terras novas
+@export var sobe_longe := 50                    ## e quanto cada lote seguinte custa a mais
 @export_group("Tempo")
 @export var dia := 240.0                        ## segundos
 @export var noite := 60.0
