@@ -5,6 +5,8 @@ extends Node3D
 const PULO := [0.35, 0.8, 1.15, 0.94, 1.04, 1.0]
 const GIRO_PAS := 0.34                          ## quanto as pas do moinho andam em cada pose
 
+signal mudaram_luzes(onde: Array)               ## [lugar, alcance] de cada forno e lampiao
+
 var mundo: Mundo
 var pontos: Dictionary                          ## arte/maquinas.json: onde encaixam pas, topo e fumaca
 var _cenario: Cenario
@@ -125,6 +127,7 @@ func _bateu(n: int) -> void:
 
 func _desenhar_paradas() -> void:
 	_sujo = false
+	var luz := []
 	_paradas.comecar()
 	for q in mundo.obras.feitas:
 		var o := mundo.obras.feitas[q]
@@ -133,7 +136,12 @@ func _desenhar_paradas() -> void:
 		var pulo: float = PULO[_pulando[q]] if _pulando.has(q) else 1.0
 		for x: Array in partes(o, mundo):
 			_paradas.por(x[0], _por(o, x[1], pulo))
+		if o.id == "forno" and not o.get("rachada", false):
+			luz.append([_por(o, Transform3D.IDENTITY) * ponto("Forno", "fogo"), 3.2])
+		elif o.id == "lampiao":
+			luz.append([_por(o, Transform3D.IDENTITY) * ponto("Lampiao_novo", "luz"), 5.0])
 	_paradas.terminar()
+	mudaram_luzes.emit(luz)
 
 
 func _por(o: Dictionary, t: Transform3D, pulo := 1.0) -> Transform3D:

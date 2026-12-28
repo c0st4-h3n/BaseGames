@@ -4,6 +4,7 @@ extends Node3D
 
 const INCLINACAO := deg_to_rad(43.0)
 const DISTANCIA := 30.0
+const LUZES := 8                                ## o Mobile aceita ate 8 por malha, e o chao e as obras sao malhas grandes
 const LARGURA := 15.8                           ## metros visiveis de um lado ao outro
 
 var limite := Rect2(-3.2, -2.6, 6.4, 5.0)       ## ate onde o alvo da camera passeia
@@ -13,6 +14,7 @@ var sol := DirectionalLight3D.new()
 var lentes := CameraAttributesPractical.new()
 var noite := 0.0: set = _por_noite
 var luzes: Array[OmniLight3D] = []
+var _da_obra: Array[OmniLight3D] = []            ## forno e lampiao que a pessoa construiu
 var _mundo := Environment.new()
 var _alvo := Vector2.ZERO
 var _largura := LARGURA                         ## metros de um lado ao outro da tela agora
@@ -39,15 +41,19 @@ func montar(lampioes: PackedVector3Array) -> void:
 	sol.shadow_blur = 1.6
 	add_child(sol)
 
-	for p in lampioes:
+	for i in LUZES:
 		var l := OmniLight3D.new()
-		l.position = p + Vector3(0, -0.1, 0.12)
 		l.light_color = Color(1.0, 0.72, 0.38)
 		l.omni_range = 5.5
 		l.omni_attenuation = 1.3
 		l.shadow_enabled = false
+		l.visible = false
 		add_child(l)
-		luzes.append(l)
+		if i < lampioes.size():
+			l.position = lampioes[i] + Vector3(0, -0.1, 0.12)
+			luzes.append(l)
+		else:
+			_da_obra.append(l)
 
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = rad_to_deg(2.0 * atan(LARGURA / 2.0 / DISTANCIA))
@@ -60,6 +66,22 @@ func montar(lampioes: PackedVector3Array) -> void:
 	add_child(camera)
 	desfoque(true)
 	noite = 0.0
+
+
+## As luzes do que a pessoa construiu: [lugar, alcance]. Passou do limite, as ultimas ficam so com o brilho da peca.
+func acender_obras(onde: Array) -> void:
+	for i in _da_obra.size():
+		var l := _da_obra[i]
+		var usa := i < onde.size()
+		if usa:
+			l.position = onde[i][0]
+			l.omni_range = onde[i][1]
+			if l not in luzes:
+				luzes.append(l)
+		else:
+			luzes.erase(l)
+			l.visible = false
+	noite = noite
 
 
 func desfoque(ligado: bool) -> void:

@@ -15,6 +15,7 @@ var foco := 0.45                                ## parte do dia que vira trabalh
 var dias: Dictionary[String, int] = {}          ## em que dia conseguiu cada coisa
 var livre: Array[float] = []                    ## segundos que sobraram em cada dia
 var reage := true                               ## reforca a defesa depois de cada ataque
+var vira := true                                ## leva as bestas para o lado de onde eles vem
 var defende := true                             ## poe a besta que ja vem
 var _tempo := 0.0
 var _centro := Vector2i(18, 13)
@@ -136,7 +137,8 @@ func _progredir() -> void:
 			reforcou.append(m.relogio.dia)
 	# sabendo que vem ataque hoje e com dinheiro sobrando, mais uma besta. Bestas mudam de lado de graca
 	if reage and not m.sinal().is_empty():
-		_virar_defesa()
+		if vira:
+			_virar_defesa()
 		if m.sinal().quando == "hoje" and m.economia.moedas > 160 and m.comprar_peca("besta"):
 			_por_besta()
 	for id: String in ordem:

@@ -107,6 +107,7 @@ func _ready() -> void:
 	efeitos.montar()
 	add_child(efeitos)
 	add_child(oficina)
+	oficina.mudaram_luzes.connect(ambiente.acender_obras)
 	oficina.montar(mundo, cenario, efeitos)
 	heroi.altura = oficina.altura_em
 	heroi.cenario = cenario
@@ -418,6 +419,8 @@ func _guiar(solto: bool) -> void:
 func _fato(nome: StringName, dados: Dictionary) -> void:
 	if SONS.has(nome):
 		Som.tocar(SONS[nome], 0.0, 0.0 if nome == &"pesquisou" else 0.06)
+	if nome == &"produziu" and dados.espera:        # sem esteira, alguem tem que ir buscar
+		Som.tocar("pronto", -4.0)
 	if nome == &"vendeu":
 		_vendeu = true
 	elif nome == &"pesquisou":

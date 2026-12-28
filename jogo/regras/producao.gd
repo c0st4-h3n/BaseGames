@@ -215,6 +215,10 @@ func _receber(e: Dictionary, id: String, de: int) -> bool:
 	return true
 
 
+func tem_saida(q: Vector2i) -> bool:
+	return not (_puxa.get(q, []) as Array).is_empty()
+
+
 ## A maquina poe o que terminou na esteira que sai dela. Sem esteira, fica ali esperando a pessoa pegar.
 func _soltar(o: Dictionary) -> void:
 	var saidas: Array = _puxa.get(o.q, [])

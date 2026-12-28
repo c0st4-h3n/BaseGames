@@ -63,7 +63,7 @@ func _somar(nome: StringName, d: Dictionary) -> void:
 
 
 func _terminou(o: Dictionary, id: String) -> void:
-	fato.emit(&"produziu", {maquina = o.id, item = id})
+	fato.emit(&"produziu", {maquina = o.id, item = id, espera = not producao.tem_saida(o.q)})
 
 
 ## A fazenda do primeiro dia: canteiros abertos ja com planta no ponto.
