@@ -6,11 +6,13 @@ signal fechou
 signal mudou(chave: StringName, valor: Variant)
 signal pediu_relatorio
 signal pediu_teste
+signal pediu_replay
 signal pediu_recomeco
 
 var _grupos: Dictionary[StringName, Array] = {}
 var _copiar: Button
 var _apagar: Button
+var _replay: Button
 
 
 func montar(opcoes: Opcoes) -> void:
@@ -27,24 +29,29 @@ func montar(opcoes: Opcoes) -> void:
 	var t := Estilo.rotulo("Pausa", 42)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topo.add_child(t)
+	_replay = Estilo.botao("Rever o último ataque", Estilo.CREME, 330)
+	_replay.pressed.connect(pediu_replay.emit)
+	topo.add_child(_replay)
 	var volta := Estilo.botao("Continuar", Estilo.VERDE, 240)
 	volta.pressed.connect(fechou.emit)
 	topo.add_child(volta)
+	var filas: Array[HBoxContainer] = []
 	for o: Array in Opcoes.LISTA:
-		var l := HBoxContainer.new()
-		l.add_theme_constant_override(&"separation", 10)
-		var r := Estilo.rotulo(o[1], 28)
+		while filas.size() <= o[5]:
+			filas.append(HBoxContainer.new())
+			filas[-1].add_theme_constant_override(&"separation", 10)
+			c.add_child(filas[-1])
+		var l := filas[o[5]]
+		var r := Estilo.rotulo(("     " if l.get_child_count() > 0 else "") + o[1], 28)
 		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.custom_minimum_size.x = 380
 		l.add_child(r)
 		var botoes: Array[Button] = []
 		for i in o[2].size():
-			var b := Estilo.botao(o[2][i], Estilo.CREME, 130)
+			var b := Estilo.botao(o[2][i], Estilo.CREME, 96 if o[2][i].length() < 3 else 150)
 			b.pressed.connect(func() -> void: _marcar(o[0], i); mudou.emit(o[0], o[3][i]))
 			l.add_child(b)
 			botoes.append(b)
 		_grupos[o[0]] = botoes
-		c.add_child(l)
 		_marcar(o[0], (o[3] as Array).find(opcoes.valores[o[0]]))
 	var fim := HBoxContainer.new()
 	fim.add_theme_constant_override(&"separation", 12)
@@ -60,9 +67,16 @@ func montar(opcoes: Opcoes) -> void:
 	fim.add_child(_apagar)
 
 
-func abrir() -> void:
+func abrir(tem_replay := false) -> void:
+	_replay.visible = tem_replay
 	_copiar.text = "Copiar relatório"
 	show()
+
+
+func marcar(chave: StringName, valor: Variant) -> void:
+	for o: Array in Opcoes.LISTA:
+		if o[0] == chave:
+			_marcar(chave, (o[3] as Array).find(valor))
 
 
 func _marcar(chave: StringName, qual: int) -> void:

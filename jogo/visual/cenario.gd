@@ -7,16 +7,6 @@ const PEDACO := 9.0                             ## metros
 const RASTEIRAS: Array[String] = ["Caminho", "Pedras_caminho", "Caminho_fazenda", "Pedras_fazenda", "Lago"]
 const GRAMA := Color("8cc465")
 
-## Meia largura e meia profundidade do que barra o personagem.
-const BARRA := {
-	"Casa": Vector2(2.15, 1.6), "Moinho": Vector2(0.6, 0.55), "Torre": Vector2(0.75, 0.75), "Esteira": Vector2(2.0, 0.4),
-	"Ipe": Vector2(0.3, 0.3), "Mangueira": Vector2(0.3, 0.3), "Arvore": Vector2(0.3, 0.3), "Arbusto": Vector2(0.45, 0.45),
-	"Pedra": Vector2(0.3, 0.3), "Cerca": Vector2(0.65, 0.12), "Lampiao": Vector2(0.12, 0.12), "Lago": Vector2(1.9, 1.05),
-	"Caixote": Vector2(0.95, 0.42), "Laboratorio": Vector2(0.88, 0.8),
-}
-## A origem da esteira fica na ponta, nao no meio.
-const CENTRO := {"Esteira": Vector2(2.0, 0.0), "Cerca": Vector2(0.6, 0.0)}
-
 var area := Rect2(-14, -12, 28, 22)             ## x, z: chao com sombra pintada
 var passeio := Rect2(-9.5, -7, 19, 14)          ## por onde o personagem anda
 var dados: Dictionary
@@ -136,9 +126,9 @@ func _registrar(i: Dictionary) -> void:
 		maquinas.append(p + Vector2(1.2, 1.5))
 	elif peca == "Lampiao":
 		lampioes.append(Transform3D(Basis(Vector3.UP, i.giro), Vector3(i.x, i.y, i.z)) * Vector3(0.28, 1.1, 0.0))
-	if BARRA.has(peca):
-		var giro: float = i.giro
-		barrar(peca, p + (CENTRO.get(peca, Vector2.ZERO) as Vector2).rotated(-giro), BARRA[peca] * float(i.escala), giro)
+	if Mapa.BARRA.has(peca):
+		var b := Mapa.barra_de(i)
+		barrar(peca, b.centro, b.meia, b.giro)
 
 
 func _lote(malha: Mesh, peca: String, lista: Array) -> void:
@@ -177,7 +167,7 @@ func _chao() -> void:
 		var peca: String = i.peca
 		if peca in RASTEIRAS:
 			continue
-		var meia: Vector2 = BARRA.get(peca, Vector2(0.12, 0.12)) * float(i.escala)
+		var meia: Vector2 = Mapa.BARRA.get(peca, Vector2(0.12, 0.12)) * float(i.escala)
 		var forca := 0.5
 		if peca == "Canteiro":
 			meia = Vector2(2.35, 0.3)
@@ -186,7 +176,7 @@ func _chao() -> void:
 		elif peca in ["Milho", "Repolho", "Abobora"]:
 			continue
 		var giro: float = i.giro
-		var c := Vector2(i.x, i.z) + (CENTRO.get(peca, Vector2.ZERO) as Vector2).rotated(-giro)
+		var c := Vector2(i.x, i.z) + (Mapa.CENTRO.get(peca, Vector2.ZERO) as Vector2).rotated(-giro)
 		var alcance := meia.length() + 0.7
 		for zi in range(maxi(0, floori((c.y - alcance - area.position.y) / P)), mini(nz, ceili((c.y + alcance - area.position.y) / P))):
 			for xi in range(maxi(0, floori((c.x - alcance - area.position.x) / P)), mini(nx, ceili((c.x + alcance - area.position.x) / P))):

@@ -3,12 +3,13 @@ extends "res://testes/base.gd"
 
 const META := {moinho = 2, forno = 5, esteira = 7, irrigador = 8}
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
+var mapa := Mapa.new()
 
 
-func _fazenda() -> Mundo:
-	var m := Mundo.new(ajustes, Grade.new())
-	m.por_fixa(Obras.CAIXOTE, Vector2i(13, 8), Vector2i(2, 1))
-	m.por_fixa(Obras.LABORATORIO, Vector2i(18, 3), Vector2i(2, 2))
+func _fazenda(semente := -1) -> Mundo:
+	var m := mapa.mundo(ajustes)
+	m.com_ataques = semente >= 0
+	m.semente = maxi(0, semente)
 	m.comecar([Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)], "repolho")
 	return m
 

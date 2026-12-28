@@ -5,6 +5,9 @@ extends RefCounted
 
 const ACAO := 1.0                               ## segundos por canteiro, contando a caminhada
 const PARADA := 6.0                             ## segundos para ir ate uma maquina, o caixote ou o laboratorio
+const LUGAR := {moinho = Vector2i(16, 9), forno = Vector2i(20, 9)}
+## A volta completa na fazenda de verdade: caixote, moinho, forno e de volta. [x, y, giro]
+const LINHA: Array[Array] = [[15, 8, 1], [15, 9, 0], [18, 9, 0], [19, 9, 0], [20, 11, 2], [19, 11, 2], [18, 11, 2], [17, 11, 2], [16, 11, 2], [15, 11, 2], [14, 11, 3], [14, 10, 3], [14, 9, 3]]
 const OBRA := 12.0                              ## segundos de tela para cada construcao
 
 var m: Mundo
@@ -133,22 +136,18 @@ func _progredir() -> void:
 			if not _ligar_tudo():
 				break
 		elif m.comprar_peca(id) and c.lado > 0 and _gastar(OBRA):
-			m.construir(id, {"moinho": Vector2i(17, 7), "forno": Vector2i(21, 7)}.get(id, _livre_perto(_centro, 1, 9)))
+			m.construir(id, LUGAR.get(id, _livre_perto(_centro, 1, 9)))
 	while m.economia.moedas > 80 and m.pode_comprar_terra() and m.obras.todas("forno").size() > 0:
 		m.comprar_terra()
 
 
-## Caixote, moinho, forno e de volta, por tras.
 func _ligar_tudo() -> bool:
-	var linha: Array[Vector2i] = [Vector2i(15, 8), Vector2i(16, 8), Vector2i(19, 8), Vector2i(20, 8), Vector2i(21, 6), Vector2i(20, 6), Vector2i(19, 6), Vector2i(18, 6),
-		Vector2i(17, 6), Vector2i(16, 6), Vector2i(15, 6), Vector2i(14, 6), Vector2i(14, 7)]
-	var giros := [0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 1, 1]
-	while m.economia.pecas.esteira < linha.size():
+	while m.economia.pecas.esteira < LINHA.size():
 		if m.economia.moedas < 50 or not m.comprar_peca("esteira"):
 			return false
 	if _gastar(OBRA * 2.0):
-		for i in linha.size():
-			m.construir("esteira", linha[i], giros[i])
+		for e in LINHA:
+			m.construir("esteira", Vector2i(e[0], e[1]), e[2])
 	return true
 
 
@@ -172,7 +171,7 @@ func _livre_perto(de: Vector2i, lado: int, alcance: int) -> Vector2i:
 			var q := de + Vector2i(x, y)
 			var d := Vector2(x, y).length()
 			# deixa livre a faixa das maquinas
-			if d < menor and q.y >= 11 and m.impede("moinho" if lado == 2 else "vaso", q) == "":
+			if d < menor and q.y >= 12 and m.impede("moinho" if lado == 2 else "vaso", q) == "":
 				menor = d
 				melhor = q
 	return melhor

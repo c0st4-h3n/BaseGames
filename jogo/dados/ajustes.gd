@@ -25,9 +25,23 @@ extends Resource
 @export var irriga := 24                        ## canteiros que um irrigador alcanca
 @export var alcance_irriga := 7.0               ## metros
 @export var esteira := 10                       ## passos para um item atravessar um quadrado
-@export var alcance_besta := 5.0                ## metros
 @export var fila := 20                          ## quantos de cada item cabem numa maquina
 @export var conserto := {raspa = 2, moedas = 15} ## paga com um ou com outro
+
+@export_group("Ataque")
+@export var vida_farelo := 2
+@export var vida_torrao := 9
+@export var passo_farelo := 1.1                 ## metros por segundo
+@export var passo_torrao := 0.55
+@export var tempo_farelo := 4.0                 ## segundos para estragar uma planta
+@export var tempo_torrao := 8.0                 ## segundos para rachar uma maquina
+@export var alcance_besta := 5.0                ## metros
+@export var espera_besta := 2.2                 ## segundos entre um tiro e outro
+@export var dano_virote := 2                    ## com virote de pedra. Sem ele, 1
+@export var vida_cerca := 40.0
+@export var bate_farelo := 1.0                  ## vida que a cerca perde por segundo
+@export var bate_torrao := 3.0
+@export var roubo := 5                          ## itens do caixote, no maximo, por noite
 
 var _itens: Dictionary[String, Item] = {}
 

@@ -78,6 +78,62 @@ def olho_apagado(r, z, prof):
     g.fim(bevel=0)
 
 
+def encostar(ps, corpo, alto):
+    """Achata as sobrancelhas contra o corpo. Soltas no ar, elas passavam por cima da cabeca e, por tras, viravam duas lascas pretas."""
+    bvh = BVHTree.FromPolygons(corpo.v.tolist(), corpo.t.tolist())
+    def f(v):
+        o = v.copy()
+        for i, x in enumerate(v):
+            c, n, _, _ = bvh.find_nearest(V(x)); d = (V(x) - c).dot(n)
+            if d > 0: o[i] = c + n * alto * (1 - math.exp(-d / alto))
+        return o
+    return [p.deformar(f) if p.nome == 'orbita' and p.i % 2 else p for p in ps]
+
+
+_MASCARA = []
+
+
+def casar_fendas(p, sorteio, frente=1.0, n=48):
+    """UV em cubo em que a rachadura de um lado do cubo encontra a do outro: senao a emenda corta a fenda e sobra um triangulo escuro."""
+    if not _MASCARA:
+        im = bpy.data.images.load(os.path.join(SAIDA, 'massa_seca_mascara.png')); w, h = im.size; a = np.empty(w * h * 4, 'f4'); im.pixels.foreach_get(a); _MASCARA.append(a.reshape(h, w, 4)[::-1, :, 0][::4, ::4]); bpy.data.images.remove(im)
+    m = _MASCARA[0]; uv_cubo(p, random.Random(0), frente); a = p.v[p.t]; fn = uni(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]) + 1e-9); ax = np.argmax(fn @ massa.EIXOS.T * np.array([1, 1, 1, frente, 1, 1]), 1); g = random.Random(0); uv0 = p.uv - np.array([[g.random(), -g.random()] for _ in range(6)])[ax][:, None]
+    dono = {}; pares = {}
+    for i, t in enumerate(p.t):
+        for k in range(3):
+            e = tuple(sorted((int(t[k]), int(t[(k + 1) % 3]))))
+            if e in dono and ax[dono[e][0]] != ax[i]: pares.setdefault(tuple(sorted((int(ax[i]), int(ax[dono[e][0]])))), []).append((dono[e], (i, k)))
+            else: dono[e] = (i, k)
+    des = np.array([[sorteio.random(), sorteio.random()] for _ in range(6)]); s = np.linspace(.05, .95, 7)[:, None]
+    def beira(i, k, q, inv): u, w = uv0[i][k], uv0[i][(k + 1) % 3]; u, w = (w, u) if inv else (u, w); return u + (w - u) * s
+    linha = {k: [np.concatenate([beira(*(x[0] if ax[x[0][0]] == lado else x[1]), lado, p.t[(x[0] if ax[x[0][0]] == lado else x[1])[0]][(x[0] if ax[x[0][0]] == lado else x[1])[1]] > p.t[(x[0] if ax[x[0][0]] == lado else x[1])[0]][((x[0] if ax[x[0][0]] == lado else x[1])[1] + 1) % 3]) for x in v]) for lado in k] for k, v in pares.items()}
+    ler = lambda q, d: m[(((q[:, 1] - d[1]) % 1) * m.shape[0]).astype(int) % m.shape[0], (((q[:, 0] + d[0]) % 1) * m.shape[1]).astype(int) % m.shape[1]]
+    custo = lambda f, d: sum(np.abs(ler(l[k.index(f)], d) - ler(l[1 - k.index(f)], des[k[1 - k.index(f)]])).sum() for k, l in linha.items() if f in k)
+    for _ in range(3):
+        for f in range(6):
+            ops = [des[f]] + [np.array([sorteio.random(), sorteio.random()]) for _ in range(n)]; des[f] = min(ops, key=lambda d: custo(f, d))
+    p.uv = uv0 + des[ax][:, None] * np.array([1, -1]); return p
+
+
+def barriga_cheia():
+    """O que so aparece nas poses `cheio`: barriga, bochechas, olho rindo e a folha que sobrou na boca."""
+    c = GLeve('seca', 'pancinha'); c.bola(.305, (0, -.055, .335), (1.13, 1.02, .88), irr=.03); c.fim(bevel=0); b = GLeve('seca', 'bochechas')
+    for s in (-1, 1): b.bola(.105, (s * .192, -.222, .432), (1.02, .90, .92), irr=0)
+    b.fim(bevel=0); o, e = GLeve('olho', 'orbita_cheia'), GLeve('brasa', 'riso')
+    for s in (-1, 1):
+        o.bola(.066, (s * .118, -.240, .545), (1.12, .50, .98), irr=0); q = [(s * .118 + x, -.279 + abs(x) * .22, .527 + z) for x, z in ((-.042, .0), (-.022, .030), (.022, .030), (.042, .0))]
+        for u, w in zip(q, q[1:]): e.membro(u, w, .0125)
+    o.fim(bevel=0); e.fim(bevel=0); m = GLeve('olho', 'sorriso'); q = [(-.080, -.326, .462), (-.046, -.352, .424), (.0, -.360, .410), (.046, -.352, .424), (.080, -.326, .462)]
+    for u, w in zip(q, q[1:]): m.membro(u, w, .014)
+    m.fim(bevel=0); f = GLeve('verde_claro', 'folhinha'); f.membro((.055, -.345, .432), (.105, -.405, .436), .012); f.bola(.050, (.145, -.440, .440), (1.30, .75, .32), (0, 10, -40), irr=0); f.fim(bevel=0)
+    for ob in B.COL.objects:
+        for p in REG.get(ob.name, ()):
+            if p.nome == 'folhinha': p.alfa[:] = POLIDA       # folha nao racha
+
+
+CHEIO = ('pancinha', 'bochechas', 'orbita_cheia', 'riso', 'sorriso', 'folhinha')
+
+
 # ------------------------------------------------------------------ montagem dos pedacos com junta
 def juntas(ps, corpo_nome):
     """Quem segue quem, pelo nome da peca, pela ordem da primitiva e pelo lado."""
@@ -102,14 +158,14 @@ def montar(ps, J, sem=()):
 
 
 def farelo_poses():
-    def peca(): T.farelo(); boca(.3, .43, .92, 'aberta'); olho_apagado(.3, .43, .92)
+    def peca(): T.farelo(); boca(.3, .43, .92, 'aberta'); olho_apagado(.3, .43, .92); barriga_cheia()
     ps = juntas(modelar(peca)[0], 'farelo'); rn = random.Random(3)
     for p in ps: uv_cubo(p, rn, 1.35)
-    normal_, comendo, apagado = ('bocao', 'dentes', 'risco'), ('boca_seca', 'risco'), ('olhos_acesos', 'bocao', 'dentes', 'orbita', 'boca_seca')
-    def pose(z, est, rx, ry, be, bd, pe, pd, rosto=0, sem=normal_, y=0):
+    normal_, comendo, feliz = ('bocao', 'dentes', 'risco') + CHEIO, ('boca_seca', 'risco') + CHEIO, ('olhos_acesos', 'bocao', 'dentes', 'orbita', 'boca_seca', 'risco')
+    def pose(z, est, rx, ry, be, bd, pe, pd, rosto=0, sem=normal_, y=0, x=0, abre=0):
         """z sobe, est estica, rx cabeceia (+ = para a frente), braco = (abre, balanca), pe = (y, z, giro)."""
-        C_ = mtr(0, y, z) @ achatar(est) @ em((0, 0, .1), mrot(rx - OLHA_CIMA, ry, 0)); J = dict(corpo=C_, rosto=C_ @ mtr(0, 0, rosto))
-        J['bracoE'] = C_ @ em((.24, -.04, .43), mrot(be[1], -be[0], 0)); J['bracoD'] = C_ @ em((-.24, -.04, .43), mrot(bd[1], bd[0], 0))
+        C_ = mtr(x, y, z) @ achatar(est) @ em((0, 0, .1), mrot(rx - OLHA_CIMA, ry, 0)); J = dict(corpo=C_, rosto=C_ @ mtr(0, 0, rosto))
+        J['bracoE'] = C_ @ mtr(abre, 0, 0) @ em((.24, -.04, .43), mrot(be[1], -be[0], 0)); J['bracoD'] = C_ @ mtr(-abre, 0, 0) @ em((-.24, -.04, .43), mrot(bd[1], bd[0], 0))
         for n, k, x in (('peE', pe, .14), ('peD', pd, -.14)): J[n] = mtr(0, k[0], k[1]) @ em((x, 0, .06), mrot(k[2]))
         return montar(ps, J, sem)
     q = {
@@ -122,8 +178,11 @@ def farelo_poses():
         'comer_0': pose(0, 1.12, -16, 0, (58, -50), (58, -50), (0, 0, 0), (0, 0, 0), sem=comendo),
         'comer_1': pose(.01, .88, 13, 0, (-4, -66), (-4, -66), (.02, 0, 0), (.02, 0, 0), y=-.06),
     }
+    # cheio: vai embora gingando de um pe para o outro, com a mao na barriga
+    for k, (z, est, ry, x, tapa, a, b) in enumerate(((0, .93, 6, .012, 0, (-.09, 0, -8), (.08, .01, 14)), (.012, .99, 10, .030, 12, (-.02, 0, 0), (.02, .075, 18)), (.022, 1.04, 5, .015, 4, (.05, 0, 6), (-.07, .06, -10)))):
+        q[f'cheio_{k}'] = pose(z, est, -7, ry, (6, -34 + tapa), (18, -8), a, b, sem=feliz, x=x, abre=.055); q[f'cheio_{k + 3}'] = pose(z, est, -7, -ry, (6, -34 - tapa * .6), (18, -14), b, a, sem=feliz, x=-x, abre=.055)
     # cair: bambeia, racha, desmonta, vira montinho
-    q['cair_0'] = pose(0, .88, -15, 9, (70, -30), (40, -30), (0, 0, 0), (-.03, .04, 25), sem=('bocao', 'dentes', 'olhos_acesos', 'boca_seca'))
+    q['cair_0'] = pose(0, .88, -15, 9, (70, -30), (40, -30), (0, 0, 0), (-.03, .04, 25), sem=('bocao', 'dentes', 'olhos_acesos', 'boca_seca') + CHEIO)
     corpo = next(p for p in ps if p.nome == 'farelo' and p.i == 0); inteiro = corpo.v.mean(0)
     sem_ = [(0, -.17, .50), (.16, -.12, .36), (-.16, -.12, .36), (.15, .08, .52), (-.14, .08, .53), (0, .16, .36), (.02, -.05, .22)]
     cacos = fraturar(corpo, sem_, 'miolo_seco', .012)
@@ -152,8 +211,8 @@ def farelo_poses():
 
 def torrao_poses():
     def peca(): T.torrao(); olho_apagado(.62, .92, .87)
-    ps = juntas(modelar(peca)[0], 'torrao'); rn = random.Random(8)
-    for p in ps: uv_cubo(p, rn, 1.35)
+    ps = juntas(modelar(peca)[0], 'torrao'); ps = encostar(ps, next(p for p in ps if p.nome == 'torrao' and p.i == 0), .020); rn = random.Random(8)
+    for p in ps: casar_fendas(p, rn, 1.35) if p.nome in ('torrao', 'placas') else uv_cubo(p, rn, 1.35)
     def pose(x, z, est, rx, ry, rz, be, bd, pe, pd, sem=('risco',), y=0):
         """ry = balanco para o lado; braco = (abre, frente, dobra); perna = (y, z, giro)."""
         C_ = mtr(x, y, z) @ achatar(est) @ em((0, 0, .3), mrot(rx - OLHA_CIMA, ry, rz)); J = dict(corpo=C_, rosto=C_)
@@ -206,7 +265,7 @@ def exportar(nome, poses, limite, alcance, ordem=None):
             out[k] = aparar_chao(cortar_escondidos(ps), -.004)
         return out
     # vivo usa uma densidade so (nao pode mudar de malha entre poses); cada pose da queda usa a maior que couber
-    grupo = lambda k: k if k.startswith('cair_') and k != 'cair_0' else 'vivo'; q, falta, dens = {}, None, {}
+    grupo = lambda k: k if k.startswith('cair_') and k != 'cair_0' else 'cheio' if k.startswith('cheio') else 'vivo'; q, falta, dens = {}, None, {}
     for d in (24, 22, 20, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6):
         r = tentar(d); falta = list(dict.fromkeys(map(grupo, r))) if falta is None else falta
         for x in list(falta):

@@ -8,7 +8,9 @@ var ajustes: Ajustes = load("res://dados/ajustes.tres")
 
 
 func _mundo() -> Mundo:
-	return Mundo.new(ajustes, Grade.new())
+	var m := Mundo.new(ajustes, Grade.new())
+	m.com_ataques = false
+	return m
 
 
 func teste_dados() -> void:
@@ -267,6 +269,18 @@ func teste_guia() -> void:
 
 
 ## Joga ao acaso e confere que a dica nunca manda fazer o impossivel.
+func teste_guia_avisa_do_ataque() -> void:
+	var m := Mapa.new().mundo(ajustes)
+	m.relogio.dia = 1
+	var g := Guia.new()
+	_certo("besta" not in g.dizer(m, "repolho").frase, "dia 1: so a roca")
+	m.relogio.dia = 2
+	_igual(g.dizer(m, "repolho").barra, "construir", "na vespera, manda por a besta que ja tem")
+	m.fato.connect(g.ouvir)
+	_certo(m.construir("besta", Vector2i(22, 11)), "pos a besta")
+	_certo("besta" not in g.dizer(m, "repolho").frase, "e nao fala mais nisso")
+
+
 func teste_guia_nunca_mente() -> void:
 	var sorte := RandomNumberGenerator.new()
 	sorte.seed = 3

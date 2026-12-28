@@ -31,6 +31,8 @@ var _rumo_barra := Rumo.new()                   ## aponta o que tocar na barra
 var _dica: PanelContainer
 var _dica_texto: Label
 var _recado: PanelContainer
+var _aviso: PanelContainer
+var _aviso_texto: Label
 var _recado_texto: Label
 var _cortina := ColorRect.new()
 var _cortina_texto: Label
@@ -111,6 +113,12 @@ func dica(frase: String) -> void:
 	if frase != "" and _dica_texto.text != frase:
 		_dica_texto.text = frase
 		pular(_dica)
+
+
+## Aviso que fica: o ataque de hoje a noite. Vazio esconde.
+func aviso(frase: String) -> void:
+	_aviso.visible = frase != ""
+	_aviso_texto.text = frase
 
 
 ## O alvo da dica saiu da tela: uma seta em volta do personagem diz para que lado ir. Tudo em pontos da tela.
@@ -256,6 +264,7 @@ func _fazer_barra() -> void:
 			_contas[id] = n
 		# button_down: escolher na hora em que o dedo encosta, sem esperar soltar
 		b.button_down.connect(escolheu.emit.bind(id))
+		Estilo.com_som(b, "escolher")
 		l.add_child(b)
 		_casas[id] = b
 
@@ -286,6 +295,13 @@ func _fazer_acao() -> void:
 
 
 func _fazer_avisos() -> void:
+	_aviso_texto = Estilo.rotulo("", 27, Color.WHITE)
+	_aviso = _ficha([Estilo.icone("farelo", 50), _aviso_texto])
+	_aviso.add_theme_stylebox_override(&"panel", Estilo.caixa(Estilo.CORAL, 34, 6, 16))
+	_aviso.position.y = 90
+	_aviso.hide()
+	_area.add_child(_aviso)
+
 	_dica = Estilo.painel(26)
 	_dica.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dica.set_anchors_preset(Control.PRESET_CENTER_TOP)

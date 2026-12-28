@@ -8,15 +8,22 @@ AQUI = os.path.dirname(os.path.abspath(__file__)); ARTE = os.path.normpath(os.pa
 op = lambda n, d: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else d
 CEN = dict(Casa=9000, Torre=6000, Moinho=4500, Esteira=6000, Canteiro=1500, Ipe=2500, Mangueira=2500, Arvore=2500, Arbusto=600, Pedra=400, Cerca=500, Poste=200, Tufo=120, Flor_branca=250, Flor_rosa=250, Flor_amarela=250,
            Lampiao=700, Lago=1200, Caminho=600, Pedras_caminho=600, Broto=150, Milho_medio=900, Milho=900, Repolho_medio=800, Repolho=800, Abobora_media=800, Abobora=800, Abobora_amassada=500)
-ESPERA = dict(farelo={**{f'andar_{i}': 1500 for i in range(6)}, **{f'comer_{i}': 1500 for i in range(2)}, **{f'cair_{i}': 1500 for i in range(4)}},
+ESPERA = dict(farelo={**{f'andar_{i}': 1500 for i in range(6)}, **{f'comer_{i}': 1500 for i in range(2)}, **{f'cheio_{i}': 1500 for i in range(6)}, **{f'cair_{i}': 1500 for i in range(4)}},
               torrao={**{f'andar_{i}': 2500 for i in range(6)}, **{f'bater_{i}': 2500 for i in range(3)}, **{f'cair_{i}': 2500 for i in range(4)}},
               vaca={f'parada_{i}': 5000 for i in range(8)}, cenario=CEN, personagem={**{n: 9000 for n in ('Corpo', 'Olhos_abertos', 'Olhos_fechados', 'Boca_sorriso', 'Boca_aberta', 'Enxada')}, 'Regador': 400, 'Saquinho': 200})
 FAZ = dict(Terra=220, Terra_molhada=220, Semente=90, Broto_repolho=180, Broto_milho=180, Broto_abobora=180, Colhido_repolho=350, Colhido_milho=350, Colhido_abobora=350, Caixote=1800, Mira=160, Seta=120, Moeda=120, Gota=40, Bolinha=40,
            Coracao=120, Caminho_fazenda=1500, Flor_leve_branca=90, Flor_leve_rosa=90, Flor_leve_amarela=90)
 ESPERA['fazenda'] = FAZ
-SOLTAS = {'Colhido_repolho', 'Colhido_milho', 'Colhido_abobora', 'Moeda', 'Gota', 'Bolinha', 'Coracao'}      # origem no meio, nao no chao
-ALFA = dict(Terra_molhada={.69}, Mira={.22}, Seta={.22})      # umida entre fosca e polida; mira e seta com um fio de luz propria
-BARRA = dict(Casa=(2.15, 1.6), Caixote=(1.05, .6), Ipe=(.3, .3), Mangueira=(.3, .3), Arvore=(.3, .3), Arbusto=(.45, .45), Pedra=(.3, .3), Cerca=(.65, .12), Poste=(.1, .1), Lampiao=(.12, .12), Lago=(1.9, 1.05))      # meia largura e profundidade, como no jogo
+MAQ = dict(Moinho=3000, Moinho_pas=900, Moinho_rachado=3300, Forno=3000, Forno_rachado=3300, Laboratorio=3200, **{f'Esteira_{t}_{i}': 350 for t in ('reta', 'esq', 'dir') for i in range(3)}, Irrigador=700, Irrigador_cabeca=400,
+           Item_fuba=260, Item_broa=260, Item_doce=280, Item_raspa=200, Quadrado=180, Alcance=440,
+           Besta_base=330, Besta_topo_0=560, Besta_topo_1=560, Besta_topo_pedra_0=760, Besta_topo_pedra_1=760, Virote=120, Virote_pedra=150, Cerca_poste=120, Cerca_braco=140, Cerca_quebrada=420, Pegada=220, Planta_comida=420, Fumaca=130, Lasca=40,
+           Espantalho=1000, Vaso=800, Banco=850, Catavento_base=620, Catavento_pas=260, Lampiao_novo=700, Anao=950)
+ESPERA['maquinas'] = MAQ
+CABE = dict(Moinho=.9, Moinho_rachado=.95, Forno=.9, Forno_rachado=.9, Laboratorio=.9, Irrigador=.48, Quadrado=.5, Besta_base=.48, Besta_topo_0=.6, Besta_topo_1=.6, Besta_topo_pedra_0=.6, Besta_topo_pedra_1=.62, Cerca_poste=.1, Cerca_braco=.5, Cerca_quebrada=.5, Planta_comida=.48,
+            Espantalho=.49, Vaso=.48, Banco=.48, Catavento_base=.48, Catavento_pas=.48, Lampiao_novo=.48, Anao=.48)      # meia largura maxima: 2x2 em 1,8 m, 1x1 em 0,96 m
+SOLTAS = {'Moinho_pas', 'Irrigador_cabeca', 'Besta_topo_0', 'Besta_topo_1', 'Besta_topo_pedra_0', 'Besta_topo_pedra_1', 'Virote', 'Virote_pedra', 'Fumaca', 'Lasca', 'Catavento_pas', 'Item_fuba', 'Item_broa', 'Item_doce', 'Item_raspa', 'Colhido_repolho', 'Colhido_milho', 'Colhido_abobora', 'Moeda', 'Gota', 'Bolinha', 'Coracao'}      # origem no meio, nao no chao
+ALFA = dict(Terra_molhada={.69}, Mira={.22}, Seta={.22}, Quadrado={.22}, Alcance={.22})      # umida entre fosca e polida; mira e seta com um fio de luz propria
+BARRA = dict(Casa=(2.15, 1.6), Caixote=(1.05, .6), Laboratorio=(.9, .9), Ipe=(.3, .3), Mangueira=(.3, .3), Arvore=(.3, .3), Arbusto=(.45, .45), Pedra=(.3, .3), Cerca=(.65, .12), Poste=(.1, .1), Lampiao=(.12, .12), Lago=(1.9, 1.05))      # meia largura e profundidade, como no jogo
 MALHAS = {}         # nome -> (triangulos, menor e maior canto)
 ERROS = []
 
@@ -98,27 +105,46 @@ def crus():
             for n in ('Colhido_repolho', 'Colhido_milho', 'Colhido_abobora'): abs(MALHAS[n][1] + MALHAS[n][2]).max() < .02 or erro(n, 'fora do centro')
         if nome == 'personagem':
             tot = sum(len(ac(m['primitives'][0]['indices'])) // 3 for m in d['meshes']); print('  total', tot, '/ 9000'); tot <= 9000 or erro('personagem', tot)
+    maquinas()
     j = json.load(open(os.path.join(ARTE, 'cenario.json'))); q = {}
     for i in j['instancias']: q[i['peca']] = q.get(i['peca'], 0) + 1
     ruim = set(q) - set(CEN); ruim and erro('json', ruim); print('\n== cenario.json', len(j['instancias']), q, 'personagem', j['personagem'], 'vaca', j['vaca'])
+
+
+def maquinas():
+    """Tamanho das pecas, altura e emenda da esteira, pontos de encaixe."""
+    ruim = lambda ok, *a: ok or erro('maquinas:', *a); j = json.load(open(os.path.join(ARTE, 'maquinas.json'))); print('\n== maquinas.json', j)
+    for n, k in CABE.items(): a, b = MALHAS[n][1:]; ruim(max(abs(a[[0, 2]]).max(), abs(b[[0, 2]]).max()) <= k + .002, n, 'nao cabe', a, b)
+    for n in MAQ:
+        if n.startswith('Item'): t = MALHAS[n][2] - MALHAS[n][1]; ruim(.28 <= t.max() <= .46 and abs(MALHAS[n][1] + MALHAS[n][2]).max() < .02, n, 'tamanho ou centro', t)
+    d, ac = ler(os.path.join(ARTE, 'maquinas.glb')); P = {m['name']: ac(m['primitives'][0]['attributes']['POSITION']) for m in d['meshes']}; h = j['esteira']['altura']
+    def ponta(n, eixo, lado):      # recorte da peca na beirada do quadrado: (largura, altura) de cada canto, sem os riscos
+        p = P[n]; q = p[abs(p[:, eixo] - lado) < 1e-3]; q = q[(abs(q[:, 1] - h - .001) > 1e-3) & ((q[:, 1] < h + 5e-4) | (abs(q[:, 2 - eixo]) > .29))]; return {(round(float(abs(x[2 - eixo])), 3), round(float(x[1]), 3)) for x in q}
+    ref = ponta('Esteira_reta_0', 0, .5)
+    for i in range(3):
+        for t, eixo, lado in (('reta', 0, .5), ('esq', 2, -.5), ('dir', 2, .5)):
+            n = f'Esteira_{t}_{i}'; ruim(ponta(n, 0, -.5) == ref and ponta(n, eixo, lado) == ref, n, 'nao emenda', ponta(n, 0, -.5) ^ ref, ponta(n, eixo, lado) ^ ref); a = MALHAS[n]; ruim(abs(a[1][[0, 2]]).max() <= .501 and abs(a[2][[0, 2]]).max() <= .501, n, 'passa do quadrado')
+    c = P['Cerca_braco']; q = {(round(float(z), 3), round(float(y), 3)) for x, y, z in c if x > .499}; ruim(q == {(round(-z, 3), y) for z, y in q} and c[:, 0].max() <= .5001, 'Cerca_braco: ponta torta nao liga com a vizinha'); r = np.hypot(P['Alcance'][:, 0], P['Alcance'][:, 2]); ruim(abs(r.max() - 1) < 1e-3, 'Alcance: raio', r.max())
+    for n in ('Virote', 'Virote_pedra'): z = P[n][:, 2]; ruim(.45 < np.ptp(z) < .6 and abs(P[n][z > z.max() - .01][:, :2]).max() < .03, n, 'nao aponta para +Z')
+    print(f'  esteira: {len(ref)} cantos iguais nas pontas das 9 pecas, tampo a {h} m')
 
 
 # ------------------------------------------------------------------ mapa jogavel
 def mapa():
     j = json.load(open(os.path.join(ARTE, 'fazenda.json'))); I = j['instancias']; q = {}; ruim = lambda ok, *a: ok or erro('mapa:', *a)
     for i in I: q[i['peca']] = q.get(i['peca'], 0) + 1
-    print('\n== fazenda.json', len(I), q, 'personagem', j['personagem'], 'vaca', j['vaca']); falta = set(q) - set(CEN) - set(FAZ); ruim(not falta, 'peca que nao existe', falta)
+    print('\n== fazenda.json', len(I), q, 'personagem', j['personagem'], 'vaca', j['vaca']); falta = set(q) - set(CEN) - set(FAZ) - set(MAQ); ruim(not falta, 'peca que nao existe', falta)
     if falta: return
     um = lambda n: next(((i['x'], i['z']) for i in I if i['peca'] == n), (99, 99)); perto = lambda a, b, d: np.hypot(a[0] - b[0], a[1] - b[1]) <= d
-    ruim(um('Casa') == (-6, -5.5), 'Casa fora do lugar'); ruim(um('Caixote') == (-2, -3.5), 'Caixote fora do lugar'); ruim(perto(um('Lago'), (11, 8), 1), 'Lago longe'); ruim(perto(j['vaca'], (-10, 2), 1), 'Vaca longe'); ruim(j['personagem'] == [-1, -1], 'personagem')
-    la = [(i['x'], i['z']) for i in I if i['peca'] == 'Lampiao']; ruim(len(la) == 3, len(la), 'lampioes'); [ruim(any(perto(x, p, 2) for x in la), 'sem lampiao perto de', p) for p in ((-6, -3.9), (-2, -3.5), (9, 0))]
+    ruim(um('Casa') == (-6, -5.5), 'Casa fora do lugar'); ruim(um('Caixote') == (-2, -3.5), 'Caixote fora do lugar'); LAB = um('Laboratorio'); ruim(LAB == (3, -5), 'Laboratorio fora do lugar'); ruim(perto(um('Lago'), (11, 8), 1), 'Lago longe'); ruim(perto(j['vaca'], (-10, 2), 1), 'Vaca longe'); ruim(j['personagem'] == [-1, -1], 'personagem')
+    la = [(i['x'], i['z']) for i in I if i['peca'] == 'Lampiao']; ruim(len(la) == 3, len(la), 'lampioes'); [ruim(any(perto(x, p, 2) for x in la), 'sem lampiao perto de', p) for p in ((-6, -3.9), LAB, (9, 0))]
     ruim(not any(i['peca'] in ('Flor_branca', 'Flor_rosa', 'Flor_amarela') for i in I), 'flor pesada')
     B = []
     for i in I:
         if i['peca'] not in BARRA: continue
         c, s = np.cos(i['giro']), np.sin(i['giro']); mx, mz = np.array(BARRA[i['peca']]) * i['escala']; d = .6 * i['escala'] if i['peca'] == 'Cerca' else 0       # a origem da cerca e na ponta
         B.append((i['peca'], i['x'] + d * c, i['z'] - d * s, abs(c) * mx + abs(s) * mz, abs(s) * mx + abs(c) * mz, c, s, mx, mz))
-    for nome, (x0, x1, z0, z1), livre in (('roca', (0, 9, -2, 5), None), ('maquinas', (1, 11, -8, -3), None), ('entrada leste', (11, 21, -2, 3), {'Lampiao'}), ('entrada sul', (-3, 3, 5, 16), {'Lampiao'})):
+    for nome, (x0, x1, z0, z1), livre in (('roca', (0, 9, -2, 5), None), ('maquinas', (1, 11, -8, -3), {'Laboratorio', 'Lampiao'}), ('construir', (-4, 9, -5, 1), {'Caixote', 'Casa', 'Laboratorio'}), ('em volta do caixote', (-4, 0, -6, -2), {'Caixote', 'Casa'}), ('frente do laboratorio', (2, 4, -4, -2), None), ('entrada leste', (11, 21, -2, 3), {'Lampiao'}), ('entrada sul', (-3, 3, 5, 16), {'Lampiao'})):
         d = [b[0] for b in B if x0 < b[1] + b[3] and b[1] - b[3] < x1 and z0 < b[2] + b[4] and b[2] - b[4] < z1 and b[0] not in (livre or ())]; print(f'  {nome}: {"livre" if not d else d}'); ruim(not d, nome, 'com', d)
     # nada alto na frente da roca: uma copa de altura h tapa h/tan(43) para tras
     alto = [(i['peca'], i['x'], i['z']) for i in I if i['peca'] in BARRA and i['peca'] != 'Lampiao' for h in [MALHAS[i['peca']][2][1] * i['escala']] if h > .9 and -1.5 < i['x'] < 10.5 and 5 < i['z'] < 5 + h * 1.07 + .5]; ruim(not alto, 'tapa a roca', alto)
@@ -131,6 +157,16 @@ def mapa():
         if (n == vai).all(): break
         vai = n
     for nome, p in dict(porta=(-6.1, -3.5), caixote=(-2, -2.5), vaca=(j['vaca'][0] + 1.4, j['vaca'][1]), lago=(9, 6.2), leste=(15.8, .5), sul=(0, 11.8), maquinas=(6, -6)).items(): ruim(vai[pos(*p)], 'nao da para chegar em', nome)
+    # os inimigos chegam ao meio pelos quatro lados, com folga para o Torrao (60 cm de cada lado)
+    gordo = np.zeros(X.shape, bool)
+    for _, x, z, _, _, c, s, mx, mz in B: dx, dz = X - x, Z - z; gordo |= (abs(dx * c - dz * s) < mx + .6) & (abs(dx * s + dz * c) < mz + .6)
+    v2 = np.zeros_like(gordo); v2[pos(4, 2)] = True
+    while True:
+        n = v2.copy(); n[1:] |= v2[:-1]; n[:-1] |= v2[1:]; n[:, 1:] |= v2[:, :-1]; n[:, :-1] |= v2[:, 1:]; n &= ~gordo
+        if (n == v2).all(): break
+        v2 = n
+    for nome, beira, eixo in (('norte', v2[0], X[0]), ('sul', v2[-1], X[0]), ('oeste', v2[:, 0], Z[:, 0]), ('leste', v2[:, -1], Z[:, 0])):
+        ruim(beira.sum() * P > 1.5, 'inimigo nao entra pelo', nome); print(f'  entrada {nome}: {beira.sum() * P:.1f} m livres, de {eixo[beira].min() if beira.any() else 0:.1f} a {eixo[beira].max() if beira.any() else 0:.1f}')
     print(f'  da para andar em {vai.sum() / (~cheio).sum():.0%} do que e livre')
     # peso do que a camera ve, alvo por alvo (sem gente, bicho e chao)
     t = np.array([MALHAS[i['peca']][0] for i in I]); c = np.array([[i['x'], (MALHAS[i['peca']][1][1] + MALHAS[i['peca']][2][1]) / 2 * i['escala'], i['z']] for i in I]); r = np.array([np.linalg.norm(np.array(MALHAS[i['peca']][2]) - MALHAS[i['peca']][1]) / 2 * i['escala'] for i in I]); a = np.radians(43); pior = (0, 0, 0)
@@ -144,7 +180,7 @@ def mapa():
 
 GD = '''extends SceneTree
 func _init():
-	for nome in ["farelo", "torrao", "vaca", "cenario", "personagem", "fazenda"]:
+	for nome in ["farelo", "torrao", "vaca", "cenario", "personagem", "fazenda", "maquinas"]:
 		var c = load("res://%s.glb" % nome)
 		if c == null: print("ERRO nao abriu ", nome); continue
 		var r = c.instantiate(); root.add_child(r); print("## ", nome); olhar(r, r)

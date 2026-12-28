@@ -38,8 +38,7 @@ func _ready() -> void:
 	add_child(vaca)
 	vaca.montar()
 	var v: Array = cenario.dados.vaca
-	vaca.position = Vector3(v[0], 0, v[1])
-	vaca.rotation.y = v[2]
+	vaca.por(Vector2(v[0], v[1]), v[2])
 	cenario.barrar("Vaca", Vector2(v[0], v[1]), Vector2(0.5, 0.95), float(v[2]))
 	add_child(ressecados)
 	ressecados.montar(80)

@@ -4,6 +4,8 @@ extends Node3D
 
 var malhas: Dictionary[String, Mesh] = {}
 var sombra := true
+var material: Material = Materiais.fresca()
+var vivo := 0.0                                 ## quanto a massa se mexe de uma pose para outra
 var _lotes: Dictionary[String, MultiMesh] = {}
 var _listas: Dictionary[String, Array] = {}
 
@@ -50,7 +52,9 @@ func _fazer(n: String) -> void:
 	var no := MultiMeshInstance3D.new()
 	no.name = n
 	no.multimesh = mm
-	no.material_override = Materiais.fresca()
+	no.material_override = material
+	if vivo > 0.0:
+		no.set_instance_shader_parameter(&"vivo", vivo)
 	if not sombra:
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(no)

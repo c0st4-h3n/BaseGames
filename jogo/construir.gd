@@ -4,7 +4,6 @@ extends Node3D
 ## Um dedo na previa arrasta a previa, em qualquer outro lugar leva a camera. Esteira e cerca se riscam com o dedo.
 
 signal fechou
-signal fez(nome: StringName)                    ## para o som
 
 const PEGA := 1.6                               ## metros: perto disso o dedo pega a previa
 const TOQUE := 16.0                             ## pontos da tela: menos que isso foi toque, e nao arrasto
@@ -335,7 +334,7 @@ func _tocou_em(p: Vector2) -> void:
 		_escolhida = Vector2i(-1, -1)
 	else:
 		_escolhida = o.q
-		fez.emit(&"escolher")
+		Som.tocar("escolher", -4.0)
 	_falar()
 
 
@@ -357,7 +356,6 @@ func _riscar(q: Vector2i) -> void:
 	if ja == id:
 		if de.x < 0 and id == "esteira":        # um toque numa esteira que ja existe: gira
 			mundo.girar(q)
-			fez.emit(&"girar")
 		_ultimo = q
 		return
 	if ja != "" or mundo.impede(id, q) != "":
@@ -370,7 +368,6 @@ func _riscar(q: Vector2i) -> void:
 		_falar()
 		return
 	mundo.construir(id, q, giro if giro >= 0 else _giro_do_comeco(q))
-	fez.emit(&"construir")
 	_riscados.append(q)
 	_ultimo = q
 	_falar()
@@ -389,8 +386,7 @@ func _tirar_em(q: Vector2i) -> void:
 	if q == _ultimo:
 		return
 	_ultimo = q
-	if mundo.retirar(q):
-		fez.emit(&"remover")
+	mundo.retirar(q)
 
 
 # ------------------------------------------------------------------ botoes
@@ -398,20 +394,17 @@ func _confirmar() -> void:
 	var c := mundo.ajustes.construcao(id)
 	if _movendo.x >= 0:
 		if mundo.mover(_movendo, _q, _giro):
-			fez.emit(&"construir")
 			_escolher("")
 		return
 	if c == null:
 		return
 	if c.riscar or c.lado == 0:
-		if mundo.comprar_peca(id):
-			fez.emit(&"comprar")
+		mundo.comprar_peca(id)
 		_falar()
 		return
 	if mundo.impede(id, _q) != "" or (mundo.economia.pecas[id] == 0 and not mundo.comprar_peca(id)):
 		return
 	mundo.construir(id, _q, _giro)
-	fez.emit(&"construir")
 	# enfeite e besta costumam vir em serie; maquina, uma de cada vez
 	if mundo.economia.pecas[id] > 0:
 		_escolher(id)
@@ -420,7 +413,6 @@ func _confirmar() -> void:
 
 
 func _girar() -> void:
-	fez.emit(&"girar")
 	if _com_previa():
 		_giro = (_giro + 1) % 4
 		_refazer_previa()
@@ -429,8 +421,8 @@ func _girar() -> void:
 
 
 func _guardar() -> void:
-	if _escolhida.x >= 0 and mundo.retirar(_escolhida):
-		fez.emit(&"remover")
+	if _escolhida.x >= 0:
+		mundo.retirar(_escolhida)
 	_escolhida = Vector2i(-1, -1)
 	_falar()
 

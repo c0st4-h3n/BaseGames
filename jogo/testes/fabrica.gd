@@ -228,7 +228,7 @@ func teste_ida_e_volta() -> void:
 	# uma partida do Marco 1 abre, com as pecas do comeco
 	_novo()
 	_certo(m.de_dados({versao = 1, dia = 3, moedas = 50, canteiros = [[20, 20, "milho", 1, true]]}), "partida antiga")
-	_igual([m.relogio.dia, m.cultivos.canteiros.size()], [3, 1], "com o que tinha")
+	_igual([m.relogio.dia, m.cultivos.canteiros.size()], [1, 1], "com o que tinha, do dia 1")
 	# e uma torta nao derruba
 	for torto: Variant in [[null], [{}], [{id = "moinho"}], [{id = "moinho", q = ["x", 1]}], [{id = "forno", q = [5, 5], receita = 99, falta = -1, entrada = [], itens = 3}],
 			[{id = "esteira", q = [5, 5], giro = "a", itens = [[1], ["milho", 99, 99], ["uva", 1, 1]]}], [{id = "moinho", q = [31, 23]}], [{id = "moinho", q = [13, 8]}]]:

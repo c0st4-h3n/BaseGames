@@ -24,6 +24,11 @@ func medir(delta: float) -> int:
 	return n
 
 
+## Quanto do proximo passo ja passou, de 0 a 1: a tela usa para suavizar.
+func resto() -> float:
+	return _resto
+
+
 ## Anda um passo. Verdadeiro quando a noite acabou.
 func passo() -> bool:
 	passos += 1

@@ -41,6 +41,9 @@ func basico() -> bool:
 
 ## O que mostrar agora: {frase, alvo: &"" | pronto | vazio | sede | porta | nome de uma obra, barra: "" ou o que tocar na barra}
 func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
+	if mundo.economia.pecas.get("besta", 0) > 0 and not feitos.has(&"construiu_besta") and not mundo.sinal().is_empty():
+		var lado: String = Mapa.NOMES[mundo.sinal().lados[0]]
+		return _fala("Vem ataque %s! Você já tem uma besta: toque no martelo e ponha perto da roça, desse lado." % lado, &"", "construir")
 	match atual():
 		&"":
 			return _fala("")

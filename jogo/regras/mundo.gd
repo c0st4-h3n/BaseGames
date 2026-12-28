@@ -7,23 +7,35 @@ signal mudou_canteiro(q: Vector2i)
 signal mudou_obra(q: Vector2i)                  ## construiu, tirou, moveu ou rachou
 signal mudou_bolsa                              ## moedas, mochila, sementes, pecas ou terra
 signal virou_dia(resumo: Dictionary)
+signal anoiteceu                                ## comecou uma noite com ataque
+signal na_noite(f: Dictionary)                  ## cada coisa que acontece no ataque, para a tela e o som
 signal fato(nome: StringName, dados: Dictionary) ## para o relatorio de teste e para a dica do comeco
 
-const VERSAO := 2                               ## 1 = Marco 1, so com a roca
+const VERSAO := 3                               ## 1 = Marco 1, so com a roca; 2 = nunca saiu daqui
 
 var ajustes: Ajustes
 var relogio: Relogio
-var grade: Grade
+var grade: Grade                                ## onde se pode construir
+var chao: Grade                                 ## onde se pode pisar
 var cultivos: Cultivos
 var economia: Economia
 var obras := Obras.new()
 var producao: Producao
 var cobertos: Dictionary[Vector2i, bool] = {}   ## canteiros que algum irrigador alcanca
+var semente := 0                                ## o acaso da partida: quando e por onde vem cada ataque
+var ataque: Ataque                              ## o desta noite, ou nada
+var foto := {}                                  ## a fazenda no anoitecer do ultimo ataque: e dela que sai o replay
+var estrago := {}                               ## o que o ultimo ataque fez
+var com_ataques := true                         ## os testes de economia desligam
+var rapido := false                             ## simulando sem ninguem olhar: nao avisa cada passo
+var _sinal := [[], {}]
+var restos: Dictionary[Vector2i, bool] = {}     ## canteiros onde comeram a planta e ninguem mexeu ainda
 
 
-func _init(regras: Ajustes, mapa: Grade) -> void:
+func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> void:
 	ajustes = regras
-	grade = mapa
+	grade = onde_construir
+	chao = onde_pisar if onde_pisar else Grade.new()
 	relogio = Relogio.new(ajustes)
 	cultivos = Cultivos.new(ajustes)
 	economia = Economia.new(ajustes)
@@ -46,10 +58,22 @@ func comecar(prontos: Array[Vector2i], id: String) -> void:
 ## Anda o tempo de um quadro. O dia vira sozinho se a pessoa nao dormir.
 func correr(delta: float) -> void:
 	for i in relogio.medir(delta):
-		producao.passo()
-		if relogio.passo():
+		if passo():
 			_virar(false)
 			return
+
+
+## Um decimo de segundo da fazenda inteira. Verdadeiro quando a noite acabou.
+func passo() -> bool:
+	producao.passo()
+	var fim := relogio.passo()
+	if relogio.passos == relogio.duracao_dia:
+		_anoitecer()
+	elif ataque != null and not fim:
+		ataque.passo()
+		for f in ataque.fatos:
+			_estragar(f)
+	return fim
 
 
 func dormir(na_cama := true) -> void:
@@ -58,14 +82,20 @@ func dormir(na_cama := true) -> void:
 
 func _virar(na_cama: bool) -> void:
 	# as maquinas seguem trabalhando no resto do dia e da noite que a pessoa pulou
-	for i in relogio.duracao_dia + relogio.duracao_noite - relogio.passos:
+	rapido = true
+	while relogio.passos < relogio.duracao_dia + relogio.duracao_noite - 1:
 		if producao.parada():
-			break
-		producao.passo()
+			if relogio.passos < relogio.duracao_dia - 1:
+				relogio.passos = relogio.duracao_dia - 1 # nada acontece ate anoitecer
+			elif ataque == null or ataque.acabou:
+				break
+		passo()
+	rapido = false
 	_irrigar()
 	var resumo := cultivos.virar()
 	_irrigar()
 	relogio.virar()
+	resumo.ataque = _amanhecer()
 	resumo.dia = relogio.dia
 	resumo.na_cama = na_cama
 	resumo.presente = _socorrer()
@@ -90,6 +120,83 @@ func _socorrer() -> int:
 	return n
 
 
+# ------------------------------------------------------------------ a noite de ataque
+func em_ataque() -> bool:
+	return ataque != null and not ataque.acabou
+
+
+## O que da para saber hoje: {quando: "hoje" | "amanha", lados, farelos, torroes, qual}. Vazio se a noite vai ser tranquila.
+func sinal() -> Dictionary:
+	var chave := [semente, relogio.dia, ataque != null, com_ataques]
+	if _sinal[0] != chave:                      # a tela pergunta todo quadro
+		_sinal = [chave, _calcular_sinal()]
+	return _sinal[1]
+
+
+func _calcular_sinal() -> Dictionary:
+	for x: Array in [["hoje", 0], ["amanha", 1]]:
+		var o := Ataque.do_dia(semente, relogio.dia + x[1]) if com_ataques else {}
+		if not o.is_empty() and not (x[1] == 0 and ataque != null):
+			o.quando = x[0]
+			return o
+	return {}
+
+
+func _anoitecer() -> void:
+	var onda := Ataque.do_dia(semente, relogio.dia)
+	if onda.is_empty() or not com_ataques:
+		return
+	foto = para_dados(false)
+	estrago = {dia = relogio.dia, lados = onda.lados, qual = onda.qual, vieram = onda.farelos + onda.torroes, cairam = 0, plantas = 0, maquinas = 0, cercas = 0, itens = 0}
+	ataque = Ataque.new(self, onda)
+	if not rapido:
+		anoiteceu.emit()
+
+
+## Aplica na fazenda o que o ataque contou.
+func _estragar(f: Dictionary) -> void:
+	match f.nome:
+		&"comeu":
+			f.cultivo = cultivos.colher(f.q)
+			restos[f.q] = true
+			estrago.plantas += 1
+			mudou_canteiro.emit(f.q)
+		&"rachou":
+			obras.feitas[f.q].rachada = true
+			estrago.maquinas += 1
+			mudou_obra.emit(f.q)
+		&"quebrou":
+			obras.feitas[f.q].caida = true
+			estrago.cercas += 1
+			mudou_obra.emit(f.q)
+		&"roubou":
+			for id in economia.caixote:
+				if economia.caixote[id] > 0:
+					economia.caixote[id] -= 1
+					estrago.itens += 1
+					f.item = id
+					mudou_bolsa.emit()
+					break
+		&"caiu":
+			estrago.cairam += 1
+	if not rapido:
+		na_noite.emit(f)
+
+
+## De manha a cerca volta sozinha e as raspas de quem caiu vao para a mochila.
+func _amanhecer() -> Dictionary:
+	if ataque == null:
+		return {}
+	ataque = null
+	economia.mochila.raspa += estrago.cairam
+	for o in obras.todas("cerca"):
+		if o.get("caida", false):
+			o.erase("caida")
+			mudou_obra.emit(o.q)
+	fato.emit(&"defendeu", estrago)
+	return estrago
+
+
 # ------------------------------------------------------------------ comandos na roca
 func pode_abrir(q: Vector2i) -> bool:
 	return grade.livre(q) and not cultivos.tem(q) and not obras.tem(q) and cultivos.canteiros.size() < economia.terra
@@ -108,6 +215,7 @@ func fechar(q: Vector2i) -> bool:
 	if not cultivos.vazio(q):
 		return false
 	cultivos.canteiros.erase(q)
+	restos.erase(q)
 	_cobrir()
 	return _feito(q, &"fechou", {})
 
@@ -120,6 +228,7 @@ func plantar(q: Vector2i, id: String) -> bool:
 	if not pode_plantar(q, id):
 		return false
 	economia.sementes[id] -= 1
+	restos.erase(q)
 	cultivos.plantar(q, id)
 	if cobertos.has(q):
 		cultivos.regar(q)
@@ -265,7 +374,9 @@ func impede(id: String, q: Vector2i) -> String:
 			return "Aqui tem canteiro."
 		if obras.tem(s):
 			return "Aqui já tem uma construção."
-		if not grade.livre(s):
+		if grade.reservado(s) and id != "esteira":
+			return "Precisa ficar livre para passar. Só esteira pode aqui."
+		if not grade.livre(s) and not grade.reservado(s):
 			return "Aqui não cabe."
 	return ""
 
@@ -454,14 +565,25 @@ func pesquisar(id: String) -> bool:
 
 
 # ------------------------------------------------------------------ guardar e voltar
-func para_dados() -> Dictionary:
+## No meio de um ataque, o que se guarda e a foto do anoitecer e quantos passos ja foram: o resto se refaz igual.
+func para_dados(completo := true) -> Dictionary:
+	if completo and em_ataque():
+		var f := foto.duplicate(true)
+		f.ate = relogio.passos
+		return f
 	var lista := []
 	for q in cultivos.canteiros:
 		var c := cultivos.canteiros[q]
 		lista.append([q.x, q.y, c.cultivo, c.idade, c.molhado])
-	return {versao = VERSAO, dia = relogio.dia, passos = relogio.passos, moedas = economia.moedas, terra = economia.terra,
+	var r := {versao = VERSAO, semente = semente, dia = relogio.dia, passos = relogio.passos, moedas = economia.moedas, terra = economia.terra,
 		mochila = economia.mochila.duplicate(), sementes = economia.sementes.duplicate(), canteiros = lista,
-		caixote = economia.caixote.duplicate(), pecas = economia.pecas.duplicate(), sabe = economia.sabe.keys(), obras = _obras_para_dados()}
+		caixote = economia.caixote.duplicate(), pecas = economia.pecas.duplicate(), sabe = economia.sabe.keys(), obras = _obras_para_dados(),
+		restos = restos.keys().map(func(q: Vector2i) -> Array: return [q.x, q.y])}
+	if completo and not foto.is_empty():
+		r.foto = foto
+		r.estrago = estrago
+		r.jogo = ProjectSettings.get_setting("application/config/version")
+	return r
 
 
 func _obras_para_dados() -> Array:
@@ -476,10 +598,14 @@ func _obras_para_dados() -> Array:
 
 ## Volta de um arquivo. Desconfia de tudo: numero fora do lugar vira o mais perto que faz sentido, e cultivo que nao existe some.
 func de_dados(d: Dictionary) -> bool:
-	if not numero(d.get("versao")) in [1, VERSAO] or not d.get("canteiros") is Array:
+	if not numero(d.get("versao")) in [1, 2, VERSAO] or not d.get("canteiros") is Array:
 		return false
+	semente = numero(d.get("semente"), semente)
 	relogio.dia = maxi(1, numero(d.get("dia"), 1))
 	relogio.passos = clampi(numero(d.get("passos")), 0, relogio.duracao_dia + relogio.duracao_noite - 1)
+	if numero(d.versao) == 1:                   # fazenda da versao antiga: fica tudo, e os dez dias comecam agora
+		relogio.dia = 1
+		relogio.passos = 0
 	economia.moedas = maxi(0, numero(d.get("moedas")))
 	economia.terra = clampi(numero(d.get("terra")), ajustes.canteiros, ajustes.maximo)
 	for id in economia.mochila:
@@ -512,8 +638,28 @@ func de_dados(d: Dictionary) -> bool:
 			if x is Dictionary:
 				_obra_de_dados(x)
 	producao.ligar()
+	restos.clear()
+	if d.get("restos") is Array:
+		for x: Variant in d.restos:
+			if x is Array and x.size() == 2 and cultivos.vazio(Vector2i(numero(x[0], -1), numero(x[1], -1))):
+				restos[Vector2i(numero(x[0]), numero(x[1]))] = true
 	_cobrir()
+	if d.get("ate") != null:
+		_refazer_ataque(numero(d.ate))
+	elif d.get("foto") is Dictionary and d.get("estrago") is Dictionary and str(d.get("jogo")) == str(ProjectSettings.get_setting("application/config/version")):
+		foto = _inteiros(d.foto)                # outra versao do jogo pode calcular diferente: esse replay se perde
+		estrago = _inteiros(d.estrago)
 	return true
+
+
+## Esta fazenda e a do anoitecer: roda a noite de novo ate onde parou.
+func _refazer_ataque(ate: int) -> void:
+	relogio.passos = relogio.duracao_dia
+	rapido = true
+	_anoitecer()
+	while ataque != null and relogio.passos < mini(ate, relogio.duracao_dia + relogio.duracao_noite - 1):
+		passo()
+	rapido = false
 
 
 func _obra_de_dados(d: Dictionary) -> void:
@@ -542,6 +688,19 @@ func _obra_de_dados(d: Dictionary) -> void:
 ## O JSON devolve todo numero como float.
 static func numero(v: Variant, padrao := 0) -> int:
 	return int(v) if v is float or v is int else padrao
+
+
+static func _inteiros(v: Variant) -> Variant:
+	if v is float:
+		return int(v)
+	if v is Array:
+		return v.map(_inteiros)
+	if v is Dictionary:
+		var r := {}
+		for k: Variant in v:
+			r[k] = _inteiros(v[k])
+		return r
+	return v
 
 
 static func _contar(lista: Variant, id: String) -> int:

@@ -146,7 +146,10 @@ func _bateu(_n: int) -> void:
 		_pose = 0.0
 	else:
 		# mais rapido, pula poses em vez de bater mais vezes: o ritmo do stop motion nao muda
+		var antes := _pose
 		_pose += passo * (maxf(0.6, _forca * VELOCIDADE / PASSADA) if _anda else 1.0)
+		if _anda and floori(_pose / 6.0) != floori(antes / 6.0):   # dois pes por volta de 12 poses
+			Som.tocar("passo", -7.0, 0.12)
 	# cai sempre no meio da pose, longe da emenda entre duas chaves
 	_player.seek(fmod((floorf(_pose) + 0.5) / POSES_POR_SEGUNDO, _player.current_animation_length), true)
 	if _anda:

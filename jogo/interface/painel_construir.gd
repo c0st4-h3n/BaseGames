@@ -132,6 +132,7 @@ func _cartao(id: String, icone: String, nome: String) -> void:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = CARTAO
+	Estilo.com_som(b, "escolher")
 	b.pressed.connect(escolheu.emit.bind(id))
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -30,8 +30,18 @@ func montar(de: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 		l.malhas = m
 		add_child(l)
 	_itens.sombra = false
-	mundo.mudou_obra.connect(_mudou)
 	Compasso.bateu.connect(_bateu)
+	ligar(mundo)
+
+
+## Passa a mostrar esta fazenda: a de verdade ou a do replay.
+func ligar(de: Mundo) -> void:
+	if mundo.mudou_obra.is_connected(_mudou):
+		mundo.mudou_obra.disconnect(_mudou)
+	mundo = de
+	mundo.mudou_obra.connect(_mudou)
+	_mira.clear()
+	_disparo.clear()
 	refazer()
 
 

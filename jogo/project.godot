@@ -16,6 +16,7 @@ config/quit_on_go_back=false
 [autoload]
 
 Compasso="*res://visual/compasso.gd"
+Som="*res://servicos/som.gd"
 
 [display]
 

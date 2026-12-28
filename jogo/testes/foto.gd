@@ -12,7 +12,7 @@ func _ready() -> void:
 	var jogo: Node3D = load("res://prova/cena.tscn" if a.has("prova") else "res://principal.tscn").instantiate()
 	add_child(jogo)
 	await get_tree().process_frame
-	if a.has("noite"):
+	if a.has("noite") and a.has("prova"):
 		jogo._relogio = 0.0
 		jogo.aplicar(&"noite", true)
 		jogo.aplicar(&"brilho", true)
@@ -66,6 +66,47 @@ func _ready() -> void:
 		m.mudou_bolsa.emit()
 		for f: Array in Guia.PASSOS:
 			jogo.guia.feitos[f[0]] = 9
+	if a.has("fabrica"):
+		_fabrica(jogo.mundo)
+		for f: Array in Guia.PASSOS:
+			jogo.guia.feitos[f[0]] = 9
+	if a.has("construir"):                      # construir=producao | defesa | enfeite, com pega=moinho e risca=x,y,x,y (metros)
+		jogo.construir.abrir(jogo.heroi.lugar(), a.construir)
+		jogo._abriu_painel()
+		if a.has("pega"):
+			jogo.construir._escolher(a.pega)
+	if a.has("noite"):                          # noite=2 (qual ataque), semente=7, passo=250; replay=1 mostra como replay; manha=1, o resumo
+		var m: Mundo = jogo.mundo
+		m.semente = int(a.get("semente", "7"))
+		for d in range(1, 11):
+			if Ataque.do_dia(m.semente, d).get("qual", 0) == int(a.noite):
+				m.relogio.dia = d
+		if a.has("aviso") or a.has("vespera"):
+			m.relogio.dia -= 1 if a.has("vespera") else 0
+			jogo._avisar_ataque()
+		else:
+			m.rapido = a.has("replay") or a.has("manha")
+			m.relogio.passos = m.relogio.duracao_dia - 1
+			m.passo()
+			while (a.has("replay") or a.has("manha")) and m.em_ataque():
+				m.passo()
+			if a.has("replay"):
+				m.relogio.dia += 1
+				m._amanhecer()
+				m.relogio.passos = 100
+				jogo._ver_replay()
+			if a.has("manha"):
+				jogo.manha.abrir(m.estrago, m.ajustes, "Dia 6. 4 plantas cresceram, 2 no ponto de colher.")
+				jogo._abriu_painel()
+			for i in int(a.get("passo", "0")):
+				if a.has("replay"):
+					jogo.assistir.mundo.passo()
+				else:
+					m.passo()
+			jogo.ambiente.noite = 0.0 if a.has("manha") else 1.0
+			if jogo.assistir.aberto:
+				for i in 60:
+					jogo.assistir._enquadrar(0.1)
 	if a.has("hora"):
 		jogo.mundo.relogio.passos = int(float(a.hora) * 3000)
 	if a.has("abre"):
@@ -93,6 +134,37 @@ func _ready() -> void:
 	print("GPU %s | %s | desenhos %d | triangulos %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	get_tree().quit()
+
+
+## Uma linha inteira de producao e um pouco de cada coisa.
+func _fabrica(m: Mundo) -> void:
+	for p in m.ajustes.pesquisas:
+		m.economia.sabe[p.id] = true
+	m.economia.moedas = 246
+	for id in m.economia.pecas:
+		m.economia.pecas[id] = 40
+	m.construir("moinho", Jogador.LUGAR.moinho)
+	m.construir("forno", Jogador.LUGAR.forno)
+	var x := Jogador.LINHA
+	for e: Array in x:
+		m.construir("esteira", Vector2i(e[0], e[1]), e[2])
+	m.construir("irrigador", Vector2i(16, 14))
+	m.construir("besta", Vector2i(22, 11))
+	for i in 5:
+		m.construir("cerca", Vector2i(24, 10 + i))
+	for i in 3:
+		m.construir("cerca", Vector2i(23 - i, 15))
+	var e := ["espantalho", "vaso", "banco", "catavento", "lampiao", "anao"]
+	for i in 6:
+		m.construir(e[i], Vector2i(9 + i % 3 * 2, 13 + i / 3 * 2))
+	for id in m.economia.pecas:
+		m.economia.pecas[id] = {"esteira": 7, "cerca": 2}.get(id, 0)
+	for id in m.economia.mochila:
+		m.economia.mochila[id] = 6
+	m.arrumar()
+	for i in 700:
+		m.producao.passo()
+	m.mudou_bolsa.emit()
 
 
 func _par(t: String) -> Vector2:

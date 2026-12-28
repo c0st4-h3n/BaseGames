@@ -22,7 +22,8 @@ func montar(de: Mundo, no: Cenario) -> void:
 	cenario = no
 	var malhas := Materiais.malhas("res://arte/cenario.glb")
 	malhas.merge(Materiais.malhas("res://arte/fazenda.glb"), true)
-	var nomes: Array[String] = ["Terra", "Terra_molhada", "Gota"]
+	malhas.merge(Materiais.malhas("res://arte/maquinas.glb"), true)
+	var nomes: Array[String] = ["Terra", "Terra_molhada", "Gota", "Planta_comida"]
 	for c in mundo.ajustes.cultivos:
 		for p in c.pecas:
 			if p not in nomes:
@@ -42,10 +43,23 @@ func montar(de: Mundo, no: Cenario) -> void:
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
 		_lotes[n] = mm
-	mundo.mudou_canteiro.connect(_mudou)
-	mundo.virou_dia.connect(func(_r: Dictionary) -> void: _sujo = true)
 	Compasso.bateu.connect(_bateu)
+	ligar(mundo)
+
+
+## Passa a mostrar esta fazenda. O replay mostra a da noite do ataque e depois devolve a de verdade.
+func ligar(de: Mundo) -> void:
+	if mundo.mudou_canteiro.is_connected(_mudou):
+		mundo.mudou_canteiro.disconnect(_mudou)
+		mundo.virou_dia.disconnect(_virou)
+	mundo = de
+	mundo.mudou_canteiro.connect(_mudou)
+	mundo.virou_dia.connect(_virou)
 	refazer()
+
+
+func _virou(_r: Dictionary) -> void:
+	_sujo = true
 
 
 ## Chamar depois de carregar uma partida.
@@ -101,7 +115,9 @@ func _desenhar() -> void:
 		var torto := (acaso % 100) / 100.0 - 0.5
 		var pulo: float = PULO[_pulando[q]] if _pulando.has(q) else 1.0
 		_por("Terra_molhada" if c.molhado else "Terra", usados, onde, torto * 0.12 + (acaso / 100 % 2) * PI, pulo if _novos.has(q) else 1.0)
-		if c.cultivo != "":
+		if mundo.restos.has(q):
+			_por("Planta_comida", usados, onde, torto * 2.6, pulo)
+		elif c.cultivo != "":
 			var cv := mundo.ajustes.cultivo(c.cultivo)
 			var i := mini(c.idade, cv.pecas.size() - 1)
 			if mundo.cultivos.com_sede(q):

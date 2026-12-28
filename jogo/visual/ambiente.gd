@@ -15,7 +15,8 @@ var noite := 0.0: set = _por_noite
 var luzes: Array[OmniLight3D] = []
 var _mundo := Environment.new()
 var _alvo := Vector2.ZERO
-var _perto := 0.0                               ## 0 = jogando, 1 = construindo: mais perto e mais de cima
+var _largura := LARGURA                         ## metros de um lado ao outro da tela agora
+var _incl := INCLINACAO
 
 
 func montar(lampioes: PackedVector3Array) -> void:
@@ -70,17 +71,28 @@ func brilho(ligado: bool) -> void:
 	_mundo.glow_enabled = ligado
 
 
-## A camera e lisa, sempre no mesmo angulo.
+## Jogando, a camera segue o personagem, lisa e sempre no mesmo angulo.
 func seguir(quem: Vector3, delta: float) -> void:
-	var quero := (Vector2(quem.x, quem.z) + adianto).clamp(limite.position, limite.end)
-	_alvo = quero if delta < 0.0 else _alvo.lerp(quero, 1.0 - exp(-3.5 * delta))
-	_por_camera(0.0 if delta < 0.0 else move_toward(_perto, 0.0, delta * 3.5))
+	_levar((Vector2(quem.x, quem.z) + adianto).clamp(limite.position, limite.end), LARGURA, INCLINACAO, delta, 3.5)
 
 
-## Construindo: a pessoa leva a camera para onde quiser.
+## Construindo: mais perto, mais de cima, e a pessoa leva para onde quiser.
 func olhar(onde: Vector2, delta: float) -> void:
-	_alvo = _alvo.lerp(onde, 1.0 - exp(-12.0 * delta))
-	_por_camera(move_toward(_perto, 1.0, delta * 3.5))
+	_levar(onde, 12.5, deg_to_rad(58.0), delta, 12.0)
+
+
+## Assistindo ao ataque: abre o quanto precisar para caber todo mundo.
+func assistir(onde: Vector2, largura: float, delta: float, pressa := 2.0) -> void:
+	_levar(onde, largura, deg_to_rad(52.0), delta, pressa)
+
+
+func _levar(onde: Vector2, largura: float, incl: float, delta: float, pressa: float) -> void:
+	var a := 1.0 if delta < 0.0 else 1.0 - exp(-pressa * delta)
+	var b := 1.0 if delta < 0.0 else 1.0 - exp(-minf(pressa, 6.0) * delta)
+	_alvo = _alvo.lerp(onde, a)
+	_largura = lerpf(_largura, largura, b)
+	_incl = lerpf(_incl, incl, b)
+	_por_camera()
 
 
 func alvo() -> Vector2:
@@ -95,16 +107,14 @@ func no_chao(tela: Vector2) -> Vector2:
 	return Vector2(p.x, p.z)
 
 
-func _por_camera(perto: float) -> void:
-	_perto = perto
-	var s := smoothstep(0.0, 1.0, perto)
-	var incl := lerpf(INCLINACAO, deg_to_rad(58.0), s)
-	camera.fov = rad_to_deg(2.0 * atan(lerpf(LARGURA, 12.5, s) / 2.0 / DISTANCIA))
+func _por_camera() -> void:
+	camera.fov = rad_to_deg(2.0 * atan(_largura / 2.0 / DISTANCIA))
 	var alvo := Vector3(_alvo.x, 0.5, _alvo.y)
-	camera.position = alvo + Vector3(0, sin(incl), cos(incl)) * DISTANCIA
-	camera.rotation = Vector3(-incl, 0, 0)
-	lentes.dof_blur_far_distance = DISTANCIA + 3.0
-	lentes.dof_blur_near_distance = DISTANCIA - 3.5
+	camera.position = alvo + Vector3(0, sin(_incl), cos(_incl)) * DISTANCIA
+	camera.rotation = Vector3(-_incl, 0, 0)
+	var folga := _largura / LARGURA
+	lentes.dof_blur_far_distance = DISTANCIA + 3.0 * folga
+	lentes.dof_blur_near_distance = DISTANCIA - 3.5 * folga
 
 
 func _por_noite(v: float) -> void:

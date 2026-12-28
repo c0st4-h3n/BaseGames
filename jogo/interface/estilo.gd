@@ -46,6 +46,11 @@ static func botao(texto: String, cor := CREME, largura := 0) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(maxi(largura, TOQUE), TOQUE)
 	pintar(b, cor)
+	return com_som(b)
+
+
+static func com_som(b: Button, nome := "toque") -> Button:
+	b.button_down.connect(func() -> void: Som.tocar(nome, -4.0))
 	return b
 
 

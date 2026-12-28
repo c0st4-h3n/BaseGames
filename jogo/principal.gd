@@ -8,6 +8,9 @@ const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plant
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
 const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abastecer", &"pegar", &"consertar", Mira.FECHAR] ## segurar nao repete
+const SONS := {&"vendeu": "moeda", &"comprou": "comprar", &"comprou_terra": "comprar", &"comprou_peca": "comprar", &"pesquisou": "pesquisa", &"construiu": "construir",
+	&"moveu": "construir", &"retirou": "remover", &"girou": "girar", &"abasteceu": "abastecer", &"guardou": "abastecer", &"pegou": "pegar", &"consertou": "construir",
+	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher"}
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
 const PERTO_DA_OBRA := 0.85                     ## metros ate a beirada de uma maquina
 const ESPERA := 0.5                             ## segundos entre mudar alguma coisa e gravar
@@ -17,6 +20,7 @@ var salvamento := Salvamento.new()
 var opcoes := Opcoes.new()
 var relatorio := Relatorio.new()
 var guia := Guia.new()
+var mapa := Mapa.new()
 var mundo: Mundo
 var cenario := Cenario.new()
 var ambiente := Ambiente.new()
@@ -31,6 +35,9 @@ var pergunta := Pergunta.new()
 var laboratorio := PainelLaboratorio.new()
 var oficina := Oficina.new()
 var construir := Construir.new()
+var assistir := Assistir.new()
+var manha := PainelManha.new()
+var sinais := Sinais.new()
 
 var na_mao := "repolho"                         ## enxada ou qual semente
 var _mira := {acao = Mira.NADA, q = Vector2i.ZERO}
@@ -39,6 +46,8 @@ var _pedido := false                            ## um toque que ainda nao virou 
 var _cavando := false                           ## comecou cavando: segurar continua cavando
 var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
+var _segundo := 0.0                             ## conta para o que nao precisa ser visto todo quadro
+var _ritmo := [0.0, 0]                          ## tempo e quadros desde que abriu, para aliviar o grafico se precisar
 var _parado := 0.0                              ## segundos sem mexer no direcional
 var _fez_hoje := 0                              ## quantas coisas fez desde que acordou
 static var _ja_abriu := false                   ## voltar do teste de velocidade nao e abrir o jogo de novo
@@ -46,6 +55,7 @@ var _apagou := false                            ## recomecando: nao gravar a par
 var _lugar_caixote: Vector2
 var _lugar_porta: Vector2
 var _avisou_noite := false
+var _resumo := ["", {}]                         ## a frase da roca e o estrago da noite, para o resumo da manha
 var _gravar_em := -1.0
 var _antes := Time.get_ticks_usec()
 
@@ -64,15 +74,13 @@ func _ready() -> void:
 	add_child(vaca)
 	vaca.montar()
 	var v: Array = cenario.dados.vaca
-	vaca.position = Vector3(v[0], 0, v[1])
-	vaca.rotation.y = v[2]
+	vaca.por(Vector2(v[0], v[1]), v[2])
 	cenario.barrar("Vaca", Vector2(v[0], v[1]), Vector2(0.5, 0.95), float(v[2]))
 	_lugar_caixote = cenario.lugar("Caixote") + Vector2(0, 0.95)
-	_lugar_porta = cenario.lugar("Casa") + Vector2(0, 2.1)
+	_lugar_porta = mapa.porta()
 
-	mundo = Mundo.new(ajustes, _fazer_grade())
-	mundo.por_fixa(Obras.CAIXOTE, Grade.quadrado(cenario.lugar("Caixote") + Vector2(-0.5, 0)), Vector2i(2, 1))
-	mundo.por_fixa(Obras.LABORATORIO, Grade.quadrado(cenario.lugar("Laboratorio") + Vector2(-0.5, -0.5)), Vector2i(2, 2))
+	mundo = mapa.mundo(ajustes)
+	mundo.semente = randi() & 0x3fffffff
 	var p: Array = cenario.dados.personagem
 	var onde := Vector2(p[0], p[1])
 	var guardado := salvamento.ler()
@@ -108,7 +116,12 @@ func _ready() -> void:
 	laboratorio.montar(mundo)
 	add_child(construir)
 	construir.montar(mundo, ambiente, oficina, cenario.passeio)
-	for painel: Control in _paineis() + [construir.painel]:
+	add_child(assistir)
+	assistir.montar(mundo, mapa, ambiente, roca, oficina, efeitos)
+	manha.montar()
+	add_child(sinais)
+	sinais.montar(vaca)
+	for painel: Control in _paineis() + [construir.painel, assistir.painel]:
 		hud.raiz.add_child(painel)
 		hud.raiz.move_child(painel, 1)
 	for k in opcoes.valores:
@@ -131,6 +144,13 @@ func _ready() -> void:
 	laboratorio.fechou.connect(_fechar_paineis)
 	construir.fechou.connect(_fechar_paineis)
 	hud.quis_construir.connect(_abrir_construir)
+	mundo.anoiteceu.connect(_comecar_ataque)
+	assistir.terminou.connect(_dormir.bind(true))
+	assistir.fechou.connect(_fechar_paineis)
+	assistir.quer_reforcar.connect(_reforcar)
+	manha.fechou.connect(_fechar_paineis)
+	manha.quis_replay.connect(_ver_replay)
+	pausa.pediu_replay.connect(_ver_replay)
 	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
 		na_mao = Mira.ENXADA
 	heroi.segurar("Enxada" if na_mao == Mira.ENXADA else "")
@@ -138,22 +158,9 @@ func _ready() -> void:
 	hud.mostrar_bolsa(mundo.economia)
 	ambiente.noite = mundo.relogio.escuro()
 	ambiente.seguir(heroi.position, -1.0)
-
-
-## O que nao pode virar canteiro: tudo que barra o caminho e a frente da porta e do caixote.
-func _fazer_grade() -> Grade:
-	var g := Grade.new()
-	for b in cenario.barreiras:
-		g.fechar_area(b.centro, b.meia, b.giro)
-	g.fechar_area(_lugar_caixote, Vector2(0.9, 0.35), 0.0)
-	g.fechar_area(_lugar_porta, Vector2(0.9, 0.35), 0.0)
-	g.fechar_area(cenario.lugar("Laboratorio") + Vector2(0, 1.4), Vector2(0.9, 0.35), 0.0)
-	# a beirada do mapa fica livre para os ataques entrarem
-	for y in Grade.TAMANHO.y:
-		for x in Grade.TAMANHO.x:
-			if x < 2 or y < 2 or x >= Grade.TAMANHO.x - 2 or y >= Grade.TAMANHO.y - 2:
-				g.fechar(Vector2i(x, y))
-	return g
+	_avisar_ataque()
+	if mundo.em_ataque():                       # fechou o jogo no meio da noite
+		_comecar_ataque()
 
 
 # ------------------------------------------------------------------ cada quadro
@@ -168,17 +175,24 @@ func _process(delta: float) -> void:
 		relatorio.segundos += delta
 		mundo.correr(delta)
 		_olhar_o_ceu()
-		if mundo.relogio.falta() < 0.8 and not _dormindo:
+		if assistir.aberto:
+			pass
+		elif mundo.relogio.falta() < 0.8 and not _dormindo:
 			_dormir(false)
 		elif not heroi.ocupado():
 			_mirar()
 			if _pedido or _segurando:
 				_agir(_pedido)
-	if not construir.aberto:
+	if not construir.aberto and not assistir.aberto:
 		ambiente.seguir(heroi.position, delta)
 	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
 	_guiar(solto)
+	_aliviar(delta)
+	_segundo += delta
+	if _segundo > 0.5:
+		_segundo = 0.0
+		_escutar()
 	if _gravar_em >= 0.0:
 		_gravar_em -= delta
 		if _gravar_em < 0.0:
@@ -193,7 +207,7 @@ func _olhar_o_ceu() -> void:
 	hud.mostrar_dia(r.dia, r.parte(), escuro)
 	if escuro > 0.25 and not _avisou_noite:
 		_avisou_noite = true
-		hud.recado("Está anoitecendo. Regue o que falta e vá dormir.", 4.0)
+		hud.recado("Está anoitecendo. Regue o que falta e vá dormir." if mundo.sinal().get("quando") != "hoje" else "Está anoitecendo e eles vêm aí. Última chance de reforçar!", 4.0)
 
 
 func _mirar() -> void:
@@ -359,6 +373,7 @@ func _explicar() -> void:
 	else:
 		frase = "Tudo plantado! Com a enxada você abre mais canteiros."
 	hud.recado(frase)
+	Som.tocar("erro", -6.0)
 
 
 func _escolher(id: String) -> void:
@@ -389,6 +404,8 @@ func _guiar(solto: bool) -> void:
 
 
 func _fato(nome: StringName, dados: Dictionary) -> void:
+	if SONS.has(nome):
+		Som.tocar(SONS[nome], 0.0, 0.0 if nome == &"pesquisou" else 0.06)
 	if nome == &"vendeu":
 		_vendeu = true
 	elif nome == &"pesquisou":
@@ -423,10 +440,13 @@ func _pensar_em_dormir() -> void:
 
 func _dormir(na_cama: bool) -> void:
 	_dormindo = true
+	Som.tocar("dormir")
 	_segurando = false
 	_pedido = false
 	await hud.escurecer("Boa noite…" if na_cama else "O sono bateu…", func() -> void:
 		salvamento.guardar_dia(mundo.relogio.dia)
+		heroi.show()
+		hud.mostrar_controles(true)
 		mundo.dormir(na_cama)
 		heroi.levar(_lugar_porta)
 		ambiente.seguir(heroi.position, -1.0)
@@ -434,8 +454,53 @@ func _dormir(na_cama: bool) -> void:
 		_olhar_o_ceu()
 		roca.refazer()
 		oficina.refazer()
+		_avisar_ataque()
 		gravar())
 	_dormindo = false
+	Som.tocar("acordar", -5.0)
+	if not (_resumo[1] as Dictionary).is_empty():
+		manha.abrir(_resumo[1], ajustes, _resumo[0])
+		_resumo[1] = {}
+		_abriu_painel()
+
+
+# ------------------------------------------------------------------ Ressecados
+func _comecar_ataque() -> void:
+	_abriu_painel()
+	heroi.hide()                                # entrou em casa; dali so da para olhar
+	efeitos.marcar(Vector2.ZERO, false)
+	assistir.ao_vivo()
+	gravar()
+
+
+## Vespera: pegadas e um recado. No dia: o aviso fica na tela ate anoitecer.
+func _avisar_ataque() -> void:
+	var s := mundo.sinal()
+	sinais.mostrar(s)
+	if s.is_empty():
+		hud.aviso("")
+		return
+	var lados := " e ".join((s.lados as Array).map(func(l: int) -> String: return Mapa.NOMES[l]))
+	hud.aviso("Hoje à noite, %s" % lados if s.quando == "hoje" else "")
+	if s.quando == "hoje":
+		Som.tocar("vaca_nervosa")
+
+
+func _ver_replay() -> void:
+	for p in _paineis():
+		p.hide()
+	heroi.hide()
+	sinais.hide()
+	ambiente.noite = 1.0
+	assistir.ver_de_novo(mundo.foto)
+	_abriu_painel()
+	relatorio.ouvir(&"viu_replay")
+
+
+func _reforcar(onde: Vector2) -> void:
+	relatorio.ouvir(&"reforcou")
+	construir.abrir(onde, "defesa")
+	_abriu_painel()
 
 
 func _virou_dia(r: Dictionary) -> void:
@@ -448,16 +513,21 @@ func _virou_dia(r: Dictionary) -> void:
 		partes.append("%d sem água não cresceram" % r.com_sede if r.com_sede > 1 else "1 sem água não cresceu")
 	if r.presente > 0:
 		partes.append("deixaram %d sementes de repolho na sua porta" % r.presente)
-	hud.recado("Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"], 5.0)
+	var frase := "Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
+	_resumo = [frase, r.ataque]
+	if (r.ataque as Dictionary).is_empty():
+		if mundo.sinal().get("quando") == "amanha":
+			frase += "\nApareceram pegadas secas %s da fazenda…" % ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][mundo.sinal().lados[0]]
+		hud.recado(frase, 5.0)
 
 
 # ------------------------------------------------------------------ paineis
 func _com_painel() -> bool:
-	return construir.aberto or _paineis().any(func(p: Control) -> bool: return p.visible)
+	return construir.aberto or assistir.aberto or _paineis().any(func(p: Control) -> bool: return p.visible)
 
 
 func _paineis() -> Array[Control]:
-	return [caixote, laboratorio, pausa, pergunta]
+	return [caixote, laboratorio, pausa, pergunta, manha]
 
 
 func _abriu_painel() -> void:
@@ -475,13 +545,16 @@ func _fechar_paineis() -> void:
 		return
 	for p in _paineis():
 		p.hide()
+	heroi.show()
+	sinais.show()
+	ambiente.noite = mundo.relogio.escuro()
 	hud.mostrar_controles(true)
 
 
 func _abrir_pausa() -> void:
 	if _dormindo or _com_painel():
 		return
-	pausa.abrir()
+	pausa.abrir(not mundo.foto.is_empty())
 	_abriu_painel()
 
 
@@ -489,7 +562,57 @@ func _aplicar(chave: StringName, valor: Variant) -> void:
 	match chave:
 		&"passos": heroi.em_passos = valor
 		&"poses": Compasso.por_segundo = valor
-		&"desfoque": ambiente.desfoque(valor)
+		&"som": Som.ligar(&"Efeitos", valor)
+		&"musica": Som.ligar(&"Musica", valor)
+		&"grafico": _por_grafico(valor)
+
+
+## 0 bonito, 1 sem desfoque e com menos pontos na tela, 2 tambem sem sombra e sem mato.
+func _por_grafico(nivel: int) -> void:
+	ambiente.desfoque(nivel == 0)
+	ambiente.sol.shadow_enabled = nivel < 2
+	get_viewport().scaling_3d_scale = [1.0, 0.8, 0.62][nivel]
+	for no in cenario.rasteiro:
+		no.visible = nivel < 2
+
+
+## Nos primeiros segundos, se o celular nao da conta, baixa um degrau sozinho. So enquanto a pessoa nao escolheu.
+func _aliviar(delta: float) -> void:
+	if opcoes.escolheu_grafico or _ritmo[1] < 0:
+		return
+	_ritmo[0] += delta
+	_ritmo[1] += 1
+	if _ritmo[0] < 8.0:
+		return
+	var fps: float = _ritmo[1] / _ritmo[0]
+	var nivel: int = opcoes.valores.grafico
+	_ritmo = [0.0, 0]
+	if fps >= 42.0 or nivel >= 2:
+		_ritmo[1] = -1
+		return
+	opcoes.aliviar(nivel + 1)
+	_por_grafico(nivel + 1)
+	pausa.marcar(&"grafico", nivel + 1)
+	hud.recado("Deixei os gráficos mais leves, para não engasgar. Dá para mudar na pausa.", 5.0)
+
+
+## Musica, passarinho, moinho girando e forno aceso: acompanham a hora do dia e a distancia.
+func _escutar() -> void:
+	var noite := ambiente.noite > 0.5
+	Som.ambiente("noite" if noite else "dia")
+	if assistir.aberto:
+		Som.musica("ataque")
+	else:
+		Som.musica("noite" if noite else "dia")
+	var onde := ambiente.alvo()
+	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"]]:
+		var perto := 99.0
+		for o in oficina.mundo.obras.todas(x[0]):
+			if o.receita >= 0 and not o.rachada:
+				perto = minf(perto, Obras.meio(o).distance_to(onde))
+		Som.laco(x[1], perto < 9.0, -4.0 - perto * 2.2)
+	if not noite and not assistir.aberto and randf() < 0.02 and Vector2(vaca.position.x, vaca.position.z).distance_to(onde) < 9.0:
+		Som.tocar("vaca", -6.0)
 
 
 func _ir_para_teste() -> void:
@@ -546,7 +669,10 @@ func _notification(o_que: int) -> void:
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
 			_antes = Time.get_ticks_usec()      # o tempo que passou fora nao e engasgo
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _com_painel():
+			if assistir.aberto:
+				if assistir.replay:
+					assistir.fechar()
+			elif _com_painel():
 				_fechar_paineis()
 			else:
 				_abrir_pausa()
