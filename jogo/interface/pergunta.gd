@@ -1,12 +1,17 @@
 class_name Pergunta
 extends PanelContainer
-## Uma pergunta com duas respostas.
+## Uma pergunta com duas respostas. A que nao muda nada e a verde.
 
-signal respondeu(sim: bool)
+signal fechou
+
+const CALMA := 400                              ## milissegundos em que ignora toque, para um toque duplo nao responder sozinho
 
 var _texto: Label
 var _sim: Button
 var _nao: Button
+var _se_sim := Callable()
+var _se_nao := Callable()
+var _abriu := 0
 
 
 func montar() -> void:
@@ -26,15 +31,29 @@ func montar() -> void:
 	l.alignment = BoxContainer.ALIGNMENT_CENTER
 	c.add_child(l)
 	_nao = Estilo.botao("", Estilo.VERDE, 280)
-	_nao.pressed.connect(respondeu.emit.bind(false))
+	_nao.pressed.connect(responder.bind(false))
 	l.add_child(_nao)
 	_sim = Estilo.botao("", Estilo.CREME, 280)
-	_sim.pressed.connect(respondeu.emit.bind(true))
+	_sim.pressed.connect(responder.bind(true))
 	l.add_child(_sim)
 
 
-func abrir(texto: String, nao: String, sim: String) -> void:
+func abrir(texto: String, nao: String, sim: String, se_sim := Callable(), se_nao := Callable()) -> void:
 	_texto.text = texto
 	_nao.text = nao
 	_sim.text = sim
+	_se_sim = se_sim
+	_se_nao = se_nao
+	_abriu = Time.get_ticks_msec()
+	reset_size()
 	show()
+
+
+func responder(sim: bool) -> void:
+	if not visible or Time.get_ticks_msec() - _abriu < CALMA:
+		return
+	hide()
+	fechou.emit()
+	var depois := _se_sim if sim else _se_nao
+	if depois.is_valid():
+		depois.call()

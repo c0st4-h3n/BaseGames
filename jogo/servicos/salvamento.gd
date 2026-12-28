@@ -2,7 +2,9 @@ class_name Salvamento
 extends RefCounted
 ## Guarda e le a partida sem nunca ficar sem nenhum arquivo bom.
 ## 1) escreve num arquivo novo e le de volta para conferir; 2) o atual vira reserva; 3) o novo vira o atual.
-## Se o aparelho desligar em qualquer ponto, sobra ao menos um inteiro, e `ler` pega o mais recente deles.
+## Se o jogo for morto em qualquer ponto, sobra ao menos um inteiro, e `ler` pega o mais recente deles.
+## A Godot nao tem como exigir que o aparelho escreva no disco na hora. Se a bateria acabar bem no meio, os dois ultimos podem ir
+## juntos: por isso cada noite deixa tambem uma copia do dia, em dois arquivos que se revezam.
 
 static var pasta := "user://"                 ## os testes trocam para nao mexer na partida de verdade
 var _numero := 0                                ## cresce a cada gravacao: diz qual e a mais nova
@@ -11,6 +13,8 @@ var _numero := 0                                ## cresce a cada gravacao: diz q
 func atual() -> String: return pasta.path_join("fazenda.save")
 func reserva() -> String: return pasta.path_join("fazenda_reserva.save")
 func novo() -> String: return pasta.path_join("fazenda_nova.save")
+func copia_do_dia(dia: int) -> String: return pasta.path_join("fazenda_dia_%d.save" % (dia % 2))
+func todos() -> Array[String]: return [atual(), novo(), reserva(), copia_do_dia(0), copia_do_dia(1)]
 
 
 func gravar(dados: Dictionary) -> bool:
@@ -33,10 +37,16 @@ func gravar(dados: Dictionary) -> bool:
 	return true
 
 
+## Copia da partida na virada do dia.
+func guardar_dia(dia: int) -> void:
+	if FileAccess.file_exists(atual()):
+		DirAccess.copy_absolute(atual(), copia_do_dia(dia))
+
+
 ## A partida mais recente que estiver inteira, ou vazio se nao houver nenhuma.
 func ler() -> Dictionary:
 	var melhor := {}
-	for caminho: String in [atual(), novo(), reserva()]:
+	for caminho in todos():
 		var x := _abrir(caminho)
 		if not x.is_empty() and (melhor.is_empty() or x.numero > melhor.numero):
 			melhor = x
@@ -47,18 +57,19 @@ func ler() -> Dictionary:
 
 
 func existe() -> bool:
-	return FileAccess.file_exists(atual()) or FileAccess.file_exists(reserva()) or FileAccess.file_exists(novo())
+	return todos().any(func(c: String) -> bool: return FileAccess.file_exists(c))
 
 
-## Uma partida que esta versao nao sabe ler (veio de uma versao mais nova, por exemplo) sai do caminho sem ser apagada.
-func separar() -> void:
-	for caminho: String in [atual(), novo(), reserva()]:
+## Tira a partida do caminho sem apagar: quem recomecou por engano, ou abriu numa versao que nao sabe ler, ainda tem o arquivo.
+func separar(marca: String) -> void:
+	for caminho in todos():
 		if FileAccess.file_exists(caminho):
-			DirAccess.rename_absolute(caminho, caminho.trim_suffix(".save") + "_nao_lida.save")
+			DirAccess.rename_absolute(caminho, caminho.trim_suffix(".save") + "_%s.save" % marca)
+	_numero = 0
 
 
 func apagar() -> void:
-	for caminho: String in [atual(), novo(), reserva()]:
+	for caminho in todos():
 		if FileAccess.file_exists(caminho):
 			DirAccess.remove_absolute(caminho)
 	_numero = 0

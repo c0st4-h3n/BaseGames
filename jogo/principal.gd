@@ -33,6 +33,9 @@ var _pedido := false                            ## um toque que ainda nao virou 
 var _cavando := false                           ## comecou cavando: segurar continua cavando
 var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
+var _parado := 0.0                              ## segundos sem mexer no direcional
+var _fez_hoje := 0                              ## quantas coisas fez desde que acordou
+static var _ja_abriu := false                   ## voltar do teste de velocidade nao e abrir o jogo de novo
 var _apagou := false                            ## recomecando: nao gravar a partida velha por cima
 var _lugar_caixote: Vector2
 var _lugar_porta: Vector2
@@ -65,17 +68,20 @@ func _ready() -> void:
 	var p: Array = cenario.dados.personagem
 	var onde := Vector2(p[0], p[1])
 	var guardado := salvamento.ler()
-	if not guardado.is_empty() and mundo.de_dados(guardado.get("mundo", {})):
+	if guardado.get("mundo") is Dictionary and mundo.de_dados(guardado.mundo):
 		var l: Variant = guardado.get("lugar")
-		if l is Array and l.size() == 2:
+		if l is Array and l.size() == 2 and l[0] is float and l[1] is float:
 			onde = Vector2(l[0], l[1])
 		na_mao = str(guardado.get("na_mao", na_mao))
 		guia.feitos = _contagem(guardado.get("guia", {}))
-		relatorio.de_dados(guardado.get("relatorio", {}))
+		if guardado.get("relatorio") is Dictionary:
+			relatorio.de_dados(guardado.relatorio)
 	else:
-		salvamento.separar()
+		salvamento.separar("nao_lida")
 		mundo.comecar(PRIMEIROS, "repolho")
-	relatorio.aberturas += 1
+	if not _ja_abriu:
+		relatorio.aberturas += 1
+	_ja_abriu = true
 
 	roca.montar(mundo, cenario)
 	add_child(roca)
@@ -106,11 +112,8 @@ func _ready() -> void:
 	pausa.mudou.connect(func(k: StringName, valor: Variant) -> void: opcoes.mudar(k, valor); _aplicar(k, valor))
 	pausa.pediu_relatorio.connect(func() -> void: DisplayServer.clipboard_set(relatorio.texto(mundo)))
 	pausa.pediu_teste.connect(_ir_para_teste)
-	pausa.pediu_recomeco.connect(_recomecar)
-	pergunta.respondeu.connect(func(sim: bool) -> void:
-		_fechar_paineis()
-		if sim:
-			_dormir(true))
+	pausa.pediu_recomeco.connect(_pensar_em_recomecar)
+	pergunta.fechou.connect(_fechar_paineis)
 	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
 		na_mao = Mira.ENXADA
 	heroi.segurar("Enxada" if na_mao == Mira.ENXADA else "")
@@ -142,6 +145,7 @@ func _process(delta: float) -> void:
 	_antes = agora
 	var solto := not _dormindo and not _com_painel()
 	heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0) if solto else Vector2.ZERO
+	_parado = _parado + delta if heroi.direcao == Vector2.ZERO else 0.0
 	if solto:
 		relatorio.segundos += delta
 		mundo.correr(delta)
@@ -174,7 +178,7 @@ func _olhar_o_ceu() -> void:
 
 
 func _mirar() -> void:
-	_mira = Mira.procurar(mundo, heroi.lugar(), heroi.frente(), na_mao)
+	_mira = Mira.procurar(mundo, heroi.lugar(), heroi.frente(), na_mao, _parado > 0.4 and guia.acabou())
 	# caixote e porta ganham quando esta virado para eles, ou quando nao ha nada para fazer na roca
 	for x: Array in [[&"caixote", _lugar_caixote], [&"dormir", _lugar_porta]]:
 		var ate: Vector2 = x[1] + Vector2(0, -0.6) - heroi.lugar()
@@ -244,15 +248,27 @@ func _bater(acao: StringName, q: Vector2i, com: String) -> void:
 ## Tocou no botao sem nada para fazer: diz por que.
 func _explicar() -> void:
 	var e := mundo.economia
+	var tem_vazio := not Guia.mais_perto(mundo, &"vazio", heroi.lugar()).is_empty()
+	var cheio := mundo.cultivos.canteiros.size() >= e.terra
+	var frase := ""
 	if na_mao == Mira.ENXADA:
-		if mundo.cultivos.canteiros.size() >= e.terra:
-			hud.recado("Você já abriu os %d canteiros. Dá para comprar mais no caixote." % e.terra)
+		if tem_vazio and Guia.com_semente(mundo, "") != "":
+			frase = "Para plantar, toque numa semente na barra."
+		elif cheio and e.terra >= ajustes.maximo:
+			frase = "Você já abriu os %d canteiros, que é o máximo." % e.terra
+		elif cheio:
+			frase = "Você já abriu os %d canteiros. Dá para comprar mais terra no caixote." % e.terra
 		else:
-			hud.recado("Aqui não dá para abrir canteiro.")
+			frase = "Aqui não dá para abrir canteiro. Procure um pedaço de grama livre."
 	elif e.sementes[na_mao] == 0:
-		hud.recado("Você está sem semente de %s. Tem no caixote." % ajustes.cultivo(na_mao).nome.to_lower())
+		frase = "Você está sem semente de %s. Tem no caixote." % ajustes.cultivo(na_mao).nome.to_lower()
+	elif tem_vazio:
+		frase = "Chegue perto de um canteiro vazio para plantar."
+	elif cheio:
+		frase = "Tudo plantado! Mais terra, só no caixote."
 	else:
-		hud.recado("Chegue perto de um canteiro vazio para plantar.")
+		frase = "Tudo plantado! Com a enxada você abre mais canteiros."
+	hud.recado(frase)
 
 
 func _escolher(id: String) -> void:
@@ -264,8 +280,15 @@ func _escolher(id: String) -> void:
 
 
 func _guiar(solto: bool) -> void:
-	hud.dica(guia.frase() if solto else "")
-	var a := guia.alvo(mundo, heroi.lugar(), cenario.lugar("Caixote"), _lugar_porta + Vector2(0, -0.6)) if solto else {}
+	var fala := guia.dizer(mundo, na_mao) if solto else {frase = "", alvo = &"", barra = ""}
+	hud.dica(fala.frase)
+	hud.apontar_barra(fala.barra)
+	var a := {}
+	match fala.alvo:
+		&"": pass
+		&"caixote": a = {onde = cenario.lugar("Caixote"), altura = 1.5}
+		&"porta": a = {onde = _lugar_porta + Vector2(0, -0.6), altura = 1.9}
+		_: a = Guia.mais_perto(mundo, fala.alvo, heroi.lugar())
 	var onde: Vector2 = a.get("onde", Vector2.ZERO)
 	var cam := ambiente.camera
 	hud.apontar_fora(cam.unproject_position(Vector3(onde.x, 0.5, onde.y)), cam.unproject_position(heroi.position + Vector3(0, 0.8, 0)), not a.is_empty())
@@ -276,6 +299,7 @@ func _guiar(solto: bool) -> void:
 func _fato(nome: StringName, dados: Dictionary) -> void:
 	if nome == &"vendeu":
 		_vendeu = true
+	_fez_hoje = 0 if nome == &"dormiu" else _fez_hoje + 1
 	guia.ouvir(nome, dados)
 	relatorio.ouvir(nome, dados)
 	if _gravar_em < 0.0:
@@ -288,11 +312,16 @@ func _pensar_em_dormir() -> void:
 	for q in mundo.cultivos.canteiros:
 		if mundo.cultivos.com_sede(q):
 			sede += 1
-	if sede == 0:
+	if sede == 0 and _fez_hoje > 0:
 		_dormir(true)
 		return
+	if sede == 0:
+		# acordou na porta e tocou de novo sem querer: sem perguntar, perderia o dia
+		pergunta.abrir("O dia mal começou.\nQuer dormir de novo?", "Ficar acordado", "Dormir", _dormir.bind(true))
+		_abriu_painel()
+		return
 	var quem := "1 planta está com sede e não vai crescer." if sede == 1 else "%d plantas estão com sede e não vão crescer." % sede
-	pergunta.abrir(quem + "\nDormir assim mesmo?", "Vou regar", "Dormir")
+	pergunta.abrir(quem + "\nDormir assim mesmo?", "Vou regar", "Dormir", _dormir.bind(true))
 	_abriu_painel()
 
 
@@ -301,6 +330,7 @@ func _dormir(na_cama: bool) -> void:
 	_segurando = false
 	_pedido = false
 	await hud.escurecer("Boa noite…" if na_cama else "O sono bateu…", func() -> void:
+		salvamento.guardar_dia(mundo.relogio.dia)
 		mundo.dormir(na_cama)
 		heroi.levar(_lugar_porta)
 		ambiente.seguir(heroi.position, -1.0)
@@ -359,36 +389,46 @@ func _aplicar(chave: StringName, valor: Variant) -> void:
 
 
 func _ir_para_teste() -> void:
-	gravar()
+	if not gravar():
+		return
 	get_tree().change_scene_to_file("res://prova/cena.tscn")
 
 
+func _pensar_em_recomecar() -> void:
+	pausa.hide()
+	pergunta.abrir("Começar uma fazenda nova, do dia 1?\nEsta aqui sai do jogo.", "Ficar com esta", "Começar de novo", _recomecar, _abrir_pausa)
+
+
 func _recomecar() -> void:
-	salvamento.apagar()
+	salvamento.separar("anterior")
+	_ja_abriu = false
 	_gravar_em = -1.0
 	_apagou = true
 	get_tree().reload_current_scene()
 
 
 # ------------------------------------------------------------------ guardar
-func gravar() -> void:
+## Falso quando nao conseguiu. Nesse caso avisa e tenta de novo sozinho.
+func gravar() -> bool:
 	_gravar_em = -1.0
-	if _apagou or mundo == null:
-		return
+	if _apagou or mundo == null or not heroi.is_inside_tree():
+		return true
 	var antes := Time.get_ticks_usec()
 	var l := heroi.lugar()
 	var deu := salvamento.gravar({mundo = mundo.para_dados(), lugar = [snappedf(l.x, 0.01), snappedf(l.y, 0.01)], na_mao = na_mao,
 		guia = guia.feitos, relatorio = relatorio.para_dados()})
 	relatorio.gravou(deu, (Time.get_ticks_usec() - antes) / 1000.0)
 	if not deu:
-		hud.recado("Não consegui salvar. Veja se o celular está sem espaço.", 6.0)
+		_gravar_em = 5.0
+		hud.recado("Não consegui salvar. Veja se o celular está sem espaço.", 4.5)
+	return deu
 
 
 static func _contagem(d: Variant) -> Dictionary[StringName, int]:
 	var s: Dictionary[StringName, int] = {}
 	if d is Dictionary:
 		for k: Variant in d:
-			s[StringName(str(k))] = int(d[k])
+			s[StringName(str(k))] = Mundo.numero(d[k])
 	return s
 
 
@@ -397,6 +437,10 @@ func _notification(o_que: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			gravar()
 			_segurando = false
+			_pedido = false
+			Hud.soltar_dedos()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			_antes = Time.get_ticks_usec()      # o tempo que passou fora nao e engasgo
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if _com_painel():
 				_fechar_paineis()

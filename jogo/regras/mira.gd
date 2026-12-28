@@ -14,8 +14,8 @@ const ABRIR := &"abrir"
 const FECHAR := &"fechar"                        ## so parado em cima de um canteiro vazio, com a enxada
 
 
-## Devolve {acao, q}. `onde` e `frente` em metros; `na_mao` e a enxada ou o nome da semente.
-static func procurar(mundo: Mundo, onde: Vector2, frente: Vector2, na_mao: String) -> Dictionary:
+## Devolve {acao, q}. `onde` e `frente` em metros; `na_mao` e a enxada ou o nome da semente. `parado` libera o Tapar.
+static func procurar(mundo: Mundo, onde: Vector2, frente: Vector2, na_mao: String, parado := false) -> Dictionary:
 	var melhor := {acao = NADA, q = Vector2i(-1, -1)}
 	var nota := INF
 	var olho := onde + frente * 0.55
@@ -27,14 +27,14 @@ static func procurar(mundo: Mundo, onde: Vector2, frente: Vector2, na_mao: Strin
 			if c.distance_to(onde) > ALCANCE:
 				continue
 			var acao := acao_em(mundo, q, na_mao)
-			if acao == NADA or (acao == FECHAR and q != aqui):
+			if acao == NADA or (acao == FECHAR and (not parado or c.distance_to(onde) > 0.45)):
 				continue
 			var n := c.distance_to(olho)
 			if acao == ABRIR:
 				# abre na frente, nunca embaixo do pe, e so se nao houver coisa melhor bem perto
 				n += 0.35 + (1.0 if q == aqui else 0.0)
 			elif acao == FECHAR:
-				n += 1.0
+				n = 0.6                         # ganha de abrir outro, perde de colher e regar o que esta na frente
 			if n < nota:
 				nota = n
 				melhor = {acao = acao, q = q}

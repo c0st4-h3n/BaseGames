@@ -8,6 +8,7 @@ func _abrir(do_zero := true) -> void:
 	if do_zero:
 		Salvamento.new().apagar()
 	Compasso.por_segundo = 12.0
+	(load("res://principal.gd") as GDScript).set("_ja_abriu", false)
 	jogo = load("res://principal.tscn").instantiate()
 	add_child(jogo)
 	await _quadros(3)
@@ -65,7 +66,7 @@ func teste_primeiro_minuto() -> void:
 	_certo(jogo.hud._recado.visible, "tocar sem nada por perto tem que explicar")
 	var quadros := 0
 	while (jogo.guia.feitos.get(&"plantou", 0) < 1 or jogo.guia.feitos.get(&"regou", 0) < 1) and quadros < 3600:
-		var a: Dictionary = jogo.guia.alvo(jogo.mundo, jogo.heroi.lugar(), Vector2.ZERO, Vector2.ZERO)
+		var a := Guia.mais_perto(jogo.mundo, jogo.guia.dizer(jogo.mundo, jogo.na_mao).alvo, jogo.heroi.lugar())
 		if not a.is_empty() and jogo.heroi.lugar().distance_to(a.onde) > 1.0:
 			_empurrar((a.onde - jogo.heroi.lugar()).normalized())
 		else:
@@ -179,7 +180,10 @@ func teste_dia_inteiro() -> void:
 	jogo.hud.soltou.emit()
 	await _quadros(2)
 	_certo(jogo.pergunta.visible, "pergunta antes de dormir com sede")
-	jogo.pergunta.respondeu.emit(false)
+	jogo.pergunta.responder(false)
+	_certo(jogo.pergunta.visible, "toque colado no anterior nao responde")
+	_calma()
+	jogo.pergunta.responder(false)
 	_certo(m.relogio.dia == 1 and not jogo.pergunta.visible, "nao dormiu")
 	for q in m.cultivos.canteiros:
 		m.regar(q)
@@ -242,10 +246,94 @@ func teste_pausa_e_recomeco() -> void:
 	jogo.pausa.mudou.emit(&"poses", 12.0)
 	var t: String = jogo.relatorio.texto(jogo.mundo)
 	_certo("colheu" in t and "Dia 1" in t, "relatorio: " + t)
+	# recomecar pergunta antes, e um toque duplo nao responde sozinho
 	jogo.pausa._apagar.pressed.emit()
-	_certo(not jogo._apagou, "um toque so nao apaga")
-	_certo(jogo.pausa._apagar.text.ends_with("?"), "pede certeza")
+	_certo(jogo.pergunta.visible and not jogo.pausa.visible, "pede certeza")
+	jogo.pergunta._sim.pressed.emit()
+	_certo(jogo.pergunta.visible and not jogo._apagou, "toque duplo nao apaga")
+	_calma()
+	jogo.pergunta._nao.pressed.emit()
+	_certo(jogo.pausa.visible and not jogo.pergunta.visible and not jogo._apagou, "desistiu e voltou para a pausa")
 	_fechar()
+
+
+func _calma() -> void:
+	jogo.pergunta._abriu -= 1000
+
+
+## Acordou na porta e tocou de novo: pergunta, nao pula o dia.
+func teste_acordar_na_porta() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	jogo.heroi.levar(jogo._lugar_porta)
+	await _quadros(3)
+	_igual(jogo._mira.acao, &"dormir", "na porta")
+	jogo.hud.apertou.emit()
+	jogo.hud.soltou.emit()
+	await _quadros(120)
+	_certo(m.relogio.dia == 1 and jogo.pergunta.visible, "sem ter feito nada, pergunta")
+	_calma()
+	jogo.pergunta.responder(true)
+	await _quadros(130)
+	_igual(m.relogio.dia, 2, "disse que sim, dormiu")
+	_fechar()
+
+
+## O celular encheu: avisa por cima do painel, tenta de novo sozinho e nao sai para o teste sem gravar.
+func teste_sem_espaco() -> void:
+	await _abrir()
+	var s: Salvamento = jogo.salvamento
+	DirAccess.make_dir_absolute(s.novo())
+	jogo._lugar_caixote = jogo.heroi.lugar()
+	jogo.caixote.abrir()
+	jogo._abriu_painel()
+	jogo.mundo.comprar_sementes("milho", 2)
+	await _quadros(45)
+	_certo(jogo.hud._recado.is_visible_in_tree(), "o aviso aparece com painel aberto")
+	jogo._ir_para_teste()
+	_certo(jogo.is_inside_tree(), "nao sai sem gravar")
+	DirAccess.remove_absolute(s.novo())
+	await _quadros(330)
+	_igual(int(Salvamento.new().ler().mundo.sementes.milho), 2, "gravou sozinho quando deu")
+	_fechar()
+
+
+## Sair do app com os dedos na tela: na volta ninguem anda sozinho e os botoes respondem.
+func teste_dedo_grudado() -> void:
+	await _abrir()
+	var tela := get_viewport().get_visible_rect().size
+	var joy := Vector2(tela.x * 0.12, tela.y * 0.75)
+	var no_botao: Vector2 = jogo.hud._acao.get_global_rect().get_center()
+	_dedo(0, joy, true)
+	await _quadros(2)
+	_arrastar(0, joy, joy + Vector2(90, 0))
+	_dedo(1, no_botao, true)
+	await _quadros(6)
+	_certo(jogo._segurando and jogo.heroi.direcao.x > 0.3, "os dois dedos valem")
+	jogo.notification(NOTIFICATION_APPLICATION_PAUSED)
+	jogo.notification(NOTIFICATION_APPLICATION_RESUMED)
+	await _quadros(4)
+	_certo(not jogo._segurando and jogo.heroi.direcao == Vector2.ZERO, "na volta, nada ficou apertado: %s %s" % [jogo._segurando, jogo.heroi.direcao])
+	_dedo(2, no_botao, true)
+	await _quadros(2)
+	_certo(jogo._segurando, "e o botao responde a um dedo novo")
+	_dedo(2, no_botao, false)
+	await _quadros(2)
+	_fechar()
+
+
+## Arquivo com pedaco trocado: abre a partida e a tela inteira do mesmo jeito.
+func teste_arquivo_estranho() -> void:
+	for troca: Dictionary in [{lugar = [null, null]}, {lugar = "oi"}, {relatorio = null}, {relatorio = {primeira = 3, ritmo = "x"}}, {guia = []}, {na_mao = 7}, {mundo = [1, 2]}]:
+		await _abrir()
+		jogo.gravar()
+		var d := Salvamento.new().ler()
+		d.merge(troca, true)
+		Salvamento.new().gravar(d)
+		_fechar()
+		await _abrir(false)
+		_certo(jogo.hud.is_inside_tree() and jogo.mundo.cultivos.canteiros.size() == 6 and jogo.hud._acao.is_visible_in_tree(), "nao abriu com %s" % troca)
+		_fechar()
 
 
 ## Dois dedos de verdade: um no direcional e outro no botao, ao mesmo tempo.

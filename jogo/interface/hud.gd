@@ -25,6 +25,7 @@ var _dia: Label
 var _moedas: Label
 var _mochila: Label
 var _rumo := Rumo.new()
+var _rumo_barra := Rumo.new()                   ## aponta o que tocar na barra
 var _dica: PanelContainer
 var _dica_texto: Label
 var _recado: PanelContainer
@@ -45,6 +46,9 @@ func _ready() -> void:
 	raiz.add_child(_rumo)
 	raiz.move_child(_rumo, 0)
 	_rumo.hide()
+	_rumo_barra.rotation = PI / 2
+	_rumo_barra.hide()
+	_area.add_child(_rumo_barra)
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margem.add_child(_area)
 	direcional = Estilo.direcional()
@@ -114,6 +118,26 @@ func apontar_fora(alvo: Vector2, heroi: Vector2, ligada: bool) -> void:
 		var d := (alvo - heroi).normalized()
 		_rumo.position = heroi + d * 165.0
 		_rumo.rotation = d.angle()
+
+
+## Aponta uma casa da barra, ou nenhuma.
+func apontar_barra(id: String) -> void:
+	_rumo_barra.visible = _casas.has(id)
+	if _rumo_barra.visible:
+		var c := _casas[id]
+		var sobe := 6.0 if Time.get_ticks_msec() / 350 % 2 == 0 else 0.0
+		_rumo_barra.global_position = c.global_position + Vector2(c.size.x * 0.5, -48.0 - sobe)
+
+
+## Solta o que os dedos estavam segurando. Ao sair do app, nem todo aparelho avisa que o dedo levantou.
+static func soltar_dedos() -> void:
+	for i in 10:
+		var e := InputEventScreenTouch.new()
+		e.index = i
+		e.pressed = false
+		e.canceled = true
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 
 ## Recado curto que some sozinho.
@@ -269,14 +293,14 @@ func _fazer_avisos() -> void:
 	_recado.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_recado.anchor_left = 0.55
 	_recado.anchor_right = 0.55
-	_recado.offset_bottom = -130
-	_recado.offset_top = -130
+	_recado.offset_bottom = -160
+	_recado.offset_top = -160
 	_recado.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_recado.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_recado_texto = Estilo.rotulo("", 28)
 	_recado.add_child(_recado_texto)
 	_recado.hide()
-	_area.add_child(_recado)
+	raiz.add_child(_recado)                     # fora da area dos controles: tem que aparecer com painel aberto
 
 
 func _fazer_cortina() -> void:
@@ -303,7 +327,9 @@ class Rumo extends Control:
 
 	func _draw() -> void:
 		draw_circle(Vector2.ZERO, 38, Estilo.CREME, true, -1, true)
-		draw_colored_polygon(PackedVector2Array([Vector2(22, 0), Vector2(-9, -19), Vector2(-9, 19)]), Estilo.CORAL)
+		# com cabo: um triangulo sozinho, girado, parece apontar para qualquer um dos tres cantos
+		draw_colored_polygon(PackedVector2Array([Vector2(25, 0), Vector2(3, -19), Vector2(3, 19)]), Estilo.CORAL)
+		draw_rect(Rect2(-20, -7.5, 24, 15), Estilo.CORAL)
 
 
 ## O relogio do dia: um anel que enche, com sol ou lua no meio.

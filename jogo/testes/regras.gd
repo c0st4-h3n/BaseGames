@@ -186,6 +186,8 @@ func teste_dados_estragados() -> void:
 	_certo(m.de_dados({versao = 1, dia = -4, passos = 999999, moedas = -50, terra = 900, mochila = {"repolho": -2, "uva": 9}, sementes = null,
 		canteiros = [[17, 12, "uva", 1, false], [17, 13, "milho", 99, true], [99, 99, "", 0, false], "lixo", [1]]}), "partida torta")
 	_certo(m.relogio.dia == 1 and m.economia.moedas == 0 and m.economia.terra == 36 and m.economia.mochila.repolho == 0, "consertou os numeros")
+	_certo(m.de_dados({versao = 1.0, dia = null, passos = "x", moedas = null, terra = [], mochila = {repolho = null}, sementes = 4, canteiros = [[null, 1, 2, 3, 4]]}), "campos nulos nao derrubam")
+	_certo(m.de_dados({versao = 1, dia = -4, moedas = -50, terra = 900, canteiros = [[17, 12, "uva", 1, false], [17, 13, "milho", 99, true], [99, 99, "", 0, false], "lixo", [1]]}), "partida torta de novo")
 	_igual(m.cultivos.canteiros.size(), 2, "ficou so com canteiro de verdade")
 	_certo(m.cultivos.vazio(A) and m.cultivos.pronto(Vector2i(17, 13)), "cultivo que nao existe some, idade volta ao limite")
 
@@ -228,15 +230,74 @@ func teste_grade() -> void:
 	_certo(g.livre(Vector2i(16, 14)) and g.livre(Vector2i(16, 10)), "e nao ocupa longe")
 
 
+func teste_mira_tapar() -> void:
+	var m := _mundo()
+	m.abrir(A)
+	var em_cima := Grade.centro(A)
+	var tapou := 0
+	for i in 16:
+		var f := Vector2.from_angle(TAU * i / 16)
+		_certo(Mira.procurar(m, em_cima, f, Mira.ENXADA).acao == Mira.ABRIR, "andando, nunca oferece tapar")
+		tapou += 1 if Mira.procurar(m, em_cima, f, Mira.ENXADA, true).acao == Mira.FECHAR else 0
+	_igual(tapou, 16, "parado em cima, oferece tapar para qualquer lado")
+	m.comecar([B], "repolho")
+	_igual(Mira.procurar(m, em_cima, Vector2.RIGHT, Mira.ENXADA, true).acao, Mira.COLHER, "colher o da frente vem antes")
+
+
 func teste_guia() -> void:
 	var g := Guia.new()
 	var m := _mundo()
 	m.fato.connect(g.ouvir)
 	m.comecar([A, B], "repolho")
-	_certo("repolhos" in g.frase(), "comeca pela colheita")
-	_igual(g.alvo(m, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO).get("onde"), Grade.centro(A), "a seta aponta a planta mais perto")
+	var d := g.dizer(m, "repolho")
+	_certo("repolhos" in d.frase and d.alvo == &"pronto", "comeca pela colheita")
+	_igual(Guia.mais_perto(m, d.alvo, Vector2.ZERO).get("onde"), Grade.centro(A), "a seta aponta a planta mais perto")
 	m.dormir()                                 # fora de ordem tambem vale
 	m.colher(A); m.colher(B)
-	_certo("plante" in g.frase(), "depois plantar")
-	m.plantar(A, "repolho"); m.regar(A); m.vender_tudo(); m.comprar_sementes("milho", 1); m.abrir(Vector2i(19, 12))
-	_certo(g.acabou() and g.frase() == "" and g.alvo(m, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO).is_empty(), "terminou a dica")
+	_certo("plante" in g.dizer(m, "repolho").frase, "depois plantar")
+	d = g.dizer(m, Mira.ENXADA)
+	_certo(d.barra == "repolho" and "toque na semente de repolho" in d.frase, "com a enxada na mao, manda trocar: %s" % d)
+	m.plantar(A, "repolho"); m.regar(A); m.vender_tudo(); m.comprar_sementes("milho", 1)
+	_igual(g.dizer(m, "repolho").barra, Mira.ENXADA, "aponta a enxada")
+	_igual(g.dizer(m, Mira.ENXADA).barra, "", "ja esta com ela")
+	m.abrir(Vector2i(19, 12))
+	_igual(g.dizer(m, Mira.ENXADA).barra, "repolho", "e ensina a voltar para a semente")
+	m.plantar(B, "milho")
+	_certo(g.acabou() and g.dizer(m, "milho").frase == "", "terminou a dica")
+
+
+## Joga ao acaso e confere que a dica nunca manda fazer o impossivel.
+func teste_guia_nunca_mente() -> void:
+	var sorte := RandomNumberGenerator.new()
+	sorte.seed = 3
+	for vez in 300:
+		var g := Guia.new()
+		var m := _mundo()
+		m.fato.connect(g.ouvir)
+		m.comecar([A, B], "repolho")
+		var mao := "repolho"
+		for i in 60:
+			var q := Vector2i(sorte.randi_range(16, 20), 12)
+			match sorte.randi() % 8:
+				0: m.abrir(q)
+				1: m.fechar(q)
+				2: m.plantar(q, mao)
+				3: m.regar(q)
+				4: m.colher(q)
+				5: m.vender_tudo()
+				6: m.dormir()
+				7: mao = ["enxada", "repolho", "milho"][sorte.randi() % 3]
+			var d := g.dizer(m, mao)
+			var ruim := ""
+			if d.alvo in [&"vazio", &"sede", &"pronto"] and Guia.mais_perto(m, d.alvo, Vector2.ZERO).is_empty() and not "Colha alguma" in d.frase:
+				ruim = "aponta para o que nao existe"
+			elif d.barra != "" and d.barra != Mira.ENXADA and m.economia.sementes[d.barra] == 0:
+				ruim = "manda pegar semente que acabou"
+			elif d.barra == mao:
+				ruim = "manda pegar o que ja esta na mao"
+			elif d.barra == Mira.ENXADA and m.cultivos.canteiros.size() >= m.economia.terra:
+				ruim = "manda abrir sem ter terra"
+			if ruim != "":
+				_certo(false, "%s: %s com %s na mao" % [ruim, d, mao])
+				return
+	_certo(true, "")

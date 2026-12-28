@@ -11,7 +11,6 @@ signal pediu_recomeco
 var _grupos: Dictionary[StringName, Array] = {}
 var _copiar: Button
 var _apagar: Button
-var _certeza := false
 
 
 func montar(opcoes: Opcoes) -> void:
@@ -56,22 +55,13 @@ func montar(opcoes: Opcoes) -> void:
 	var medir := Estilo.botao("Teste de velocidade", Estilo.CREME, 270)
 	medir.pressed.connect(pediu_teste.emit)
 	fim.add_child(medir)
-	_apagar = Estilo.botao("", Estilo.CREME, 330)
-	_apagar.pressed.connect(func() -> void:
-		if _certeza:
-			pediu_recomeco.emit()
-			return
-		_certeza = true
-		_apagar.text = "Apagar tudo mesmo?"
-		Estilo.pintar(_apagar, Estilo.CORAL))
+	_apagar = Estilo.botao("Recomeçar a fazenda", Estilo.CREME, 330)
+	_apagar.pressed.connect(pediu_recomeco.emit)
 	fim.add_child(_apagar)
 
 
 func abrir() -> void:
-	_certeza = false
 	_copiar.text = "Copiar relatório"
-	_apagar.text = "Recomeçar a fazenda"
-	Estilo.pintar(_apagar, Estilo.CREME)
 	show()
 
 

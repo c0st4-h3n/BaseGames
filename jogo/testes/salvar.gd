@@ -101,9 +101,25 @@ func teste_versao_mais_nova() -> void:
 	_limpo()
 	s.gravar({mundo = {versao = 99, canteiros = []}, n = 7})
 	var antes := _texto(s.atual())
-	s.separar()
+	s.separar("nao_lida")
 	_certo(s.ler().is_empty(), "sai do caminho")
 	_certo(_texto(Salvamento.pasta.path_join("fazenda_nao_lida.save")) == antes, "e continua guardada")
+
+
+## A bateria acabou e os dois ultimos arquivos foram embora juntos: sobra a copia da noite.
+func teste_copia_do_dia() -> void:
+	_limpo()
+	s.gravar({n = 1})
+	s.guardar_dia(1)
+	s.gravar({n = 2})
+	s.guardar_dia(2)
+	s.gravar({n = 3})
+	s.gravar({n = 4})
+	for c: String in [s.atual(), s.reserva()]:
+		_por(c, PackedByteArray())
+	_igual(int(Salvamento.new().ler().n), 2, "volta para a ultima noite")
+	_por(s.copia_do_dia(2), PackedByteArray())
+	_igual(int(Salvamento.new().ler().n), 1, "ou para a noite anterior")
 
 
 func teste_tempo_de_gravar() -> void:

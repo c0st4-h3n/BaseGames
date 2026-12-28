@@ -2,7 +2,6 @@ class_name Relatorio
 extends RefCounted
 ## Anota no proprio aparelho o que importa para o teste. Nada sai daqui sozinho: a pessoa copia e cola se quiser.
 
-const CAMINHO := "user://relatorio.json"
 const PRIMEIROS: Array[StringName] = [&"colheu", &"plantou", &"regou", &"vendeu", &"comprou", &"abriu", &"dormiu", &"comprou_terra"]
 
 var segundos := 0.0                             ## jogando, somando todas as vezes que abriu
@@ -50,13 +49,14 @@ func para_dados() -> Dictionary:
 
 
 func de_dados(d: Dictionary) -> void:
-	segundos = float(d.get("segundos", 0.0))
-	aberturas = int(d.get("aberturas", 0))
-	primeira = d.get("primeira", {})
-	vezes = d.get("vezes", {})
+	segundos = d.segundos if d.get("segundos") is float else 0.0
+	aberturas = Mundo.numero(d.get("aberturas"))
+	if d.get("primeira") is Dictionary and d.get("vezes") is Dictionary:
+		primeira = d.primeira
+		vezes = d.vezes
 	var r: Variant = d.get("ritmo")
-	if r is Array and r.size() == 2:
-		ritmo = [float(r[0]), int(r[1])]
+	if r is Array and r.size() == 2 and r[0] is float and r[1] is float:
+		ritmo = [r[0], int(r[1])]
 
 
 func texto(mundo: Mundo) -> String:

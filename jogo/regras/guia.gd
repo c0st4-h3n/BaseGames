@@ -1,60 +1,112 @@
 class_name Guia
 extends RefCounted
-## A dica do comeco: uma frase por vez, ate a pessoa ter feito cada coisa uma vez. Aceita qualquer ordem.
+## A dica do comeco: uma frase por vez, ate a pessoa ter feito cada coisa uma vez. Aceita qualquer ordem,
+## e so manda fazer o que da para fazer agora com o que a pessoa tem na mao.
 
-## [fato que cumpre, quantas vezes, frase, para onde a seta aponta]
-const PASSOS := [
-	[&"colheu", 2, "Chegue perto dos repolhos e segure o botão vermelho.", &"pronto"],
-	[&"plantou", 1, "Agora plante um repolho no lugar que ficou vazio.", &"vazio"],
-	[&"regou", 1, "Regue! Planta sem água não cresce.", &"sede"],
-	[&"vendeu", 1, "Leve a colheita até o caixote e venda.", &"caixote"],
-	[&"comprou", 1, "No caixote também tem semente. Compre algumas.", &"caixote"],
-	[&"abriu", 1, "Com a enxada, abra mais canteiros na grama.", &""],
-	[&"dormiu", 1, "Regou tudo? Durma em casa para as plantas crescerem.", &"porta"],
-]
+## [fato que cumpre, quantas vezes]
+const PASSOS := [[&"colheu", 2], [&"plantou", 1], [&"regou", 1], [&"vendeu", 1], [&"comprou", 1], [&"abriu", 1], [&"plantou_no_novo", 1], [&"dormiu", 1]]
 
 var feitos: Dictionary[StringName, int] = {}
 
 
 func ouvir(nome: StringName, _dados := {}) -> void:
 	feitos[nome] = feitos.get(nome, 0) + 1
+	if nome == &"plantou" and feitos.has(&"abriu"):
+		feitos[&"plantou_no_novo"] = 1
+
+
+func atual() -> StringName:
+	for p: Array in PASSOS:
+		if feitos.get(p[0], 0) < p[1]:
+			return p[0]
+	return &""
 
 
 func acabou() -> bool:
-	return atual() < 0
+	return atual() == &""
 
 
-func atual() -> int:
-	for i in PASSOS.size():
-		if feitos.get(PASSOS[i][0], 0) < PASSOS[i][1]:
-			return i
-	return -1
+## O que mostrar agora: {frase, alvo: &"" | pronto | vazio | sede | caixote | porta, barra: "" ou o que tocar na barra}
+func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
+	match atual():
+		&"":
+			return _fala("")
+		&"colheu":
+			if _tem(mundo, &"pronto"):
+				return _fala("Chegue perto dos repolhos e segure o botão grande, à direita.", &"pronto")
+			return _fala("Quando uma planta ficar no ponto, segure o botão grande para colher.")
+		&"plantou":
+			return _plantar(mundo, na_mao, "Agora plante no lugar que ficou vazio. É o mesmo botão.")
+		&"regou":
+			if _tem(mundo, &"sede"):
+				return _fala("Regue! Planta sem água não cresce.", &"sede")
+			return _fala("Durma em casa. Amanhã as plantas pedem água de novo.", &"porta")
+		&"vendeu":
+			if mundo.economia.na_mochila() > 0:
+				return _fala("Leve a colheita até o caixote e venda.", &"caixote")
+			return _fala("Colha alguma coisa para vender no caixote.", &"pronto")
+		&"comprou":
+			return _fala("No caixote também tem semente. Compre algumas.", &"caixote")
+		&"abriu":
+			if mundo.cultivos.canteiros.size() >= mundo.economia.terra:
+				return _fala("Compre mais terra no caixote, para abrir canteiros novos.", &"caixote")
+			if na_mao != Mira.ENXADA:
+				return _fala("Hora de aumentar a roça: toque na enxada.", &"", Mira.ENXADA)
+			return _fala("Num pedaço de grama, segure o botão para abrir canteiros.")
+		&"plantou_no_novo":
+			return _plantar(mundo, na_mao, "Plante nos canteiros novos.")
+	return _fala("Regou tudo? Durma em casa para as plantas crescerem.", &"porta")
 
 
-func frase() -> String:
-	var i := atual()
-	return PASSOS[i][2] if i >= 0 else ""
+func _plantar(mundo: Mundo, na_mao: String, frase: String) -> Dictionary:
+	var semente := com_semente(mundo, na_mao)
+	if semente == "":
+		return _fala("Acabou a semente. Compre mais no caixote.", &"caixote")
+	if semente != na_mao and _tem(mundo, &"vazio"):
+		return _fala("Para plantar, toque na semente de %s." % mundo.ajustes.cultivo(semente).nome.to_lower(), &"vazio", semente)
+	if not _tem(mundo, &"vazio") and mundo.cultivos.canteiros.size() >= mundo.economia.terra:
+		return _fala("Falta um canteiro vazio. Colha uma planta pronta ou compre mais terra no caixote.")
+	if not _tem(mundo, &"vazio"):
+		return _fala("Para plantar, falta um canteiro vazio. A enxada abre mais.", &"", Mira.ENXADA if na_mao != Mira.ENXADA else "")
+	return _fala(frase, &"vazio")
 
 
-## Para onde a seta aponta: {onde: Vector2, altura: float} ou vazio.
-func alvo(mundo: Mundo, perto_de: Vector2, caixote: Vector2, porta: Vector2) -> Dictionary:
-	var i := atual()
-	if i < 0:
-		return {}
-	match PASSOS[i][3]:
-		&"caixote": return {onde = caixote, altura = 1.5}
-		&"porta": return {onde = porta, altura = 1.9}
-		&"": return {}
+## A semente que da para plantar agora: a que esta na mao, se tiver, ou a primeira que tiver.
+static func com_semente(mundo: Mundo, na_mao: String) -> String:
+	if mundo.economia.sementes.get(na_mao, 0) > 0:
+		return na_mao
+	for c in mundo.ajustes.cultivos:
+		if mundo.economia.sementes[c.id] > 0:
+			return c.id
+	return ""
+
+
+static func _fala(frase: String, alvo := &"", barra := "") -> Dictionary:
+	return {frase = frase, alvo = alvo, barra = barra}
+
+
+static func _serve(mundo: Mundo, q: Vector2i, alvo: StringName) -> bool:
+	match alvo:
+		&"pronto": return mundo.cultivos.pronto(q)
+		&"vazio": return mundo.cultivos.vazio(q)
+		&"sede": return mundo.cultivos.com_sede(q)
+	return false
+
+
+static func _tem(mundo: Mundo, alvo: StringName) -> bool:
+	for q in mundo.cultivos.canteiros:
+		if _serve(mundo, q, alvo):
+			return true
+	return false
+
+
+## O canteiro que serve mais perto. {onde: Vector2, altura: float} ou vazio.
+static func mais_perto(mundo: Mundo, alvo: StringName, perto_de: Vector2) -> Dictionary:
 	var melhor := {}
 	var menor := INF
 	for q in mundo.cultivos.canteiros:
-		var serve := false
-		match PASSOS[i][3]:
-			&"pronto": serve = mundo.cultivos.pronto(q)
-			&"vazio": serve = mundo.cultivos.vazio(q)
-			&"sede": serve = mundo.cultivos.com_sede(q)
 		var d := Grade.centro(q).distance_to(perto_de)
-		if serve and d < menor:
+		if d < menor and _serve(mundo, q, alvo):
 			menor = d
 			melhor = {onde = Grade.centro(q), altura = 1.0}
 	return melhor

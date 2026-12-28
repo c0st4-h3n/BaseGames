@@ -179,12 +179,12 @@ func para_dados() -> Dictionary:
 
 ## Volta de um arquivo. Desconfia de tudo: numero fora do lugar vira o mais perto que faz sentido, e cultivo que nao existe some.
 func de_dados(d: Dictionary) -> bool:
-	if int(d.get("versao", 0)) != VERSAO or not d.get("canteiros") is Array:
+	if numero(d.get("versao")) != VERSAO or not d.get("canteiros") is Array:
 		return false
-	relogio.dia = maxi(1, int(d.get("dia", 1)))
-	relogio.passos = clampi(int(d.get("passos", 0)), 0, relogio.duracao_dia + relogio.duracao_noite - 1)
-	economia.moedas = maxi(0, int(d.get("moedas", 0)))
-	economia.terra = clampi(int(d.get("terra", 0)), ajustes.canteiros, ajustes.maximo)
+	relogio.dia = maxi(1, numero(d.get("dia"), 1))
+	relogio.passos = clampi(numero(d.get("passos")), 0, relogio.duracao_dia + relogio.duracao_noite - 1)
+	economia.moedas = maxi(0, numero(d.get("moedas")))
+	economia.terra = clampi(numero(d.get("terra")), ajustes.canteiros, ajustes.maximo)
 	for c in ajustes.cultivos:
 		economia.mochila[c.id] = _contar(d.get("mochila"), c.id)
 		economia.sementes[c.id] = _contar(d.get("sementes"), c.id)
@@ -192,17 +192,22 @@ func de_dados(d: Dictionary) -> bool:
 	for x: Variant in d.canteiros:
 		if not x is Array or x.size() < 5:
 			continue
-		var q := Vector2i(int(x[0]), int(x[1]))
+		var q := Vector2i(numero(x[0], -1), numero(x[1], -1))
 		if not Grade.dentro(q) or cultivos.canteiros.size() >= economia.terra:
 			continue
 		cultivos.abrir(q)
 		var c := ajustes.cultivo(str(x[2]))
 		if c != null:
 			cultivos.canteiros[q].cultivo = c.id
-			cultivos.canteiros[q].idade = clampi(int(x[3]), 0, c.dias)
-		cultivos.canteiros[q].molhado = bool(x[4])
+			cultivos.canteiros[q].idade = clampi(numero(x[3]), 0, c.dias)
+		cultivos.canteiros[q].molhado = x[4] is bool and x[4]
 	return true
 
 
+## O JSON devolve todo numero como float.
+static func numero(v: Variant, padrao := 0) -> int:
+	return int(v) if v is float or v is int else padrao
+
+
 static func _contar(lista: Variant, id: String) -> int:
-	return maxi(0, int(lista.get(id, 0))) if lista is Dictionary else 0
+	return maxi(0, numero(lista.get(id))) if lista is Dictionary else 0

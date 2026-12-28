@@ -32,6 +32,12 @@ func _ready() -> void:
 			if par[1] > 0.0:
 				Input.action_press(par[0], par[1])
 	# no jogo: em=x,y poe o heroi ali; olha=x,y vira; mao=milho escolhe; age=1 aperta o botao; abre=caixote|pausa|pergunta; hora=0.8
+	if a.has("dica"):
+		# adianta a dica ate um passo: dica=abriu
+		for f: Array in Guia.PASSOS:
+			if f[0] == StringName(a.dica):
+				break
+			jogo.guia.feitos[f[0]] = 9
 	if a.has("em"):
 		jogo.heroi.levar(_par(a.em))
 		jogo.ambiente.seguir(jogo.heroi.position, -1.0)
