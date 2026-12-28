@@ -23,3 +23,110 @@ func teste_calendario() -> void:
 	_igual([int(t.dias_por_estacao), t.estacoes.size(), t.dias_da_semana.size()], [Calendario.ESTACAO, Calendario.ANO / Calendario.ESTACAO, Calendario.SEMANA], "calendario.json")
 	# dia torto nao derruba
 	_igual([Calendario.estacao(0), Calendario.dia_da_estacao(-13), Calendario.ano(-5)], [3, 1, 1], "dia zero ou negativo")
+
+
+func _mundo(dia := 1) -> Mundo:
+	var m := Mundo.new(ajustes, Grade.new())
+	m.por_fixa(Obras.CAIXOTE, Vector2i(5, 5), Vector2i(2, 1))
+	m.com_ataques = false
+	m.relogio.dia = dia
+	return m
+
+
+func teste_cada_estacao_tem_o_que_plantar() -> void:
+	for e in 4:
+		var m := _mundo(1 + e * Calendario.ESTACAO)
+		var nomes := m.da_estacao().map(func(c: Cultivo) -> String: return c.id)
+		_igual(nomes.size(), 3, "tres plantas na estacao %d" % e)
+		_certo(m.da_estacao().any(func(c: Cultivo) -> bool: return c.semente <= 5), "uma delas e barata: %s" % [nomes])
+		for casa: String in ["galinheiro", "curral", "ovelheiro"]:
+			_certo(nomes.any(func(id: String) -> bool: return m.producao.usa(casa, id)), "%s tem o que comer na estacao %d" % [casa, e])
+		for c in ajustes.cultivos:
+			_igual(m.na_estacao(c.id), c.id in nomes, "%s na estacao %d" % [c.id, e])
+
+
+## Semente so se compra e so se planta na estacao. O que ja esta na terra termina, e a semente que sobrou espera o ano que vem.
+func teste_troca_de_estacao() -> void:
+	var m := _mundo(Calendario.ESTACAO - 1)
+	var viradas := []
+	m.virou_dia.connect(func(r: Dictionary) -> void: viradas.append(r.nova_estacao))
+	_certo(not m.comprar_sementes("tomate", 1) and not m.plantar(Vector2i(9, 9), "tomate"), "tomate na primavera, nao")
+	m.abrir(Vector2i(9, 9)); m.abrir(Vector2i(10, 9))
+	_certo(m.comprar_sementes("abobora", 2) and m.plantar(Vector2i(9, 9), "abobora"), "abobora no fim da primavera")
+	for i in 3:
+		m.regar(Vector2i(9, 9))
+		m.dormir()
+	_igual(viradas, [false, true, false], "avisa a estacao nova na manha certa")
+	_igual(m.relogio.dia, 16, "ja e verao")
+	_certo(m.cultivos.pronto(Vector2i(9, 9)) and m.colher(Vector2i(9, 9)), "a abobora terminou no verao")
+	_igual(m.economia.mochila.abobora, 1, "e foi colhida")
+	_igual(m.economia.sementes.abobora, 1, "a semente que sobrou continua")
+	_certo(not m.pode_plantar(Vector2i(10, 9), "abobora") and not m.plantar(Vector2i(10, 9), "abobora"), "mas no verao ela espera")
+	_certo(not m.comprar_sementes("abobora", 1), "nem se vende")
+	_certo(m.comprar_sementes("tomate", 1) and m.plantar(Vector2i(10, 9), "tomate"), "agora tomate")
+	m.relogio.dia = Calendario.ANO + 1
+	_certo(m.pode_plantar(Vector2i(9, 9), "abobora"), "no ano seguinte ela volta")
+
+
+## Quem gastou tudo recebe seis sementes da estacao em que esta, mesmo com o bolso cheio de semente que nao serve agora.
+func teste_socorro_em_toda_estacao() -> void:
+	for dia in [1, 14, 15, 28, 29, 42, 43, 56, 57, 200]:
+		var m := _mundo(dia)
+		m.economia.moedas = 1
+		for c in ajustes.cultivos:
+			m.economia.sementes[c.id] = 0 if c.estacao == Calendario.estacao(dia + 1) else 4 # as que nao servem amanha
+		m.dormir()
+		var hoje := m.da_estacao()
+		var veio := hoje.filter(func(c: Cultivo) -> bool: return m.economia.sementes[c.id] >= 6)
+		_certo(veio.size() >= 1, "dia %d: veio semente da estacao" % dia)
+		if veio.is_empty():
+			continue
+		m.abrir(Vector2i(9, 9))
+		_certo(m.plantar(Vector2i(9, 9), veio[0].id), "dia %d: e da para plantar" % dia)
+		var antes: int = m.economia.sementes[veio[0].id]
+		m.dormir()
+		_igual(m.economia.sementes[veio[0].id], antes, "dia %d: uma vez so" % dia)
+	# e com seis da mais barata, sempre da para comprar mais
+	for e in 4:
+		var c: Cultivo = _mundo(1 + e * Calendario.ESTACAO).da_estacao().reduce(func(a: Cultivo, b: Cultivo) -> Cultivo: return a if a.semente <= b.semente else b)
+		_certo(c.venda >= c.semente * 2, "%s paga duas sementes" % c.id)
+
+
+## Quem chega numa estacao sem saber nada descobre tudo dentro dela, so com o que da para plantar e fazer ali.
+func teste_pesquisa_em_toda_estacao() -> void:
+	for e in 4:
+		var sabe := {"": true}
+		var tem := {raspa = true, ferragem = true}
+		for c in _mundo(1 + e * Calendario.ESTACAO).da_estacao():
+			tem[c.id] = true
+		for vez in 20:
+			for r in ajustes.receitas:
+				if r.morador == "" and sabe.has(ajustes.construcao(r.maquina).pesquisa) and tem.has_all(r.entra.keys()):
+					tem[r.sai] = true
+			for p in ajustes.pesquisas:
+				if sabe.has(p.antes) and (tem.has_all(p.custo.keys()) or (p.outras.size() == 4 and not p.outras[e].is_empty() and tem.has_all(p.outras[e].keys()))):
+					sabe[p.id] = true
+		for p in ajustes.pesquisas:
+			_certo(sabe.has(p.id), "%s na estacao %d" % [p.id, e])
+	var m := _mundo(20)
+	m.economia.mochila.fuba = 2
+	_igual(m.custo("forno"), {"fuba": 2}, "quem guardou o fuba pode usar fora da primavera")
+	_certo(m.pesquisar("forno") and m.economia.mochila.fuba == 0, "e gasta ele")
+	m = _mundo(20)
+	_igual(m.custo("forno"), {"tomate": 4}, "quem nao tem usa o que da no verao")
+
+
+func teste_guia_pela_estacao() -> void:
+	var m := _mundo(16)
+	m.economia.sementes.repolho = 3
+	_igual(Guia.com_semente(m, "repolho"), "", "repolho no verao nao serve")
+	m.economia.sementes.tomate = 1
+	_igual(Guia.com_semente(m, "repolho"), "tomate", "manda trocar para a que serve")
+	var g := Guia.new()                         # quem so constroi o moinho no outono
+	for p: Array in Guia.PASSOS.slice(0, 9):
+		g.feitos[p[0]] = p[1]
+	m.economia.pecas.moinho = 1
+	m.construir("moinho", Vector2i(9, 9))
+	_certo("moinho" not in g.dizer(m, "tomate").frase, "no verao nada vai ao moinho: %s" % g.dizer(m, "tomate").frase)
+	m.relogio.dia = 30
+	_certo("girassóis" in g.dizer(m, "tomate").frase, "no outono e girassol: %s" % g.dizer(m, "tomate").frase)

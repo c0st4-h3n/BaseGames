@@ -62,6 +62,8 @@ func trocar_vila(outra: Vila) -> void:
 	vila = outra
 	vila.mudou.connect(_mudou_vila)
 	vila.fato.connect(_fato_da_vila)
+	if vila.has_method(&"ouvir"):               # o album dela: o que ja se colheu e fez, e a casa que puseram
+		fato.connect(vila.ouvir)
 	_aprender()
 
 
@@ -185,9 +187,32 @@ func _virar(na_cama: bool) -> void:
 	resumo.na_cama = na_cama
 	resumo.presente = _socorrer()
 	resumo.vila = vila.virar(semente)
+	_atender(resumo.vila.get("ajudas", []))
+	if not resumo.ataque.is_empty() and vila.has_method(&"depois_do_ataque"):
+		resumo.socorro = vila.call(&"depois_do_ataque", resumo.ataque)
+		_atender(resumo.socorro.get("ajudas", []))
+	if vila.has_method(&"saber_do_ataque"):
+		vila.call(&"saber_do_ataque", sinal())
 	_mudou_vila()
 	fato.emit(&"dormiu", {dia = relogio.dia, na_cama = na_cama})
 	virou_dia.emit(resumo)
+
+
+## O que os vizinhos fazem na fazenda de manha: consertar a maquina rachada e regar. O resto a Vila ja fez.
+func _atender(feitas: Array) -> void:
+	for a: Dictionary in feitas:
+		match StringName(a.get("tipo", "")):
+			&"consertar":
+				if obras.feitas.has(a.get("q")) and obras.feitas[a.q].rachada:
+					obras.feitas[a.q].rachada = false
+					mudou_obra.emit(a.q)
+			&"regar":
+				var n := int(a.get("n", 0))
+				for q in cultivos.canteiros:
+					if n > 0 and cultivos.com_sede(q):
+						cultivos.regar(q)
+						n -= 1
+						mudou_canteiro.emit(q)
 
 
 ## Ninguem fica preso: sem moeda, sem semente que sirva agora, sem colheita e sem planta, aparecem sementes no caixote.
@@ -403,12 +428,15 @@ func reserva(id: String) -> int:
 	for p in ajustes.pesquisas:
 		if not economia.sabe.get(p.id, false) and (p.antes == "" or economia.sabe.get(p.antes, false)):
 			n += custo(p.id).get(id, 0)
-	var pedidos: Variant = vila.get(&"pedidos")
-	if pedidos is Array:
-		for p: Dictionary in pedidos:
-			if p.get("item") == id:
-				n += int(p.get("n", 0))
+	for p: Dictionary in _da_vila(&"pedidos") + _da_vila(&"encomendas").filter(func(e: Dictionary) -> bool: return e.get("aceita", false)):
+		if p.get("item") == id:
+			n += int(p.get("n", 0))
 	return mini(n, economia.total(id))
+
+
+func _da_vila(qual: StringName) -> Array:
+	var v: Variant = vila.get(qual)
+	return v if v is Array else []
 
 
 ## Quanto "vender tudo" rende.
@@ -618,10 +646,20 @@ func _falta_pagar(preco: int, custa: Dictionary) -> String:
 	for id: String in custa:
 		n = int(custa[id]) - economia.total(id)
 		if n > 0:
-			var i := ajustes.itens()[id]
-			partes.append("%d %s" % [n, i.nome.left(1).to_lower() + i.nome.substr(1) if n == 1 else i.plural])
+			partes.append(quantia(id, n))
 			total += n
 	return "" if partes.is_empty() else "%s %s." % ["Falta" if total == 1 else "Faltam", _e_mais(partes)]
+
+
+## "1 broa", "3 potes de molho"
+func quantia(id: String, n: int) -> String:
+	var i := ajustes.itens()[id]
+	return "%d %s" % [n, i.nome.left(1).to_lower() + i.nome.substr(1) if n == 1 else i.plural]
+
+
+## {"broa": 2, "milho": 6} -> "2 broas e 6 milhos"
+func lista(itens: Dictionary) -> String:
+	return _e_mais(itens.keys().map(func(id: String) -> String: return quantia(id, int(itens[id]))))
 
 
 ## "a, b e c"
