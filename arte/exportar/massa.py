@@ -16,7 +16,7 @@ import base as B, cena as C, pecas as P, gerar, animacao as An, gerar_telas as T
 
 R = math.radians
 FOSCA, POLIDA, BRILHA = 1.0, .5, 0.0
-EXTRA = dict(miolo_seco='#8E7763', abobora_nova='#D9A83A')
+EXTRA = dict(miolo_seco='#8E7763', abobora_nova='#D9A83A', tinge='#FFFFFF')      # 'tinge': a parte que toma a cor escolhida no jogo (vira UV2.x = 1)
 SUPERFICIE = dict(olho=POLIDA, branco=POLIDA, metal=POLIDA, ouro=POLIDA, agua=POLIDA, boca=POLIDA,
                   brasa=BRILHA, luz_quente=BRILHA, vidro=BRILHA)
 
@@ -45,7 +45,7 @@ class Prim:
         a, b, c = np.moveaxis(s.v[s.t] - s.v.mean(0), 1, 0)
         if cn is None and np.einsum('ij,ij->i', a, np.cross(b, c)).sum() < 0: s.t = s.t[:, ::-1]      # sempre para fora
         m = len(s.t)
-        s.nome, s.i, s.suave, s.junta = nome, i, suave, None
+        s.nome, s.i, s.suave, s.junta, s.tinge = nome, i, suave, None, float(isinstance(cor, str) and cor == 'tinge')
         if isinstance(cor, str):
             s.nomecor = cor; a = SUPERFICIE.get(cor, FOSCA) if alfa is None else alfa
             cor = B.rgb(B.E.cores[cor])[:3]
@@ -349,7 +349,7 @@ def simplificar(p, alvo):
     """Baixa os triangulos e guarda a normal da malha fina: silhueta leve, sombra de massa inteira."""
     if len(p.t) <= alvo: return p
     v, t = _avaliar(p.v, p.t, ('DECIMATE', dict(ratio=alvo / len(p.t), use_collapse_triangulate=True)))
-    q = Prim(v, t, p.cor[0], p.nome, p.i, 180, alfa=p.alfa[0]); q.nomecor = p.nomecor
+    q = Prim(v, t, p.cor[0], p.nome, p.i, 180, alfa=p.alfa[0]); q.nomecor = p.nomecor; q.tinge = p.tinge
     bvh = BVHTree.FromPolygons(p.v.tolist(), p.t.tolist()); vn = np.zeros_like(p.v); vn[p.t] = p.cn
     nn = np.zeros_like(v)
     for i, x in enumerate(v):
@@ -436,12 +436,13 @@ def fechar(ps, alcance=.5, chao=True, oclusores=None, ganho=1.35, corte=.08):
     k = 1 - FORCA_AO * np.clip((oc - corte) * ganho, 0, 1)[inv]; k[alfa < .01] = 1
     rgba = np.concatenate([np.clip(cor * k[:, None], 0, 1), alfa[:, None]], 1)
     junta = np.concatenate([np.full(len(p.t) * 3, p.junta if isinstance(p.junta, int) else 0) for p in ps])
-    tudo = np.concatenate([pos, nor, tg, uv, rgba, junta[:, None]], 1)
+    tinge = np.concatenate([np.full(len(p.t) * 3, p.tinge) for p in ps])
+    tudo = np.concatenate([pos, nor, tg, uv, rgba, junta[:, None], tinge[:, None]], 1)
     _, um, inv = np.unique(np.round(tudo, 5), axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1)
     # ordem original dos vertices ajuda o cache da GPU
     ordem = np.argsort(um); novo = np.empty(len(um), int); novo[ordem] = np.arange(len(um)); um = um[ordem]; idx = novo[inv]
     tri = idx.reshape(-1, 3); bom = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2]); idx = tri[bom].reshape(-1)
-    return dict(pos=pos[um], nor=nor[um], tg=tg[um], uv=uv[um], cor=rgba[um], junta=junta[um].astype(int), idx=idx)
+    return dict(pos=pos[um], nor=nor[um], tg=tg[um], uv=uv[um], cor=rgba[um], junta=junta[um].astype(int), tinge=tinge[um], idx=idx)
 
 
 # ------------------------------------------------------------------ modelar

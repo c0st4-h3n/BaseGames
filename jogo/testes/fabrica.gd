@@ -94,7 +94,7 @@ func teste_nada_some_na_bagunca() -> void:
 				contas.append({x[0]: 1})
 			if o.receita >= 0:
 				var r := m.producao.receita(o)
-				contas.append({r.entra: r.quantos})
+				contas.append(r.entra)
 			if o.itens.size() > Producao.CABEM:
 				piores += 1
 		for c: Dictionary in contas:

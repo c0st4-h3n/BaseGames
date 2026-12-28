@@ -54,12 +54,14 @@ var _campos: Dictionary = {}                    ## nome -> Campo; some quando al
 var _fim: int
 var _dano := 1
 var _sorte := RandomNumberGenerator.new()
+var _terras: Terras
 
 
 func _init(mundo: Mundo, desta: Dictionary) -> void:
 	ajustes = mundo.ajustes
 	onda = desta
 	_sorte.seed = onda.semente
+	_terras = mundo.terras
 	_fim = mundo.relogio.duracao_noite - SOBRA
 	_dano = ajustes.dano_virote if mundo.economia.pecas.get("virote", 0) > 0 else 1
 	for q in mundo.cultivos.canteiros:
@@ -71,7 +73,7 @@ func _init(mundo: Mundo, desta: Dictionary) -> void:
 	var livre := PackedInt32Array()
 	livre.resize(Campo.L * Campo.A)
 	for i in livre.size():
-		livre[i] = 1 if mundo.chao.livre(Vector2i(i % Campo.L, i / Campo.L)) else 0
+		livre[i] = 1 if mundo.pisa(Grade.do_indice(i)) else 0
 	for q in mundo.obras.feitas:
 		var o := mundo.obras.feitas[q]
 		if enfeite(o.id):
@@ -88,11 +90,11 @@ func _init(mundo: Mundo, desta: Dictionary) -> void:
 			_maquinas[q] = {p = Obras.meio(o), lado = o.lado, volta = _volta(o)}
 		if o.id != "esteira" and not cercas.has(q):
 			for s in Obras.quadrados(q, o.lado):
-				livre[s.y * Campo.L + s.x] = 0
+				livre[Grade.indice(s)] = 0
 	for t in 2:
 		_peso[t] = livre.duplicate()
 		for q in cercas:
-			_peso[t][q.y * Campo.L + q.x] = (PESO_ENFEITE if _enfeites.has(q) else PESO_CERCA)[t]
+			_peso[t][Grade.indice(q)] = (PESO_ENFEITE if _enfeites.has(q) else PESO_CERCA)[t]
 	_escalar()
 
 
@@ -118,7 +120,7 @@ func _escalar() -> void:
 	for t in 2:
 		var quantos: int = [onda.farelos, onda.torroes][t]
 		for i in quantos:
-			var vao := Mapa.VAOS[lados[i % lados.size()]]
+			var vao := Mapa.vao(lados[i % lados.size()], _terras)
 			var q := vao.position + Vector2i(_sorte.randi_range(0, vao.size.x - 1), _sorte.randi_range(0, vao.size.y - 1))
 			var ordem := i / lados.size()
 			tipo.append(t)
@@ -132,7 +134,7 @@ func _escalar() -> void:
 			cheio.append(0)
 			_nasce.append(10 + ordem * ([9, 45][t] as int) + (0 if t == Tipo.TORRAO else 25) + _sorte.randi_range(0, 4))
 			_saida.append(q)
-			_alvo.append(Vector2i(-1, -1))
+			_alvo.append(Grade.NADA)
 			_jurado.append(0)
 			_pegada.append(p)
 
@@ -196,7 +198,7 @@ func _campo(t: int) -> Campo:
 			for q in cercas:
 				if not _tomados.has(q) and not _enfeites.has(q):
 					alvos.append(q)
-	alvos = alvos.filter(func(q: Vector2i) -> bool: return Grade.dentro(q) and _peso[t][q.y * Campo.L + q.x] > 0)
+	alvos = alvos.filter(func(q: Vector2i) -> bool: return Grade.dentro(q) and _peso[t][Grade.indice(q)] > 0)
 	_campos[t] = Campo.new(_peso[t], alvos)
 	return _campos[t]
 
@@ -219,13 +221,13 @@ func _andar(i: int) -> void:
 		_desistir(i)
 		return
 	var campo := _campo(t)
-	var q := Grade.quadrado(pos[i]).clamp(Vector2i.ZERO, Grade.TAMANHO - Vector2i.ONE)
+	var q := _quadrado(i)
 	if campo.em(q) >= Campo.LONGE:
 		_desistir(i)
 		return
 	# chegou?
 	var alvo := _alcanca(i, q)
-	if alvo.x >= 0:
+	if alvo != Grade.NADA:
 		_alvo[i] = alvo
 		_tomados[alvo] = i
 		if t == Tipo.FARELO:
@@ -249,7 +251,7 @@ func _alcanca(i: int, q: Vector2i) -> Vector2i:
 					return p
 		elif _pode_roubar > 0 and _rouba and q in _caixote:
 			return q
-		return Vector2i(-1, -1)
+		return Grade.NADA
 	for m in _maquinas:
 		if not _tomados.has(m):
 			var d: Vector2 = (pos[i] - _maquinas[m].p).abs() - Vector2(_maquinas[m].lado) * 0.5
@@ -257,7 +259,7 @@ func _alcanca(i: int, q: Vector2i) -> Vector2i:
 				return m
 	if _maquinas.is_empty() and cercas.has(q) and not _tomados.has(q) and not _enfeites.has(q):
 		return q
-	return Vector2i(-1, -1)
+	return Grade.NADA
 
 
 func _seguir(i: int, q: Vector2i, campo: Campo) -> void:
@@ -277,7 +279,7 @@ func _seguir(i: int, q: Vector2i, campo: Campo) -> void:
 	var v: float = [ajustes.passo_farelo, ajustes.passo_torrao][t] * PASSO
 	var novo := pos[i] + rumo * v
 	var nq := Grade.quadrado(novo)
-	if nq != q and Grade.dentro(nq) and _peso[t][nq.y * Campo.L + nq.x] != 1:
+	if nq != q and Grade.dentro(nq) and _peso[t][Grade.indice(nq)] != 1:
 		rumo = reto                             # o empurrao ia jogar contra a parede: segue reto
 		novo = pos[i] + reto * v
 	pos[i] = novo
@@ -303,7 +305,7 @@ func _bater(i: int) -> void:
 func _derrubar(c: Vector2i) -> void:
 	cercas.erase(c)
 	for t in 2:
-		_peso[t][c.y * Campo.L + c.x] = 1
+		_peso[t][Grade.indice(c)] = 1
 	_campos.clear()
 	fatos.append({nome = &"quebrou", onde = Grade.centro(c), q = c})
 
@@ -340,7 +342,7 @@ func _desistir(i: int) -> void:
 
 
 func _fugir(i: int) -> void:
-	var q := Grade.quadrado(pos[i]).clamp(Vector2i.ZERO, Grade.TAMANHO - Vector2i.ONE)
+	var q := _quadrado(i)
 	if q == _saida[i] or passos >= _fim + SOBRA - 5:
 		_mudar(i, Estado.FORA)
 		fatos.append({nome = &"saiu", onde = pos[i], quem = i})
@@ -406,6 +408,12 @@ func _cair(i: int) -> void:
 
 
 # ------------------------------------------------------------------ miudezas
+## Onde este esta. Quem ainda vem de fora, na terra seca, conta como na entrada.
+func _quadrado(i: int) -> Vector2i:
+	var q := Grade.quadrado(pos[i])
+	return q if Grade.dentro(q) and _terras.viva(q) else _saida[i]
+
+
 func _mudar(i: int, novo: Estado) -> void:
 	estado[i] = novo
 	tempo[i] = 0.0

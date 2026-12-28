@@ -95,7 +95,7 @@ static func bola(cor: Color, borda := 0) -> StyleBoxFlat:
 
 static func icone(nome: String, lado: float) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load("res://interface/icones/%s.svg" % nome)
+	t.texture = Acervo.figura(nome)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(lado, lado)

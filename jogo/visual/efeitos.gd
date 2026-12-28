@@ -14,8 +14,7 @@ var _n := 0
 
 
 func montar() -> void:
-	_malhas = Materiais.malhas("res://arte/fazenda.glb")
-	_malhas.merge(Materiais.malhas("res://arte/maquinas.glb"))
+	_malhas = Acervo.malhas()
 	_lotes.malhas = _malhas
 	_lotes.sombra = false
 	add_child(_lotes)

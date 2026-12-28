@@ -121,7 +121,7 @@ func _trocar_aba(qual: String) -> void:
 		f.queue_free()
 	_casas.clear()
 	for c in mundo.ajustes.construcoes:
-		if c.tipo == qual:
+		if c.tipo == qual and c.peca in ["", "Vaso", "Banco", "Lampiao_novo", "Catavento_base", "Anao", "Espantalho"]:   # ate a onda 2
 			_cartao(c.id, c.id, c.nome)
 	_cartao("guardar", "borracha", "Guardar")
 	_casas["guardar"].linha.text = "tirar peças"

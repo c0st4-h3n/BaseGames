@@ -1,0 +1,14 @@
+[
+{"id":"repolho","nome":"Repolho","plural":"repolhos","estacao":0,"semente":2,"venda":8,"dias":1,"pecas":["Semente","Repolho"],"escalas":[1,0.95],"colhido":"Colhido_repolho"},
+{"id":"milho","nome":"Milho","plural":"milhos","estacao":0,"semente":4,"venda":16,"dias":2,"pecas":["Semente","Milho_medio","Milho"],"escalas":[1,0.9,0.8],"colhido":"Colhido_milho"},
+{"id":"abobora","nome":"Abóbora","plural":"abóboras","estacao":0,"semente":8,"venda":36,"dias":3,"pecas":["Semente","Broto_abobora","Abobora_media","Abobora"],"escalas":[1,1,0.9,0.85],"colhido":"Colhido_abobora"},
+{"id":"tomate","nome":"Tomate","plural":"tomates","estacao":1,"semente":5,"venda":20,"dias":2,"pecas":["Semente","Tomate_medio","Tomate"],"escalas":[1,1,1],"colhido":"Colhido_tomate"},
+{"id":"abacaxi","nome":"Abacaxi","plural":"abacaxis","estacao":1,"semente":10,"venda":44,"dias":3,"pecas":["Semente","Broto_abacaxi","Abacaxi_medio","Abacaxi"],"escalas":[1,1,1,1],"colhido":"Colhido_abacaxi"},
+{"id":"melancia","nome":"Melancia","plural":"melancias","estacao":1,"semente":12,"venda":60,"dias":4,"pecas":["Semente","Broto_melancia","Melancia_media","Melancia_flor","Melancia"],"escalas":[1,1,1,1,1],"colhido":"Colhido_melancia"},
+{"id":"girassol","nome":"Girassol","plural":"girassóis","estacao":2,"semente":3,"venda":10,"dias":1,"pecas":["Semente","Girassol"],"escalas":[1,1],"colhido":"Colhido_girassol"},
+{"id":"batata_doce","nome":"Batata-doce","plural":"batatas-doces","estacao":2,"semente":4,"venda":17,"dias":2,"pecas":["Semente","Batata_doce_media","Batata_doce"],"escalas":[1,1,1],"colhido":"Colhido_batata_doce"},
+{"id":"uva","nome":"Uva","plural":"cachos de uva","estacao":2,"semente":9,"venda":40,"dias":3,"pecas":["Semente","Broto_uva","Uva_media","Uva"],"escalas":[1,1,1,1],"colhido":"Colhido_uva"},
+{"id":"trigo","nome":"Trigo","plural":"feixes de trigo","estacao":3,"semente":3,"venda":10,"dias":1,"pecas":["Semente","Trigo"],"escalas":[1,1],"colhido":"Colhido_trigo"},
+{"id":"cenoura","nome":"Cenoura","plural":"cenouras","estacao":3,"semente":5,"venda":20,"dias":2,"pecas":["Semente","Cenoura_media","Cenoura"],"escalas":[1,1,1],"colhido":"Colhido_cenoura"},
+{"id":"morango","nome":"Morango","plural":"morangos","estacao":3,"semente":9,"venda":41,"dias":3,"pecas":["Semente","Broto_morango","Morango_medio","Morango"],"escalas":[1,1,1,1],"colhido":"Colhido_morango"}
+]

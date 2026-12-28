@@ -49,6 +49,8 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 - UV: 1 unidade = 1 metro.
 - A densidade de cada peça desce sozinha até caber no limite de triângulos.
 
+- **Cor trocável:** modele a parte com a cor `tinge` (branco puro). Ela sai com UV2.x = 1 e o jogo multiplica pela cor escolhida.
+
 ## Peças da fazenda
 
 - **`Terra` e `Terra_molhada`:** uma por quadrado, sempre com os sulcos deitados (giro 0 ou 180 graus, nunca 90). A peça passa uns 4 cm para dentro da vizinha, e é isso que faz virar roça em vez de azulejo.

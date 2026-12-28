@@ -1,0 +1,32 @@
+{
+"parte":{"cabeca":"Cabeça","tronco":"Tronco","pernas":"Pernas","pes":"Pés","extra":"Acessório"},
+"roupas":[
+{"id":"chapeu_palha","nome":"Chapéu de palha","parte":"cabeca","comeca":true,"cobre_cabelo":true},
+{"id":"bone","nome":"Boné","parte":"cabeca","comeca":true,"cobre_cabelo":true},
+{"id":"lenco","nome":"Lenço","parte":"cabeca","preco":30,"custa":{"tecido":1}},
+{"id":"gorro","nome":"Gorro de lã","parte":"cabeca","preco":40,"custa":{"la":1,"linha":1},"morador":"arara","nivel":1,"cobre_cabelo":true},
+{"id":"coroa_flor","nome":"Coroa de flor","parte":"cabeca","preco":40,"custa":{"muda":2},"morador":"tamandua","nivel":2},
+{"id":"chapeu_cangaceiro","nome":"Chapéu de cangaceiro","parte":"cabeca","preco":80,"custa":{"tecido":1,"linha":2},"morador":"arara","nivel":3,"cobre_cabelo":true},
+{"id":"tiara_onca","nome":"Tiara de onça","parte":"cabeca","preco":60,"custa":{"linha":2,"tinta":1},"morador":"onca","nivel":2},
+{"id":"camiseta","nome":"Camiseta","parte":"tronco","comeca":true},
+{"id":"camisa_xadrez","nome":"Camisa xadrez","parte":"tronco","comeca":true},
+{"id":"camiseta_listrada","nome":"Camiseta listrada","parte":"tronco","preco":40,"custa":{"tecido":1}},
+{"id":"sueter","nome":"Suéter","parte":"tronco","preco":60,"custa":{"la":2,"linha":1},"morador":"arara","nivel":1},
+{"id":"vestido","nome":"Vestido rodado","parte":"tronco","preco":80,"custa":{"tecido":2,"linha":1},"morador":"arara","nivel":2,"sem_pernas":true},
+{"id":"capa_chuva","nome":"Capa de chuva","parte":"tronco","preco":70,"custa":{"tecido":2,"oleo":1},"morador":"arara","nivel":3},
+{"id":"jardineira","nome":"Jardineira","parte":"pernas","comeca":true},
+{"id":"bermuda","nome":"Bermuda","parte":"pernas","comeca":true},
+{"id":"saia","nome":"Saia","parte":"pernas","preco":40,"custa":{"tecido":1}},
+{"id":"botina","nome":"Botina","parte":"pes","comeca":true},
+{"id":"galocha","nome":"Galocha","parte":"pes","preco":40,"custa":{"oleo":1,"linha":1}},
+{"id":"oculos","nome":"Óculos","parte":"extra","comeca":true},
+{"id":"cachecol","nome":"Cachecol","parte":"extra","preco":40,"custa":{"la":1,"linha":1},"morador":"arara","nivel":2}
+],
+"pele":["#FFE0C2","#F7C9A0","#E8AC7C","#CF8F5D","#B0713F","#8C5530","#683C22","#4A2A1A"],
+"cabelo":["raspado","curto","cacheado","black","trancas","coque","comprido","rabo"],
+"cor_cabelo":["#2B1C17","#4F2F1E","#7B4A28","#B5743A","#E0B15A","#C8472F","#8C8C94","#4A7FC1"],
+"olhos":["redondo","amendoa","sonolento","estrela"],
+"marca":["nada","sardas","bochecha","barba"],
+"corpo":["normal","baixinho","comprido","fofo"],
+"cores":["#F0694F","#4A8CC9","#5BAA62","#F2B632","#9B6BC2","#F08FB0","#3E4A5C","#F4EBDD","#8F5E42","#2FA5A0"]
+}

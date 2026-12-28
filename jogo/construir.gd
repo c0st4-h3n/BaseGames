@@ -14,16 +14,16 @@ var ambiente: Ambiente
 var oficina: Oficina
 var aberto := false
 var id := ""                                    ## o que esta na mao, "guardar" ou nada
-var _q := Vector2i(-1, -1)                      ## onde esta a previa
+var _q := Grade.NADA                      ## onde esta a previa
 var _giro := 0
-var _movendo := Vector2i(-1, -1)                ## obra que esta mudando de lugar
-var _escolhida := Vector2i(-1, -1)
+var _movendo := Grade.NADA                ## obra que esta mudando de lugar
+var _escolhida := Grade.NADA
 var _camera := Vector2.ZERO
 var _dedos: Dictionary[int, Vector2] = {}
 var _comeco := Vector2.ZERO
 var _arrasta := &""                             ## o que o dedo esta fazendo: camera, previa, riscar, tirar
 var _pega := Vector2.ZERO
-var _ultimo := Vector2i(-1, -1)                 ## ultimo quadrado riscado
+var _ultimo := Grade.NADA                 ## ultimo quadrado riscado
 var _riscados: Array[Vector2i] = []             ## postos por este dedo
 var _previa := Node3D.new()
 var _anel: MeshInstance3D
@@ -123,8 +123,8 @@ func _escolher(novo: String) -> void:
 		return
 	id = novo
 	_giro = 0
-	_movendo = Vector2i(-1, -1)
-	_escolhida = Vector2i(-1, -1)
+	_movendo = Grade.NADA
+	_escolhida = Grade.NADA
 	painel.escolher(novo)
 	if c != null and c.lado > 0 and not c.riscar:
 		_q = _perto_que_cabe(Grade.quadrado(ambiente.alvo()), c)
@@ -134,12 +134,12 @@ func _escolher(novo: String) -> void:
 
 func _falar() -> void:
 	var c := mundo.ajustes.construcao(id)
-	if _movendo.x >= 0:
+	if _movendo != Grade.NADA:
 		var o := mundo.obras.em(_movendo)
 		var ruim := _impede(o.id, _q, o)
 		painel.mostrar(&"por", ruim if ruim != "" else "Arraste até o lugar novo. Mover é de graça.", ruim == "", "", _gira(o.id))
 		painel._botoes.confirmar.text = "Pôr aqui"
-	elif _escolhida.x >= 0:
+	elif _escolhida != Grade.NADA:
 		var o := mundo.obras.em(_escolhida)
 		painel.mostrar(&"escolhida", mundo.ajustes.construcao(o.id).nome if not o.rachada else "Rachada: conserte antes de guardar.", true, o.id, _gira(o.id))
 		painel._botoes.guardar.visible = not o.rachada
@@ -185,7 +185,7 @@ func _perto_que_cabe(q: Vector2i, c: Construcao) -> Vector2i:
 
 
 func _lado() -> Vector2i:
-	if _movendo.x >= 0:
+	if _movendo != Grade.NADA:
 		return mundo.obras.em(_movendo).lado
 	var c := mundo.ajustes.construcao(id)
 	return Vector2i.ONE * c.lado if c != null else Vector2i.ONE
@@ -194,7 +194,7 @@ func _lado() -> Vector2i:
 ## Ha uma previa solta no chao, esperando confirmar?
 func _com_previa() -> bool:
 	var c := mundo.ajustes.construcao(id)
-	return _movendo.x >= 0 or (c != null and c.lado > 0 and not c.riscar)
+	return _movendo != Grade.NADA or (c != null and c.lado > 0 and not c.riscar)
 
 
 func _refazer_previa() -> void:
@@ -202,7 +202,7 @@ func _refazer_previa() -> void:
 		_previa.remove_child(f)
 		f.queue_free()
 	var qual := id
-	if _movendo.x >= 0:
+	if _movendo != Grade.NADA:
 		qual = mundo.obras.em(_movendo).id
 	if _com_previa():
 		var o := {id = qual, q = _q, lado = _lado(), giro = _giro, rachada = false}
@@ -223,9 +223,9 @@ func _refazer_previa() -> void:
 func _por_previa() -> void:
 	var c := Obras.meio_de(_q, _lado())
 	_previa.position = Vector3(c.x, 0.04, c.y)
-	var qual: String = mundo.obras.em(_movendo).id if _movendo.x >= 0 else id
+	var qual: String = mundo.obras.em(_movendo).id if _movendo != Grade.NADA else id
 	if _com_previa():
-		var bom := _impede(qual, _q, mundo.obras.em(_movendo) if _movendo.x >= 0 else {}) == ""
+		var bom := _impede(qual, _q, mundo.obras.em(_movendo) if _movendo != Grade.NADA else {}) == ""
 		_tinta.set_shader_parameter(&"tinta", Color(Estilo.VERDE, 0.72) if bom else Color(Estilo.CORAL, 0.72))
 	_anel.visible = qual in ["besta", "irrigador"] and _com_previa()
 	_anel.position = Vector3(c.x, 0.06, c.y)
@@ -247,8 +247,8 @@ func _mostrar_alcances() -> void:
 func _pintar_chao() -> void:
 	for y in Grade.TAMANHO.y:
 		for x in Grade.TAMANHO.x:
-			var q := Vector2i(x, y)
-			_ocupado.set_pixel(x, y, Color.WHITE if not mundo.grade.livre(q) or mundo.obras.tem(q) or mundo.cultivos.tem(q) else Color.BLACK)
+			var q := Vector2i(x, y) + Grade.ORIGEM
+			_ocupado.set_pixel(x, y, Color.WHITE if not mundo.cabe(q) or mundo.obras.tem(q) or mundo.cultivos.tem(q) else Color.BLACK)
 	_textura.update(_ocupado)
 
 
@@ -270,7 +270,7 @@ func tocar(e: InputEvent) -> void:
 				if not e.canceled and e.position.distance_to(_comeco) < TOQUE and _arrasta in [&"", &"camera", &"previa"]:
 					_tocou_em(ambiente.no_chao(e.position))
 				_arrasta = &""
-				_ultimo = Vector2i(-1, -1)
+				_ultimo = Grade.NADA
 	elif e is InputEventScreenDrag and _dedos.has(e.index):
 		var antes: Vector2 = _dedos[e.index]
 		_dedos[e.index] = e.position
@@ -285,7 +285,7 @@ func _encostou(p: Vector2) -> void:
 	if id == "guardar":
 		_arrasta = &"tirar"
 		_tirar_em(Grade.quadrado(chao))
-	elif c != null and c.riscar and _movendo.x < 0 and mundo.economia.pecas[id] > 0:
+	elif c != null and c.riscar and _movendo == Grade.NADA and mundo.economia.pecas[id] > 0:
 		_arrasta = &"riscar"
 		_riscar(Grade.quadrado(chao))
 	elif _com_previa() and Obras.meio_de(_q, _lado()).distance_to(chao) < PEGA:
@@ -317,7 +317,7 @@ func _arrastou(antes: Vector2, agora: Vector2) -> void:
 func _levar_previa(q: Vector2i) -> void:
 	if q == _q:
 		return
-	_q = q.clamp(Vector2i.ZERO, Grade.TAMANHO - _lado())
+	_q = q.clamp(Grade.ORIGEM, Grade.FIM - _lado())
 	_por_previa()
 	_falar()
 
@@ -331,7 +331,7 @@ func _tocou_em(p: Vector2) -> void:
 		return
 	var o := mundo.obras.em(q)
 	if o.is_empty() or Obras.fixa(o):
-		_escolhida = Vector2i(-1, -1)
+		_escolhida = Grade.NADA
 	else:
 		_escolhida = o.q
 		Som.tocar("escolher", -4.0)
@@ -344,17 +344,17 @@ func _riscar(q: Vector2i) -> void:
 		return
 	var de := _ultimo
 	var passo := q - de
-	if de.x >= 0 and absi(passo.x) + absi(passo.y) == 2 and passo.x != 0 and passo.y != 0:
+	if de != Grade.NADA and absi(passo.x) + absi(passo.y) == 2 and passo.x != 0 and passo.y != 0:
 		_riscar(de + Vector2i(passo.x, 0))      # cortou na diagonal: faz a quina
 		de = _ultimo
 		passo = q - de
-	var vizinho := de.x >= 0 and absi(passo.x) + absi(passo.y) == 1
+	var vizinho := de != Grade.NADA and absi(passo.x) + absi(passo.y) == 1
 	var giro := Obras.DIRECOES.find(passo) if vizinho else -1
 	var ja := mundo.obras.id_em(q)
 	if id == "esteira" and vizinho and mundo.obras.id_em(de) == "esteira" and mundo.obras.em(de).giro != giro:
 		mundo.girar(de, giro)
 	if ja == id:
-		if de.x < 0 and id == "esteira":        # um toque numa esteira que ja existe: gira
+		if de == Grade.NADA and id == "esteira":        # um toque numa esteira que ja existe: gira
 			mundo.girar(q)
 		_ultimo = q
 		return
@@ -392,7 +392,7 @@ func _tirar_em(q: Vector2i) -> void:
 # ------------------------------------------------------------------ botoes
 func _confirmar() -> void:
 	var c := mundo.ajustes.construcao(id)
-	if _movendo.x >= 0:
+	if _movendo != Grade.NADA:
 		if mundo.mover(_movendo, _q, _giro):
 			_escolher("")
 		return
@@ -416,22 +416,22 @@ func _girar() -> void:
 	if _com_previa():
 		_giro = (_giro + 1) % 4
 		_refazer_previa()
-	elif _escolhida.x >= 0:
+	elif _escolhida != Grade.NADA:
 		mundo.girar(_escolhida)
 
 
 func _guardar() -> void:
-	if _escolhida.x >= 0:
+	if _escolhida != Grade.NADA:
 		mundo.retirar(_escolhida)
-	_escolhida = Vector2i(-1, -1)
+	_escolhida = Grade.NADA
 	_falar()
 
 
 func _mover() -> void:
-	if _escolhida.x < 0:
+	if _escolhida == Grade.NADA:
 		return
 	_movendo = _escolhida
-	_escolhida = Vector2i(-1, -1)
+	_escolhida = Grade.NADA
 	_q = _movendo
 	_giro = mundo.obras.em(_movendo).giro
 	_refazer_previa()

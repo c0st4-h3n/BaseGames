@@ -25,11 +25,11 @@ func montar(vaca: Vaca) -> void:
 		_alerta.position.y = 2.3 + (0.1 if n / 4 % 2 == 0 else 0.0))
 
 
-func mostrar(sinal: Dictionary) -> void:
+func mostrar(sinal: Dictionary, terras: Terras = null) -> void:
 	_pegadas.comecar()
 	for l: int in sinal.get("lados", []):
-		var vao := Rect2(Mapa.VAOS[l])
-		var de := vao.get_center() - Vector2(Grade.TAMANHO) * 0.5
+		var vao := Rect2(Mapa.vao(l, terras))
+		var de := vao.get_center() - Vector2(Grade.FAZENDA) * 0.5
 		var para := -Mapa.RUMO[l]
 		var lado := Vector2(-para.y, para.x)
 		for i in 30:

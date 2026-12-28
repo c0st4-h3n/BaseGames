@@ -1,12 +1,23 @@
 class_name Ajustes
 extends Resource
-## Os numeros do jogo num lugar so: dados/ajustes.tres.
+## Os numeros do jogo (dados/ajustes.tres) e o conteudo (dados/conteudo/*.json) num lugar so.
 
-@export var cultivos: Array[Cultivo]
-@export var derivados: Array[Item]              ## o que nao vem da terra
-@export var receitas: Array[Receita]
-@export var construcoes: Array[Construcao]
-@export var pesquisas: Array[Pesquisa]
+## O conteudo (plantas, itens, receitas, construcoes, moradores...) mora em dados/conteudo/*.json: uma linha por coisa.
+var cultivos: Array[Cultivo]:
+	get: _ler(); return _cultivos
+var derivados: Array[Item]:                     ## o que nao vem da terra
+	get: _ler(); return _derivados
+var receitas: Array[Receita]:
+	get: _ler(); return _receitas
+var construcoes: Array[Construcao]:
+	get: _ler(); return _construcoes
+var pesquisas: Array[Pesquisa]:
+	get: _ler(); return _pesquisas
+var moradores: Array[Morador]:                  ## na ordem em que chegam
+	get: _ler(); return _moradores
+var roupas: Array[Roupa]:
+	get: _ler(); return _roupas
+
 @export_group("Comeco")
 @export var moedas := 90
 @export var sementes := {"repolho": 6}
@@ -18,8 +29,8 @@ extends Resource
 @export var maximo := 36
 @export_group("Tempo")
 @export var dia := 240.0                        ## segundos
-@export var dias := 10                          ## depois disso vem a tela do fim, e a fazenda continua
 @export var noite := 60.0
+@export var dias := 10                          ## so ate a onda 2 tirar a tela do fim
 
 
 @export_group("Maquinas")
@@ -45,10 +56,86 @@ extends Resource
 @export var bate_torrao := 3.0
 @export var roubo := 5                          ## itens do caixote, no maximo, por noite
 
+const PASTA := "res://dados/conteudo/"
+
+var _cultivos: Array[Cultivo] = []
+var _derivados: Array[Item] = []
+var _receitas: Array[Receita] = []
+var _construcoes: Array[Construcao] = []
+var _pesquisas: Array[Pesquisa] = []
+var _moradores: Array[Morador] = []
+var _roupas: Array[Roupa] = []
 var _itens: Dictionary[String, Item] = {}
+var _onde: Dictionary[String, Resource] = {}    ## "construcao:moinho" -> recurso
+static var _tabelas: Dictionary[String, Variant] = {}
 
 
-## Tudo que se carrega, na ordem em que aparece nas telas.
+## O arquivo como veio, lido uma vez so. Nao mudar o que volta.
+static func tabela(nome: String) -> Variant:
+	if not _tabelas.has(nome):
+		_tabelas[nome] = JSON.parse_string(FileAccess.get_file_as_string(PASTA + nome + ".json"))
+		assert(_tabelas[nome] != null, "nao leu %s.json" % nome)
+	return _tabelas[nome]
+
+
+## calendario.json: dias da semana, estacoes e festas.
+static func calendario() -> Dictionary:
+	return tabela("calendario")
+
+
+## roupas.json: as opcoes de rosto, cabelo, corpo e cores.
+static func aparencias() -> Dictionary:
+	return tabela("roupas")
+
+
+static func terras() -> Array:
+	return tabela("terras")
+
+
+func _ler() -> void:
+	if not _cultivos.is_empty():
+		return
+	for d: Dictionary in tabela("cultivos"):
+		_cultivos.append(_encher(Cultivo.new(), d, "cultivo"))
+	for d: Dictionary in tabela("itens"):
+		var i: Item = _encher(Item.new(), d, "item")
+		i.peca = "Item_" + i.id
+		_derivados.append(i)
+	for d: Dictionary in tabela("receitas"):
+		_receitas.append(_encher(Receita.new(), d, ""))
+	for d: Dictionary in tabela("construcoes"):
+		_construcoes.append(_encher(Construcao.new(), d, "construcao"))
+	for d: Dictionary in tabela("pesquisas"):
+		_pesquisas.append(_encher(Pesquisa.new(), d, "pesquisa"))
+	for d: Dictionary in tabela("moradores"):
+		_moradores.append(_encher(Morador.new(), d, "morador"))
+	for d: Dictionary in tabela("roupas").roupas:
+		_roupas.append(_encher(Roupa.new(), d, "roupa"))
+
+
+## Passa os campos do arquivo para o recurso. Campo que nao existe e erro de digitacao, e avisa.
+func _encher(r: Resource, d: Dictionary, tipo: String) -> Resource:
+	for k: String in d:
+		assert(k in r, "%s: campo desconhecido '%s'" % [d.get("id", tipo), k])
+		var v: Variant = d[k]
+		var era: Variant = r.get(k)
+		if era is Dictionary:
+			for x: String in v:
+				era[x] = int(v[x])
+		elif era is PackedStringArray:
+			r.set(k, PackedStringArray(v))
+		elif era is PackedFloat32Array:
+			r.set(k, PackedFloat32Array(v))
+		elif era is int:
+			r.set(k, int(v))
+		else:
+			r.set(k, v)
+	if tipo != "":
+		_onde["%s:%s" % [tipo, d.id]] = r
+	return r
+
+
+## Tudo que se carrega, na ordem em que aparece nas telas: a roca, a criacao, o que se faz e o que a vila faz.
 func itens() -> Dictionary[String, Item]:
 	if _itens.is_empty():
 		for c in cultivos:
@@ -56,6 +143,8 @@ func itens() -> Dictionary[String, Item]:
 			i.id = c.id
 			i.nome = c.nome
 			i.plural = c.plural
+			i.grupo = "roca"
+			i.porcoes = 1
 			i.venda = c.venda
 			i.peca = c.colhido
 			_itens[c.id] = i
@@ -65,21 +154,25 @@ func itens() -> Dictionary[String, Item]:
 
 
 func construcao(id: String) -> Construcao:
-	for c in construcoes:
-		if c.id == id:
-			return c
-	return null
+	return _achar("construcao", id)
 
 
 func pesquisa(id: String) -> Pesquisa:
-	for p in pesquisas:
-		if p.id == id:
-			return p
-	return null
+	return _achar("pesquisa", id)
 
 
 func cultivo(id: String) -> Cultivo:
-	for c in cultivos:
-		if c.id == id:
-			return c
-	return null
+	return _achar("cultivo", id)
+
+
+func morador(id: String) -> Morador:
+	return _achar("morador", id)
+
+
+func roupa(id: String) -> Roupa:
+	return _achar("roupa", id)
+
+
+func _achar(tipo: String, id: String) -> Resource:
+	_ler()
+	return _onde.get("%s:%s" % [tipo, id])

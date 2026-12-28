@@ -1,0 +1,16 @@
+{
+"dias_da_semana":["segunda","terça","quarta","quinta","sexta","sábado","domingo"],
+"dias_por_estacao":14,
+"estacoes":[
+{"id":"primavera","nome":"Primavera","grama":"#8CC465","copa":"#5BAA62","luz":"#FFF1D6","cai":"petala"},
+{"id":"verao","nome":"Verão","grama":"#7FBF4D","copa":"#3F9A4E","luz":"#FFE9B8","cai":""},
+{"id":"outono","nome":"Outono","grama":"#C2B45A","copa":"#D98A3A","luz":"#FFDDB0","cai":"folha"},
+{"id":"inverno","nome":"Inverno","grama":"#A9BF8E","copa":"#7FA083","luz":"#E6EEFF","cai":"garoa"}
+],
+"festas":[
+{"id":"flores","nome":"Festa das Flores","estacao":0,"dia":14,"pede":{"grupo":"roca","porcoes":12},"premio":{"construcao":"coroa_festa","item":{"muda":4}},"texto":"Encha a mesa. No fim, todo mundo dança."},
+{"id":"luau","nome":"Luau da Melancia","estacao":1,"dia":14,"pede":{"itens":["melancia","suco_melancia","abacaxi","compota"],"porcoes":16},"premio":{"construcao":"barraca_praia","item":{"cancao":3}},"texto":"Fogueira, melancia e viola."},
+{"id":"colheita","nome":"Festa da Colheita","estacao":2,"dia":14,"pede":{"grupo":"feito","porcoes":24},"premio":{"construcao":"tonel_uva","item":{"tinta":4}},"texto":"O melhor do ano, dividido."},
+{"id":"junina","nome":"Festa Junina","estacao":3,"dia":14,"pede":{"itens":["milho","fuba","broa","bolo","pao_de_queijo","doce_batata"],"porcoes":28},"premio":{"construcao":"mastro_sao_joao","item":{"linha":4}},"texto":"Quadrilha, broa e bandeirinha."}
+]
+}

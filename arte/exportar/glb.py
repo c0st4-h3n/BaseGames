@@ -43,6 +43,8 @@ class Glb:
         at = dict(POSITION=s.dado(f(girar(m['pos'])), 'VEC3', 5126, 34962, limites=True), NORMAL=s.dado(f(girar(m['nor'])), 'VEC3', 5126, 34962),
                   TANGENT=s.dado(f(np.concatenate([girar(m['tg']), np.ones((n, 1))], 1)), 'VEC4', 5126, 34962), TEXCOORD_0=s.dado(f(m['uv']), 'VEC2', 5126, 34962),
                   COLOR_0=s.dado(np.round(m['cor'] * 65535).astype('<u2'), 'VEC4', 5123, 34962, True))
+        if 'tinge' in m and m['tinge'].any():        # UV2.x = 1 onde a cor muda no jogo; quem nao tem, le 0
+            at['TEXCOORD_1'] = s.dado(f(np.stack([m['tinge'], np.zeros(n)], 1)), 'VEC2', 5126, 34962)
         if pele:
             j = np.zeros((n, 4), 'u1'); j[:, 0] = m['junta']; w = np.zeros((n, 4), '<f4'); w[:, 0] = 1
             at['JOINTS_0'] = s.dado(j, 'VEC4', 5121, 34962); at['WEIGHTS_0'] = s.dado(w, 'VEC4', 5126, 34962)

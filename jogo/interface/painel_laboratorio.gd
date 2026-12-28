@@ -29,7 +29,7 @@ func montar(de: Mundo) -> void:
 	var l := HBoxContainer.new()
 	l.add_theme_constant_override(&"separation", 16)
 	c.add_child(l)
-	for p in mundo.ajustes.pesquisas:
+	for p in mundo.ajustes.pesquisas.slice(0, 4):   # ate a onda 2
 		_cartao(l, p)
 	mundo.mudou_bolsa.connect(func() -> void: if visible: atualizar())
 

@@ -557,7 +557,7 @@ func _comecar_ataque() -> void:
 ## Vespera: pegadas e um recado. No dia: o aviso fica na tela ate anoitecer.
 func _avisar_ataque() -> void:
 	var s := mundo.sinal()
-	sinais.mostrar(s)
+	sinais.mostrar(s, mundo.terras)
 	if s.is_empty():
 		hud.aviso("")
 		return

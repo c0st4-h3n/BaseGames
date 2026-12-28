@@ -48,7 +48,7 @@ func _fazer(n: String) -> void:
 	mm.mesh = malhas[n]
 	mm.instance_count = 16
 	mm.visible_instance_count = 0
-	mm.custom_aabb = AABB(Vector3(-17, -0.5, -13), Vector3(34, 5, 26))
+	mm.custom_aabb = AABB(Vector3(-33, -0.5, -25), Vector3(66, 5, 50))
 	var no := MultiMeshInstance3D.new()
 	no.name = n
 	no.multimesh = mm

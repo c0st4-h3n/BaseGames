@@ -7,8 +7,9 @@ enum Lado { CIMA, DIREITA, BAIXO, ESQUERDA }
 
 const NOMES := ["por cima", "pela direita", "por baixo", "pela esquerda"]
 const RUMO: Array[Vector2] = [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
-## O vao entre as arvores em cada lado, em quadrados.
+## O vao entre as arvores em cada lado, em quadrados: o da fazenda do comeco e o da terra daquele lado, depois de viva.
 const VAOS: Array[Rect2i] = [Rect2i(18, 0, 3, 1), Rect2i(31, 9, 1, 5), Rect2i(18, 23, 4, 1), Rect2i(0, 8, 1, 4)]
+const VAOS_LONGE: Array[Rect2i] = [Rect2i(18, -12, 3, 1), Rect2i(47, 9, 1, 5), Rect2i(18, 35, 4, 1), Rect2i(-16, 8, 1, 4)]
 
 ## Meia largura e meia profundidade do que barra o caminho.
 const BARRA := {
@@ -37,11 +38,11 @@ func _init(arquivo := "res://arte/fazenda.json") -> void:
 	for q in Obras.quadrados(canto_caixote() + Vector2i(0, 1), Vector2i(2, 1)) + Obras.quadrados(canto_laboratorio() + Vector2i(0, 2), Vector2i(2, 1)):
 		grade.reservar(q)
 	grade.fechar_area(porta(), Vector2(0.9, 0.35), 0.0)
-	# a beirada do mapa fica livre para os ataques entrarem
-	for y in Grade.TAMANHO.y:
-		for x in Grade.TAMANHO.x:
-			if x < 2 or y < 2 or x >= Grade.TAMANHO.x - 2 or y >= Grade.TAMANHO.y - 2:
-				grade.fechar(Vector2i(x, y))
+
+
+## Por onde se entra deste lado, com as terras que ja estao vivas.
+static func vao(lado: int, terras: Terras) -> Rect2i:
+	return VAOS_LONGE[lado] if terras != null and terras.vivas.has(Terras.VIZINHA[lado]) else VAOS[lado]
 
 
 static func barra_de(i: Dictionary) -> Dictionary:

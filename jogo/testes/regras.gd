@@ -14,7 +14,7 @@ func _mundo() -> Mundo:
 
 
 func teste_dados() -> void:
-	_igual(ajustes.cultivos.size(), 3, "cultivos")
+	_igual(ajustes.cultivos.size(), 12, "cultivos")
 	for c in ajustes.cultivos:
 		_igual(c.pecas.size(), c.dias + 1, "%s: uma peca por idade" % c.id)
 		_igual(c.escalas.size(), c.pecas.size(), "%s: uma escala por peca" % c.id)
@@ -66,14 +66,14 @@ func teste_terra() -> void:
 	var m := _mundo()
 	var abertos := 0
 	for x in 20:
-		if m.abrir(Vector2i(x, 5)):
+		if m.abrir(Vector2i(x + 4, 5)):
 			abertos += 1
 	_igual(abertos, 12, "limite do comeco")
 	_certo(m.comprar_terra() and m.economia.terra == 18 and m.economia.moedas == 70, "comprar terra")
-	_certo(m.abrir(Vector2i(13, 5)), "a terra comprada vale na hora")
-	_certo(m.fechar(Vector2i(13, 5)) and not m.fechar(Vector2i(13, 5)), "tapar um canteiro vazio")
-	m.plantar(Vector2i(0, 5), "repolho")
-	_certo(not m.fechar(Vector2i(0, 5)), "nao tapa com planta em cima")
+	_certo(m.abrir(Vector2i(17, 5)), "a terra comprada vale na hora")
+	_certo(m.fechar(Vector2i(17, 5)) and not m.fechar(Vector2i(17, 5)), "tapar um canteiro vazio")
+	m.plantar(Vector2i(4, 5), "repolho")
+	_certo(not m.fechar(Vector2i(4, 5)), "nao tapa com planta em cima")
 	m.economia.moedas = 1000
 	while m.comprar_terra():
 		pass
@@ -185,11 +185,11 @@ func teste_dez_dias() -> void:
 func teste_dados_estragados() -> void:
 	var m := _mundo()
 	_certo(not m.de_dados({}) and not m.de_dados({versao = 99, canteiros = []}) and not m.de_dados({versao = 1, canteiros = "oi"}), "aceitou dado que nao e partida")
-	_certo(m.de_dados({versao = 1, dia = -4, passos = 999999, moedas = -50, terra = 900, mochila = {"repolho": -2, "uva": 9}, sementes = null,
-		canteiros = [[17, 12, "uva", 1, false], [17, 13, "milho", 99, true], [99, 99, "", 0, false], "lixo", [1]]}), "partida torta")
+	_certo(m.de_dados({versao = 1, dia = -4, passos = 999999, moedas = -50, terra = 900, mochila = {"repolho": -2, "jaca": 9}, sementes = null,
+		canteiros = [[17, 12, "jaca", 1, false], [17, 13, "milho", 99, true], [99, 99, "", 0, false], "lixo", [1]]}), "partida torta")
 	_certo(m.relogio.dia == 1 and m.economia.moedas == 0 and m.economia.terra == 36 and m.economia.mochila.repolho == 0, "consertou os numeros")
 	_certo(m.de_dados({versao = 1.0, dia = null, passos = "x", moedas = null, terra = [], mochila = {repolho = null}, sementes = 4, canteiros = [[null, 1, 2, 3, 4]]}), "campos nulos nao derrubam")
-	_certo(m.de_dados({versao = 1, dia = -4, moedas = -50, terra = 900, canteiros = [[17, 12, "uva", 1, false], [17, 13, "milho", 99, true], [99, 99, "", 0, false], "lixo", [1]]}), "partida torta de novo")
+	_certo(m.de_dados({versao = 1, dia = -4, moedas = -50, terra = 900, canteiros = [[17, 12, "jaca", 1, false], [17, 13, "milho", 99, true], [99, 99, "", 0, false], "lixo", [1]]}), "partida torta de novo")
 	_igual(m.cultivos.canteiros.size(), 2, "ficou so com canteiro de verdade")
 	_certo(m.cultivos.vazio(A) and m.cultivos.pronto(Vector2i(17, 13)), "cultivo que nao existe some, idade volta ao limite")
 
@@ -221,8 +221,8 @@ func teste_mira() -> void:
 
 
 func teste_grade() -> void:
-	for y in Grade.TAMANHO.y:
-		for x in Grade.TAMANHO.x:
+	for y in range(Grade.ORIGEM.y, Grade.FIM.y):
+		for x in range(Grade.ORIGEM.x, Grade.FIM.x):
 			if Grade.quadrado(Grade.centro(Vector2i(x, y))) != Vector2i(x, y):
 				_certo(false, "conversao errada em %d,%d" % [x, y])
 				return

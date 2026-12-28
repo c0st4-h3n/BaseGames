@@ -20,9 +20,6 @@ var _balanco := 0                               ## a gota da sede sobe e desce
 func montar(de: Mundo, no: Cenario) -> void:
 	mundo = de
 	cenario = no
-	var malhas := Materiais.malhas("res://arte/cenario.glb")
-	malhas.merge(Materiais.malhas("res://arte/fazenda.glb"), true)
-	malhas.merge(Materiais.malhas("res://arte/maquinas.glb"), true)
 	var nomes: Array[String] = ["Terra", "Terra_molhada", "Gota", "Planta_comida"]
 	for c in mundo.ajustes.cultivos:
 		for p in c.pecas:
@@ -31,7 +28,7 @@ func montar(de: Mundo, no: Cenario) -> void:
 	for n in nomes:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = malhas[n]
+		mm.mesh = Acervo.malha(n)
 		mm.instance_count = mundo.ajustes.maximo
 		mm.visible_instance_count = 0
 		mm.custom_aabb = AABB(Vector3(-Grade.TAMANHO.x * 0.5, -0.2, -Grade.TAMANHO.y * 0.5), Vector3(Grade.TAMANHO.x, 2.4, Grade.TAMANHO.y))

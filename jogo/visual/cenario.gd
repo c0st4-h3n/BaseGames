@@ -70,8 +70,8 @@ func livre(p: Vector2, raio := 0.3) -> Vector2:
 func vaga(p: Vector2) -> Vector2:
 	var melhor := p
 	var perto := INF
-	for y in Grade.TAMANHO.y:
-		for x in Grade.TAMANHO.x:
+	for y in range(Grade.ORIGEM.y, Grade.FIM.y):
+		for x in range(Grade.ORIGEM.x, Grade.FIM.x):
 			var c := Grade.centro(Vector2i(x, y))
 			var d := c.distance_squared_to(p)
 			if d < perto and passeio.has_point(c) and not dentro(c):
@@ -89,7 +89,7 @@ func dentro(p: Vector2, folga := 0.25) -> bool:
 
 
 ## Poe uma coisa que barra o caminho.
-func barrar(peca: String, centro: Vector2, meia: Vector2, giro: float, dono := Vector2i(-1, -1)) -> void:
+func barrar(peca: String, centro: Vector2, meia: Vector2, giro: float, dono := Grade.NADA) -> void:
 	var b := {centro = centro, meia = meia, giro = giro, peca = peca, dono = dono}
 	barreiras.append(b)
 	var alcance := Vector2.ONE * (meia.length() + 0.5)
@@ -102,7 +102,7 @@ func barrar(peca: String, centro: Vector2, meia: Vector2, giro: float, dono := V
 
 ## Tira tudo que as obras barravam.
 func desbarrar_obras() -> void:
-	var fica := func(x: Dictionary) -> bool: return x.dono.x < 0
+	var fica := func(x: Dictionary) -> bool: return x.dono == Grade.NADA
 	barreiras.assign(barreiras.filter(fica))
 	for c in _casas:
 		_casas[c] = _casas[c].filter(fica)

@@ -186,7 +186,7 @@ func _virar_defesa() -> void:
 	for o in m.obras.todas("besta"):
 		var para := _posto(n)
 		n += 1
-		if para.x >= 0 and Vector2(para - (o.q as Vector2i)).length() > 2.5 and _gastar(OBRA * 0.5):
+		if para != Grade.NADA and Vector2(para - (o.q as Vector2i)).length() > 2.5 and _gastar(OBRA * 0.5):
 			m.mover(o.q, para)
 
 
@@ -201,7 +201,7 @@ func _por_cercas() -> void:
 
 
 func _livre_perto(de: Vector2i, lado: int, alcance: int) -> Vector2i:
-	var melhor := Vector2i(-1, -1)
+	var melhor := Grade.NADA
 	var menor := INF
 	for y in range(-alcance, alcance + 1):
 		for x in range(-alcance, alcance + 1):

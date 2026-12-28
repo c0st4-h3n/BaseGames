@@ -52,7 +52,7 @@ func montar(de: Mundo) -> void:
 	casas.add_theme_constant_override(&"v_separation", 10)
 	esq.add_child(casas)
 	for id in mundo.ajustes.itens():
-		if mundo.ajustes.itens()[id].venda > 0:
+		if mundo.ajustes.itens()[id].venda > 0 and id in ["repolho", "milho", "abobora", "fuba", "broa", "doce"]:   # ate a onda 2
 			_cartao(casas, mundo.ajustes.itens()[id])
 	_tudo = Estilo.botao("", Estilo.VERDE)
 	_tudo.pressed.connect(func() -> void: mundo.vender_tudo())
@@ -62,7 +62,7 @@ func montar(de: Mundo) -> void:
 	esq.add_child(_nota)
 
 	var dir := _coluna(lados, "Comprar semente")
-	for cv in mundo.ajustes.cultivos:
+	for cv in mundo.ajustes.cultivos.slice(0, 3):   # ate a onda 2
 		var s := _linha(dir, "semente_" + cv.id, cv.nome, "%s, vende por %d" % ["1 dia" if cv.dias == 1 else "%d dias" % cv.dias, cv.venda])
 		var botoes: Array[Button] = []
 		for n: int in [1, 5]:

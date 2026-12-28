@@ -32,7 +32,7 @@ func _init(ajustes: Ajustes, obras: Obras, economia: Economia) -> void:
 
 
 func usa(maquina: String, item: String) -> bool:
-	return _receitas.get(maquina, []).any(func(r: Receita) -> bool: return r.entra == item)
+	return _receitas.get(maquina, []).any(func(r: Receita) -> bool: return r.entra.has(item))
 
 
 func e_maquina(o: Dictionary) -> bool:
@@ -111,8 +111,11 @@ func _que_usam(comeco: Dictionary) -> Dictionary:
 		if o.id == "esteira":
 			fila.append(_frente.get(o.q, {}))
 			continue
+		var usados := {}
 		for x: Receita in _receitas[o.id]:
-			r[x.entra] = r.get(x.entra, 0) + 1
+			usados.merge(x.entra)
+		for id: String in usados:
+			r[id] = r.get(id, 0) + 1
 		fila.append_array(_puxa.get(o.q, []))
 	_linha[comeco.q] = visto
 	return r
@@ -160,12 +163,13 @@ func _trabalhar(o: Dictionary) -> void:
 		var x: Receita = _receitas[o.id][r]
 		o.receita = r
 		o.falta = roundi(x.segundos * Relogio.PASSOS_POR_SEGUNDO)
-		_somar(o.entrada, x.entra, -x.quantos)
+		for id in x.entra:
+			_somar(o.entrada, id, -x.entra[id])
 		return
 	o.falta -= 1
 	if o.falta <= 0:
 		var feito: String = _receitas[o.id][o.receita].sai
-		_somar(o.saida, feito, 1)
+		_somar(o.saida, feito, _receitas[o.id][o.receita].quantos_sai)
 		o.ultima = o.receita
 		o.receita = -1
 		terminou.emit(o, feito)
@@ -177,9 +181,17 @@ func _escolher(o: Dictionary) -> int:
 	var ultima: int = o.get("ultima", -1)
 	for k in lista.size():
 		var i := (ultima + 1 + k) % lista.size()
-		if o.entrada.get(lista[i].entra, 0) >= lista[i].quantos:
+		var r: Receita = lista[i]
+		if _tem_tudo(o.entrada, r):
 			return i
 	return -1
+
+
+static func _tem_tudo(entrada: Dictionary, r: Receita) -> bool:
+	for id in r.entra:
+		if entrada.get(id, 0) < r.entra[id]:
+			return false
+	return true
 
 
 ## Item na esteira: [id, posicao de 0 a 2x o meio, direcao de onde veio].

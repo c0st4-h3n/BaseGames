@@ -26,8 +26,7 @@ func montar(de: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 	_cenario = cenario
 	_efeitos = efeitos
 	pontos = JSON.parse_string(FileAccess.get_file_as_string("res://arte/maquinas.json"))
-	var m := Materiais.malhas("res://arte/maquinas.glb")
-	m.merge(Materiais.malhas("res://arte/fazenda.glb"))
+	var m := Acervo.malhas()
 	for l: Lotes in [_paradas, _vivas, _itens]:
 		l.malhas = m
 		add_child(l)
@@ -169,7 +168,7 @@ static func partes(o: Dictionary, no_mundo: Mundo = null) -> Array:
 		"cerca": return _cerca(o, no_mundo)
 		"catavento": return [["Catavento_base", giro]]
 		"lampiao": return [["Lampiao_novo", giro]]
-	return [[(o.id as String).capitalize(), giro]]
+	return [[Acervo.peca_de(o.id), giro]]
 
 
 static func _cerca(o: Dictionary, no_mundo: Mundo) -> Array:

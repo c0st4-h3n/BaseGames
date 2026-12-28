@@ -16,7 +16,7 @@ const FECHAR := &"fechar"                        ## so parado em cima de um cant
 
 ## Devolve {acao, q}. `onde` e `frente` em metros; `na_mao` e a enxada ou o nome da semente. `parado` libera o Tapar.
 static func procurar(mundo: Mundo, onde: Vector2, frente: Vector2, na_mao: String, parado := false) -> Dictionary:
-	var melhor := {acao = NADA, q = Vector2i(-1, -1)}
+	var melhor := {acao = NADA, q = Grade.NADA}
 	var nota := INF
 	var olho := onde + frente * 0.55
 	var aqui := Grade.quadrado(onde)

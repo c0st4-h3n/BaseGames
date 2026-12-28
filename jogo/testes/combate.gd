@@ -83,7 +83,7 @@ func teste_ninguem_atravessa() -> void:
 				if w.ataque.estado[i] in [Ataque.Estado.ESPERANDO, Ataque.Estado.FORA]:
 					continue
 				var q := Grade.quadrado(w.ataque.pos[i])
-				if not Grade.dentro(q):
+				if not w.terras.viva(q):         # ainda vindo de fora
 					continue
 				var id := w.obras.id_em(q)
 				if not w.chao.livre(q) or (id != "" and id != "cerca" and id != "esteira") or (id == "cerca" and not w.obras.em(q).get("caida", false)):

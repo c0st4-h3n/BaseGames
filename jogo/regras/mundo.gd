@@ -11,7 +11,7 @@ signal anoiteceu                                ## comecou uma noite com ataque
 signal na_noite(f: Dictionary)                  ## cada coisa que acontece no ataque, para a tela e o som
 signal fato(nome: StringName, dados: Dictionary) ## para o relatorio de teste e para a dica do comeco
 
-const VERSAO := 3                               ## 1 = Marco 1, so com a roca; 2 = nunca saiu daqui
+const VERSAO := 4                               ## 1 = Marco 1, so com a roca; 2 = nunca saiu daqui; 3 = a V0; 4 = a vila
 
 var ajustes: Ajustes
 var relogio: Relogio
@@ -21,9 +21,14 @@ var cultivos: Cultivos
 var economia: Economia
 var obras := Obras.new()
 var producao: Producao
+var terras := Terras.new()
+var vila: Vila
+var casa: Casa                                  ## a casa da pessoa por dentro
+var aparencia: Aparencia                        ## o personagem da pessoa e o armario
 var cobertos: Dictionary[Vector2i, bool] = {}   ## canteiros que algum irrigador alcanca
 var semente := 0                                ## o acaso da partida: quando e por onde vem cada ataque
 var ataque: Ataque                              ## o desta noite, ou nada
+var ajudas: Array = []                          ## o que a pessoa fez no ataque desta noite: [passo, tipo, x em mm, y em mm]. Vai junto da foto
 var foto := {}                                  ## a fazenda no anoitecer do ultimo ataque: e dela que sai o replay
 var estrago := {}                               ## o que o ultimo ataque fez
 var com_ataques := true                         ## os testes de economia desligam
@@ -44,7 +49,25 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	# metodos e nao funcoes soltas: uma funcao solta seguraria este mundo na memoria para sempre
 	producao.entregou.connect(_entregou)
 	producao.terminou.connect(_terminou)
+	vila = Vila.new(ajustes, economia, relogio, obras, terras)
+	vila.mudou.connect(_mudou_vila)
+	vila.fato.connect(_fato_da_vila)
+	casa = Casa.new(ajustes, economia)
+	aparencia = Aparencia.new(ajustes, economia)
 	fato.connect(_somar)
+
+
+## Da para pisar aqui: esta vivo e nao tem arvore, pedra nem agua. Obra se confere a parte.
+func pisa(q: Vector2i) -> bool:
+	return chao.livre(q) and terras.viva(q)
+
+
+func _mudou_vila() -> void:
+	mudou_bolsa.emit()
+
+
+func _fato_da_vila(nome: StringName, dados: Dictionary) -> void:
+	fato.emit(nome, dados)
 
 
 func _entregou(id: String) -> void:
@@ -122,6 +145,7 @@ func _virar(na_cama: bool) -> void:
 	resumo.dia = relogio.dia
 	resumo.na_cama = na_cama
 	resumo.presente = _socorrer()
+	resumo.vila = vila.virar(semente)
 	fato.emit(&"dormiu", {dia = relogio.dia, na_cama = na_cama})
 	virou_dia.emit(resumo)
 	mudou_bolsa.emit()
@@ -175,6 +199,11 @@ func _anoitecer() -> void:
 		anoiteceu.emit()
 
 
+## Ajudar sem lutar: levantar cerca, recarregar besta, lanterna, apito. BASE: o corpo e da frente do ataque (docs/V1.md).
+func ajudar(_tipo: StringName, _onde: Vector2) -> bool:
+	return false
+
+
 ## Aplica na fazenda o que o ataque contou.
 func _estragar(f: Dictionary) -> void:
 	match f.nome:
@@ -221,8 +250,13 @@ func _amanhecer() -> Dictionary:
 
 
 # ------------------------------------------------------------------ comandos na roca
+## Livre para construir ou plantar: terra viva, fora da beirada por onde eles entram.
+func cabe(q: Vector2i) -> bool:
+	return grade.livre(q) and terras.viva(q) and not terras.beirada(q)
+
+
 func pode_abrir(q: Vector2i) -> bool:
-	return grade.livre(q) and not cultivos.tem(q) and not obras.tem(q) and cultivos.canteiros.size() < economia.terra
+	return cabe(q) and not cultivos.tem(q) and not obras.tem(q) and cultivos.canteiros.size() < economia.terra
 
 
 func abrir(q: Vector2i) -> bool:
@@ -301,7 +335,7 @@ func reserva(id: String) -> int:
 			return economia.total(id)
 	var n := 0
 	for p in ajustes.pesquisas:
-		if not economia.sabe.get(p.id, false):
+		if not economia.sabe.get(p.id, false) and (p.antes == "" or economia.sabe.get(p.antes, false)):
 			n += p.custo.get(id, 0)
 	return mini(n, economia.total(id))
 
@@ -399,7 +433,9 @@ func impede(id: String, q: Vector2i) -> String:
 			return "Aqui já tem uma construção."
 		if grade.reservado(s) and id != "esteira":
 			return "Precisa ficar livre para passar. Só esteira pode aqui."
-		if not grade.livre(s) and not grade.reservado(s):
+		if not terras.viva(s):
+			return "Aqui ainda é terra seca."
+		if not cabe(s) and not grade.reservado(s):
 			return "Aqui não cabe."
 	return ""
 
@@ -435,7 +471,8 @@ func retirar(q: Vector2i) -> bool:
 			economia.mochila[id] += lista[id]
 	if o.receita >= 0:                          # o que estava sendo feito volta a ser ingrediente
 		var r := producao.receita(o)
-		economia.mochila[r.entra] += r.quantos
+		for id in r.entra:
+			economia.mochila[id] += r.entra[id]
 	for x: Array in o.itens:
 		economia.mochila[x[0]] += 1
 	mudou_bolsa.emit()
@@ -601,7 +638,8 @@ func para_dados(completo := true) -> Dictionary:
 	var r := {versao = VERSAO, contas = contas.duplicate(), semente = semente, dia = relogio.dia, passos = relogio.passos, moedas = economia.moedas, terra = economia.terra,
 		mochila = economia.mochila.duplicate(), sementes = economia.sementes.duplicate(), canteiros = lista,
 		caixote = economia.caixote.duplicate(), pecas = economia.pecas.duplicate(), sabe = economia.sabe.keys(), obras = _obras_para_dados(),
-		restos = restos.keys().map(func(q: Vector2i) -> Array: return [q.x, q.y])}
+		restos = restos.keys().map(func(q: Vector2i) -> Array: return [q.x, q.y]),
+		terras = terras.vivas.keys(), vila = vila.para_dados(), casa = casa.para_dados(), aparencia = aparencia.para_dados()}
 	if completo and not foto.is_empty():
 		r.foto = foto
 		r.estrago = estrago
@@ -621,7 +659,7 @@ func _obras_para_dados() -> Array:
 
 ## Volta de um arquivo. Desconfia de tudo: numero fora do lugar vira o mais perto que faz sentido, e cultivo que nao existe some.
 func de_dados(d: Dictionary) -> bool:
-	if not numero(d.get("versao")) in [1, 2, VERSAO] or not d.get("canteiros") is Array:
+	if not numero(d.get("versao")) in [1, 2, 3, VERSAO] or not d.get("canteiros") is Array:
 		return false
 	semente = numero(d.get("semente"), semente)
 	relogio.dia = maxi(1, numero(d.get("dia"), 1))
@@ -645,12 +683,19 @@ func de_dados(d: Dictionary) -> bool:
 		for x: Variant in d.sabe:
 			if ajustes.pesquisa(str(x)) != null:
 				economia.sabe[str(x)] = true
+	if d.get("terras") is Array:
+		for x: Variant in d.terras:
+			if not terras.dados(str(x)).is_empty():
+				terras.vivas[str(x)] = true
+	aparencia.de_dados(d.get("aparencia"))
+	casa.de_dados(d.get("casa"))
+	vila.de_dados(d.get("vila"))
 	cultivos.canteiros.clear()
 	for x: Variant in d.canteiros:
 		if not x is Array or x.size() < 5:
 			continue
-		var q := Vector2i(numero(x[0], -1), numero(x[1], -1))
-		if not grade.livre(q) or obras.tem(q) or cultivos.canteiros.size() >= economia.terra:
+		var q := Vector2i(numero(x[0], -999), numero(x[1], -999))
+		if not cabe(q) or obras.tem(q) or cultivos.canteiros.size() >= economia.terra:
 			continue
 		cultivos.abrir(q)
 		var c := ajustes.cultivo(str(x[2]))
@@ -666,7 +711,7 @@ func de_dados(d: Dictionary) -> bool:
 	restos.clear()
 	if d.get("restos") is Array:
 		for x: Variant in d.restos:
-			if x is Array and x.size() == 2 and cultivos.vazio(Vector2i(numero(x[0], -1), numero(x[1], -1))):
+			if x is Array and x.size() == 2 and cultivos.vazio(Vector2i(numero(x[0], -999), numero(x[1], -999))):
 				restos[Vector2i(numero(x[0]), numero(x[1]))] = true
 	_cobrir()
 	if d.get("ate") != null:
@@ -692,7 +737,7 @@ func _obra_de_dados(d: Dictionary) -> void:
 	var l: Variant = d.get("q")
 	if c == null or not l is Array or l.size() != 2:
 		return
-	var q := Vector2i(numero(l[0], -1), numero(l[1], -1))
+	var q := Vector2i(numero(l[0], -999), numero(l[1], -999))
 	if impede(c.id, q) != "":                   # o mapa mudou: a peca volta para a mao
 		economia.pecas[c.id] += 1
 		return
