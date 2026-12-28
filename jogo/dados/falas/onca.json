@@ -71,7 +71,7 @@
 {"quando": {"evento": "presente_repetido"}, "texto": ["Negativo. O posto de presentes fecha depois do primeiro. Abre amanhã, às seis."], "gesto": "conversar"},
 {"quando": {"evento": "pede"}, "texto": ["Missão. {n} {item}. Vá pela sombra, volte pela padaria. Explico depois."], "gesto": "conversar"},
 {"quando": {"evento": "pede"}, "texto": ["Falta no meu posto: {n} {item}. Pagamento: {moedas} moedas.", "Aceita? Seu olho já aceitou."], "gesto": "conversar"},
-{"quando": {"evento": "pede", "nivel": [3, 5]}, "texto": ["Só passo missão importante a quem eu confio. Esta é meio importante.", "Traga {n} {item}. O motivo é sigiloso. Nem eu sei."], "gesto": "conversar"},
+{"quando": {"evento": "pede", "nivel": [3, 5]}, "texto": ["Só passo missão importante a quem eu confio. Esta é meio importante.", "Traga {n} {item}. O motivo é sigiloso. Até para mim."], "gesto": "conversar"},
 {"quando": {"evento": "pedido_feito"}, "texto": ["Missão cumprida, tempo bom, nenhuma baixa. Só uma migalha no caminho. Segui a trilha."], "gesto": "comemorar"},
 {"quando": {"evento": "pedido_feito"}, "texto": ["Conferido. Nove minutos. Eu tinha calculado doze. Vou ter que refazer o mapa."], "gesto": "presente"},
 {"quando": {"evento": "pedido_feito", "nivel": [3, 5]}, "texto": ["Eu te segui metade do caminho, por segurança. Você cantarola. Não vou pôr no relatório."], "gesto": "presente"},
