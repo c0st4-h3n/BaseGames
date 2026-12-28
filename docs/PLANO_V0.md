@@ -1,6 +1,6 @@
 # Plano da V0
 
-> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) passou em 28/12/2026: 72 quadros por segundo no pior ataque, 67 já quente. O [Marco 1](MARCO_1.md) e as etapas 2 a 5 estão feitos e juntos no APK final: o que tem, como instalar, o roteiro de teste e os resultados estão em **[V0](V0.md)**.
+> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) passou em 28/12/2026: 72 quadros por segundo no pior ataque, 67 já quente. O [Marco 1](MARCO_1.md) e as etapas 2 a 5 estão feitos e juntos no APK final: o que tem, como instalar, o roteiro de teste e os resultados estão em **[V0](V0.md)**. O ajuste final (calor) entrou na 0.2.1, depois do primeiro teste no celular.
 
 ## O que a V0 é
 

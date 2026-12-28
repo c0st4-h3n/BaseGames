@@ -19,9 +19,9 @@ const CASOS := [                                ## nome, o que muda, segundos me
 	["Sem desfoque", {&"desfoque": false}, 6.0],
 	["Sem brilho", {&"brilho": false}, 6.0],
 	["Sem sombras", {&"sombra": false}, 6.0],
-	["3D a 80%", {&"nitidez": 0.8}, 6.0],
+	["3D a 80% do normal", {&"nitidez": 0.8}, 6.0],
 	["80 Ressecados", {&"inimigos": 80}, 6.0],
-	["Modo leve (sem desfoque e brilho, 3D a 80%)", {&"desfoque": false, &"brilho": false, &"nitidez": 0.8}, 6.0],
+	["Modo leve (sem desfoque e brilho, 3D a 80% do normal)", {&"desfoque": false, &"brilho": false, &"nitidez": 0.8}, 6.0],
 	["Pior ataque de novo, já quente", {}, 12.0],
 ]
 const FRIO := 1
@@ -86,6 +86,7 @@ func relatorio(tela: Vector2i) -> String:
 		"Renderizador: %s | Tela: %dx%d | Memória: %s" % [renderizador, tela.x, tela.y, memoria()],
 		"situação | quadros/s | % lentos | pior ms | GPU ms | tela Hz",
 	]
+	l.append("Limite de %d quadros | 3D normal em %d%% da tela" % [Folego.CHEIO, roundi(100.0 * Folego.nitidez(0, tela.y))])
 	for i in resultados.size():
 		var r := resultados[i]
 		l.append("%s | %.1f | %.2f | %.1f | %.1f | %d" % [CASOS[i][0], r.fps, r.lentos, r.pior, r.gpu, r.get("hz", 0)])

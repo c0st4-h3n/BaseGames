@@ -135,7 +135,7 @@ func teste_prova() -> void:
 	_certo(not p.passou() and "modo leve" in p.veredito(), "deveria indicar o modo leve")
 	p.resultados[Prova.LEVE] = ruim
 	_certo("Pesado" in p.veredito(), "deveria dizer que e pesado")
-	_certo(p.relatorio(Vector2i(2400, 1080)).count("\n") == Prova.CASOS.size() + 5, "relatorio incompleto")
+	_certo(p.relatorio(Vector2i(2400, 1080)).count("\n") == Prova.CASOS.size() + 6, "relatorio incompleto")
 	_certo(p.tabela().size() == Prova.CASOS.size() + 1, "tabela incompleta")
 	if FileAccess.file_exists("/proc/meminfo"):
 		var real: int = OS.get_memory_info().physical / 1048576

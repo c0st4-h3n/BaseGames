@@ -19,6 +19,7 @@ var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var salvamento := Salvamento.new()
 var opcoes := Opcoes.new()
 var relatorio := Relatorio.new()
+var folego := Folego.new()
 var guia := Guia.new()
 var mapa := Mapa.new()
 var mundo: Mundo
@@ -47,6 +48,7 @@ var _cavando := false                           ## comecou cavando: segurar cont
 var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
 var _volta := 0.0                               ## segundos do passeio da camera na tela do fim
+var _dedo := false                              ## tocou ou arrastou neste quadro
 var _fora := false                              ## o app nao esta na frente (barra de avisos aberta, por exemplo): o dia espera
 var _segundo := 0.0                             ## conta para o que nao precisa ser visto todo quadro
 var _ritmo := [0.0, 0]                          ## tempo e quadros desde que abriu, para aliviar o grafico se precisar
@@ -65,7 +67,10 @@ var _antes := Time.get_ticks_usec()
 
 
 func _ready() -> void:
-	Engine.max_fps = 60
+	get_tree().create_timer(4.0).timeout.connect(folego.ligar)      # depois de aberto e jogando
+	folego.mudou.connect(_por_nitidez)
+	get_window().size_changed.connect(_por_nitidez)
+	relatorio.folego = folego
 	cenario.passeio = Rect2(-15.2, -11.2, 30.4, 22.2)
 	cenario.area = Rect2(-18, -15, 36, 31)
 	add_child(cenario)
@@ -208,6 +213,9 @@ func _process(delta: float) -> void:
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
 	_guiar(solto)
 	_aliviar(delta)
+	# o ataque e o passeio do fim sao para assistir: seguem lisos mesmo sem dedo na tela
+	folego.passar(delta, _dedo or _segurando or heroi.direcao != Vector2.ZERO or heroi.ocupado() or _dormindo or assistir.aberto or _filme != null)
+	_dedo = false
 	_segundo += delta
 	if _segundo > 0.5:
 		_segundo = 0.0
@@ -654,14 +662,18 @@ func _aplicar(chave: StringName, valor: Variant) -> void:
 func _por_grafico(nivel: int) -> void:
 	ambiente.desfoque(nivel == 0)
 	ambiente.sol.shadow_enabled = nivel < 2
-	get_viewport().scaling_3d_scale = [1.0, 0.8, 0.62][nivel]
 	for no in cenario.rasteiro:
 		no.visible = nivel < 2
+	_por_nitidez()
+
+
+func _por_nitidez() -> void:
+	get_viewport().scaling_3d_scale = folego.escala(opcoes.valores.grafico, get_window().size.y)
 
 
 ## Nos primeiros segundos, se o celular nao da conta, baixa um degrau sozinho. So enquanto a pessoa nao escolheu.
 func _aliviar(delta: float) -> void:
-	if opcoes.escolheu_grafico or _ritmo[1] < 0:
+	if opcoes.escolheu_grafico or _ritmo[1] < 0 or Engine.max_fps < Folego.CHEIO:
 		return
 	_ritmo[0] += delta
 	_ritmo[1] += 1
@@ -751,6 +763,7 @@ func _sair_da_frente(sim: bool) -> void:
 
 ## Tocou na tela, entao o app esta na frente, mesmo que o celular nao tenha avisado.
 func _input(e: InputEvent) -> void:
+	_dedo = true
 	if _fora and e is InputEventScreenTouch and e.pressed:
 		_sair_da_frente(false)
 

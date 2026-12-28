@@ -107,6 +107,13 @@ func _ready() -> void:
 			if jogo.assistir.aberto:
 				for i in 60:
 					jogo.assistir._enquadrar(0.1)
+	if a.has("pesar"):
+		await _pesar(a.pesar)
+	if a.has("foco"):                            # foco=qualidade,forma do desfoque
+		RenderingServer.camera_attributes_set_dof_blur_quality(int(a.foco.split(",")[0]), false)
+		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(int(a.foco.split(",")[1]))
+	if a.has("escala"):
+		get_viewport().scaling_3d_scale = float(a.escala)
 	if a.has("tomba"):
 		for o: Dictionary in jogo.mundo.obras.feitas.values():
 			if ajustes_de(jogo, o.id) == "enfeite":
@@ -190,3 +197,23 @@ func _par(t: String) -> Vector2:
 func ajustes_de(jogo: Node, id: String) -> String:
 	var c: Construcao = jogo.mundo.ajustes.construcao(id)
 	return c.tipo if c != null else ""
+
+
+## Compara o custo de desenhar com cada corte. O tempo daqui nao e o do celular: so a proporcao entre as linhas interessa.
+func _pesar(quais: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	for volta in 5 if quais == "foco" else 2:
+		for c: Array in ([["75%", 0.75, 1, 1], ["75%, desfoque simples", 0.75, 0, 1]] if quais == "foco" else [["cheio, como estava", 1.0, 1, 1], ["75%", 0.75, 1, 1], ["62%", 0.62, 1, 1]]):
+			get_viewport().scaling_3d_scale = c[1]
+			RenderingServer.camera_attributes_set_dof_blur_quality(c[2], false)
+			RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(c[3])
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var antes := Time.get_ticks_usec()
+			var gpu := 0.0
+			for i in 8:
+				await RenderingServer.frame_post_draw
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			print("GPU pesar %d | %s | %.0f ms por quadro | %.0f ms medidos" % [volta, c[0], (Time.get_ticks_usec() - antes) / 8000.0, gpu / 8.0])

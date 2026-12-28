@@ -26,7 +26,7 @@ var _medindo := false
 
 
 func _ready() -> void:
-	Engine.max_fps = 0                          # aqui a graca e ver ate onde o aparelho vai
+	Engine.max_fps = Folego.CHEIO               # igual ao jogo: sem limite o teste so servia para esquentar o celular
 	add_child(cenario)
 	cenario.montar()
 	add_child(ambiente)
@@ -106,7 +106,7 @@ func aplicar(opcao: StringName, valor: Variant) -> void:
 		&"suavizar":
 			vp.msaa_3d = valor as Viewport.MSAA
 		&"nitidez":
-			vp.scaling_3d_scale = valor
+			vp.scaling_3d_scale = valor * Folego.nitidez(0, get_window().size.y)      # 100% e o normal do jogo
 		&"mato":
 			for g in cenario.rasteiro:
 				g.visible = valor

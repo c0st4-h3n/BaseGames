@@ -10,6 +10,7 @@ var aberturas := 0
 var primeira := {}                              ## fato -> segundos de jogo na primeira vez
 var vezes := {}
 var ritmo := [0.0, 0]                           ## soma dos intervalos entre duas acoes seguidas na roca, e quantos
+var folego: Folego                              ## calor, bateria e economia desta vez
 var pior_ms := 0.0
 var gravacoes := 0
 var gravacoes_ruins := 0
@@ -109,6 +110,8 @@ func texto(mundo: Mundo) -> String:
 	if ritmo[1] > 0:
 		l.append("Ritmo na roça: %.2f s por ação" % (ritmo[0] / ritmo[1]))
 	l.append("Quadros lentos nesta vez: %.2f%% | pior %.0f ms" % [100.0 * _lentos / maxi(1, _quadros), pior_ms])
+	if folego != null:
+		l.append(folego.texto())
 	l.append("Gravou %d vezes, %d falhas, a mais demorada %.0f ms" % [gravacoes, gravacoes_ruins, pior_gravacao])
 	return "\n".join(l)
 
