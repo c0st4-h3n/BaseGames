@@ -2,11 +2,13 @@
 
 > Ainda em debate. **Decidido** é o que já foi definido. **Proposta** é ideia que apareceu na conversa e ainda precisa de um "sim". Última atualização: 28/12/2026.
 >
+> **Para onde vai agora:** **[Plano geral](PLANO_GERAL.md)**, da V0 até a Play Store.
+>
 > **Continua em:** [Design thinking](DESIGN_THINKING.md) · [Guia visual](GUIA_VISUAL.md) · [Arquitetura](ARQUITETURA.md) · [Plano da V0](PLANO_V0.md) · [Marco 0](MARCO_0.md) · [Marco 1](MARCO_1.md) · **[V0](V0.md)**
 
 ## Em uma frase
 
-Jogo de fazenda em 3D visto de cima, que começa manual e evolui para automação e cadeias de derivados, com uma vila que precisa ser defendida em ataques no estilo tower defense.
+Jogo de fazenda em 3D visto de cima, que começa manual e evolui para automação e cadeias de derivados, com uma vila de bichos de massinha que cresce em volta de você e precisa ser defendida de vez em quando.
 
 ## Ponto de partida
 
@@ -30,6 +32,14 @@ O que a gente quer resolver:
 - Depois do ataque, o jogador **vê o estrago** e pode **assistir ao replay** para achar as fragilidades e melhorar a defesa.
 - Quem ataca são os **Ressecados**, criaturas de massa que secou e quer a massa fresca da fazenda. Detalhes no [guia visual](GUIA_VISUAL.md#inimigos).
 - Na V0, o jogador **só monta a defesa**, sem lutar.
+- Depois da V0, ele **ajuda sem lutar**: conserta, recarrega e espanta.
+- São para todos, sem opção de desligar.
+
+### Rumo do jogo *(decidido em 28/12/2026)*
+- O coração é a **fazenda com a sua cara** junto com a **vila viva**.
+- A vila **cresce em volta de você**, no mesmo mapa. Os moradores são **bichos de massinha**.
+- **Mundo aberto, sem fim.**
+- Primeiro lançamento de tamanho **médio**, na **Play Store**, **pago uma vez**, sem anúncio e sem compra dentro.
 
 ### Progressão
 - **Pesquisa** desenvolve os novos aprimoramentos.
@@ -112,8 +122,8 @@ design define a regra → Godot pesquisa e implementa ─┐
 ## Em aberto
 
 - [x] A massinha com stop motion funciona em tempo real na Godot, num celular, com muita coisa na tela? *(funciona: [Marco 0](MARCO_0.md#resultado))*
-- [ ] Depois da V0, o jogador luta junto?
+- [x] Depois da V0, o jogador luta junto? *(não: ajuda sem lutar)*
 - [x] Em qual celular vamos testar? *(num intermediário-alto com Mali-G720; falta decidir se também em um barato)*
-- [ ] O que é a vila: moradores com função, loja, algo que cresce junto? *(fica para depois da V0, que se passa só na fazenda)*
-- [ ] Ideias da pesquisa que ainda não foram escolhidas nem descartadas: feira de sábado, folclore (Saci, Curupira) e recuperação de terra degradada
+- [x] O que é a vila? *(12 bichos com função, crescendo em volta de você: [plano geral](PLANO_GERAL.md#os-doze-moradores-proposta))*
+- [ ] Feira de sábado e terra degradada entraram como proposta no plano geral. Folclore fica para depois do lançamento
 - [ ] Nome do jogo
