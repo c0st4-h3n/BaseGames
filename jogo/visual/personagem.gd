@@ -4,6 +4,7 @@ extends Node3D
 
 const VELOCIDADE := 3.0
 const POSES_POR_SEGUNDO := 12.0                 ## como a animacao foi feita no Blender
+const PASSADA := 1.65                           ## metros por segundo em que o pe nao escorrega, uma pose por batida
 
 var cenario: Cenario
 var em_passos := false
@@ -12,6 +13,7 @@ var _lugar := Vector2.ZERO
 var _giro := 0.0
 var _pose := 0.0
 var _anda := false
+var _forca := 0.0
 var _piscar := 30
 var _player: AnimationPlayer
 var _corpo: Node3D
@@ -43,7 +45,8 @@ func levar(onde: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	var forca := direcao.limit_length(1.0)
-	_anda = forca.length() > 0.12
+	_forca = forca.length()
+	_anda = _forca > 0.12
 	if _anda:
 		_lugar = cenario.andar(_lugar, _lugar + forca * VELOCIDADE * delta)
 	if not em_passos:
@@ -56,7 +59,9 @@ func _bateu(_n: int) -> void:
 		_player.play(nome)
 		_pose = 0.0
 	else:
-		_pose += POSES_POR_SEGUNDO / Compasso.por_segundo
+		# mais rapido, pula poses em vez de bater mais vezes: o ritmo do stop motion nao muda
+		var ritmo := maxf(0.6, _forca * VELOCIDADE / PASSADA) if _anda else 1.0
+		_pose += ritmo * POSES_POR_SEGUNDO / Compasso.por_segundo
 	# cai sempre no meio da pose, longe da emenda entre duas chaves
 	_player.seek(fmod((floorf(_pose) + 0.5) / POSES_POR_SEGUNDO, _player.current_animation_length), true)
 	if _anda:

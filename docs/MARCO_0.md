@@ -8,7 +8,11 @@
 - **Fazer o teste:** passa sozinho por 9 situações em 1 min 40 s e mostra o resultado. **Copiar relatório** deixa o texto pronto para colar na nossa conversa. Nada sai do aparelho sozinho.
 - **Ajustes:** liga e desliga cada efeito, para você sentir a diferença na hora.
 
-**Ainda não tem:** plantar, colher, construir, som, salvar. Isso começa no Marco 1.
+**Ainda não tem:** plantar, colher, construir, som, salvar. Também dá para atravessar os Ressecados andando. Isso é dos próximos marcos.
+
+![A cena da prova rodando na Godot](imagens/marco0.jpg)
+
+*Imagem tirada da Godot aqui no computador, no mesmo renderizador do celular. Mostra o visual, não a velocidade.*
 
 ## Como testar
 
@@ -56,7 +60,7 @@ Conferi de novo a regra do Google em 28/12/2026. Hoje a exigência de desenvolve
 
 ## Como gerar de novo
 
-`jogo/exportar.sh saida.apk` roda os testes, exporta e assina. O começo do arquivo diz o que precisa estar instalado. A arte sai de `arte/exportar/`.
+`jogo/exportar.sh saida.apk` roda os testes, exporta e assina. O começo do arquivo diz o que precisa estar instalado. A arte sai de [`arte/exportar/`](../arte/exportar/README.md).
 
 ## Resultado
 

@@ -43,5 +43,6 @@ void fragment() {
 	NORMAL_MAP_DEPTH = forca_relevo * massa;
 	ROUGHNESS = mix(mix(0.62, 0.92, seca), 0.16, polida);
 	SPECULAR = mix(0.35, 0.6, polida);
-	EMISSION = cor * acesa * brilho;
+	// janela e lampiao acendem quentes; o olho do Ressecado fica com a cor dele
+	EMISSION = cor * mix(vec3(1.25, 0.72, 0.30), vec3(1.0), seca) * acesa * brilho;
 }
