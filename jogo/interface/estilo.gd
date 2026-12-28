@@ -86,3 +86,49 @@ static func bola(cor: Color, borda := 0) -> StyleBoxFlat:
 	s.set_border_width_all(borda)
 	s.border_color = Color(CREME, 0.85)
 	return s
+
+
+static func icone(nome: String, lado: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://interface/icones/%s.svg" % nome)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(lado, lado)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+## Botao redondo com icone e nome embaixo, como o de acao.
+static func redondo(cor: Color, lado: float) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(lado, lado)
+	pintar_redondo(b, cor, lado)
+	return b
+
+
+static func pintar_redondo(b: Button, cor: Color, lado: float) -> void:
+	for e: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		var fundo := 4 if e == &"pressed" else 11
+		var s := caixa(cor.darkened(0.06) if e == &"pressed" else cor, int(lado / 2), fundo, 8)
+		s.corner_detail = 24
+		s.anti_aliasing_size = 1.5
+		b.add_theme_stylebox_override(e, s)
+
+
+## A zona de toque e o canto de baixo, na esquerda: o direcional nasce onde o polegar encostar.
+static func direcional() -> VirtualJoystick:
+	var d := VirtualJoystick.new()
+	d.anchor_top = 0.35
+	d.anchor_right = 0.42
+	d.anchor_bottom = 1.0
+	d.joystick_mode = VirtualJoystick.JOYSTICK_FOLLOWING
+	d.joystick_size = 210.0
+	d.tip_size = 98.0
+	d.initial_offset_ratio = Vector2(0.2, 0.68)
+	d.deadzone_ratio = 0.12
+	d.add_theme_stylebox_override(&"normal_joystick", bola(Color(CREME, 0.35), 7))
+	d.add_theme_stylebox_override(&"pressed_joystick", bola(Color(CREME, 0.45), 7))
+	d.add_theme_stylebox_override(&"normal_tip", bola(CREME))
+	d.add_theme_stylebox_override(&"pressed_tip", bola(Color("ffe2ae")))
+	return d

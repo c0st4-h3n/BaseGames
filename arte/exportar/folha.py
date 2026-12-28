@@ -1,6 +1,6 @@
 """Folha de contato: abre o .glb pronto, monta as pecas lado a lado e renderiza com cor de vertice e texturas.
 
-Uso: python folha.py farelo|torrao|vaca|personagem|cenario|cena [--so NOME,NOME] [--giro G] [--lado PX] [--colunas N] [--saida ARQ] [--noite]
+Uso: python folha.py farelo|torrao|vaca|personagem|cenario|fazenda|cena [--so NOME,NOME] [--giro G] [--lado PX] [--colunas N] [--saida ARQ] [--noite]
 """
 import json, math, os, sys
 import bpy
@@ -91,7 +91,7 @@ def cena(a):
 def main():
     a = sys.argv[1:]; nome = a[0]; os.makedirs(FOLHAS, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     if nome == 'cena': return cena(a)
-    giro = float(op(a, '--giro', -28 if nome != 'cenario' else 0)); so = op(a, '--so', None); obs = abrir(nome); ms = []
+    giro = float(op(a, '--giro', -28 if nome not in ('cenario', 'fazenda') else 0)); so = op(a, '--so', None); obs = abrir(nome); ms = []
     if nome == 'personagem':
         arm = next(o for o in obs if o.type == 'ARMATURE'); sc = bpy.context.scene; esconder = set(op(a, '--sem', 'Olhos_fechados,Boca_aberta').split(','))
         anim, poses = op(a, '--anim', 'andar'), op(a, '--poses', None); ac = next(x for x in bpy.data.actions if x.name.startswith(anim)); arm.animation_data.action = ac
@@ -106,10 +106,10 @@ def main():
     else:
         for o in obs:
             if o.type == 'MESH' and (not so or o.name in so.split(',') or any(o.name.startswith(x[:-1]) for x in so.split(',') if x.endswith('*'))): ms.append((o.name, o.data, Matrix()))
-    if nome == 'cenario':           # cada peca centrada e do mesmo tamanho na folha
+    if nome in ('cenario', 'fazenda'):           # cada peca centrada, no chao e do mesmo tamanho na folha
         for i, (n, me, M) in enumerate(ms):
             c = [v.co for v in me.vertices]; m = V([min(p[k] for p in c) for k in range(3)]); b = V([max(p[k] for p in c) for k in range(3)])
-            e = 1 / max(b.x - m.x, b.y - m.y, (b.z - m.z) * .8); ms[i] = (n, me, Matrix.Scale(e, 4) @ Matrix.Translation(-V(((m.x + b.x) / 2, (m.y + b.y) / 2, 0))))
+            e = 1 / max(b.x - m.x, b.y - m.y, (b.z - m.z) * .8); ms[i] = (n, me, Matrix.Scale(e, 4) @ Matrix.Translation(-V(((m.x + b.x) / 2, (m.y + b.y) / 2, min(0, m.z) if m.z < -.05 else 0))))
     for o in obs: o.hide_render = True
     grade(ms, op(a, '--saida', os.path.join(FOLHAS, nome + '.png')), giro, int(op(a, '--colunas', 4)), int(op(a, '--lado', 420)), float(op(a, '--incl', 32)), nome in ('farelo', 'torrao'), '--noite' in a)
 

@@ -1,0 +1,299 @@
+extends "res://testes/base.gd"
+## O jogo de verdade, tocado por um dedo de mentira.
+
+var jogo: Node3D
+
+
+func _abrir(do_zero := true) -> void:
+	if do_zero:
+		Salvamento.new().apagar()
+	Compasso.por_segundo = 12.0
+	jogo = load("res://principal.tscn").instantiate()
+	add_child(jogo)
+	await _quadros(3)
+
+
+func _fechar() -> void:
+	Input.action_release(&"ui_right"); Input.action_release(&"ui_left"); Input.action_release(&"ui_up"); Input.action_release(&"ui_down")
+	jogo.free()
+
+
+func _quadros(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+## Anda ate um ponto, como quem empurra o direcional.
+func _ir(para: Vector2, perto := 0.12, limite := 900) -> bool:
+	for i in limite:
+		var d: Vector2 = para - jogo.heroi.lugar()
+		if d.length() < perto:
+			_empurrar(Vector2.ZERO)
+			return true
+		_empurrar(d.normalized() * clampf(d.length() * 2.0, 0.35, 1.0))
+		await get_tree().process_frame
+	_empurrar(Vector2.ZERO)
+	return false
+
+
+func _empurrar(d: Vector2) -> void:
+	for par: Array in [[&"ui_right", d.x], [&"ui_left", -d.x], [&"ui_down", d.y], [&"ui_up", -d.y]]:
+		if par[1] > 0.0:
+			Input.action_press(par[0], par[1])
+		else:
+			Input.action_release(par[0])
+
+
+func _tocar() -> void:
+	jogo.hud.apertou.emit()
+	jogo.hud.soltou.emit()
+	await _quadros(2)
+	while jogo.heroi.ocupado():
+		await get_tree().process_frame
+	await _quadros(2)
+
+
+## Quem nunca viu o jogo so segue a seta e segura o botao. Tem que colher e plantar em menos de um minuto.
+func teste_primeiro_minuto() -> void:
+	await _abrir()
+	_igual(jogo.mundo.cultivos.canteiros.size(), 6, "canteiros do comeco")
+	for q: Vector2i in jogo.mundo.cultivos.canteiros:
+		_certo(jogo.mundo.grade.livre(q), "canteiro do comeco em lugar ocupado: %s" % q)
+	jogo.hud.apertou.emit()
+	jogo.hud.soltou.emit()
+	await _quadros(3)
+	_certo(jogo.hud._recado.visible, "tocar sem nada por perto tem que explicar")
+	var quadros := 0
+	while (jogo.guia.feitos.get(&"plantou", 0) < 1 or jogo.guia.feitos.get(&"regou", 0) < 1) and quadros < 3600:
+		var a: Dictionary = jogo.guia.alvo(jogo.mundo, jogo.heroi.lugar(), Vector2.ZERO, Vector2.ZERO)
+		if not a.is_empty() and jogo.heroi.lugar().distance_to(a.onde) > 1.0:
+			_empurrar((a.onde - jogo.heroi.lugar()).normalized())
+		else:
+			_empurrar(Vector2.ZERO)
+		if not jogo._segurando and jogo._mira.acao != Mira.NADA:
+			jogo.hud.apertou.emit()
+		await get_tree().process_frame
+		quadros += 1
+	print("       colheu, plantou e regou em %.1f s seguindo a seta" % (quadros / 60.0))
+	_certo(quadros < 1800, "demorou %.1f s" % (quadros / 60.0))
+	_certo(jogo.mundo.economia.mochila.repolho >= 1, "nao colheu")
+	_fechar()
+
+
+## Segurar e passear limpa a roca: colhe, planta e rega, sem nunca cavar sem querer.
+func teste_segurar() -> void:
+	await _abrir()
+	await _ir(Vector2(1.0, 2.4))
+	jogo.hud.apertou.emit()
+	for p: Vector2 in [Vector2(4.2, 2.3), Vector2(4.2, 0.9), Vector2(0.8, 0.9), Vector2(2.0, 1.6), Vector2(4.0, 1.6), Vector2(1.0, 1.0)]:
+		await _ir(p)
+	await _quadros(240)
+	jogo.hud.soltou.emit()
+	var m: Mundo = jogo.mundo
+	_igual(m.cultivos.canteiros.size(), 6, "cavou sem querer")
+	_igual(m.economia.mochila.repolho, 6, "colheu tudo")
+	for q in m.cultivos.canteiros:
+		_certo(m.cultivos.canteiros[q].cultivo == "repolho" and m.cultivos.canteiros[q].molhado, "faltou plantar ou regar %s" % q)
+	_fechar()
+
+
+## Dia inteiro com tudo: vender, comprar, abrir, tapar, dormir com e sem sede, e abrir o jogo de novo igualzinho.
+func teste_dia_inteiro() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	await _ir(Vector2(2.5, 2.4))
+	for i in 3:
+		await _tocar()
+	_certo(m.economia.mochila.repolho >= 1, "colheu alguma coisa")
+	# caixote
+	_certo(await _ir(jogo._lugar_caixote + Vector2(0, 0.2)), "nao chegou no caixote")
+	_empurrar(Vector2.UP * 0.4)
+	await _quadros(12)
+	_empurrar(Vector2.ZERO)
+	await _quadros(2)
+	_igual(jogo._mira.acao, &"caixote", "o botao tem que virar Caixote")
+	jogo.hud.apertou.emit()
+	jogo.hud.soltou.emit()
+	await _quadros(2)
+	_certo(jogo.caixote.visible, "abriu o caixote")
+	var passos := m.relogio.passos
+	await _quadros(90)
+	_igual(m.relogio.passos, passos, "o tempo para com painel aberto")
+	(jogo.caixote._tudo as Button).pressed.emit()
+	_certo(m.economia.na_mochila() == 0 and m.economia.moedas > 90, "vendeu tudo")
+	(jogo.caixote._comprar["milho"][1][1] as Button).pressed.emit()
+	_igual(m.economia.sementes.milho, 5, "comprou 5 de milho")
+	(jogo.caixote._terra as Button).pressed.emit()
+	_igual(m.economia.terra, 18, "comprou terra")
+	jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	_certo(not jogo.caixote.visible, "voltar fecha o painel")
+	# enxada: abre um, e tapa em cima dele
+	jogo.hud.escolheu.emit(Mira.ENXADA)
+	_certo(await _ir(Vector2(6.5, 3.5)), "andar no campo")
+	await _quadros(4)
+	var antes := m.cultivos.canteiros.size()
+	_igual(jogo._mira.acao, Mira.ABRIR, "com a enxada o botao abre")
+	var alvo: Vector2i = jogo._mira.q
+	await _tocar()
+	_certo(m.cultivos.canteiros.size() == antes + 1 and m.cultivos.vazio(alvo), "abriu um canteiro")
+	jogo.hud.escolheu.emit("milho")
+	await _quadros(3)
+	await _tocar()
+	_igual(m.cultivos.canteiros[alvo].cultivo, "milho", "plantou milho no novo")
+	# dormir com planta seca pergunta antes
+	_certo(await _ir(jogo._lugar_porta + Vector2(3.0, 1.6)) and await _ir(jogo._lugar_porta), "nao chegou na porta")
+	_empurrar(Vector2.UP * 0.4)
+	await _quadros(12)
+	_empurrar(Vector2.ZERO)
+	await _quadros(2)
+	_igual(jogo._mira.acao, &"dormir", "o botao tem que virar Dormir")
+	jogo.hud.apertou.emit()
+	jogo.hud.soltou.emit()
+	await _quadros(2)
+	_certo(jogo.pergunta.visible, "pergunta antes de dormir com sede")
+	jogo.pergunta.respondeu.emit(false)
+	_certo(m.relogio.dia == 1 and not jogo.pergunta.visible, "nao dormiu")
+	for q in m.cultivos.canteiros:
+		m.regar(q)
+	jogo.hud.apertou.emit()
+	jogo.hud.soltou.emit()
+	await _quadros(130)
+	_igual(m.relogio.dia, 2, "dormiu")
+	_certo(not jogo._dormindo and not jogo.hud._cortina.visible, "acordou")
+	_igual(m.cultivos.canteiros[alvo].idade, 1, "o milho cresceu")
+	# fecha sem avisar e abre de novo
+	var dados := m.para_dados()
+	_fechar()
+	await _abrir(false)
+	var d2: Dictionary = jogo.mundo.para_dados()
+	d2.passos = dados.passos
+	_igual(d2, dados, "abriu diferente de como fechou")
+	_igual(jogo.na_mao, "milho", "a semente escolhida")
+	_igual(jogo.relatorio.aberturas, 2, "contou as aberturas")
+	_fechar()
+
+
+## Sair no meio de qualquer coisa: o que ja apareceu na tela tem que estar guardado.
+func teste_sair_no_meio() -> void:
+	await _abrir()
+	await _ir(Vector2(2.5, 2.4))
+	jogo.hud.apertou.emit()
+	for corte in 40:
+		await _quadros(5)
+		jogo.notification(NOTIFICATION_APPLICATION_PAUSED)
+		var g := Salvamento.new().ler()
+		var outro := Mundo.new(jogo.ajustes, Grade.new())
+		_certo(outro.de_dados(g.mundo), "guardou uma partida valida")
+		if outro.para_dados() != jogo.mundo.para_dados():
+			_certo(false, "corte %d perdeu alguma coisa" % corte)
+			break
+		jogo.hud.apertou.emit()
+	_fechar()
+
+
+## Sem dormir, o dia vira sozinho, uma vez so.
+func teste_madrugada() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	m.relogio.passos = m.relogio.duracao_dia + m.relogio.duracao_noite - 15
+	await _quadros(240)
+	_igual(m.relogio.dia, 2, "virou o dia")
+	_certo(not jogo._dormindo and jogo.ambiente.noite < 0.05, "amanheceu")
+	_fechar()
+
+
+func teste_pausa_e_recomeco() -> void:
+	await _abrir()
+	await _ir(Vector2(2.5, 2.4))
+	await _tocar()
+	jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	_certo(jogo.pausa.visible, "voltar abre a pausa")
+	jogo.pausa.mudou.emit(&"poses", 8.0)
+	_igual(Compasso.por_segundo, 8.0, "mudou as poses")
+	_igual(Opcoes.new().valores[&"poses"], 8.0, "guardou a escolha")
+	jogo.pausa.mudou.emit(&"poses", 12.0)
+	var t: String = jogo.relatorio.texto(jogo.mundo)
+	_certo("colheu" in t and "Dia 1" in t, "relatorio: " + t)
+	jogo.pausa._apagar.pressed.emit()
+	_certo(not jogo._apagou, "um toque so nao apaga")
+	_certo(jogo.pausa._apagar.text.ends_with("?"), "pede certeza")
+	_fechar()
+
+
+## Dois dedos de verdade: um no direcional e outro no botao, ao mesmo tempo.
+func teste_dois_dedos() -> void:
+	await _abrir()
+	await _ir(Vector2(-0.4, 1.6))
+	var tela := get_viewport().get_visible_rect().size
+	var joy := Vector2(tela.x * 0.12, tela.y * 0.75)
+	var botao: Button = jogo.hud._acao
+	var no_botao := botao.get_global_rect().get_center()
+	_dedo(0, joy, true)
+	await _quadros(2)
+	_arrastar(0, joy, joy + Vector2(90, 0))
+	await _quadros(6)
+	var x: float = jogo.heroi.lugar().x
+	await _quadros(6)
+	_certo(jogo.heroi.lugar().x > x + 0.1, "o direcional nao andou")
+	_dedo(1, no_botao, true)
+	await _quadros(2)
+	_certo(jogo._segurando, "o segundo dedo nao apertou o botao")
+	await _quadros(90)
+	_certo(jogo.mundo.economia.mochila.repolho > 0, "andar segurando os dois tem que colher")
+	_dedo(1, no_botao, false)
+	await _quadros(2)
+	_certo(not jogo._segurando, "soltar o segundo dedo solta o botao")
+	x = jogo.heroi.lugar().x
+	await _quadros(20)
+	_certo(jogo.heroi.lugar().x > x + 0.1, "o primeiro dedo continua andando")
+	_dedo(0, joy + Vector2(90, 0), false)
+	await _quadros(4)
+	x = jogo.heroi.lugar().x
+	await _quadros(10)
+	_certo(absf(jogo.heroi.lugar().x - x) < 0.01, "soltou e continuou andando")
+	_fechar()
+
+
+func _dedo(qual: int, onde: Vector2, desceu: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = qual
+	e.position = get_viewport().get_screen_transform() * onde
+	e.pressed = desceu
+	Input.parse_input_event(e)
+
+
+func _arrastar(qual: int, de: Vector2, ate: Vector2) -> void:
+	for i in 5:
+		var e := InputEventScreenDrag.new()
+		e.index = qual
+		e.position = get_viewport().get_screen_transform() * de.lerp(ate, (i + 1) / 5.0)
+		e.relative = (ate - de) / 5.0
+		Input.parse_input_event(e)
+
+
+## O heroi passeia ao acaso pelo mapa novo: nunca entra em nada, nunca trava, e chega nos lugares que importam.
+func teste_mapa() -> void:
+	await _abrir()
+	var c: Cenario = jogo.cenario
+	var sorte := RandomNumberGenerator.new()
+	sorte.seed = 9
+	var p: Vector2 = jogo.heroi.lugar()
+	var rumo := 0.0
+	var visto := {}
+	for i in 90000:
+		if i % 60 == 0:
+			rumo = sorte.randf_range(-PI, PI)
+		p = c.andar(p, p + Vector2.from_angle(rumo) * 0.05)
+		visto[Grade.quadrado(p)] = true
+		if c.dentro(p, 0.0):
+			_certo(false, "entrou numa barreira em %s" % p)
+			break
+	_certo(visto.size() > 250, "so passeou por %d quadrados" % visto.size())
+	for alvo: Vector2 in [jogo._lugar_caixote, jogo._lugar_porta]:
+		_certo(not c.dentro(alvo, 0.05), "nao da para ficar em %s" % alvo)
+	var livres := 0
+	for y in range(10, 17):
+		for x in range(16, 25):
+			livres += 1 if jogo.mundo.grade.livre(Vector2i(x, y)) else 0
+	_igual(livres, 63, "o campo da roca tem que estar livre")
+	_fechar()

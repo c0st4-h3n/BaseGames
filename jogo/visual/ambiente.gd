@@ -5,8 +5,9 @@ extends Node3D
 const INCLINACAO := deg_to_rad(43.0)
 const DISTANCIA := 30.0
 const LARGURA := 15.8                           ## metros visiveis de um lado ao outro
-const LIMITE := Rect2(-3.2, -2.6, 6.4, 5.0)     ## ate onde o alvo da camera passeia
 
+var limite := Rect2(-3.2, -2.6, 6.4, 5.0)       ## ate onde o alvo da camera passeia
+var adianto := Vector2(1.2, 0.2)                ## quanto o alvo fica para o lado do personagem
 var camera := Camera3D.new()
 var sol := DirectionalLight3D.new()
 var lentes := CameraAttributesPractical.new()
@@ -70,7 +71,7 @@ func brilho(ligado: bool) -> void:
 
 ## A camera e lisa, sempre no mesmo angulo.
 func seguir(quem: Vector3, delta: float) -> void:
-	var quero := Vector2(quem.x + 1.2, quem.z + 0.2).clamp(LIMITE.position, LIMITE.end)
+	var quero := (Vector2(quem.x, quem.z) + adianto).clamp(limite.position, limite.end)
 	_alvo = quero if delta < 0.0 else _alvo.lerp(quero, 1.0 - exp(-3.5 * delta))
 	var alvo := Vector3(_alvo.x, 0.5, _alvo.y)
 	camera.position = alvo + Vector3(0, sin(INCLINACAO), cos(INCLINACAO)) * DISTANCIA

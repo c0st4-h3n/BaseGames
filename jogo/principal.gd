@@ -1,198 +1,392 @@
 extends Node3D
-## A prova do Marco 0: uma fazenda, um personagem, os Ressecados e um medidor.
+## Um dia na fazenda. Junta as regras, o que aparece, os toques e o salvamento. Nenhuma regra mora aqui.
 
-const SEMENTE := 2027
-const PARTIDA := Vector2(-1.2, 1.4)              ## onde a prova sempre comeca
-const TORROES_EM := 0.22                        ## parte do enxame que e Torrao (4 de 18)
+const PRIMEIROS: Array[Vector2i] = [            ## os canteiros que ja vem com repolho no ponto
+	Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
+const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar", &"caixote": "Caixote", &"dormir": "Dormir"}
+const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
+const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
+const PERTO := 1.25                             ## metros ate o caixote ou a porta
+const ESPERA := 1.0                             ## segundos entre mudar alguma coisa e gravar
 
+var ajustes: Ajustes = load("res://dados/ajustes.tres")
+var salvamento := Salvamento.new()
+var opcoes := Opcoes.new()
+var relatorio := Relatorio.new()
+var guia := Guia.new()
+var mundo: Mundo
 var cenario := Cenario.new()
 var ambiente := Ambiente.new()
 var heroi := Personagem.new()
 var vaca := Vaca.new()
-var ressecados := Ressecados.new()
-var enxame: Enxame
-var tela := Tela.new()
-var valores := {}
-var _virar: Tween
-var _medidor := Medidor.new()
-var _prova: Prova
-var _caso := 0
-var _relogio := 0.0
-var _aviso := 0.0
+var roca := Roca.new()
+var efeitos := Efeitos.new()
+var hud := Hud.new()
+var caixote := PainelCaixote.new()
+var pausa := PainelPausa.new()
+var pergunta := Pergunta.new()
+
+var na_mao := "repolho"                         ## enxada ou qual semente
+var _mira := {acao = Mira.NADA, q = Vector2i.ZERO}
+var _segurando := false                         ## o dedo esta no botao de acao
+var _pedido := false                            ## um toque que ainda nao virou acao
+var _cavando := false                           ## comecou cavando: segurar continua cavando
+var _dormindo := false
+var _apagou := false                            ## recomecando: nao gravar a partida velha por cima
+var _lugar_caixote: Vector2
+var _lugar_porta: Vector2
+var _avisou_noite := false
+var _gravar_em := -1.0
 var _antes := Time.get_ticks_usec()
-var _guardado := {}
-var _lugar_antes := Vector2.ZERO
-var _medindo := false
 
 
 func _ready() -> void:
+	Engine.max_fps = 60
+	cenario.passeio = Rect2(-15.2, -11.2, 30.4, 22.2)
+	cenario.area = Rect2(-18, -15, 36, 31)
 	add_child(cenario)
-	cenario.montar()
+	cenario.montar("fazenda", ["cenario", "fazenda"])
 	add_child(ambiente)
+	ambiente.limite = Rect2(-9.0, -7.0, 18.0, 15.0)
+	ambiente.adianto = Vector2(0.4, 0.3)
 	ambiente.montar(cenario.lampioes)
-	heroi.cenario = cenario
-	add_child(heroi)
-	var p: Array = cenario.dados.personagem
-	heroi.montar(cenario.livre(Vector2(p[0], p[1])))
+	ambiente.brilho(false)
 	add_child(vaca)
 	vaca.montar()
 	var v: Array = cenario.dados.vaca
 	vaca.position = Vector3(v[0], 0, v[1])
 	vaca.rotation.y = v[2]
-	cenario.barreiras.append({centro = Vector2(v[0], v[1]), meia = Vector2(0.5, 0.95), giro = float(v[2])})
-	add_child(ressecados)
-	ressecados.montar(80)
-	add_child(tela)
-	tela.mudou.connect(aplicar)
-	tela.pediu_medicao.connect(_comecar_prova)
-	tela.cancelou.connect(_parar_prova)
-	for o: Array in Tela.OPCOES:
-		aplicar(o[0], o[3][o[4]])
-	ambiente.seguir(heroi.position, -1.0)
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	cenario.barrar("Vaca", Vector2(v[0], v[1]), Vector2(0.5, 0.95), float(v[2]))
+	_lugar_caixote = cenario.lugar("Caixote") + Vector2(0, 0.95)
+	_lugar_porta = cenario.lugar("Casa") + Vector2(0, 2.1)
 
-
-func _process(delta: float) -> void:
-	# relogio de verdade: o delta da Godot e suavizado e esconderia os engasgos
-	var agora := Time.get_ticks_usec()
-	var ms := (agora - _antes) / 1000.0
-	_antes = agora
-	_relogio += delta
-	if _prova != null:
-		# na prova ele anda sozinho em circulo, sempre igual
-		heroi.direcao = Vector2.from_angle(_relogio * 0.9) * 0.7
+	mundo = Mundo.new(ajustes, _fazer_grade())
+	var p: Array = cenario.dados.personagem
+	var onde := Vector2(p[0], p[1])
+	var guardado := salvamento.ler()
+	if not guardado.is_empty() and mundo.de_dados(guardado.get("mundo", {})):
+		var l: Variant = guardado.get("lugar")
+		if l is Array and l.size() == 2:
+			onde = Vector2(l[0], l[1])
+		na_mao = str(guardado.get("na_mao", na_mao))
+		guia.feitos = _contagem(guardado.get("guia", {}))
+		relatorio.de_dados(guardado.get("relatorio", {}))
 	else:
-		# zona morta 0 aqui: o direcional ja tem a dele
-		heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0)
+		mundo.comecar(PRIMEIROS, "repolho")
+	relatorio.aberturas += 1
+
+	roca.montar(mundo, cenario)
+	add_child(roca)
+	efeitos.montar()
+	add_child(efeitos)
+	heroi.cenario = cenario
+	add_child(heroi)
+	heroi.montar(cenario.livre(onde))
+	add_child(hud)
+	caixote.montar(mundo)
+	pausa.montar(opcoes)
+	pergunta.montar()
+	for painel: Control in [caixote, pausa, pergunta]:
+		hud.raiz.add_child(painel)
+		hud.raiz.move_child(painel, 1)
+	for k in opcoes.valores:
+		_aplicar(k, opcoes.valores[k])
+
+	mundo.fato.connect(_fato)
+	mundo.mudou_bolsa.connect(func() -> void: hud.mostrar_bolsa(mundo.economia))
+	mundo.virou_dia.connect(_virou_dia)
+	hud.apertou.connect(func() -> void: _segurando = true; _pedido = true)
+	hud.soltou.connect(func() -> void: _segurando = false)
+	hud.escolheu.connect(_escolher)
+	hud.pausou.connect(_abrir_pausa)
+	caixote.fechou.connect(_fechar_paineis)
+	pausa.fechou.connect(_fechar_paineis)
+	pausa.mudou.connect(func(k: StringName, valor: Variant) -> void: opcoes.mudar(k, valor); _aplicar(k, valor))
+	pausa.pediu_relatorio.connect(func() -> void: DisplayServer.clipboard_set(relatorio.texto(mundo)))
+	pausa.pediu_teste.connect(_ir_para_teste)
+	pausa.pediu_recomeco.connect(_recomecar)
+	pergunta.respondeu.connect(func(sim: bool) -> void:
+		_fechar_paineis()
+		if sim:
+			_dormir(true))
+	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
+		na_mao = Mira.ENXADA
+	heroi.segurar("Enxada" if na_mao == Mira.ENXADA else "")
+	hud.mostrar_escolha(na_mao)
+	hud.mostrar_bolsa(mundo.economia)
+	ambiente.noite = mundo.relogio.escuro()
+	ambiente.seguir(heroi.position, -1.0)
+
+
+## O que nao pode virar canteiro: tudo que barra o caminho e a frente da porta e do caixote.
+func _fazer_grade() -> Grade:
+	var g := Grade.new()
+	for b in cenario.barreiras:
+		g.fechar_area(b.centro, b.meia, b.giro)
+	g.fechar_area(_lugar_caixote, Vector2(0.9, 0.35), 0.0)
+	g.fechar_area(_lugar_porta, Vector2(0.9, 0.35), 0.0)
+	# a beirada do mapa fica livre para os ataques entrarem
+	for y in Grade.TAMANHO.y:
+		for x in Grade.TAMANHO.x:
+			if x < 2 or y < 2 or x >= Grade.TAMANHO.x - 2 or y >= Grade.TAMANHO.y - 2:
+				g.fechar(Vector2i(x, y))
+	return g
+
+
+# ------------------------------------------------------------------ cada quadro
+func _process(delta: float) -> void:
+	var agora := Time.get_ticks_usec()
+	relatorio.quadro((agora - _antes) / 1000.0)
+	_antes = agora
+	var solto := not _dormindo and not _com_painel()
+	heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0) if solto else Vector2.ZERO
+	if solto:
+		relatorio.segundos += delta
+		mundo.correr(delta)
+		_olhar_o_ceu()
+		if mundo.relogio.falta() < 0.8 and not _dormindo:
+			_dormir(false)
+		elif not heroi.ocupado():
+			_mirar()
+			if _pedido or _segurando:
+				_agir(_pedido)
 	ambiente.seguir(heroi.position, delta)
-	ressecados.desenhar(enxame, enxame.correr(delta))
-	_medidor.anotar(ms, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
-	if _prova != null:
-		_medir()
+	efeitos.seguir(heroi.position)
+	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
+	_guiar(solto)
+	if _gravar_em >= 0.0:
+		_gravar_em -= delta
+		if _gravar_em < 0.0:
+			gravar()
+
+
+func _olhar_o_ceu() -> void:
+	var r := mundo.relogio
+	var escuro := r.escuro()
+	if absf(escuro - ambiente.noite) > 0.004 or (escuro != ambiente.noite and escuro in [0.0, 1.0]):
+		ambiente.noite = escuro
+	hud.mostrar_dia(r.dia, r.parte(), escuro)
+	if escuro > 0.25 and not _avisou_noite:
+		_avisou_noite = true
+		hud.recado("Está anoitecendo. Regue o que falta e vá dormir.", 4.0)
+
+
+func _mirar() -> void:
+	_mira = Mira.procurar(mundo, heroi.lugar(), heroi.frente(), na_mao)
+	# caixote e porta ganham quando esta virado para eles, ou quando nao ha nada para fazer na roca
+	for x: Array in [[&"caixote", _lugar_caixote], [&"dormir", _lugar_porta]]:
+		var ate: Vector2 = x[1] + Vector2(0, -0.6) - heroi.lugar()
+		if (x[1] as Vector2).distance_to(heroi.lugar()) < PERTO and (heroi.frente().dot(ate.normalized()) > 0.4 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
+			_mira = {acao = x[0], q = Vector2i.ZERO}
+	hud.mostrar_acao(_icone(_mira.acao), NOMES.get(_mira.acao, ""))
+
+
+func _icone(acao: StringName) -> String:
+	match acao:
+		Mira.COLHER: return mundo.cultivos.canteiros[_mira.q].cultivo
+		Mira.REGAR: return "regador"
+		Mira.PLANTAR: return "semente_" + na_mao
+		Mira.ABRIR, Mira.FECHAR: return "enxada"
+		&"caixote": return "caixote"
+		&"dormir": return "dormir"
+	return "mao"
+
+
+## `toque` e falso quando o dedo so continua no botao: ai repete o que for de roca, mas nunca comeca a cavar,
+## a tapar nem abre painel sozinho.
+func _agir(toque: bool) -> void:
+	_pedido = false
+	var acao: StringName = _mira.acao
+	var q: Vector2i = _mira.q
+	if not toque and (acao in [&"caixote", &"dormir", Mira.FECHAR] or (acao == Mira.ABRIR and not _cavando)):
 		return
-	_aviso += delta
-	if _aviso >= 0.5:
-		_mostrar(_medidor.resumo())
-		_medidor = Medidor.new()
-		_aviso = 0.0
+	match acao:
+		Mira.NADA:
+			if toque:
+				_explicar()
+		&"caixote":
+			_segurando = false
+			caixote.abrir()
+			_abriu_painel()
+		&"dormir":
+			_segurando = false
+			_pensar_em_dormir()
+		_:
+			_cavando = acao == Mira.ABRIR
+			heroi.agir(ANIMACAO[acao], Grade.centro(q), NA_MAO[acao], _bater.bind(acao, q, na_mao))
 
 
-func _mostrar(r: Dictionary) -> void:
-	tela.mostrar_quadros(r.fps, r.gpu)
-
-
-func aplicar(opcao: StringName, valor: Variant) -> void:
-	valores[opcao] = valor
-	tela.marcar(opcao, valor)
-	var vp := get_viewport()
-	match opcao:
-		&"noite":
-			if _virar:
-				_virar.kill()
-			if _prova != null or _relogio == 0.0:
-				ambiente.noite = float(valor)
-			else:
-				_virar = create_tween()
-				_virar.tween_property(ambiente, "noite", float(valor), 1.6).set_trans(Tween.TRANS_SINE)
-		&"inimigos":
-			_chamar(valor)
-		&"desfoque":
-			ambiente.desfoque(valor)
-		&"sombra":
-			ambiente.sol.shadow_enabled = valor
-		&"brilho":
-			ambiente.brilho(valor)
-		&"suavizar":
-			vp.msaa_3d = valor as Viewport.MSAA
-		&"nitidez":
-			vp.scaling_3d_scale = valor
-		&"mato":
-			for g in cenario.rasteiro:
-				g.visible = valor
-		&"mexida":
-			RenderingServer.global_shader_parameter_set(&"massa_mexida", valor)
-		&"poses":
-			Compasso.por_segundo = valor
-		&"passos":
-			heroi.em_passos = valor
-			ressecados.em_passos = valor
-
-
-func _chamar(quantos: int) -> void:
-	var torroes := roundi(quantos * TORROES_EM)
-	enxame = Enxame.new(quantos - torroes, torroes, SEMENTE, cenario.plantas, cenario.maquinas, Rect2(-7.0, -4.0, 16.0, 10.5))
-
-
-# ------------------------------------------------------------------ medicao automatica
-func _comecar_prova() -> void:
-	if _prova != null:
+## O instante em que a ferramenta encosta: aqui a regra vale e o que voa aparece.
+func _bater(acao: StringName, q: Vector2i, com: String) -> void:
+	var colhido: String = mundo.cultivos.canteiros[q].cultivo if acao == Mira.COLHER and mundo.cultivos.pronto(q) else ""
+	if not Mira.fazer(mundo, acao, q, com):
 		return
-	_guardado = valores.duplicate()
-	_lugar_antes = Vector2(heroi.position.x, heroi.position.z)
-	_prova = Prova.new()
-	_situar(0)
+	var c := Grade.centro(q)
+	var chao := Vector3(c.x, 0.12, c.y)
+	match acao:
+		Mira.COLHER:
+			efeitos.soltar("Bolinha", chao, 5)
+			efeitos.erguer(ajustes.cultivo(colhido).colhido)
+		Mira.REGAR:
+			var f := heroi.frente()
+			efeitos.jorrar(heroi.position + Vector3(f.x * 0.5, 0.95, f.y * 0.5), chao)
+		Mira.PLANTAR:
+			efeitos.soltar("Bolinha", chao, 3, 0.7)
+			if mundo.economia.sementes[com] == 0:
+				hud.recado("Acabou a semente de %s. Tem mais no caixote." % ajustes.cultivo(com).nome.to_lower())
+		Mira.ABRIR, Mira.FECHAR:
+			efeitos.soltar("Bolinha", chao, 7)
 
 
-func _situar(i: int) -> void:
-	_caso = i
-	var s := Prova.situacao(i)
-	for o: StringName in s:
-		aplicar(o, s[o])
-	heroi.levar(PARTIDA)
-	ambiente.seguir(heroi.position, -1.0)
-	_relogio = 0.0
-	_medindo = false
-	tela.medindo("Medindo %d de %d: %s" % [i + 1, Prova.CASOS.size(), Prova.CASOS[i][0]])
+## Tocou no botao sem nada para fazer: diz por que.
+func _explicar() -> void:
+	var e := mundo.economia
+	if na_mao == Mira.ENXADA:
+		if mundo.cultivos.canteiros.size() >= e.terra:
+			hud.recado("Você já abriu os %d canteiros. Dá para comprar mais no caixote." % e.terra)
+		else:
+			hud.recado("Aqui não dá para abrir canteiro.")
+	elif e.sementes[na_mao] == 0:
+		hud.recado("Você está sem semente de %s. Tem no caixote." % ajustes.cultivo(na_mao).nome.to_lower())
+	else:
+		hud.recado("Chegue perto de um canteiro vazio para plantar.")
 
 
-func _medir() -> void:
-	if not _medindo:
-		if _relogio >= Prova.AQUECER * Prova.pressa:
-			_medindo = true
-			_medidor = Medidor.new()
+func _escolher(id: String) -> void:
+	na_mao = id
+	heroi.segurar("Enxada" if id == Mira.ENXADA else "")
+	hud.mostrar_escolha(id)
+	if id != Mira.ENXADA and mundo.economia.sementes[id] == 0:
+		hud.recado("Sem semente de %s. Tem no caixote." % ajustes.cultivo(id).nome.to_lower())
+
+
+func _guiar(solto: bool) -> void:
+	hud.dica(guia.frase() if solto else "")
+	var a := guia.alvo(mundo, heroi.lugar(), cenario.lugar("Caixote"), _lugar_porta + Vector2(0, -0.6)) if solto else {}
+	efeitos.apontar(a.get("onde", Vector2.ZERO), a.get("altura", 0.0), not a.is_empty())
+
+
+func _fato(nome: StringName, dados: Dictionary) -> void:
+	guia.ouvir(nome, dados)
+	relatorio.ouvir(nome, dados)
+	if _gravar_em < 0.0:
+		_gravar_em = ESPERA
+
+
+# ------------------------------------------------------------------ dormir
+func _pensar_em_dormir() -> void:
+	var sede := 0
+	for q in mundo.cultivos.canteiros:
+		if mundo.cultivos.com_sede(q):
+			sede += 1
+	if sede == 0:
+		_dormir(true)
 		return
-	if _relogio < (Prova.AQUECER + Prova.CASOS[_caso][2]) * Prova.pressa:
-		return
-	var r := _medidor.resumo()
-	r.hz = roundi(DisplayServer.screen_get_refresh_rate())
-	_prova.resultados.append(r)
-	_mostrar(r)
-	if _caso + 1 < Prova.CASOS.size():
-		_situar(_caso + 1)
-		return
-	var feita := _prova
-	_parar_prova()
-	var texto := feita.relatorio(DisplayServer.window_get_size())
-	var arquivo := FileAccess.open(Prova.GUARDADO, FileAccess.WRITE)
-	if arquivo:
-		arquivo.store_string(texto)
-	tela.mostrar_resultado(feita.veredito(), feita.tabela(), texto)
+	var quem := "1 planta está com sede e não vai crescer." if sede == 1 else "%d plantas estão com sede e não vão crescer." % sede
+	pergunta.abrir(quem + "\nDormir assim mesmo?", "Vou regar", "Dormir")
+	_abriu_painel()
 
 
-func _parar_prova() -> void:
-	if _prova == null:
+func _dormir(na_cama: bool) -> void:
+	_dormindo = true
+	_segurando = false
+	_pedido = false
+	await hud.escurecer("Boa noite…" if na_cama else "O sono bateu…", func() -> void:
+		mundo.dormir(na_cama)
+		heroi.levar(_lugar_porta)
+		ambiente.seguir(heroi.position, -1.0)
+		_avisou_noite = false
+		_olhar_o_ceu()
+		roca.refazer()
+		gravar())
+	_dormindo = false
+
+
+func _virou_dia(r: Dictionary) -> void:
+	var partes: Array[String] = []
+	if r.cresceram > 0:
+		partes.append("%d %s" % [r.cresceram, "planta cresceu" if r.cresceram == 1 else "plantas cresceram"])
+	if r.prontos > 0:
+		partes.append("%d no ponto de colher" % r.prontos)
+	if r.com_sede > 0:
+		partes.append("%d sem água não cresceram" % r.com_sede if r.com_sede > 1 else "1 sem água não cresceu")
+	if r.presente > 0:
+		partes.append("deixaram %d sementes de repolho na sua porta" % r.presente)
+	hud.recado("Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"], 5.0)
+
+
+# ------------------------------------------------------------------ paineis
+func _com_painel() -> bool:
+	return caixote.visible or pausa.visible or pergunta.visible
+
+
+func _abriu_painel() -> void:
+	_segurando = false
+	_pedido = false
+	hud.mostrar_controles(false)
+
+
+func _fechar_paineis() -> void:
+	for p: Control in [caixote, pausa, pergunta]:
+		p.hide()
+	hud.mostrar_controles(true)
+
+
+func _abrir_pausa() -> void:
+	if _dormindo or _com_painel():
 		return
-	_prova = null
-	tela.medindo("")
-	for o: StringName in _guardado:
-		aplicar(o, _guardado[o])
-	heroi.levar(_lugar_antes)
-	ambiente.seguir(heroi.position, -1.0)
+	pausa.abrir()
+	_abriu_painel()
+
+
+func _aplicar(chave: StringName, valor: Variant) -> void:
+	match chave:
+		&"passos": heroi.em_passos = valor
+		&"poses": Compasso.por_segundo = valor
+		&"desfoque": ambiente.desfoque(valor)
+
+
+func _ir_para_teste() -> void:
+	gravar()
+	get_tree().change_scene_to_file("res://prova/cena.tscn")
+
+
+func _recomecar() -> void:
+	salvamento.apagar()
+	_gravar_em = -1.0
+	_apagou = true
+	get_tree().reload_current_scene()
+
+
+# ------------------------------------------------------------------ guardar
+func gravar() -> void:
+	_gravar_em = -1.0
+	if _apagou or mundo == null:
+		return
+	var antes := Time.get_ticks_usec()
+	var l := heroi.lugar()
+	var deu := salvamento.gravar({mundo = mundo.para_dados(), lugar = [snappedf(l.x, 0.01), snappedf(l.y, 0.01)], na_mao = na_mao,
+		guia = guia.feitos, relatorio = relatorio.para_dados()})
+	relatorio.gravou(deu, (Time.get_ticks_usec() - antes) / 1000.0)
+	if not deu:
+		hud.recado("Não consegui salvar. Veja se o celular está sem espaço.", 6.0)
+
+
+static func _contagem(d: Variant) -> Dictionary[StringName, int]:
+	var s: Dictionary[StringName, int] = {}
+	if d is Dictionary:
+		for k: Variant in d:
+			s[StringName(str(k))] = int(d[k])
+	return s
 
 
 func _notification(o_que: int) -> void:
 	match o_que:
-		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
-			# sair do jogo ou puxar as notificacoes no meio estragaria a conta
-			if _prova != null and OS.has_feature("mobile"):
-				_interromper()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
+			gravar()
+			_segurando = false
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _prova != null:
-				_parar_prova()
-			elif not tela.voltar():
-				get_tree().quit()
-
-
-func _interromper() -> void:
-	_parar_prova()
-	tela.mostrar_resultado("Teste interrompido", [], "")
+			if _com_painel():
+				_fechar_paineis()
+			else:
+				_abrir_pausa()

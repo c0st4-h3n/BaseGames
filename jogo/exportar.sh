@@ -11,9 +11,15 @@ diario="$(mktemp)"; trap 'rm -f "$diario"' EXIT
 parar() { grep -E "ERROR|falhou|FALHA" "$diario" | head -20; echo "PAROU: $1. APK nao gerado."; exit 1; }
 
 timeout 300 "$GODOT" --headless --path . --import >"$diario" 2>&1 || parar "a importacao falhou"
-timeout 120 "$GODOT" --headless --fixed-fps 60 --path . res://testes/rodar.tscn >"$diario" 2>&1 || parar "os testes falharam ou travaram"
+# as quatro partes dos testes rodam juntas, cada uma no seu diario
+partes=(regras salvar jogo da_prova)
+for p in "${partes[@]}"; do
+  timeout 120 "$GODOT" --headless --fixed-fps 60 --path . res://testes/rodar.tscn -- so="$p" >"$diario.$p" 2>&1 &
+done
+wait
+for p in "${partes[@]}"; do cat "$diario.$p"; rm -f "$diario.$p"; done >"$diario"
 grep -qE "SCRIPT ERROR|Parse Error|Compile Error" "$diario" && parar "os testes deram erro de script"
-grep -qE "conferencias, 0 falhas$" "$diario" || parar "os testes nao chegaram ao fim"
+[ "$(grep -cE "conferencias, 0 falhas$" "$diario")" = "${#partes[@]}" ] || parar "os testes falharam, travaram ou nao chegaram ao fim"
 grep -E "^ok|conferencias" "$diario"
 
 rm -f "$saida"

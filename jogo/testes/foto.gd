@@ -7,7 +7,7 @@ func _ready() -> void:
 	for x in OS.get_cmdline_user_args():
 		var kv := x.split("=")
 		a[kv[0]] = kv[1]
-	var jogo: Node3D = load("res://principal.tscn").instantiate()
+	var jogo: Node3D = load("res://prova/cena.tscn" if a.has("prova") else "res://principal.tscn").instantiate()
 	add_child(jogo)
 	await get_tree().process_frame
 	if a.has("noite"):
@@ -29,6 +29,26 @@ func _ready() -> void:
 		for par: Array in [["ui_right", float(d[0])], ["ui_left", -float(d[0])], ["ui_down", float(d[1])], ["ui_up", -float(d[1])]]:
 			if par[1] > 0.0:
 				Input.action_press(par[0], par[1])
+	# no jogo: em=x,y poe o heroi ali; olha=x,y vira; mao=milho escolhe; age=1 aperta o botao; abre=caixote|pausa|pergunta; hora=0.8
+	if a.has("em"):
+		jogo.heroi.levar(_par(a.em))
+		jogo.ambiente.seguir(jogo.heroi.position, -1.0)
+	if a.has("olha"):
+		var o := _par(a.olha)
+		jogo.heroi._giro = atan2(o.x, o.y)
+	if a.has("mao"):
+		jogo._escolher(a.mao)
+	if a.has("hora"):
+		jogo.mundo.relogio.passos = int(float(a.hora) * 3000)
+	if a.has("abre"):
+		jogo.get(a.abre).callv("abrir", ["4 plantas estão com sede e não vão crescer.\nDormir assim mesmo?", "Vou regar", "Dormir"] if a.abre == "pergunta" else [])
+		jogo._abriu_painel()
+	if a.has("age"):
+		await get_tree().process_frame
+		await get_tree().process_frame
+		jogo.hud.apertou.emit()
+		if a.age == "1":
+			jogo.hud.soltou.emit()
 	var n := int(a.get("quadros", "20"))
 	var fotos := int(a.get("fotos", "1"))
 	if a.has("perto"):
@@ -45,3 +65,8 @@ func _ready() -> void:
 	print("GPU %s | %s | desenhos %d | triangulos %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	get_tree().quit()
+
+
+func _par(t: String) -> Vector2:
+	var p := t.split(",")
+	return Vector2(float(p[0]), float(p[1]))

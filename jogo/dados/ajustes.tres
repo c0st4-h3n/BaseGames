@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Ajustes" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://dados/ajustes.gd" id="1"]
+[ext_resource type="Script" path="res://dados/cultivo.gd" id="2"]
+[ext_resource type="Resource" path="res://dados/cultivos/repolho.tres" id="3"]
+[ext_resource type="Resource" path="res://dados/cultivos/milho.tres" id="4"]
+[ext_resource type="Resource" path="res://dados/cultivos/abobora.tres" id="5"]
+
+[resource]
+script = ExtResource("1")
+cultivos = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])

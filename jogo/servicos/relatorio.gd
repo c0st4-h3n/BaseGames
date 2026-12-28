@@ -1,0 +1,71 @@
+class_name Relatorio
+extends RefCounted
+## Anota no proprio aparelho o que importa para o teste. Nada sai daqui sozinho: a pessoa copia e cola se quiser.
+
+const CAMINHO := "user://relatorio.json"
+const PRIMEIROS: Array[StringName] = [&"colheu", &"plantou", &"regou", &"vendeu", &"comprou", &"abriu", &"dormiu", &"comprou_terra"]
+
+var segundos := 0.0                             ## jogando, somando todas as vezes que abriu
+var aberturas := 0
+var primeira := {}                              ## fato -> segundos de jogo na primeira vez
+var vezes := {}
+var pior_ms := 0.0
+var gravacoes := 0
+var gravacoes_ruins := 0
+var pior_gravacao := 0.0                        ## milissegundos
+var _quadros := 0
+var _lentos := 0
+
+
+func ouvir(nome: StringName, _dados := {}) -> void:
+	vezes[String(nome)] = int(vezes.get(String(nome), 0)) + 1
+	if not primeira.has(String(nome)):
+		primeira[String(nome)] = snappedf(segundos, 0.1)
+
+
+func quadro(ms: float) -> void:
+	_quadros += 1
+	if ms > Medidor.LENTO:
+		_lentos += 1
+	pior_ms = maxf(pior_ms, ms)
+
+
+func gravou(deu: bool, ms: float) -> void:
+	gravacoes += 1
+	if not deu:
+		gravacoes_ruins += 1
+	pior_gravacao = maxf(pior_gravacao, ms)
+
+
+func para_dados() -> Dictionary:
+	return {segundos = segundos, aberturas = aberturas, primeira = primeira, vezes = vezes}
+
+
+func de_dados(d: Dictionary) -> void:
+	segundos = float(d.get("segundos", 0.0))
+	aberturas = int(d.get("aberturas", 0))
+	primeira = d.get("primeira", {})
+	vezes = d.get("vezes", {})
+
+
+func texto(mundo: Mundo) -> String:
+	var l: Array[String] = [
+		"FAZENDA DE MASSINHA %s" % ProjectSettings.get_setting("application/config/version"),
+		"Aparelho: %s | %s | %s" % [OS.get_model_name(), OS.get_version_alias(), RenderingServer.get_video_adapter_name()],
+		"Dia %d | %d moedas | %d canteiros | jogou %s, abriu %d vezes" % [mundo.relogio.dia, mundo.economia.moedas, mundo.cultivos.canteiros.size(), tempo(segundos), aberturas],
+	]
+	var p: Array[String] = []
+	for f in PRIMEIROS:
+		p.append("%s %s" % [f, tempo(primeira[String(f)]) if primeira.has(String(f)) else "ainda não"])
+	l.append("Primeira vez que: " + ", ".join(p))
+	var v: Array[String] = []
+	for f in PRIMEIROS:
+		v.append("%s %d" % [f, vezes.get(String(f), 0)])
+	l.append("Quantas vezes: " + ", ".join(v))
+	l.append("Quadros lentos nesta vez: %.2f%% | pior %.0f ms" % [100.0 * _lentos / maxi(1, _quadros), pior_ms])
+	l.append("Gravou %d vezes, %d falhas, a mais demorada %.0f ms" % [gravacoes, gravacoes_ruins, pior_gravacao])
+	return "\n".join(l)
+
+
+static func tempo(s: float) -> String:
+	return "%d min %02d s" % [int(s) / 60, int(s) % 60] if s >= 60 else "%d s" % int(s)

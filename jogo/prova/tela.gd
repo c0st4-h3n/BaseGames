@@ -5,6 +5,7 @@ extends CanvasLayer
 signal mudou(opcao: StringName, valor: Variant)
 signal pediu_medicao
 signal cancelou
+signal pediu_volta
 
 const OPCOES := [
 	[&"noite", "Hora", ["Dia", "Noite"], [false, true], 0],
@@ -21,7 +22,7 @@ const OPCOES := [
 ]
 
 var direcional: VirtualJoystick
-var _margem := MarginContainer.new()
+var _margem := Recorte.new()
 var _quadros: Label
 var _detalhe: Label
 var _ajustes: PanelContainer
@@ -35,7 +36,6 @@ var _faixa: PanelContainer
 var _faixa_texto: Label
 var _grupos := {}
 var _relatorio := ""
-var _recorte := {}
 
 
 func _ready() -> void:
@@ -44,24 +44,15 @@ func _ready() -> void:
 	raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(raiz)
-	_margem.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	raiz.add_child(_margem)
 	var area := Control.new()
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_margem.add_child(area)
-	_fazer_direcional(area)
+	direcional = Estilo.direcional()
+	area.add_child(direcional)
 	_fazer_medidor(area)
 	_fazer_ajustes(area)
 	_fazer_resultado(raiz)
-	_respeitar_recorte()
-	get_viewport().size_changed.connect(_respeitar_recorte)
-	# virar o celular de um lado para o outro muda o recorte sem mudar o tamanho, e nenhum sinal avisa
-	var relogio := Timer.new()
-	relogio.wait_time = 0.7
-	relogio.autostart = true
-	relogio.timeout.connect(_respeitar_recorte)
-	add_child(relogio)
 
 
 func mostrar_quadros(fps: float, gpu: float) -> void:
@@ -120,24 +111,6 @@ func _fechar_ajustes() -> void:
 	_abrir.show()
 
 
-func _fazer_direcional(pai: Control) -> void:
-	# a zona de toque e o quarto de baixo, na esquerda: o direcional nasce onde o polegar encostar
-	direcional = VirtualJoystick.new()
-	direcional.anchor_top = 0.35
-	direcional.anchor_right = 0.42
-	direcional.anchor_bottom = 1.0
-	direcional.joystick_mode = VirtualJoystick.JOYSTICK_FOLLOWING
-	direcional.joystick_size = 210.0
-	direcional.tip_size = 98.0
-	direcional.initial_offset_ratio = Vector2(0.2, 0.68)
-	direcional.deadzone_ratio = 0.12
-	direcional.add_theme_stylebox_override(&"normal_joystick", Estilo.bola(Color(Estilo.CREME, 0.35), 7))
-	direcional.add_theme_stylebox_override(&"pressed_joystick", Estilo.bola(Color(Estilo.CREME, 0.45), 7))
-	direcional.add_theme_stylebox_override(&"normal_tip", Estilo.bola(Estilo.CREME))
-	direcional.add_theme_stylebox_override(&"pressed_tip", Estilo.bola(Color("ffe2ae")))
-	pai.add_child(direcional)
-
-
 func _fazer_medidor(pai: Control) -> void:
 	var p := Estilo.painel()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -173,6 +146,9 @@ func _fazer_ajustes(pai: Control) -> void:
 	_abrir.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_abrir.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	pai.add_child(_abrir)
+	var volta := Estilo.botao("Voltar ao jogo")
+	volta.pressed.connect(pediu_volta.emit)
+	_abrir.add_child(volta)
 	var medir := Estilo.botao("Fazer o teste", Estilo.VERDE, 220)
 	medir.pressed.connect(pediu_medicao.emit)
 	_abrir.add_child(medir)
@@ -262,21 +238,3 @@ func _fazer_resultado(pai: Control) -> void:
 	var ok := Estilo.botao("Fechar")
 	ok.pressed.connect(func() -> void: _resultado.hide())
 	l.add_child(ok)
-
-
-## Nada embaixo do furo da camera nem da curva da tela.
-func _respeitar_recorte() -> void:
-	var janela := Vector2(DisplayServer.window_get_size())
-	var livre := Rect2(DisplayServer.get_display_safe_area())
-	var escala := get_viewport().get_visible_rect().size / janela
-	var m := {left = 30.0, top = 24.0, right = 30.0, bottom = 24.0}
-	if OS.has_feature("mobile") and livre.has_area():
-		m.left = maxf(m.left, livre.position.x * escala.x + 10)
-		m.top = maxf(m.top, livre.position.y * escala.y + 10)
-		m.right = maxf(m.right, (janela.x - livre.end.x) * escala.x + 10)
-		m.bottom = maxf(m.bottom, (janela.y - livre.end.y) * escala.y + 10)
-	if m == _recorte:
-		return
-	_recorte = m
-	for lado: String in m:
-		_margem.add_theme_constant_override("margin_" + lado, int(m[lado]))
