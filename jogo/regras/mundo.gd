@@ -35,6 +35,8 @@ var com_ataques := true                         ## os testes de economia desliga
 var rapido := false                             ## simulando sem ninguem olhar: nao avisa cada passo
 var contas := {colheu = 0, ganhou = 0, fez = 0, cairam = 0, perdeu = 0} ## para a tela do fim
 var _sinal := [[], {}]
+var _caidos: Array = []                         ## o que as Poeiras largaram no chao esta noite: [de onde, item]
+var _cargas := {}                               ## o que cada Poeira leva agora: quem -> [de onde, item]
 var restos: Dictionary[Vector2i, bool] = {}     ## canteiros onde comeram a planta e ninguem mexeu ainda
 
 
@@ -189,19 +191,77 @@ func _calcular_sinal() -> Dictionary:
 
 
 func _anoitecer() -> void:
+	ajudas = []
 	var onda := Ataque.do_dia(semente, relogio.dia)
-	if onda.is_empty() or not com_ataques:
-		return
+	if not onda.is_empty() and com_ataques:
+		_vir(onda)
+
+
+## Comeca o ataque desta onda. Separado de `_anoitecer` para os testes escolherem quem vem.
+func _vir(onda: Dictionary) -> void:
 	foto = para_dados(false)
-	estrago = {dia = relogio.dia, lados = onda.lados, qual = onda.qual, vieram = onda.farelos + onda.torroes, cairam = 0, plantas = 0, maquinas = 0, cercas = 0, enfeites = 0, itens = 0}
+	foto.ajudas = ajudas                        # a mesma lista: o que a pessoa fizer entra na foto na hora
+	_caidos.clear()
+	_cargas.clear()
+	estrago = {dia = relogio.dia, lados = onda.lados, qual = onda.qual, vieram = onda.farelos + onda.torroes + onda.cascas + onda.poeiras + int(onda.grandao != ""),
+		cairam = 0, plantas = 0, maquinas = 0, cercas = 0, enfeites = 0, itens = 0, iscas = 0, grandao = onda.grandao, venceu = false, raspas = 0,
+		ajudas = 0, levantou = 0, espantou = 0, devolveu = 0}
 	ataque = Ataque.new(self, onda)
 	if not rapido:
 		anoiteceu.emit()
 
 
-## Ajudar sem lutar: levantar cerca, recarregar besta, lanterna, apito. BASE: o corpo e da frente do ataque (docs/V1.md).
-func ajudar(_tipo: StringName, _onde: Vector2) -> bool:
-	return false
+## Ajudar sem lutar, no meio do ataque: &"levantar" a cerca ou o enfeite caido, &"recarregar" a besta, &"lanterna", &"apito".
+## `onde` e onde a pessoa esta, em metros. Cada ajuda que vale fica em `ajudas`: e dela que o replay e o arquivo se refazem iguais.
+func ajudar(tipo: StringName, onde: Vector2) -> bool:
+	if not em_ataque() or not ataque.roteiro.is_empty() or not onde.is_finite(): # no replay, quem ajuda e o roteiro
+		return false
+	var x := [ataque.passos, String(tipo), roundi(onde.x * 1000.0), roundi(onde.y * 1000.0)]
+	var novos := ataque.ajudar(x)
+	if novos.is_empty():
+		return false
+	ajudas.append(x)
+	for f in novos:
+		_estragar(f)
+	return true
+
+
+## O que o botao grande faz daqui: {tipo, q}, ou vazio. O apito gasta, entao fica fora e tem botao so dele.
+func ajuda_possivel(onde: Vector2) -> Dictionary:
+	return ataque.ajuda_possivel(onde) if em_ataque() else {}
+
+
+## A frase do que impede esta ajuda agora. Vazia quando da.
+func por_que_nao_ajudar(tipo: StringName, onde: Vector2) -> String:
+	return ataque.por_que_nao(tipo, onde) if em_ataque() else "Agora não precisa."
+
+
+## As coisas que a Poeira pode levar: do caixote, da mesa ou da banca da vila.
+func estoque(de: String) -> Dictionary:
+	if de == Obras.CAIXOTE:
+		return economia.caixote
+	var x: Variant = vila.get(de) if de in ["mesa", "banca"] else null
+	return x if x is Dictionary else {}
+
+
+## Tira um do que mais tem, e no empate o primeiro em ordem alfabetica: nao depende da ordem em que a lista foi guardada.
+func _tirar_um(de: String) -> String:
+	var coisas := estoque(de)
+	var qual := ""
+	for id: String in coisas:
+		if coisas[id] > 0 and (qual == "" or coisas[id] > coisas[qual] or (coisas[id] == coisas[qual] and id < qual)):
+			qual = id
+	if qual != "":
+		_somar_em(de, qual, -1)
+	return qual
+
+
+func _somar_em(de: String, id: String, n: int) -> void:
+	var coisas := estoque(de)
+	coisas[id] = int(coisas.get(id, 0)) + n
+	if coisas[id] <= 0 and de != Obras.CAIXOTE: # a lista da vila so tem o que existe
+		coisas.erase(id)
+	mudou_bolsa.emit()
 
 
 ## Aplica na fazenda o que o ataque contou.
@@ -218,7 +278,12 @@ func _estragar(f: Dictionary) -> void:
 			mudou_obra.emit(f.q)
 		&"quebrou":
 			obras.feitas[f.q].caida = true
-			estrago["cercas" if obras.feitas[f.q].id == "cerca" else "enfeites"] += 1
+			estrago[_que_caiu(f.q)] += 1
+			mudou_obra.emit(f.q)
+		&"levantou":
+			obras.feitas[f.q].erase("caida")
+			estrago[_que_caiu(f.q)] -= 1
+			estrago.levantou += 1
 			mudou_obra.emit(f.q)
 		&"roubou":
 			for id in economia.caixote:
@@ -228,18 +293,64 @@ func _estragar(f: Dictionary) -> void:
 					f.item = id
 					mudou_bolsa.emit()
 					break
+		&"pegou":
+			f.item = _tirar_um(f.de)
+			if f.item != "":
+				_cargas[f.quem] = [f.de, f.item]
+		&"soltou":                              # fica no chao, e de manha volta para o lugar
+			if _cargas.has(f.quem):
+				f.item = _cargas[f.quem][1]
+				_caidos.append(_cargas[f.quem])
+				_cargas.erase(f.quem)
+				estrago.devolveu += 1
+		&"levou":
+			if _cargas.has(f.quem):
+				f.de = _cargas[f.quem][0]
+				f.item = _cargas[f.quem][1]
+				_cargas.erase(f.quem)
+				estrago.itens += 1
+		&"filhote":
+			estrago.vieram += 1
+		&"assustou":
+			estrago.espantou += 1
+		&"apitou":
+			economia.gastar("apito", 1)
+			mudou_bolsa.emit()
 		&"caiu":
 			estrago.cairam += 1
+			estrago.raspas += 1
+			if f.tipo == Ataque.Tipo.GRANDAO:
+				estrago.raspas += Ataque.RASPAS_GRANDAO
+				estrago.venceu = true
+	if f.nome in [&"levantou", &"recarregou", &"lanterna", &"apitou"]:
+		estrago.ajudas += 1
 	if not rapido:
 		na_noite.emit(f)
 
 
-## De manha cerca e enfeite voltam sozinhos e as raspas de quem caiu vao para a mochila.
+func _que_caiu(q: Vector2i) -> String:
+	var id: String = obras.feitas[q].id
+	return "cercas" if id == "cerca" else ("iscas" if id == "isca" else "enfeites")
+
+
+## O item que esta Poeira leva, para a tela desenhar. Vazio se nenhum.
+func carga_de(quem: int) -> String:
+	return _cargas[quem][1] if _cargas.has(quem) else ""
+
+
+## De manha cerca, enfeite e isca voltam sozinhos, o que as Poeiras largaram volta para o lugar
+## e as raspas de quem caiu vao para a mochila. Quem derruba o Grandao ganha o trofeu.
 func _amanhecer() -> Dictionary:
 	if ataque == null:
 		return {}
 	ataque = null
-	economia.mochila.raspa += estrago.cairam
+	economia.mochila.raspa += estrago.raspas
+	if estrago.venceu:
+		economia.pecas.trofeu_grandao += 1
+	for x: Array in _caidos:
+		_somar_em(x[0], x[1], 1)
+	_caidos.clear()
+	_cargas.clear()
 	for q in obras.feitas:
 		var o := obras.feitas[q]
 		if o.get("caida", false):
@@ -715,21 +826,48 @@ func de_dados(d: Dictionary) -> bool:
 				restos[Vector2i(numero(x[0]), numero(x[1]))] = true
 	_cobrir()
 	if d.get("ate") != null:
-		_refazer_ataque(numero(d.ate))
+		_refazer_ataque(numero(d.ate), _ajudas_de_dados(d.get("ajudas")))
 	elif d.get("foto") is Dictionary and d.get("estrago") is Dictionary and str(d.get("jogo")) == str(ProjectSettings.get_setting("application/config/version")):
 		foto = _inteiros(d.foto)                # outra versao do jogo pode calcular diferente: esse replay se perde
 		estrago = _inteiros(d.estrago)
+		ajudas = _ajudas_de_dados(foto.get("ajudas"))
+		foto.ajudas = ajudas
 	return true
 
 
-## Esta fazenda e a do anoitecer: roda a noite de novo ate onde parou.
-func _refazer_ataque(ate: int) -> void:
+## Esta fazenda e a do anoitecer: roda a noite de novo ate onde parou, com as ajudas da pessoa nos mesmos passos.
+## Se sobrar ajuda para a frente e um replay, e elas acontecem na hora delas.
+func _refazer_ataque(ate: int, feitas: Array) -> void:
 	relogio.passos = relogio.duracao_dia
 	rapido = true
 	_anoitecer()
+	if ataque != null:
+		ajudas.append_array(feitas)
+		ataque.roteiro = feitas.duplicate()
 	while ataque != null and relogio.passos < mini(ate, relogio.duracao_dia + relogio.duracao_noite - 1):
 		passo()
+	if ataque != null:                          # as que a pessoa deu depois do ultimo passo, antes de fechar o jogo
+		ataque.fatos.clear()
+		ataque.seguir_roteiro()
+		for f in ataque.fatos:
+			_estragar(f)
 	rapido = false
+
+
+## Desconfia do arquivo: ajuda sem sentido some, e as outras ficam na ordem dos passos.
+func _ajudas_de_dados(v: Variant) -> Array:
+	var r := []
+	if v is Array:
+		var ultimo := 0
+		for x: Variant in v:
+			if not x is Array or x.size() != 4 or not StringName(str(x[1])) in Ataque.AJUDAS or r.size() >= relogio.duracao_noite:
+				continue
+			var quando := numero(x[0], -1)
+			if quando < ultimo or quando > relogio.duracao_noite:
+				continue
+			ultimo = quando
+			r.append([quando, str(x[1]), clampi(numero(x[2]), -99999, 99999), clampi(numero(x[3]), -99999, 99999)])
+	return r
 
 
 func _obra_de_dados(d: Dictionary) -> void:
