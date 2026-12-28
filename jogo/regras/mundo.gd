@@ -448,6 +448,8 @@ func sobra() -> int:
 
 
 func vender_tudo() -> int:
+	if not livre():
+		return 0
 	var ganho := sobra()
 	for id in economia.mochila:
 		vender(id, economia.total(id) - reserva(id))
@@ -584,6 +586,8 @@ func impede(id: String, q: Vector2i) -> String:
 		return "Isso não se põe no chão."
 	if c.tipo == "movel":
 		return "Isso é para dentro de casa."
+	if c.unica and not obras.todas(id).is_empty():
+		return "Já tem uma destas na fazenda."
 	var rasteiro := c.tipo == "chao" or id == "esteira"
 	for s in Obras.quadrados(q, Vector2i.ONE * c.lado):
 		if cultivos.tem(s):
