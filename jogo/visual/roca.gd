@@ -4,13 +4,15 @@ extends Node3D
 ## Le o mundo e escuta os avisos. Quem muda da um pulinho, em passos de stop motion.
 
 const ALTURA_DA_GOTA := [0.32, 0.62, 0.7, 0.8]  ## por idade: logo acima da planta, para nao parecer do canteiro de tras
-const SEDE := 2.6                               ## tamanho da gota que avisa a sede
+const CHAO := 0.1                               ## a planta nasce no meio da terra fofa
 const PULO := [0.35, 0.8, 1.18, 0.94, 1.04, 1.0] ## tamanho em cada pose depois de mudar
 
 var mundo: Mundo
 var cenario: Cenario
 var _lotes: Dictionary[String, MultiMesh] = {}
 var _pulando: Dictionary[Vector2i, int] = {}    ## quadrado -> pose do pulo
+var _abertos: Dictionary[Vector2i, bool] = {}   ## canteiros ja desenhados: so a terra recem-aberta pula, a colhida nao
+var _novos: Dictionary[Vector2i, bool] = {}
 var _sujo := true
 var _balanco := 0                               ## a gota da sede sobe e desce
 
@@ -40,7 +42,7 @@ func montar(de: Mundo, no: Cenario) -> void:
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
 		_lotes[n] = mm
-	mundo.mudou_canteiro.connect(func(q: Vector2i) -> void: _pulando[q] = 0; _limpar(q); _sujo = true)
+	mundo.mudou_canteiro.connect(_mudou)
 	mundo.virou_dia.connect(func(_r: Dictionary) -> void: _sujo = true)
 	Compasso.bateu.connect(_bateu)
 	refazer()
@@ -49,13 +51,23 @@ func montar(de: Mundo, no: Cenario) -> void:
 ## Chamar depois de carregar uma partida.
 func refazer() -> void:
 	_pulando.clear()
+	_novos.clear()
+	_abertos.clear()
 	for q in mundo.cultivos.canteiros:
-		_limpar(q)
+		_abertos[q] = true
+		cenario.limpar_mato(q)
 	_desenhar()
 
 
-func _limpar(q: Vector2i) -> void:
-	cenario.limpar_mato(q)
+func _mudou(q: Vector2i) -> void:
+	_pulando[q] = 0
+	_sujo = true
+	if not mundo.cultivos.tem(q):
+		_abertos.erase(q)
+	elif not _abertos.has(q):
+		_abertos[q] = true
+		_novos[q] = true
+		cenario.limpar_mato(q)
 
 
 func _bateu(n: int) -> void:
@@ -66,6 +78,7 @@ func _bateu(n: int) -> void:
 		_pulando[q] += 1
 		if _pulando[q] >= PULO.size():
 			_pulando.erase(q)
+			_novos.erase(q)
 		_sujo = true
 	if _sujo:
 		_desenhar()
@@ -87,14 +100,13 @@ func _desenhar() -> void:
 		var acaso := hash(q)
 		var torto := (acaso % 100) / 100.0 - 0.5
 		var pulo: float = PULO[_pulando[q]] if _pulando.has(q) else 1.0
-		var novo: bool = _pulando.has(q) and c.cultivo == "" and c.idade == 0
-		_por("Terra_molhada" if c.molhado else "Terra", usados, onde, torto * 0.12 + (acaso / 100 % 2) * PI, pulo if novo else 1.0)
+		_por("Terra_molhada" if c.molhado else "Terra", usados, onde, torto * 0.12 + (acaso / 100 % 2) * PI, pulo if _novos.has(q) else 1.0)
 		if c.cultivo != "":
 			var cv := mundo.ajustes.cultivo(c.cultivo)
 			var i := mini(c.idade, cv.pecas.size() - 1)
 			if mundo.cultivos.com_sede(q):
-				_por("Gota", usados, onde, 0.6, SEDE, ALTURA_DA_GOTA[i] + 0.06 * _balanco)
-			_por(cv.pecas[i], usados, onde, torto * 2.6, pulo * cv.escalas[i] * (0.95 + 0.1 * absf(torto)), 0.06)
+				_por("Gota", usados, onde, 0.6, 1.0, ALTURA_DA_GOTA[i] + 0.06 * _balanco)
+			_por(cv.pecas[i], usados, onde, torto * 2.6, pulo * cv.escalas[i] * (0.95 + 0.1 * absf(torto)), CHAO)
 	for n in _lotes:
 		_lotes[n].visible_instance_count = usados.get(n, 0)
 

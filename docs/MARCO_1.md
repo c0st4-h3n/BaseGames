@@ -51,9 +51,9 @@ Pesquisado antes de escrever o código, na documentação e no código-fonte da 
 | Matar o processo à força 24 vezes, em horas variadas | sempre voltou, no máximo uma ação atrás |
 | Cortar o arquivo em cada tamanho possível e trocar cada byte | sempre caiu na reserva, nunca abriu lixo |
 | 30 mil comandos ao acaso | nenhuma moeda ou semente apareceu do nada |
-| Ritmo na roça, sem parar | 0,48 s por ação |
+| Ritmo na roça, sem parar | 0,33 s por ação |
 
-**Um ponto para o Marco 2:** a conta da economia supunha 1,5 s por ação, com a caminhada. O dedo de mentira gasta um terço disso. Gente de verdade é mais lenta, e o relatório agora mede. Se ficar perto de meio segundo, sobra tempo demais no dia e a automação perde graça: aí a gente encurta o dia ou aumenta a roça.
+**Um ponto para o Marco 2:** a conta da economia supunha 1,5 s por ação, com a caminhada. O dedo de mentira gasta menos de um quarto disso. Gente de verdade é mais lenta, e o relatório agora mede. Se ficar perto de meio segundo, sobra tempo demais no dia e a automação perde graça: aí a gente encurta o dia ou aumenta a roça.
 
 ## Resultado
 

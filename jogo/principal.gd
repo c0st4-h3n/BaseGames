@@ -31,6 +31,7 @@ var _mira := {acao = Mira.NADA, q = Vector2i.ZERO}
 var _segurando := false                         ## o dedo esta no botao de acao
 var _pedido := false                            ## um toque que ainda nao virou acao
 var _cavando := false                           ## comecou cavando: segurar continua cavando
+var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
 var _apagou := false                            ## recomecando: nao gravar a partida velha por cima
 var _lugar_caixote: Vector2
@@ -152,7 +153,7 @@ func _process(delta: float) -> void:
 			if _pedido or _segurando:
 				_agir(_pedido)
 	ambiente.seguir(heroi.position, delta)
-	efeitos.seguir(heroi.position)
+	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
 	_guiar(solto)
 	if _gravar_em >= 0.0:
@@ -230,7 +231,8 @@ func _bater(acao: StringName, q: Vector2i, com: String) -> void:
 			efeitos.erguer(ajustes.cultivo(colhido).colhido)
 		Mira.REGAR:
 			var f := heroi.frente()
-			efeitos.jorrar(heroi.position + Vector3(f.x * 0.5, 0.95, f.y * 0.5), chao)
+			# o bico do regador fica 0,54 m a frente e 0,14 m para a esquerda dele
+			efeitos.jorrar(heroi.position + Vector3(f.x * 0.54 + f.y * 0.14, 0.95, f.y * 0.54 - f.x * 0.14), chao)
 		Mira.PLANTAR:
 			efeitos.soltar("Bolinha", chao, 3, 0.7)
 			if mundo.economia.sementes[com] == 0:
@@ -264,10 +266,13 @@ func _escolher(id: String) -> void:
 func _guiar(solto: bool) -> void:
 	hud.dica(guia.frase() if solto else "")
 	var a := guia.alvo(mundo, heroi.lugar(), cenario.lugar("Caixote"), _lugar_porta + Vector2(0, -0.6)) if solto else {}
-	efeitos.apontar(a.get("onde", Vector2.ZERO), a.get("altura", 0.0), not a.is_empty())
+	# chegou perto, a seta sai da frente e quem fala e o botao
+	efeitos.apontar(a.get("onde", Vector2.ZERO), a.get("altura", 0.0), not a.is_empty() and heroi.lugar().distance_to(a.onde) > 1.5)
 
 
 func _fato(nome: StringName, dados: Dictionary) -> void:
+	if nome == &"vendeu":
+		_vendeu = true
 	guia.ouvir(nome, dados)
 	relatorio.ouvir(nome, dados)
 	if _gravar_em < 0.0:
@@ -328,6 +333,9 @@ func _abriu_painel() -> void:
 
 
 func _fechar_paineis() -> void:
+	if _vendeu:
+		_vendeu = false
+		heroi.agir(&"comemorar", heroi.lugar() + Vector2(0, 1), "", Callable())
 	for p: Control in [caixote, pausa, pergunta]:
 		p.hide()
 	hud.mostrar_controles(true)

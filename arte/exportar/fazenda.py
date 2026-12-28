@@ -5,9 +5,10 @@ from massa import *
 import massa, glb
 from mapa import CAMINHO
 
-CORES = dict(terra_seca='#BC8D63', terra_umida='#5B3524', terra_media='#8F5E42', semente='#F6E3B4', creme='#FFF4E2', coral='#F0694F', gota='#8FDCF2', coracao='#F0566E',
+CORES = dict(terra_seca='#BC8D63', terra_umida='#633A28', terra_media='#8F5E42', semente='#F6E3B4', creme='#FFF4E2', coral='#F0694F', gota='#8FDCF2', coracao='#F0566E',
              moeda='#EDB62F', moeda_luz='#FFD64F', papel='#E9CFA0', papel2='#C9A56E', tabua='#D9A46C', tabua2='#A8713F', folha_repolho='#8ACFA0', folha_abobora='#5FAE4A', folha_milho='#7CC24A')
 UMIDA = .69         # entre fosca (1) e polida (0,5): o brilho aparece sem parecer agua
+AVISO = .22         # quase fosca, com um fio de luz propria: mira e seta nao somem a noite
 
 
 def G_(*a, **k): return GLeve(*a, **k)
@@ -38,9 +39,9 @@ def terra(cor, alfa=None):
         w = -1 + 2 * j / nv; camalhao = round(w * 1.5)
         for i, u in enumerate(us):
             ponta = abs(u) > .9; x = u * (.541 + .020 * rn3((camalhao * 2.3, math.copysign(3, u), 0), 1, 1) * ponta); y = w * .526      # a ponta entra no vizinho: a linha segue
-            canto = max(0, abs(u) - .6) * max(0, abs(w) - .6) / .16; x *= 1 - .055 * canto; y *= 1 - .055 * canto
-            y += .020 * rn3((x * 4, camalhao * 3, 0), 1, 2) * (1 - w * w)
-            z = altura_terra(x, w * .5) * (.90 if ponta else 1 + .34 * rn3((i * 1.7, camalhao * 2.1, 0), 1, 3))      # torta, como apertada com a mao
+            canto = 1 - .035 * (abs(u) == 1 and abs(w) == 1); x *= canto; y *= canto
+            y += .045 * rn3((x * 3.1, camalhao * 3, 0), 1, 2) * (1 - w ** 4)
+            z = altura_terra(x, w * .5) * (.90 if ponta else 1 + .55 * rn3((i * 1.7, camalhao * 2.1, 0), 1, 3) * (camalhao != 0 or abs(u) > .3))      # torta, como apertada com a mao
             if abs(u) == 1 or j in (0, nv): z = -.012
             v.append((x, y, z))
     n = len(us)
@@ -56,32 +57,32 @@ def terra(cor, alfa=None):
 
 
 def semente():
+    """Tres montinhos no camalhao do meio, cada um com uma semente gorda espetada."""
     ps = []
-    for k, (x, y, r) in enumerate(((-.25, .03, .140), (.03, -.05, .155), (.29, .05, .132))):
-        n = 7; as_ = np.arange(n) * 2 * math.pi / n + k; v = [(x + r * math.cos(a) * (1 + .14 * rn3((a, k, 0), 1, 5)), y + r * .85 * math.sin(a), -.03) for a in as_]
-        v += [(x + r * .70 * math.cos(a), y + r * .60 * math.sin(a), r * .32) for a in as_] + [(x, y, r * .42)]
-        t = [q for i in range(n) for j in [(i + 1) % n] for q in ((i, j, n + j), (i, n + j, n + i), (n + i, n + j, 2 * n))]
-        ps.append(por_malha(v, t, 'terra_media', 'montinho', k))
-    for k, (x, y, z, g) in enumerate(((-.25, -.005, .050, 25), (.03, -.09, .056, -30), (.29, .015, .048, 50))):     # semente gorda, deitada
-        c, s_ = math.cos(R(g)), math.sin(R(g)); v = [(x + c * .066 * math.cos(a) - s_ * .044 * math.sin(a), y + s_ * .066 * math.cos(a) + c * .044 * math.sin(a), z - .006 * math.sin(a)) for a in np.arange(8) * math.pi / 4]
-        ps.append(por_malha(v + [(x, y - .006, z + .040)], [(i, (i + 1) % 8, 8) for i in range(8)], 'semente', 'semente', k))
+    for k, (x, y, r, g, b) in enumerate(((-.27, .015, .135, 15, -16), (.0, -.045, .150, 50, 4), (.28, .010, .130, -10, 18))):
+        n = 6; as_ = np.arange(n) * 2 * math.pi / n + k * .5; f = [1 + .22 * rn3((math.cos(a) * 2, math.sin(a) * 2, k), 1, 5) for a in as_]
+        v = [(x + r * math.cos(a) * q, y + r * .84 * math.sin(a) * q, -.03) for a, q in zip(as_, f)] + [(x + r * .68 * math.cos(a) * q, y + r * .56 * math.sin(a) * q, r * .42) for a, q in zip(as_, f)] + [(x, y, r * .54)]
+        ps.append(por_malha(v, [q for i in range(n) for j in [(i + 1) % n] for q in ((i, j, n + j), (i, n + j, n + i), (n + i, n + j, 2 * n))], 'terra_media', 'montinho', k))
+        M = Matrix.Translation((x, y - .012, r * .30)) @ Matrix.Rotation(R(b), 4, 'Y') @ Matrix.Rotation(R(16), 4, 'X') @ Matrix.Rotation(R(g), 4, 'Z')      # gorda embaixo, bico para cima
+        q = [(.034, 0, 0), (0, .030, 0), (-.034, 0, 0), (0, -.030, 0), (.043, 0, .040), (0, .037, .040), (-.043, 0, .040), (0, -.037, .040), (0, 0, .150)]
+        ps.append(por_malha([tuple(M @ V(c)) for c in q], [t for i in range(4) for j in [(i + 1) % 4] for t in ((i, j, 4 + j), (i, 4 + j, 4 + i), (4 + i, 4 + j, 8))], 'semente', 'semente', k))
     soltar(ps, 'semente')
 
 
 # ------------------------------------------------------------------ brotos
 def broto_repolho():
     """Roseta baixa e larga, de folhas redondas."""
-    m = G_('verde_claro', 'miolo'); m.bola(.070, (0, 0, .10), (1, 1, 1.05), irr=0); m.fim()
+    m = G_('verde_claro', 'miolo'); m.bola(.072, (0, 0, .055), (1, 1, 1.05), irr=0); m.fim()
     f = G_('folha_repolho', 'folhas')
     for i in range(5):
-        a = i * 72 + 18; f.bola(.115, (.135 * math.cos(R(a)), .135 * math.sin(R(a)), .115), (1.05, .80, .30), (0, -38, a), irr=0)
+        a = i * 72 + 18; f.bola(.122, (.135 * math.cos(R(a)), .135 * math.sin(R(a)), .085), (1.10, .82, .30), (0, -42, a), irr=0)
     f.fim()
 
 
 def broto_milho():
     """Laminas altas e finas, que caem para os lados."""
     f = G_('folha_milho', 'laminas')
-    for az, c, l, s, cai, z in ((15, .24, .066, .50, .20, 0), (168, .26, .066, .47, .22, 0), (262, .22, .064, .40, .20, 0), (100, .07, .062, .44, .03, .0)): f.folha((0, 0, z), az, c, l, s, cai, n=4, dobra=.6, esp=.05)
+    for az, c, l, s, cai, z in ((15, .24, .066, .42, .18, 0), (168, .26, .066, .40, .20, 0), (262, .22, .064, .35, .18, 0), (100, .07, .062, .37, .03, .0)): f.folha((0, 0, z), az, c, l, s, cai, n=4, dobra=.6, esp=.05)
     f.fim(); t = G_('verde_claro', 'pe'); t.membro((0, 0, -.02), (0, 0, .045), .046, .040, segs=6); t.fim()
 
 
@@ -156,18 +157,18 @@ def caixote():
     for j, z in enumerate((.115, .315, .515)):
         for s in (-1, 1):
             ta.caixa((LX - .02, .08, .165), (0, s * (LY / 2 + .035), z), (0, (j - 1) * s * .8, 0)); ta.caixa((.08, LY - .04, .165), (s * (LX / 2 + .035), 0, z), ((j - 1) * -.8, 0, 0))
-    po.fim(); ta.fim(); fx, fy = LX / 2, LY / 2; soltar([por_malha([(-fx, -fy, .50), (fx, -fy, .50), (fx, fy, .50), (-fx, fy, .50)], [(0, 1, 2), (0, 2, 3)], 'tabua2')], 'fundo')
+    po.fim(); ta.fim(); fx, fy = LX / 2, LY / 2; soltar([por_malha([(-fx, -fy, .56), (fx, -fy, .56), (fx, fy, .56), (-fx, fy, .56)], [(0, 1, 2), (0, 2, 3)], 'tabua2')], 'fundo')
     az = G_('azul', 'beirada')
     for s in (-1, 1): az.caixa((LX + .20, .13, .075), (0, s * (LY / 2 + .01), .645)); az.caixa((.13, LY + .06, .075), (s * (LX / 2 + .01), 0, .645))
     az.fim()
     mv, fr = G_('verde_claro', 'miolos'), G_('repolho', 'folhas')
-    for x, y, z, r in ((-.62, -.10, .635, .215), (-.24, .17, .64, .20)):
+    for x, y, z, r in ((-.60, -.11, .67, .235), (-.20, .16, .68, .22)):
         mv.bola(r * .84, (x, y, z + .05), irr=0)
         for i in range(4): a = i * 90 + 250; fr.bola(r * .95, (x + r * .60 * math.cos(R(a)), y + r * .60 * math.sin(R(a)), z), (.40, 1, 1), (0, 24, a), irr=0)
-    mv.fim(); fr.fim(); abobora_leve(.84, (.55, .05, .50), 2); cb = G_('madeira', 'cabinho'); cb.membro((.55, .05, .80), (.60, .02, .895), .042, .032, segs=6); cb.fim()
+    mv.fim(); fr.fim(); abobora_leve(.90, (.52, .02, .53), 3); cb = G_('madeira', 'cabinho'); cb.membro((.52, .02, .84), (.57, -.01, .93), .046, .036, segs=6); cb.fim()
     es, pa = G_('amarelo', 'espigas'), G_('folha_milho', 'palhas')
-    for x, y, g, i in ((-.20, -.22, -24, -26), (.03, -.24, 8, -30), (.06, .02, -6, -8)):
-        d = V((math.sin(R(g)), math.sin(R(i)), 1)).normalized(); p = V((x, y, .55)); es.membro(p, p + d * .30, .084, .054); pa.membro(p - d * .02, p + d * .14, .100, .096)
+    for x, y, g, i in ((-.24, -.24, -26, -24), (.02, -.25, 10, -30), (.07, .06, -4, -10)):
+        d = V((math.sin(R(g)), math.sin(R(i)), 1)).normalized(); p = V((x, y, .60)); es.membro(p, p + d * .30, .088, .056); pa.membro(p - d * .02, p + d * .13, .104, .100)
     es.fim(); pa.fim()
     # a moeda: grande, na frente, virada um pouco para cima
     M = Matrix.Translation((0, -LY / 2 - .135, .33)) @ Matrix.Rotation(R(90 - 14), 4, 'X'); soltar(disco_moeda(.30, .11, M, 20, False), 'moeda')
@@ -179,18 +180,18 @@ def caixote():
 # ------------------------------------------------------------------ marcas e pedacinhos
 def mira():
     """Quatro cantos em L, de rolinho achatado. Vai de 3 a 10 cm de altura: aparece na grama e por cima da terra fofa."""
-    ps = []; e, l, r = .5, .27, .11; arco = [(e - l, e - .035)] + [(e - r + (r - .035) * math.sin(R(a)), e - r + (r - .035) * math.cos(R(a))) for a in (0, 30, 60, 90)] + [(e - .035, e - l)]
+    ps = []; e, l, r = .485, .28, .13; arco = [(e - l, e)] + [(e - r + r * math.sin(R(a)), e - r + r * math.cos(R(a))) for a in (0, 30, 60, 90)] + [(e, e - l)]
     for q in range(4):
         M = Matrix.Rotation(R(90 * q), 3, 'Z'); pts = [V((*p, 0)) for p in arco]; v, t = [], []
         for i, p in enumerate(pts):
             d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); n = V((-d.y, d.x, 0))
-            for w, z in ((.045, .03), (.027, .105), (-.027, .105), (-.045, .03)): v.append(p + n * w + V((0, 0, z)))
+            for w, z in ((.062, .03), (.040, .110), (-.040, .110), (-.062, .03)): v.append(p + n * w + V((0, 0, z)))
         for i in range(len(pts) - 1):
             for j in range(3): a = i * 4 + j; t += [(a, a + 1, a + 5), (a, a + 5, a + 4)]
         for i, s in ((0, -1), (len(pts) - 1, 1)):       # pontas arredondadas
-            d = (pts[1] - pts[0]).normalized() if s < 0 else (pts[-1] - pts[-2]).normalized(); k = len(v); v += [pts[i] + d * s * .042 + V((0, 0, .03)), pts[i] + d * s * .024 + V((0, 0, .095))]; b = i * 4
+            d = (pts[1] - pts[0]).normalized() if s < 0 else (pts[-1] - pts[-2]).normalized(); k = len(v); v += [pts[i] + d * s * .055 + V((0, 0, .03)), pts[i] + d * s * .034 + V((0, 0, .100))]; b = i * 4
             t += [(b, k, k + 1), (b, k + 1, b + 1), (b + 1, k + 1, b + 2), (b + 2, k + 1, b + 3), (b + 3, k + 1, k)] if s < 0 else [(b, k + 1, k), (b, b + 1, k + 1), (b + 1, b + 2, k + 1), (b + 2, b + 3, k + 1), (b + 3, k, k + 1)]
-        ps.append(por_malha([tuple(M @ x) for x in v], t, 'creme', 'canto', q))
+        ps.append(por_malha([tuple(M @ x) for x in v], t, 'creme', 'canto', q, alfa=AVISO))
     soltar(ps, 'mira')
 
 
@@ -212,7 +213,7 @@ def almofada(contorno, meia, bojo, dentro):
 def seta():
     """Ponta na origem, apontando para baixo; o resto sobe."""
     m = [(.035, .010), (.262, .215), (.285, .262), (.255, .300), (.122, .300), (.118, .520), (.082, .565)]
-    v, t = almofada(m + [(-x, z) for x, z in reversed(m)], .055, .100, .040); soltar([por_malha(v, t, 'coral', 'seta', 0, 75)], 'seta')
+    v, t = almofada(m + [(-x, z) for x, z in reversed(m)], .055, .100, .040); soltar([por_malha(v, t, 'coral', 'seta', 0, 75, alfa=AVISO)], 'seta')
 
 
 def moeda():
@@ -221,7 +222,8 @@ def moeda():
 
 
 def gota():
-    g = G_('gota', 'gota'); g.torno([(0, -.052), (.041, -.022), (.030, .020), (0, .070)], segs=8); g.fim(bevel=0)
+    """Grande, porque tambem e o aviso de sede em cima da planta."""
+    v, t, su = massa._torno([(0, -.110), (.076, -.054), (.058, .026), (0, .112)], segs=8); soltar([Prim(v, t, 'gota', 'gota', alfa=.5)], 'gota')
 
 
 def bolinha():
@@ -254,11 +256,28 @@ def flor_leve(cor):
 PEDRAS = [(-5.95, -3.05), (-5.10, -2.45), (-4.10, -1.95), (-3.05, -1.75), (-1.95, -1.95), (-1.05, -1.65), (-1.45, -.55), (-1.60, .75), (-1.30, 1.95), (-1.55, 3.15), (-.95, 4.35), (-1.0, 5.65), (-.40, 6.85), (-.62, 8.15), (-.05, 9.45), (-.35, 10.8), (.20, 12.2), (-.10, 13.6), (.25, 15.0)]
 
 
-def caminho():
-    c = G_('caminho'); c.mancha([(x, -z) for x, z in CAMINHO], -.02, .05); c.fim(bevel=.02); p = G_('areia', 'pedras'); r = random.Random(2)
-    for i, (x, z) in enumerate(PEDRAS): p.cone(r.uniform(.23, .30), .21, .055, (x, -z, .022), (r.uniform(-2, 2), r.uniform(-2, 2), i * 40), segs=9)
-    p.fim(bevel=.02)
+def laje(x, z, r, i, rn):
+    """Pedra chata de contorno torto: 9 lados, borda macia."""
+    n, y, g = 9, -z, i * .7; f = [1 + rn.uniform(-.10, .10) for _ in range(n)]; c = [(math.cos(g + 2 * math.pi * k / n) * f[k] * r * 1.08, math.sin(g + 2 * math.pi * k / n) * f[k] * r * .94) for k in range(n)]
+    v = [(x + a, y + b, .018) for a, b in c] + [(x + a * .84, y + b * .84, .066) for a, b in c] + [(x, y, .070)]
+    return por_malha(v, [q for a in range(n) for b in [(a + 1) % n] for q in ((a, b, n + b), (a, n + b, n + a), (n + a, n + b, 2 * n))], 'areia', 'pedras', i)
 
+
+def caminho():
+    from mathutils.geometry import tessellate_polygon
+    c = B.curva([(x, -z) for x, z in CAMINHO], 4); n = len(c); area = sum(a.x * b.y - b.x * a.y for a, b in zip(c, c[1:] + c[:1])); c = c if area > 0 else c[::-1]; ins = []
+    for i in range(n):
+        d = (c[(i + 1) % n] - c[i - 1]).normalized(); q = V((-d.y, d.x, 0)); ins.append(c[i] + q * .045)
+    v = [(p.x, p.y, -.02) for p in c] + [(p.x + (q.x - p.x) * .25, p.y + (q.y - p.y) * .25, .020) for p, q in zip(c, ins)] + [(p.x, p.y, .032) for p in ins]; t = []
+    for k in range(2):
+        for i in range(n): j = (i + 1) % n; t += [(k * n + i, k * n + j, (k + 1) * n + j), (k * n + i, (k + 1) * n + j, (k + 1) * n + i)]
+    for a, b, d in tessellate_polygon([ins]):
+        if (ins[b] - ins[a]).cross(ins[d] - ins[a]).z < 0: b, d = d, b
+        t.append((2 * n + a, 2 * n + b, 2 * n + d))
+    r = random.Random(2); soltar([por_malha(v, t, 'caminho', 'caminho', 0, 60)] + [laje(x, z, r.uniform(.24, .31), i, r) for i, (x, z) in enumerate(PEDRAS)], 'caminho')
+
+
+CHAO_DE_PLANTAR = .10      # altura do meio da Terra: semente, broto e planta nascem ai
 
 # nome: (funcao, limite, ajustes de densidade, alcance da oclusao, 'chao' ou 'solta')
 PECAS = {
@@ -272,16 +291,24 @@ PECAS = {
 }
 
 
-def pecas(so=None):
+def centrar(ps, sim=True):
+    """Poe o meio da caixa da peca na origem."""
+    if sim:
+        v = np.concatenate([p.v[np.unique(p.t)] for p in ps]); m = (v.min(0) + v.max(0)) / 2
+        for p in ps: p.v = p.v - m
+    return ps
+
+
+def pecas():
     comecar(); B.E.cores.update(CORES); g = glb.Glb(); tab = {}; t0 = __import__('time').time()
     for n, (fn, lim, aj, alc, modo) in PECAS.items():
         rn = random.Random(sum(map(ord, n))); solta = modo == 'solta'
         def faz():
-            limpar(); ps = [uv_cubo(p, rn) for p in modelar(fn)[0]]; ps = cortar_escondidos(ps, ceu=not solta)
+            limpar(); ps = [uv_cubo(p, rn) for p in centrar(modelar(fn)[0], n.startswith('Colhido'))]; ps = cortar_escondidos(ps, ceu=not solta)
             return ps if solta else aparar_chao(ps)
         ps, d = caber(faz, lim, **aj); m = fechar(ps, alc, chao=not solta)
         if n.startswith('Terra'):       # camalhao claro, sulco escuro: le de longe mesmo sem sombra
-            k = np.clip((m['pos'][:, 2] - .025) / .065, 0, 1); m['cor'][:, :3] = np.clip(m['cor'][:, :3] * (.66 + .44 * k)[:, None], 0, 1)
+            k = np.clip((m['pos'][:, 2] - .025) / .065, 0, 1)[:, None]; m['cor'][:, :3] = np.clip(m['cor'][:, :3] * (np.array([.86, .74, 1.0]) * (1 - k) + 1.1 * k), 0, 1)      # menos verde no escuro: o AgX puxa marrom para oliva
         g.no(n, mesh=g.malha(n, m)); tab[n] = contar(ps); print(f'{n}: {tab[n]}/{lim} (densidade {d}, {__import__("time").time() - t0:.0f}s)', flush=True)
     arq = os.path.join(SAIDA, 'fazenda.glb'); g.salvar(arq + '.tmp'); os.replace(arq + '.tmp', arq); return tab
 

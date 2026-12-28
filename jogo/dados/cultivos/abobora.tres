@@ -11,5 +11,5 @@ semente = 8
 venda = 36
 dias = 3
 pecas = PackedStringArray("Semente", "Broto_abobora", "Abobora_media", "Abobora")
-escalas = PackedFloat32Array(1, 1, 1, 0.95)
+escalas = PackedFloat32Array(1, 1, 0.9, 0.85)
 colhido = "Colhido_abobora"

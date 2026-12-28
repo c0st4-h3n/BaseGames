@@ -9,7 +9,7 @@ from massa import *
 import glb
 from inimigos import mrot, mtr, em
 
-FPS = 12
+FPS = 12; G = GLeve
 D_ = An.D; L, T_, CC, H, a_ = D_['L'], D_['T'], D_['C'], D_['H'], D_['a']
 OSSOS = [('raiz', None), ('corpo', 'raiz'), ('tronco', 'corpo'), ('cabeca', 'tronco'), ('chapeu', 'cabeca')] + \
         [(n + '_' + s, 'corpo') for s in 'ED' for n in ('braco', 'antebraco', 'perna', 'pe')] + [('mao_E', 'corpo')]
@@ -29,14 +29,16 @@ def entre(p, q, comp):
     return np.array(Matrix.LocRotScale(p, V((0, 0, 1)).rotation_difference(d), V((w, w, e))))
 
 
-def pose(quadril=0, sx=0, pulo=0, sz=1., incl=0, giro=0, tomba=0, cab=(0, 0, 0), chapeu=0, mao_e=(.6, .12, .5), mao_d=(-.47, .1, .44), alfa=102, guin=62, pes=((0, 0, 0), (0, 0, 0)), ferr=None):
+def pose(quadril=0, sx=0, pulo=0, sz=1., incl=0, giro=0, tomba=0, cab=(0, 0, 0), chapeu=0, mao_e=(.6, .12, .5), mao_d=(-.47, .1, .44), alfa=102, guin=62, pes=((0, 0, 0), (0, 0, 0)), ferr=None, elastico=False):
     """Matriz local de cada osso. Mao = (lado, frente, altura); pe = (frente, altura, bico): bico > 0 aponta para baixo.
-    `ferr` = (tombo para a frente, tombo de lado, giro) da ferramenta pendurada na mao E, no lugar de alfa e guin."""
+    `ferr` = (tombo para a frente, tombo de lado, giro) da ferramenta pendurada na mao E, no lugar de alfa e guin.
+    `elastico`: braco esticado demais puxa so a parte de cima, para a mao nao virar ovo nem o cotovelo furar a manga."""
     k = 1 / math.sqrt(sz); M = {'raiz': np.eye(4), 'corpo': mtr(0, 0, pulo) @ np.diag([k, k, sz, 1])}
     hip = V((sx, 0, L + quadril)); M['tronco'] = mtr(*hip) @ mrot(incl, tomba, giro); Mt = Matrix(M['tronco'].tolist())
     M['cabeca'] = mtr(0, 0, T_) @ mrot(*cab); M['chapeu'] = mtr(0, 0, chapeu)
     for s, l, mao, pe in ((1, 'E', mao_e, pes[0]), (-1, 'D', mao_d, pes[1])):
         o = Mt @ V((s * CC * .84, 0, T_ * .84)); m = V((mao[0], -mao[1], mao[2])); c = An.braco(o, m, .26, .27, V((s * .7, .45, -.6)))
+        if elastico and (m - o).length > .51: c = m - (m - o).normalized() * .27
         M['braco_' + l], M['antebraco_' + l] = entre(o, c, .26), entre(c, m, .27)
         if s > 0: M['mao_E'] = np.array(Matrix.Translation(m) @ Euler((0, 0, R(guin))).to_matrix().to_4x4() @ Euler((R(90 - alfa), 0, 0)).to_matrix().to_4x4()) if ferr is None else mtr(*m) @ mrot(0, 0, ferr[2]) @ mrot(ferr[0], ferr[1]) @ SOLTA
         F = mtr(s * .16, -pe[0], pe[1]) @ mrot(0, 0, s * 10) @ em((0, -.20 if pe[2] > 0 else .10, 0), mrot(pe[2])); M['pe_' + l] = F
@@ -69,52 +71,55 @@ def andar():
     return out
 
 
+def acao(**k): return pose(elastico=True, **k)
+
+
 def cavar():
     """Arma, estica la em cima, BATE (pose 2), segura, solta, volta."""
-    dois = (-.02, .27, .80)      # a outra mao pega no cabo na hora da batida
-    return [pose(quadril=-.07, sx=.02, sz=.90, incl=-7, giro=16, cab=(4, 0, -8), mao_e=(.66, -.10, .80), mao_d=(-.42, .36, .66), alfa=128, guin=34),
-            pose(quadril=.05, sx=.03, pulo=.10, sz=1.13, incl=-17, giro=24, tomba=-3, cab=(2, 0, -16), chapeu=.03, mao_e=(.60, -.16, 1.24), mao_d=(-.40, .46, .98), alfa=150, guin=16, pes=((-.05, 0, 18), (.06, 0, 6))),
-            pose(quadril=-.13, sx=-.01, sz=.84, incl=33, giro=-20, cab=(-12, 0, 12), chapeu=.0, mao_e=(.20, .406, .655), mao_d=dois, alfa=-38, guin=-34, pes=((.10, 0, 0), (-.12, 0, 0))),
-            pose(quadril=-.10, sx=-.01, sz=.90, incl=30, giro=-18, cab=(-8, 0, 10), chapeu=.07, mao_e=(.205, .40, .665), mao_d=(-.015, .265, .81), alfa=-36, guin=-34, pes=((.10, 0, 0), (-.12, 0, 0))),
-            pose(quadril=-.03, sz=1.0, incl=12, giro=-4, cab=(2, 0, 4), chapeu=.02, mao_e=(.46, .36, .66), mao_d=(-.40, .22, .60), alfa=40, guin=10),
-            pose(quadril=.0, sz=1.03, incl=2, giro=2, cab=(2, 0, 0), mao_e=(.60, .16, .54), mao_d=(-.47, .12, .47), alfa=92, guin=52)]
+    dois = (-.015, .25, .80)      # a outra mao pega no cabo na hora da batida
+    return [acao(quadril=-.07, sx=.02, sz=.90, incl=-7, giro=16, cab=(4, 0, -8), mao_e=(.66, -.10, .80), mao_d=(-.42, .36, .66), alfa=128, guin=34),
+            acao(quadril=.05, sx=.03, pulo=.10, sz=1.13, incl=-17, giro=24, tomba=-3, cab=(2, 0, -16), chapeu=.02, mao_e=(.60, -.16, 1.24), mao_d=(-.40, .46, .98), alfa=150, guin=16, pes=((-.05, 0, 18), (.06, 0, 6))),
+            acao(quadril=-.13, sx=-.01, sz=.84, incl=33, giro=-20, cab=(-12, 0, 12), chapeu=.0, mao_e=(.205, .385, .655), mao_d=dois, alfa=-38, guin=-34, pes=((.10, 0, 0), (-.12, 0, 0))),
+            acao(quadril=-.10, sx=-.01, sz=.90, incl=30, giro=-18, cab=(-8, 0, 10), chapeu=.028, mao_e=(.205, .38, .665), mao_d=(-.015, .245, .81), alfa=-36, guin=-34, pes=((.10, 0, 0), (-.12, 0, 0))),
+            acao(quadril=-.03, sz=1.0, incl=12, giro=-4, cab=(2, 0, 4), chapeu=.02, mao_e=(.46, .36, .66), mao_d=(-.40, .22, .60), alfa=40, guin=10),
+            acao(quadril=.0, sz=1.03, incl=2, giro=2, cab=(2, 0, 0), mao_e=(.60, .16, .54), mao_d=(-.47, .12, .47), alfa=92, guin=52)]
 
 
 def plantar():
     """Agacha e aperta a semente no chao com a mao livre (pose 2); a outra segura o saquinho."""
-    return [pose(quadril=-.06, sz=.95, incl=14, giro=10, cab=(6, 0, -4), mao_e=(.58, .10, .56), mao_d=(-.34, .30, .62), ferr=(0, 0, 0)),
-            pose(quadril=-.12, sz=.88, incl=28, giro=22, cab=(2, 0, -8), mao_e=(.60, .10, .56), mao_d=(-.14, .60, .46), ferr=(-6, 0, 0), pes=((.12, 0, 0), (-.08, 0, 10))),
-            pose(quadril=-.17, sz=.80, incl=38, giro=26, cab=(-6, 0, -10), mao_e=(.60, .02, .50), mao_d=(.0, ALVO, .15), ferr=(-14, 0, 0), pes=((.16, 0, 0), (-.10, 0, 16))),
-            pose(quadril=-.16, sz=.83, incl=36, giro=25, cab=(-2, 0, -12), chapeu=.03, mao_e=(.60, .03, .53), mao_d=(.0, ALVO, .17), ferr=(-8, 0, 0), pes=((.16, 0, 0), (-.10, 0, 16))),
-            pose(quadril=-.04, sz=1.0, incl=10, giro=8, cab=(2, 0, -2), mao_e=(.60, .10, .52), mao_d=(-.38, .30, .56), ferr=(0, 0, 0))]
+    return [acao(quadril=-.06, sz=.95, incl=14, giro=10, cab=(6, 0, -4), mao_e=(.58, .10, .56), mao_d=(-.34, .30, .62), ferr=(0, 0, 0)),
+            acao(quadril=-.12, sz=.88, incl=28, giro=22, cab=(2, 0, -8), mao_e=(.60, .10, .56), mao_d=(-.14, .60, .46), ferr=(-6, 0, 0), pes=((.12, 0, 0), (-.08, 0, 10))),
+            acao(quadril=-.17, sz=.80, incl=38, giro=26, cab=(-6, 0, -10), mao_e=(.60, .02, .50), mao_d=(.0, ALVO, .15), ferr=(-14, 0, 0), pes=((.16, 0, 0), (-.10, 0, 16))),
+            acao(quadril=-.16, sz=.83, incl=36, giro=25, cab=(-2, 0, -12), chapeu=.025, mao_e=(.60, .03, .53), mao_d=(.0, ALVO, .17), ferr=(-8, 0, 0), pes=((.16, 0, 0), (-.10, 0, 16))),
+            acao(quadril=-.04, sz=1.0, incl=10, giro=8, cab=(2, 0, -2), mao_e=(.60, .10, .52), mao_d=(-.38, .30, .56), ferr=(0, 0, 0))]
 
 
 def regar():
-    """Levanta, inclina e despeja: a agua sai da pose 2 a 4, com o bico na frente do queixo."""
-    return [pose(quadril=-.05, sz=.94, incl=-3, giro=14, cab=(5, 0, -6), mao_e=(.62, .02, .74), mao_d=(-.45, .22, .55), ferr=(-16, 0, 8)),
-            pose(quadril=.02, sz=1.05, incl=-8, giro=4, cab=(0, -3, -2), chapeu=.01, mao_e=(.56, .20, 1.10), mao_d=(-.40, .34, .66), ferr=(6, 0, -14)),
-            pose(quadril=-.03, sz=.97, incl=-5, giro=-14, tomba=-3, cab=(7, -7, 10), mao_e=(.47, .22, 1.14), mao_d=(-.44, .30, .62), ferr=(38, 0, -32)),
-            pose(quadril=-.02, sz=.98, incl=-5, giro=-12, tomba=-3, cab=(8, -8, 9), mao_e=(.47, .23, 1.17), mao_d=(-.45, .28, .64), ferr=(46, 0, -28)),
-            pose(quadril=-.03, sz=.97, incl=-4, giro=-14, tomba=-3, cab=(8, -7, 10), mao_e=(.47, .23, 1.13), mao_d=(-.44, .30, .62), ferr=(40, 0, -34)),
-            pose(quadril=-.01, sz=1.0, incl=0, giro=-2, cab=(3, 0, 2), mao_e=(.60, .14, .68), mao_d=(-.46, .14, .48), ferr=(4, 0, -4))]
+    """Levanta, arqueia para tras e despeja: a agua sai da pose 2 a 4, com o bico na frente do queixo.
+    O corpo vai para tras para o chapeu nao tapar o regador na camera do jogo."""
+    joga = lambda dz, tombo, c: acao(quadril=-.03, sx=-.02, sz=.97, incl=-15, giro=-20, tomba=-5, cab=(8, -5, 14 + c), mao_e=(.32, .44, 1.285 + dz), mao_d=(-.46, .26, .60 + dz * .5), ferr=(tombo, 0, -62), pes=((.08, 0, 0), (-.08, 0, 0)))
+    return [acao(quadril=-.06, sz=.93, incl=-2, giro=16, cab=(6, 0, -8), mao_e=(.62, .02, .72), mao_d=(-.45, .22, .55), ferr=(-18, 0, 6)),
+            acao(quadril=.03, sz=1.07, incl=-14, giro=-6, tomba=-3, cab=(2, -3, 4), chapeu=.015, mao_e=(.42, .34, 1.20), mao_d=(-.42, .32, .66), ferr=(2, 0, -40), pes=((.06, 0, 0), (-.06, 0, 0))),
+            joga(0, 47, 0), joga(.03, 56, -4), joga(-.01, 49, 2),
+            acao(quadril=-.01, sz=1.0, incl=-3, giro=-4, cab=(3, 0, 2), mao_e=(.58, .18, .70), mao_d=(-.46, .14, .48), ferr=(4, 0, -12))]
 
 
 def colher():
     """Agarra, faz forca, ARRANCA (pose 2) e mostra la em cima (poses 4 e 5)."""
-    alto = lambda z, sz, c: pose(quadril=.02, sz=sz, incl=-6, cab=(-12, 0, 0), chapeu=c, mao_e=(.47, .26, z), mao_d=(-.47, .26, z), ferr=(0, 0, 0))
-    return [pose(quadril=-.12, sz=.88, incl=26, cab=(-2, 0, 0), mao_e=(.26, .58, .40), mao_d=(-.26, .58, .40), ferr=(0, 0, 0)),
-            pose(quadril=-.17, sz=.80, incl=34, cab=(6, 0, 0), mao_e=(.17, .64, .24), mao_d=(-.17, .64, .24), ferr=(0, 0, 0), pes=((.06, 0, 0), (.06, 0, 0))),
-            pose(quadril=.0, sz=1.10, incl=-10, cab=(4, 0, 0), chapeu=.05, mao_e=(.21, .52, .72), mao_d=(-.21, .52, .72), ferr=(0, 0, 0), pes=((.08, 0, -16), (.08, 0, -16))),
-            pose(quadril=.03, pulo=.05, sz=1.08, incl=-10, cab=(-6, 0, 0), chapeu=.05, mao_e=(.42, .42, 1.18), mao_d=(-.42, .42, 1.18), ferr=(0, 0, 0)),
-            alto(1.50, 1.06, .02), alto(1.46, .99, .0)]
+    alto = lambda z, sz, c: acao(quadril=.02, pulo=c, sz=sz, incl=-7, cab=(-15, 0, 0), chapeu=c * .6, mao_e=(.40, .27, z), mao_d=(-.40, .27, z), ferr=(0, 0, 0), pes=((0, 0, c * 400), (0, 0, c * 400)))
+    return [acao(quadril=-.12, sz=.88, incl=26, cab=(-2, 0, 0), mao_e=(.26, .58, .40), mao_d=(-.26, .58, .40), ferr=(0, 0, 0)),
+            acao(quadril=-.17, sz=.80, incl=34, cab=(6, 0, 0), mao_e=(.17, .64, .24), mao_d=(-.17, .64, .24), ferr=(0, 0, 0), pes=((.06, 0, 0), (.06, 0, 0))),
+            acao(quadril=.0, sz=1.10, incl=-10, cab=(4, 0, 0), chapeu=.02, mao_e=(.21, .52, .72), mao_d=(-.21, .52, .72), ferr=(0, 0, 0), pes=((.08, 0, -16), (.08, 0, -16))),
+            acao(quadril=.03, pulo=.05, sz=1.08, incl=-10, cab=(-6, 0, 0), chapeu=.028, mao_e=(.42, .44, 1.28), mao_d=(-.42, .44, 1.28), ferr=(0, 0, 0)),
+            alto(1.70, 1.07, .04), alto(1.66, 1.0, .0)]
 
 
 def comemorar():
-    """Dois pulinhos com os bracos para cima; cai amassando e volta."""
-    def p(sz, pulo=0., q=0., z=1.12, lado=.64, cab=(0, 0, 0), ch=0., bico=0): return pose(quadril=q, pulo=pulo, sz=sz, incl=-3, cab=cab, chapeu=ch, mao_e=(lado, .08, z), mao_d=(-lado, .08, z + .02), alfa=94, guin=40, pes=((.0, 0, bico), (.0, 0, bico)))
-    return [p(.86, q=-.09, z=.62, lado=.56, cab=(8, 0, 0)), p(1.12, .10, .02, 1.08, .66, (-6, 4, 4), .02, 26), p(1.05, .24, .02, 1.20, .64, (-10, 9, 10), .06, 22), p(1.0, .16, .02, 1.16, .66, (-9, 4, 14), .14, 14),
-            p(.85, 0, -.09, 1.02, .68, (4, 0, 14), .03), p(1.10, .08, .02, 1.10, .66, (-6, -5, 6), .01, 26), p(1.04, .18, .02, 1.18, .64, (-9, -9, 0), .06, 20), p(.88, 0, -.07, 1.02, .67, (3, -3, 0), .09),
-            p(1.02, 0, 0, .84, .64, (0, 0, 0), .01), p(1.0, 0, 0, .60, .58)]
+    """Dois pulinhos com os bracos para cima; cai amassando e volta. O chapeu sobe no maximo 3 cm: embaixo dele o cabelo e cortado."""
+    def p(sz, pulo=0., q=0., z=1.12, lado=.64, cab=(0, 0, 0), ch=0., bico=0): return acao(quadril=q, pulo=pulo, sz=sz, incl=-3, cab=cab, chapeu=ch, mao_e=(lado, .08, z), mao_d=(-lado, .08, z + .02), alfa=94, guin=40, pes=((.0, 0, bico), (.0, 0, bico)))
+    return [p(.86, q=-.09, z=.62, lado=.56, cab=(8, 0, 0)), p(1.12, .10, .02, 1.30, .72, (-6, 4, 4), .02, 26), p(1.05, .24, .02, 1.46, .70, (-10, 9, 10), .02, 22), p(1.0, .16, .02, 1.42, .74, (-9, 4, 14), .03, 14),
+            p(.85, 0, -.09, 1.20, .76, (4, 0, 14), .02), p(1.10, .08, .02, 1.34, .72, (-6, -5, 6), .01, 26), p(1.04, .18, .02, 1.46, .70, (-9, -9, 0), .02, 20), p(.88, 0, -.07, 1.20, .74, (3, -3, 0), .03),
+            p(1.02, 0, 0, .90, .66, (0, 0, 0), .01), p(1.0, 0, 0, .60, .58)]
 
 
 def globais(M):

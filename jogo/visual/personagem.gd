@@ -5,6 +5,7 @@ extends Node3D
 const VELOCIDADE := 3.0
 const POSES_POR_SEGUNDO := 12.0                 ## como a animacao foi feita no Blender
 const CONTATO := 2.0                            ## em toda acao, a pose em que encosta no alvo
+const BOM_DE_AGIR := Vector2(0.66, 0.84)        ## metros ate o alvo em que o gesto alcanca
 const PASSADA := 1.65                           ## metros por segundo em que o pe nao escorrega, uma pose por batida
 
 var cenario: Cenario
@@ -20,6 +21,7 @@ var _player: AnimationPlayer
 var _corpo: Node3D
 var _acao := &""                                ## o que esta fazendo: cavar, plantar, regar, colher ou comemorar
 var _ao_bater := Callable()
+var _ajeita := Vector2.ZERO                     ## onde ele quer estar quando a ferramenta encostar
 var _segurando := ""                            ## malha na mao
 var _partes: Dictionary[String, MeshInstance3D] = {}
 
@@ -56,10 +58,17 @@ func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable) -
 	_pose = 0.0
 	_anda = false
 	var d := alvo - _lugar
-	if d.length() > 0.05:
-		_giro = atan2(d.x, d.y)
-		_corpo.rotation.y = _giro
+	_ajeita = _lugar
+	if acao != &"comemorar":
+		var rumo := d.normalized() if d.length() > 0.2 else frente()
+		_giro = atan2(rumo.x, rumo.y)
+		# meio passo para a frente ou para tras, para a mao cair no lugar certo e o corpo nao tapar o canteiro
+		_ajeita = cenario.livre(alvo - rumo * clampf(d.length() if d.length() > 0.2 else 0.0, BOM_DE_AGIR.x, BOM_DE_AGIR.y))
+	else:
+		_giro = 0.0
+	_corpo.rotation.y = _giro
 	_mostrar_na_mao(na_mao)
+	_trocar_rosto(false, _acao == &"comemorar")
 	# a primeira pose entra ja, sem esperar a proxima batida: o toque tem que responder na hora
 	_player.play(_acao)
 	_player.seek(0.5 / POSES_POR_SEGUNDO, true)
@@ -67,6 +76,10 @@ func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable) -
 
 func ocupado() -> bool:
 	return _acao != &""
+
+
+func acao() -> StringName:
+	return _acao
 
 
 func lugar() -> Vector2:
@@ -94,9 +107,13 @@ func _process(delta: float) -> void:
 	_forca = direcao.limit_length(1.0).length()
 	if ocupado():
 		# depois que bateu, empurrar o direcional corta o resto da pose: ninguem espera a animacao acabar
-		if _forca > 0.12 and _pose >= CONTATO + 2.0 and _acao != &"comemorar":
+		if _forca > 0.12 and _pose >= CONTATO + 2.0:
 			_largar()
 		else:
+			if _pose < CONTATO and _lugar != _ajeita:
+				_lugar = cenario.andar(_lugar, _lugar.move_toward(_ajeita, 4.2 * delta))
+				if not em_passos:
+					position = Vector3(_lugar.x, 0, _lugar.y)
 			return
 	_anda = _forca > 0.12
 	if _anda:
@@ -117,6 +134,8 @@ func _bateu(_n: int) -> void:
 			_largar()
 		else:
 			_player.seek((floorf(_pose) + 0.5) / POSES_POR_SEGUNDO, true)
+			if em_passos:
+				position = Vector3(_lugar.x, 0, _lugar.y)
 			return
 	var nome := &"andar" if _anda else &"parado"
 	if _player.current_animation != nome:
@@ -148,10 +167,11 @@ func _largar() -> void:
 		bate.call()
 	_acao = &""
 	_pose = 0.0
+	_trocar_rosto(false)
 	_mostrar_na_mao(_segurando)
 
 
-func _trocar_rosto(fechado: bool) -> void:
-	for par: Array in [["Olhos_abertos", not fechado], ["Olhos_fechados", fechado], ["Boca_sorriso", true], ["Boca_aberta", false]]:
+func _trocar_rosto(fechado: bool, rindo := false) -> void:
+	for par: Array in [["Olhos_abertos", not fechado], ["Olhos_fechados", fechado], ["Boca_sorriso", not rindo], ["Boca_aberta", rindo]]:
 		if _partes.has(par[0]):
 			_partes[par[0]].visible = par[1]

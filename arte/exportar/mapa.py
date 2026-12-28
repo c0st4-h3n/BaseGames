@@ -56,7 +56,7 @@ def montar():
     def arvore(emin, emax, folga=.6):
         def f(x, z):
             if not livre(x, z, folga): return
-            t = r.choices((ARV, MANGA, IPE), (6, 2, 2.2))[0]; e = r.uniform(emin, emax); por(t, x, z, r.uniform(-.5, .5), e, 1.0 * e)
+            t = r.choices((ARV, MANGA, IPE), (6, 2, 1.5))[0]; e = r.uniform(emin, emax); por(t, x, z, r.uniform(-.5, .5), e, 1.0 * e)
         return f
     tentar(900, (-23, 23, -22.5, -11.2), 1.05, arvore(1.0, 1.35)); tentar(500, (-23, -14.9, -11.5, 13), 1.05, arvore(.95, 1.25)); tentar(500, (15.2, 23, -11.5, 13), 1.05, arvore(.95, 1.25))
     # ao sul, so arbusto e pedra perto do mapa; copa so la embaixo, para nao tapar quem anda
@@ -74,8 +74,8 @@ def montar():
         mancha = sum(math.sin(a * x + b * z + c) for a, b, c in ondas) / 4; dentro_ = em(x, z, (-16, 16, -12, 12)); ralo = em(x, z, ROCA, .4) or em(x, z, MAQUINAS, .2)
         if no_caminho(x, z, .22) or not longe(x, z, .12): return
         if r.random() > (.55 if ralo else .92 + .6 * mancha if dentro_ else .6): return
-        if r.random() < (.10 if ralo else .17):
-            c = min(cor, key=lambda q: math.hypot(q[0] - x, q[1] - z))[2]
+        if r.random() < (.12 if ralo else .22):
+            c = min(cor, key=lambda q: math.hypot(q[0] - x, q[1] - z))[2] if r.random() < .6 else r.choice(('branca', 'rosa', 'amarela'))
             for i in range(2 if ralo else 3):
                 a = r.uniform(0, 6.28) + i * 2.1; xx, zz = x + math.cos(a) * r.uniform(.12, .24), z + math.sin(a) * r.uniform(.12, .24)
                 por('Flor_leve_' + c, xx, zz, r.uniform(0, 6.28), r.uniform(1.0, 1.4))

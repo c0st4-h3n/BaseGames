@@ -1,6 +1,6 @@
-"""Gera tudo de jogo/arte. Uso: python gerar_tudo.py [texturas] [inimigos] [cenario] [personagem] [vaca]"""
+"""Gera tudo de jogo/arte. Uso: python gerar_tudo.py [texturas] [inimigos] [cenario] [personagem] [vaca] [fazenda] [mapa]"""
 import os, subprocess, sys, time
-AQUI = os.path.dirname(os.path.abspath(__file__)); PARTES = ('texturas', 'inimigos', 'cenario', 'personagem', 'vaca')
+AQUI = os.path.dirname(os.path.abspath(__file__)); PARTES = ('texturas', 'inimigos', 'cenario', 'personagem', 'vaca', 'fazenda', 'mapa')
 quais = sys.argv[1:] or PARTES
 if set(quais) - set(PARTES): sys.exit(f'partes: {", ".join(PARTES)}')
 for p in quais:         # um processo por parte: o Blender comeca limpo

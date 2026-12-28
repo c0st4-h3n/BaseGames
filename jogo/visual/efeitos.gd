@@ -71,10 +71,13 @@ func erguer(peca: String) -> void:
 	_tempo_erguido = 7
 
 
-## Chamado todo quadro com o lugar do personagem, para o que foi colhido acompanhar.
-func seguir(onde: Vector3) -> void:
+## Chamado todo quadro, para o que foi colhido acompanhar as maos. Some se elas forem fazer outra coisa.
+func seguir(onde: Vector3, frente: Vector2, maos_livres: bool) -> void:
+	if not maos_livres and _tempo_erguido <= 5:
+		_tempo_erguido = 0
 	_erguido.visible = _tempo_erguido > 0 and _tempo_erguido <= 5
-	_erguido.position = onde + Vector3(0, 1.95, 0)
+	# na mao do personagem: um pouco a frente, senao entra na aba do chapeu; na pose seguinte as maos descem
+	_erguido.position = onde + Vector3(frente.x * 0.27, 2.12 if _tempo_erguido == 5 else 1.95, frente.y * 0.27)
 
 
 func _bateu(n: int) -> void:

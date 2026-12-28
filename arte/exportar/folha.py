@@ -1,6 +1,8 @@
 """Folha de contato: abre o .glb pronto, monta as pecas lado a lado e renderiza com cor de vertice e texturas.
 
 Uso: python folha.py farelo|torrao|vaca|personagem|cenario|fazenda|cena [--so NOME,NOME] [--giro G] [--lado PX] [--colunas N] [--saida ARQ] [--noite]
+     python folha.py cena --mapa fazenda [--alvo X,Z]      (o mapa jogavel, na camera do jogo)
+     python folha.py personagem --anim cavar [--ferramenta Enxada|Regador|Saquinho|nada]
 """
 import json, math, os, sys
 import bpy
@@ -73,9 +75,9 @@ def op(a, n, d): return a[a.index(n) + 1] if n in a else d
 
 
 def cena(a):
-    """A cena inteira a partir do cenario.json, na camera do jogo."""
-    d = json.load(open(os.path.join(ARTE, 'cenario.json'))); noite = '--noite' in a; mt, ms = material(False, noite), material(True, noite); sc = bpy.context.scene; pecas = {}
-    for n in ('cenario', 'farelo', 'torrao', 'vaca'):
+    """A cena inteira a partir do cenario.json (ou do fazenda.json, com --mapa fazenda), na camera do jogo."""
+    mapa = op(a, '--mapa', 'cenario'); d = json.load(open(os.path.join(ARTE, mapa + '.json'))); noite = '--noite' in a; mt, ms = material(False, noite), material(True, noite); sc = bpy.context.scene; pecas = {}
+    for n in ('cenario', 'vaca', 'farelo', 'torrao') if mapa == 'cenario' else ('cenario', 'fazenda', 'vaca'):
         if not os.path.exists(os.path.join(ARTE, n + '.glb')): continue
         for o in abrir(n):
             if o.type == 'MESH': o.data.materials.clear(); o.data.materials.append(ms if n in ('farelo', 'torrao') else mt); pecas[o.name] = o.data; o.hide_render = True
@@ -83,9 +85,9 @@ def cena(a):
     for i in d['instancias']: por(i['peca'], i['x'], i['z'], i['giro'], i['y'], i['escala'])
     if 'parada_0' in pecas: por('parada_0', d['vaca'][0], d['vaca'][1], d['vaca'][2])
     for k, (x, y, g) in enumerate(((5.75, -.35, -48), (6.75, -1.45, -40), (5.3, -2.95, -62), (.95, -3.3, 48), (2.75, -3.35, 25)) if 'andar_0' in pecas else ()): por(f'andar_{k}', x, -y, R(g))
-    chao(); luz(noite); sc.render.resolution_x, sc.render.resolution_y = 1600, 760; c = bpy.data.cameras.new('c'); c.angle = 2 * math.atan(15.8 / 2 / 30); o = bpy.data.objects.new('c', c); al = V((.35, .62, .4)); o.location = al + V((0, -math.cos(R(43)), math.sin(R(43)))) * 30
+    chao(); luz(noite); sc.render.resolution_x, sc.render.resolution_y = 1600, 760; c = bpy.data.cameras.new('c'); c.angle = 2 * math.atan(15.8 / 2 / 30); o = bpy.data.objects.new('c', c); ax, az = map(float, op(a, '--alvo', '.35,-.62').split(',')); al = V((ax, -az, .4)); o.location = al + V((0, -math.cos(R(43)), math.sin(R(43)))) * 30
     o.rotation_euler = (al - o.location).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o); sc.camera = o
-    sc.render.filepath = op(a, '--saida', os.path.join(FOLHAS, 'cena_noite.png' if noite else 'cena.png')); bpy.ops.render.render(write_still=True); print('folha', sc.render.filepath)
+    sc.render.filepath = op(a, '--saida', os.path.join(FOLHAS, ('cena' if mapa == 'cenario' else mapa + '_mapa') + ('_noite.png' if noite else '.png'))); bpy.ops.render.render(write_still=True); print('folha', sc.render.filepath)
 
 
 def main():
@@ -96,11 +98,11 @@ def main():
         arm = next(o for o in obs if o.type == 'ARMATURE'); sc = bpy.context.scene; esconder = set(op(a, '--sem', 'Olhos_fechados,Boca_aberta').split(','))
         anim, poses = op(a, '--anim', 'andar'), op(a, '--poses', None); ac = next(x for x in bpy.data.actions if x.name.startswith(anim)); arm.animation_data.action = ac
         for t in arm.animation_data.nla_tracks: t.mute = True
-        n = 24 if anim == 'parado' else 8; import bmesh
+        n = dict(parado=24, andar=8, plantar=5, comemorar=10).get(anim, 6); import bmesh; ferr = op(a, '--ferramenta', dict(plantar='Saquinho', regar='Regador', colher='nada', comemorar='nada').get(anim, 'Enxada'))
         for f in ([int(x) for x in poses.split(',')] if poses else range(n)):
             t = f / 12 * sc.render.fps + .01; sc.frame_set(int(t), subframe=t - int(t)); dg = bpy.context.evaluated_depsgraph_get(); bm = bmesh.new()
             for o in obs:
-                if o.type != 'MESH' or o.name in esconder or o.name.split('_')[0] not in ('Corpo', 'Olhos', 'Boca', 'Enxada'): continue
+                if o.type != 'MESH' or o.name in esconder or o.name.split('_')[0] not in ('Corpo', 'Olhos', 'Boca', ferr): continue
                 ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev, depsgraph=dg); me.transform(o.matrix_world); bm.from_mesh(me)
             me = bpy.data.meshes.new(f'{anim}_{f}'); bm.to_mesh(me); bm.free(); ms.append((f'{anim} {f}', me, Matrix()))
     else:
