@@ -266,6 +266,9 @@ func _escolher(id: String) -> void:
 func _guiar(solto: bool) -> void:
 	hud.dica(guia.frase() if solto else "")
 	var a := guia.alvo(mundo, heroi.lugar(), cenario.lugar("Caixote"), _lugar_porta + Vector2(0, -0.6)) if solto else {}
+	var onde: Vector2 = a.get("onde", Vector2.ZERO)
+	var cam := ambiente.camera
+	hud.apontar_fora(cam.unproject_position(Vector3(onde.x, 0.5, onde.y)), cam.unproject_position(heroi.position + Vector3(0, 0.8, 0)), not a.is_empty())
 	# chegou perto, a seta sai da frente e quem fala e o botao
 	efeitos.apontar(a.get("onde", Vector2.ZERO), a.get("altura", 0.0), not a.is_empty() and heroi.lugar().distance_to(a.onde) > 1.5)
 

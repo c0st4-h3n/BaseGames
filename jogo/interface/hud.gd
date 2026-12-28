@@ -24,6 +24,7 @@ var _anel: Anel
 var _dia: Label
 var _moedas: Label
 var _mochila: Label
+var _rumo := Rumo.new()
 var _dica: PanelContainer
 var _dica_texto: Label
 var _recado: PanelContainer
@@ -41,6 +42,9 @@ func _ready() -> void:
 	add_child(raiz)
 	var margem := Recorte.new()
 	raiz.add_child(margem)
+	raiz.add_child(_rumo)
+	raiz.move_child(_rumo, 0)
+	_rumo.hide()
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margem.add_child(_area)
 	direcional = Estilo.direcional()
@@ -101,6 +105,15 @@ func dica(frase: String) -> void:
 	if frase != "" and _dica_texto.text != frase:
 		_dica_texto.text = frase
 		pular(_dica)
+
+
+## O alvo da dica saiu da tela: uma seta em volta do personagem diz para que lado ir. Tudo em pontos da tela.
+func apontar_fora(alvo: Vector2, heroi: Vector2, ligada: bool) -> void:
+	_rumo.visible = ligada and not Rect2(Vector2.ZERO, raiz.size).grow(-30).has_point(alvo)
+	if _rumo.visible:
+		var d := (alvo - heroi).normalized()
+		_rumo.position = heroi + d * 165.0
+		_rumo.rotation = d.angle()
 
 
 ## Recado curto que some sozinho.
@@ -282,6 +295,15 @@ func _fazer_cortina() -> void:
 static func _por_no_meio(pai: Control, c: Control) -> void:
 	pai.add_child(c)
 	c.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+
+
+class Rumo extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, 38, Estilo.CREME, true, -1, true)
+		draw_colored_polygon(PackedVector2Array([Vector2(22, 0), Vector2(-9, -19), Vector2(-9, 19)]), Estilo.CORAL)
 
 
 ## O relogio do dia: um anel que enche, com sol ou lua no meio.
