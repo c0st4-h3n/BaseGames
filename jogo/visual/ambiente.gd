@@ -19,6 +19,7 @@ var _mundo := Environment.new()
 var _alvo := Vector2.ZERO
 var _largura := LARGURA                         ## metros de um lado ao outro da tela agora
 var _incl := INCLINACAO
+var _perto := [Vector2.ZERO, 6.0]
 
 
 func montar(lampioes: PackedVector3Array) -> void:
@@ -106,6 +107,13 @@ func olhar(onde: Vector2, delta: float) -> void:
 ## Assistindo ao ataque: abre o quanto precisar para caber todo mundo.
 func assistir(onde: Vector2, largura: float, delta: float, pressa := 2.0) -> void:
 	_levar(onde, largura, deg_to_rad(52.0), delta, pressa)
+
+
+## Uma tela pediu para olhar de perto (conversa, personagem). Chega em um segundo e fica.
+func chegar_perto(onde: Vector2, largura: float) -> void:
+	_perto = [onde, largura]
+	var t := create_tween()
+	t.tween_method(func(_x: float) -> void: _levar(_perto[0], _perto[1], deg_to_rad(30.0), get_process_delta_time(), 7.0), 0.0, 1.0, 1.0)
 
 
 func _levar(onde: Vector2, largura: float, incl: float, delta: float, pressa: float) -> void:
