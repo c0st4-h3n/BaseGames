@@ -1,11 +1,219 @@
-[gd_resource type="Resource" script_class="Ajustes" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="Ajustes" load_steps=34 format=3]
 
-[ext_resource type="Script" path="res://dados/ajustes.gd" id="1"]
-[ext_resource type="Script" path="res://dados/cultivo.gd" id="2"]
-[ext_resource type="Resource" path="res://dados/cultivos/repolho.tres" id="3"]
-[ext_resource type="Resource" path="res://dados/cultivos/milho.tres" id="4"]
-[ext_resource type="Resource" path="res://dados/cultivos/abobora.tres" id="5"]
+[ext_resource type="Script" path="res://dados/ajustes.gd" id="ajustes"]
+[ext_resource type="Script" path="res://dados/cultivo.gd" id="cultivo"]
+[ext_resource type="Script" path="res://dados/item.gd" id="item"]
+[ext_resource type="Script" path="res://dados/receita.gd" id="receita"]
+[ext_resource type="Script" path="res://dados/construcao.gd" id="construcao"]
+[ext_resource type="Script" path="res://dados/pesquisa.gd" id="pesquisa"]
+[ext_resource type="Resource" path="res://dados/cultivos/repolho.tres" id="repolho"]
+[ext_resource type="Resource" path="res://dados/cultivos/milho.tres" id="milho"]
+[ext_resource type="Resource" path="res://dados/cultivos/abobora.tres" id="abobora"]
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("item")
+id = "fuba"
+nome = "Fubá"
+plural = "sacos de fubá"
+venda = 26
+peca = "Item_fuba"
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("item")
+id = "broa"
+nome = "Broa"
+plural = "broas"
+venda = 70
+peca = "Item_broa"
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("item")
+id = "doce"
+nome = "Doce de abóbora"
+plural = "doces"
+venda = 64
+peca = "Item_doce"
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("item")
+id = "raspa"
+nome = "Raspa seca"
+plural = "raspas secas"
+venda = 0
+peca = "Item_raspa"
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("receita")
+maquina = "moinho"
+entra = "milho"
+quantos = 1
+sai = "fuba"
+segundos = 15.0
+
+[sub_resource type="Resource" id="s6"]
+script = ExtResource("receita")
+maquina = "forno"
+entra = "abobora"
+quantos = 1
+sai = "doce"
+segundos = 25.0
+
+[sub_resource type="Resource" id="s7"]
+script = ExtResource("receita")
+maquina = "forno"
+entra = "fuba"
+quantos = 2
+sai = "broa"
+segundos = 25.0
+
+[sub_resource type="Resource" id="s8"]
+script = ExtResource("construcao")
+id = "moinho"
+nome = "Moinho"
+texto = "Transforma milho em fubá."
+preco = 60
+lado = 2
+
+[sub_resource type="Resource" id="s9"]
+script = ExtResource("construcao")
+id = "forno"
+nome = "Forno"
+texto = "2 fubás viram broa. 1 abóbora vira doce."
+preco = 60
+lado = 2
+pesquisa = "forno"
+
+[sub_resource type="Resource" id="s10"]
+script = ExtResource("construcao")
+id = "esteira"
+nome = "Esteira"
+texto = "Leva sozinha do caixote para as máquinas e de volta."
+preco = 30
+lote = 10
+pesquisa = "esteira"
+riscar = true
+
+[sub_resource type="Resource" id="s11"]
+script = ExtResource("construcao")
+id = "irrigador"
+nome = "Irrigador"
+texto = "Rega sozinho os 24 canteiros mais perto."
+preco = 60
+pesquisa = "irrigador"
+
+[sub_resource type="Resource" id="s12"]
+script = ExtResource("construcao")
+id = "besta"
+nome = "Besta"
+texto = "Atira nos Ressecados que chegam perto."
+tipo = "defesa"
+preco = 50
+
+[sub_resource type="Resource" id="s13"]
+script = ExtResource("construcao")
+id = "cerca"
+nome = "Cerca"
+texto = "Segura os Ressecados por um tempo. Volta sozinha de manhã."
+tipo = "defesa"
+preco = 15
+lote = 6
+riscar = true
+
+[sub_resource type="Resource" id="s14"]
+script = ExtResource("construcao")
+id = "espantalho"
+nome = "Espantalho"
+texto = "Faz companhia para a roça."
+tipo = "enfeite"
+preco = 20
+
+[sub_resource type="Resource" id="s15"]
+script = ExtResource("construcao")
+id = "vaso"
+nome = "Vaso de flor"
+texto = "Um pouco de cor."
+tipo = "enfeite"
+preco = 20
+
+[sub_resource type="Resource" id="s16"]
+script = ExtResource("construcao")
+id = "banco"
+nome = "Banco"
+texto = "Para descansar depois da colheita."
+tipo = "enfeite"
+preco = 20
+
+[sub_resource type="Resource" id="s17"]
+script = ExtResource("construcao")
+id = "catavento"
+nome = "Cata-vento"
+texto = "Gira com o vento."
+tipo = "enfeite"
+preco = 20
+
+[sub_resource type="Resource" id="s18"]
+script = ExtResource("construcao")
+id = "lampiao"
+nome = "Lampião"
+texto = "Acende sozinho à noite."
+tipo = "enfeite"
+preco = 20
+
+[sub_resource type="Resource" id="s19"]
+script = ExtResource("construcao")
+id = "anao"
+nome = "Anão de jardim"
+texto = "Ele viu tudo."
+tipo = "enfeite"
+preco = 20
+
+[sub_resource type="Resource" id="s20"]
+script = ExtResource("pesquisa")
+id = "forno"
+nome = "Forno"
+texto = "Libera o forno: broa e doce valem muito mais."
+custo = Dictionary[String, int]({"fuba": 2})
+icone = "forno"
+
+[sub_resource type="Resource" id="s21"]
+script = ExtResource("pesquisa")
+id = "esteira"
+nome = "Esteira"
+texto = "Libera a esteira: as máquinas trabalham sozinhas."
+custo = Dictionary[String, int]({"fuba": 2})
+antes = "forno"
+icone = "esteira"
+
+[sub_resource type="Resource" id="s22"]
+script = ExtResource("pesquisa")
+id = "irrigador"
+nome = "Irrigador"
+texto = "Libera o irrigador: 24 canteiros regados sem você."
+custo = Dictionary[String, int]({"doce": 1})
+icone = "irrigador"
+
+[sub_resource type="Resource" id="s23"]
+script = ExtResource("pesquisa")
+id = "virote"
+nome = "Virote de pedra"
+texto = "Todas as bestas passam a bater em dobro."
+custo = Dictionary[String, int]({"raspa": 5})
+icone = "virote"
+
+[sub_resource type="Resource" id="virote"]
+script = ExtResource("construcao")
+id = "virote"
+nome = "Virote de pedra"
+texto = "Melhora todas as bestas de uma vez: batem em dobro."
+tipo = "defesa"
+preco = 40
+lado = 0
+pesquisa = "virote"
 
 [resource]
-script = ExtResource("1")
-cultivos = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])
+script = ExtResource("ajustes")
+cultivos = Array[ExtResource("cultivo")]([ExtResource("repolho"), ExtResource("milho"), ExtResource("abobora")])
+derivados = Array[ExtResource("item")]([SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4")])
+receitas = Array[ExtResource("receita")]([SubResource("s5"), SubResource("s6"), SubResource("s7")])
+construcoes = Array[ExtResource("construcao")]([SubResource("s8"), SubResource("s9"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("virote"), SubResource("s14"), SubResource("s15"), SubResource("s16"), SubResource("s17"), SubResource("s18"), SubResource("s19")])
+pesquisas = Array[ExtResource("pesquisa")]([SubResource("s20"), SubResource("s21"), SubResource("s22"), SubResource("s23")])

@@ -3,9 +3,14 @@ extends Resource
 ## Os numeros do jogo num lugar so: dados/ajustes.tres.
 
 @export var cultivos: Array[Cultivo]
+@export var derivados: Array[Item]              ## o que nao vem da terra
+@export var receitas: Array[Receita]
+@export var construcoes: Array[Construcao]
+@export var pesquisas: Array[Pesquisa]
 @export_group("Comeco")
 @export var moedas := 90
 @export var sementes := {"repolho": 6}
+@export var pecas := {"besta": 1}               ## o que ja vem comprado
 @export var canteiros := 12                     ## quantos a pessoa pode abrir
 @export_group("Terra")
 @export var lote := 6                           ## quantos canteiros vem em cada compra
@@ -14,6 +19,47 @@ extends Resource
 @export_group("Tempo")
 @export var dia := 240.0                        ## segundos
 @export var noite := 60.0
+
+
+@export_group("Maquinas")
+@export var irriga := 24                        ## canteiros que um irrigador alcanca
+@export var alcance_irriga := 7.0               ## metros
+@export var esteira := 10                       ## passos para um item atravessar um quadrado
+@export var alcance_besta := 5.0                ## metros
+@export var fila := 20                          ## quantos de cada item cabem numa maquina
+@export var conserto := {raspa = 2, moedas = 15} ## paga com um ou com outro
+
+var _itens: Dictionary[String, Item] = {}
+
+
+## Tudo que se carrega, na ordem em que aparece nas telas.
+func itens() -> Dictionary[String, Item]:
+	if _itens.is_empty():
+		for c in cultivos:
+			var i := Item.new()
+			i.id = c.id
+			i.nome = c.nome
+			i.plural = c.plural
+			i.venda = c.venda
+			i.peca = c.colhido
+			_itens[c.id] = i
+		for d in derivados:
+			_itens[d.id] = d
+	return _itens
+
+
+func construcao(id: String) -> Construcao:
+	for c in construcoes:
+		if c.id == id:
+			return c
+	return null
+
+
+func pesquisa(id: String) -> Pesquisa:
+	for p in pesquisas:
+		if p.id == id:
+			return p
+	return null
 
 
 func cultivo(id: String) -> Cultivo:

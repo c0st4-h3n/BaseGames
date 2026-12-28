@@ -3,10 +3,13 @@ extends Node3D
 
 const PRIMEIROS: Array[Vector2i] = [            ## os canteiros que ja vem com repolho no ponto
 	Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
-const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar", &"caixote": "Caixote", &"dormir": "Dormir"}
+const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar", &"caixote": "Caixote", &"dormir": "Dormir",
+	&"guardar": "Guardar", &"laboratorio": "Pesquisar", &"abastecer": "Abastecer", &"pegar": "Pegar", &"consertar": "Consertar"}
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
+const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abastecer", &"pegar", &"consertar", Mira.FECHAR] ## segurar nao repete
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
+const PERTO_DA_OBRA := 0.85                     ## metros ate a beirada de uma maquina
 const ESPERA := 0.5                             ## segundos entre mudar alguma coisa e gravar
 
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
@@ -25,6 +28,9 @@ var hud := Hud.new()
 var caixote := PainelCaixote.new()
 var pausa := PainelPausa.new()
 var pergunta := Pergunta.new()
+var laboratorio := PainelLaboratorio.new()
+var oficina := Oficina.new()
+var construir := Construir.new()
 
 var na_mao := "repolho"                         ## enxada ou qual semente
 var _mira := {acao = Mira.NADA, q = Vector2i.ZERO}
@@ -49,7 +55,7 @@ func _ready() -> void:
 	cenario.passeio = Rect2(-15.2, -11.2, 30.4, 22.2)
 	cenario.area = Rect2(-18, -15, 36, 31)
 	add_child(cenario)
-	cenario.montar("fazenda", ["cenario", "fazenda"])
+	cenario.montar("fazenda", ["cenario", "fazenda", "maquinas"])
 	add_child(ambiente)
 	ambiente.limite = Rect2(-9.0, -7.0, 18.0, 15.0)
 	ambiente.adianto = Vector2(0.4, 0.3)
@@ -65,6 +71,8 @@ func _ready() -> void:
 	_lugar_porta = cenario.lugar("Casa") + Vector2(0, 2.1)
 
 	mundo = Mundo.new(ajustes, _fazer_grade())
+	mundo.por_fixa(Obras.CAIXOTE, Grade.quadrado(cenario.lugar("Caixote") + Vector2(-0.5, 0)), Vector2i(2, 1))
+	mundo.por_fixa(Obras.LABORATORIO, Grade.quadrado(cenario.lugar("Laboratorio") + Vector2(-0.5, -0.5)), Vector2i(2, 2))
 	var p: Array = cenario.dados.personagem
 	var onde := Vector2(p[0], p[1])
 	var guardado := salvamento.ler()
@@ -87,6 +95,9 @@ func _ready() -> void:
 	add_child(roca)
 	efeitos.montar()
 	add_child(efeitos)
+	add_child(oficina)
+	oficina.montar(mundo, cenario, efeitos)
+	heroi.altura = oficina.altura_em
 	heroi.cenario = cenario
 	add_child(heroi)
 	heroi.montar(cenario.livre(onde))
@@ -94,7 +105,10 @@ func _ready() -> void:
 	caixote.montar(mundo)
 	pausa.montar(opcoes)
 	pergunta.montar()
-	for painel: Control in [caixote, pausa, pergunta]:
+	laboratorio.montar(mundo)
+	add_child(construir)
+	construir.montar(mundo, ambiente, oficina, cenario.passeio)
+	for painel: Control in _paineis() + [construir.painel]:
 		hud.raiz.add_child(painel)
 		hud.raiz.move_child(painel, 1)
 	for k in opcoes.valores:
@@ -114,6 +128,9 @@ func _ready() -> void:
 	pausa.pediu_teste.connect(_ir_para_teste)
 	pausa.pediu_recomeco.connect(_pensar_em_recomecar)
 	pergunta.fechou.connect(_fechar_paineis)
+	laboratorio.fechou.connect(_fechar_paineis)
+	construir.fechou.connect(_fechar_paineis)
+	hud.quis_construir.connect(_abrir_construir)
 	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
 		na_mao = Mira.ENXADA
 	heroi.segurar("Enxada" if na_mao == Mira.ENXADA else "")
@@ -130,6 +147,7 @@ func _fazer_grade() -> Grade:
 		g.fechar_area(b.centro, b.meia, b.giro)
 	g.fechar_area(_lugar_caixote, Vector2(0.9, 0.35), 0.0)
 	g.fechar_area(_lugar_porta, Vector2(0.9, 0.35), 0.0)
+	g.fechar_area(cenario.lugar("Laboratorio") + Vector2(0, 1.4), Vector2(0.9, 0.35), 0.0)
 	# a beirada do mapa fica livre para os ataques entrarem
 	for y in Grade.TAMANHO.y:
 		for x in Grade.TAMANHO.x:
@@ -156,7 +174,8 @@ func _process(delta: float) -> void:
 			_mirar()
 			if _pedido or _segurando:
 				_agir(_pedido)
-	ambiente.seguir(heroi.position, delta)
+	if not construir.aberto:
+		ambiente.seguir(heroi.position, delta)
 	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
 	_guiar(solto)
@@ -178,13 +197,32 @@ func _olhar_o_ceu() -> void:
 
 
 func _mirar() -> void:
-	_mira = Mira.procurar(mundo, heroi.lugar(), heroi.frente(), na_mao, _parado > 0.4 and guia.acabou())
+	_mira = Mira.procurar(mundo, heroi.lugar(), heroi.frente(), na_mao, _parado > 0.4 and guia.basico())
 	# caixote e porta ganham quando esta virado para eles, ou quando nao ha nada para fazer na roca
-	for x: Array in [[&"caixote", _lugar_caixote], [&"dormir", _lugar_porta]]:
+	var obra := _obra_perto()
+	if not obra.is_empty():
+		_mira = obra
+	for x: Array in [[&"guardar" if mundo.para_guardar() > 0 else &"caixote", _lugar_caixote], [&"dormir", _lugar_porta]]:
 		var ate: Vector2 = x[1] + Vector2(0, -0.6) - heroi.lugar()
 		if (x[1] as Vector2).distance_to(heroi.lugar()) < PERTO and (heroi.frente().dot(ate.normalized()) > 0.4 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
 			_mira = {acao = x[0], q = Vector2i.ZERO}
 	hud.mostrar_acao(_icone(_mira.acao), NOMES.get(_mira.acao, ""))
+
+
+## A maquina ou o laboratorio ao alcance, se ha o que fazer nele. Vazio quando nao.
+func _obra_perto() -> Dictionary:
+	var melhor := {}
+	var menor := PERTO_DA_OBRA
+	for q in mundo.obras.feitas:
+		var o := mundo.obras.feitas[q]
+		var acao := &"laboratorio" if o.id == Obras.LABORATORIO else mundo.acao_na_obra(o)
+		if acao == &"":
+			continue
+		var d := Obras.distancia(o, heroi.lugar())
+		if d < menor and (heroi.frente().dot((Obras.meio(o) - heroi.lugar()).normalized()) > 0.3 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
+			menor = d
+			melhor = {acao = acao, q = q}
+	return melhor
 
 
 func _icone(acao: StringName) -> String:
@@ -194,7 +232,8 @@ func _icone(acao: StringName) -> String:
 		Mira.PLANTAR: return "semente_" + na_mao
 		Mira.ABRIR, Mira.FECHAR: return "enxada"
 		&"caixote": return "caixote"
-		&"dormir": return "dormir"
+		&"dormir", &"laboratorio", &"abastecer", &"pegar", &"consertar": return String(acao)
+		&"guardar": return "abastecer"
 	return "mao"
 
 
@@ -204,7 +243,7 @@ func _agir(toque: bool) -> void:
 	_pedido = false
 	var acao: StringName = _mira.acao
 	var q: Vector2i = _mira.q
-	if not toque and (acao in [&"caixote", &"dormir", Mira.FECHAR] or (acao == Mira.ABRIR and not _cavando)):
+	if not toque and (acao in DE_UM_TOQUE or (acao == Mira.ABRIR and not _cavando)):
 		return
 	match acao:
 		Mira.NADA:
@@ -212,14 +251,65 @@ func _agir(toque: bool) -> void:
 				_explicar()
 		&"caixote":
 			_segurando = false
+			mundo.arrumar()
 			caixote.abrir()
 			_abriu_painel()
 		&"dormir":
 			_segurando = false
 			_pensar_em_dormir()
+		&"laboratorio":
+			_segurando = false
+			laboratorio.abrir()
+			_abriu_painel()
+		&"guardar", &"abastecer", &"pegar", &"consertar":
+			_segurando = false
+			_mexer_na_obra(acao, q)
 		_:
 			_cavando = acao == Mira.ABRIR
 			heroi.agir(ANIMACAO[acao], Grade.centro(q), NA_MAO[acao], _bater.bind(acao, q, na_mao))
+
+
+## Abastecer, pegar, consertar e guardar: tudo de uma vez, num gesto so.
+func _mexer_na_obra(acao: StringName, q: Vector2i) -> void:
+	var o := mundo.obras.em(q) if acao != &"guardar" else mundo.obras.todas(Obras.CAIXOTE)[0]
+	var alvo := heroi.lugar().clamp(Obras.meio(o) - Vector2(o.lado) * 0.5, Obras.meio(o) + Vector2(o.lado) * 0.5)
+	var c := Obras.meio(o)
+	heroi.agir(&"colher" if acao == &"pegar" else &"plantar", alvo, "", _mexeu.bind(acao, q, Vector3(c.x, 0.7, c.y)))
+
+
+func _mexeu(acao: StringName, q: Vector2i, dentro: Vector3) -> void:
+	match acao:
+		&"consertar":
+			var com_raspa := mundo.economia.total("raspa") >= int(ajustes.conserto.raspa)
+			if mundo.consertar(q):
+				efeitos.soltar("Bolinha", dentro + Vector3(0, 0.6, 0), 9)
+				hud.recado("Consertado com %s." % ("%d raspas" % ajustes.conserto.raspa if com_raspa else "%d moedas" % ajustes.conserto.moedas))
+			else:
+				hud.recado("Para consertar: %d raspas secas ou %d moedas." % [ajustes.conserto.raspa, ajustes.conserto.moedas])
+		&"pegar":
+			var saida: Dictionary = mundo.obras.em(q).get("saida", {})
+			if not saida.is_empty():
+				var id: String = saida.keys()[0]
+				mundo.pegar(q)
+				efeitos.erguer(ajustes.itens()[id].peca)
+		_:
+			var antes := mundo.economia.mochila.duplicate()
+			if acao == &"guardar":
+				mundo.arrumar()
+			else:
+				mundo.abastecer(q)
+			var maos := heroi.position + Vector3(heroi.frente().x * 0.3, 1.0, heroi.frente().y * 0.3)
+			for id in antes:
+				var foi: int = antes[id] - mundo.economia.mochila[id]
+				if foi > 0:
+					efeitos.voar(ajustes.itens()[id].peca, maos, dentro, foi)
+
+
+func _abrir_construir() -> void:
+	if _dormindo or _com_painel():
+		return
+	construir.abrir(heroi.lugar())
+	_abriu_painel()
 
 
 ## O instante em que a ferramenta encosta: aqui a regra vale e o que voa aparece.
@@ -286,9 +376,11 @@ func _guiar(solto: bool) -> void:
 	var a := {}
 	match fala.alvo:
 		&"": pass
-		&"caixote": a = {onde = cenario.lugar("Caixote"), altura = 1.5}
 		&"porta": a = {onde = _lugar_porta + Vector2(0, -0.6), altura = 1.9}
-		_: a = Guia.mais_perto(mundo, fala.alvo, heroi.lugar())
+		_:
+			a = Guia.mais_perto(mundo, fala.alvo, heroi.lugar())
+			for o in mundo.obras.todas(fala.alvo):
+				a = {onde = Obras.meio(o), altura = 1.5 if o.id == Obras.CAIXOTE else 2.5}
 	var onde: Vector2 = a.get("onde", Vector2.ZERO)
 	var cam := ambiente.camera
 	hud.apontar_fora(cam.unproject_position(Vector3(onde.x, 0.5, onde.y)), cam.unproject_position(heroi.position + Vector3(0, 0.8, 0)), not a.is_empty())
@@ -299,7 +391,11 @@ func _guiar(solto: bool) -> void:
 func _fato(nome: StringName, dados: Dictionary) -> void:
 	if nome == &"vendeu":
 		_vendeu = true
-	_fez_hoje = 0 if nome == &"dormiu" else _fez_hoje + 1
+	elif nome == &"pesquisou":
+		_vendeu = true
+		hud.recado("Descoberto: %s! Já dá para construir." % ajustes.pesquisa(dados.pesquisa).nome.to_lower(), 4.0)
+	if nome not in [&"produziu", &"entregou"]:      # isso a fazenda faz sozinha
+		_fez_hoje = 0 if nome == &"dormiu" else _fez_hoje + 1
 	guia.ouvir(nome, dados)
 	relatorio.ouvir(nome, dados)
 	if _gravar_em < 0.0:
@@ -337,6 +433,7 @@ func _dormir(na_cama: bool) -> void:
 		_avisou_noite = false
 		_olhar_o_ceu()
 		roca.refazer()
+		oficina.refazer()
 		gravar())
 	_dormindo = false
 
@@ -356,7 +453,11 @@ func _virou_dia(r: Dictionary) -> void:
 
 # ------------------------------------------------------------------ paineis
 func _com_painel() -> bool:
-	return caixote.visible or pausa.visible or pergunta.visible
+	return construir.aberto or _paineis().any(func(p: Control) -> bool: return p.visible)
+
+
+func _paineis() -> Array[Control]:
+	return [caixote, laboratorio, pausa, pergunta]
 
 
 func _abriu_painel() -> void:
@@ -369,7 +470,10 @@ func _fechar_paineis() -> void:
 	if _vendeu:
 		_vendeu = false
 		heroi.agir(&"comemorar", heroi.lugar() + Vector2(0, 1), "", Callable())
-	for p: Control in [caixote, pausa, pergunta]:
+	if construir.aberto:
+		construir.fechar()
+		return
+	for p in _paineis():
 		p.hide()
 	hud.mostrar_controles(true)
 

@@ -12,7 +12,7 @@ const BARRA := {
 	"Casa": Vector2(2.15, 1.6), "Moinho": Vector2(0.6, 0.55), "Torre": Vector2(0.75, 0.75), "Esteira": Vector2(2.0, 0.4),
 	"Ipe": Vector2(0.3, 0.3), "Mangueira": Vector2(0.3, 0.3), "Arvore": Vector2(0.3, 0.3), "Arbusto": Vector2(0.45, 0.45),
 	"Pedra": Vector2(0.3, 0.3), "Cerca": Vector2(0.65, 0.12), "Lampiao": Vector2(0.12, 0.12), "Lago": Vector2(1.9, 1.05),
-	"Caixote": Vector2(0.95, 0.42),
+	"Caixote": Vector2(0.95, 0.42), "Laboratorio": Vector2(0.88, 0.8),
 }
 ## A origem da esteira fica na ponta, nao no meio.
 const CENTRO := {"Esteira": Vector2(2.0, 0.0), "Cerca": Vector2(0.6, 0.0)}
@@ -85,8 +85,8 @@ func dentro(p: Vector2, folga := 0.25) -> bool:
 
 
 ## Poe uma coisa que barra o caminho.
-func barrar(peca: String, centro: Vector2, meia: Vector2, giro: float) -> void:
-	var b := {centro = centro, meia = meia, giro = giro, peca = peca}
+func barrar(peca: String, centro: Vector2, meia: Vector2, giro: float, dono := Vector2i(-1, -1)) -> void:
+	var b := {centro = centro, meia = meia, giro = giro, peca = peca, dono = dono}
 	barreiras.append(b)
 	var alcance := Vector2.ONE * (meia.length() + 0.5)
 	var de := Vector2i(((centro - alcance) / 2.0).floor())
@@ -94,6 +94,14 @@ func barrar(peca: String, centro: Vector2, meia: Vector2, giro: float) -> void:
 	for y in range(de.y, ate.y + 1):
 		for x in range(de.x, ate.x + 1):
 			_casas.get_or_add(Vector2i(x, y), []).append(b)
+
+
+## Tira tudo que as obras barravam.
+func desbarrar_obras() -> void:
+	var fica := func(x: Dictionary) -> bool: return x.dono.x < 0
+	barreiras.assign(barreiras.filter(fica))
+	for c in _casas:
+		_casas[c] = _casas[c].filter(fica)
 
 
 func _perto(p: Vector2) -> Array:

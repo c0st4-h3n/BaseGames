@@ -24,6 +24,7 @@ var _ao_bater := Callable()
 var _ajeita := Vector2.ZERO                     ## onde ele quer estar quando a ferramenta encostar
 var _segurando := ""                            ## malha na mao
 var _partes: Dictionary[String, MeshInstance3D] = {}
+var altura := Callable()                        ## altura do chao em cada ponto: esteira e cerca passam por baixo do pe
 
 
 func montar(onde: Vector2) -> void:
@@ -104,6 +105,8 @@ func _mostrar_na_mao(malha: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if altura.is_valid():
+		_corpo.position.y = move_toward(_corpo.position.y, altura.call(_lugar), 4.5 * delta)
 	_forca = direcao.limit_length(1.0).length()
 	if ocupado():
 		# depois que bateu, empurrar o direcional corta o resto da pose: ninguem espera a animacao acabar

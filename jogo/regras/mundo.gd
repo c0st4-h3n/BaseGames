@@ -4,17 +4,21 @@ extends RefCounted
 ## Todo comando devolve verdadeiro se valeu.
 
 signal mudou_canteiro(q: Vector2i)
-signal mudou_bolsa                              ## moedas, mochila, sementes ou terra
+signal mudou_obra(q: Vector2i)                  ## construiu, tirou, moveu ou rachou
+signal mudou_bolsa                              ## moedas, mochila, sementes, pecas ou terra
 signal virou_dia(resumo: Dictionary)
 signal fato(nome: StringName, dados: Dictionary) ## para o relatorio de teste e para a dica do comeco
 
-const VERSAO := 1
+const VERSAO := 2                               ## 1 = Marco 1, so com a roca
 
 var ajustes: Ajustes
 var relogio: Relogio
 var grade: Grade
 var cultivos: Cultivos
 var economia: Economia
+var obras := Obras.new()
+var producao: Producao
+var cobertos: Dictionary[Vector2i, bool] = {}   ## canteiros que algum irrigador alcanca
 
 
 func _init(regras: Ajustes, mapa: Grade) -> void:
@@ -23,6 +27,11 @@ func _init(regras: Ajustes, mapa: Grade) -> void:
 	relogio = Relogio.new(ajustes)
 	cultivos = Cultivos.new(ajustes)
 	economia = Economia.new(ajustes)
+	producao = Producao.new(ajustes, obras, economia)
+	producao.entregou.connect(func(id: String) -> void:
+		mudou_bolsa.emit()
+		fato.emit(&"entregou", {item = id}))
+	producao.terminou.connect(func(o: Dictionary, id: String) -> void: fato.emit(&"produziu", {maquina = o.id, item = id}))
 
 
 ## A fazenda do primeiro dia: canteiros abertos ja com planta no ponto.
@@ -37,6 +46,7 @@ func comecar(prontos: Array[Vector2i], id: String) -> void:
 ## Anda o tempo de um quadro. O dia vira sozinho se a pessoa nao dormir.
 func correr(delta: float) -> void:
 	for i in relogio.medir(delta):
+		producao.passo()
 		if relogio.passo():
 			_virar(false)
 			return
@@ -47,7 +57,14 @@ func dormir(na_cama := true) -> void:
 
 
 func _virar(na_cama: bool) -> void:
+	# as maquinas seguem trabalhando no resto do dia e da noite que a pessoa pulou
+	for i in relogio.duracao_dia + relogio.duracao_noite - relogio.passos:
+		if producao.parada():
+			break
+		producao.passo()
+	_irrigar()
 	var resumo := cultivos.virar()
+	_irrigar()
 	relogio.virar()
 	resumo.dia = relogio.dia
 	resumo.na_cama = na_cama
@@ -59,10 +76,14 @@ func _virar(na_cama: bool) -> void:
 
 ## Ninguem fica preso: sem moeda, sem semente, sem colheita e sem planta, aparecem sementes no caixote.
 func _socorrer() -> int:
-	if economia.na_mochila() > 0 or Economia.soma(economia.sementes) > 0 or economia.moedas >= ajustes.cultivos[0].semente:
+	if economia.valor() > 0 or Economia.soma(economia.sementes) > 0 or economia.moedas >= ajustes.cultivos[0].semente:
 		return 0
 	for q in cultivos.canteiros:
 		if not cultivos.vazio(q):
+			return 0
+	for q in obras.feitas:
+		var o := obras.feitas[q]
+		if o.receita >= 0 or not o.entrada.is_empty() or not o.saida.is_empty() or not o.itens.is_empty():
 			return 0
 	var n := 6
 	economia.sementes[ajustes.cultivos[0].id] += n
@@ -71,13 +92,14 @@ func _socorrer() -> int:
 
 # ------------------------------------------------------------------ comandos na roca
 func pode_abrir(q: Vector2i) -> bool:
-	return grade.livre(q) and not cultivos.tem(q) and cultivos.canteiros.size() < economia.terra
+	return grade.livre(q) and not cultivos.tem(q) and not obras.tem(q) and cultivos.canteiros.size() < economia.terra
 
 
 func abrir(q: Vector2i) -> bool:
 	if not pode_abrir(q):
 		return false
 	cultivos.abrir(q)
+	_cobrir()
 	return _feito(q, &"abriu", {})
 
 
@@ -86,6 +108,7 @@ func fechar(q: Vector2i) -> bool:
 	if not cultivos.vazio(q):
 		return false
 	cultivos.canteiros.erase(q)
+	_cobrir()
 	return _feito(q, &"fechou", {})
 
 
@@ -98,6 +121,8 @@ func plantar(q: Vector2i, id: String) -> bool:
 		return false
 	economia.sementes[id] -= 1
 	cultivos.plantar(q, id)
+	if cobertos.has(q):
+		cultivos.regar(q)
 	mudou_bolsa.emit()
 	return _feito(q, &"plantou", {cultivo = id})
 
@@ -126,21 +151,41 @@ func _feito(q: Vector2i, nome: StringName, dados: Dictionary) -> bool:
 
 # ------------------------------------------------------------------ comandos no caixote
 func vender(id: String, quantos: int) -> bool:
-	var n := mini(quantos, economia.mochila.get(id, 0))
-	if n <= 0:
+	var n := mini(quantos, economia.total(id))
+	if n <= 0 or ajustes.itens()[id].venda <= 0:
 		return false
-	var ganho := n * ajustes.cultivo(id).venda
-	economia.mochila[id] -= n
+	var ganho := n * ajustes.itens()[id].venda
+	economia.gastar(id, n)
 	economia.moedas += ganho
 	mudou_bolsa.emit()
 	fato.emit(&"vendeu", {cultivo = id, quantos = n, ganho = ganho})
 	return true
 
 
-func vender_tudo() -> int:
-	var ganho := economia.valor()
+## Quanto guardar deste item ao vender tudo: o que as maquinas usam e o que uma pesquisa ainda pede.
+func reserva(id: String) -> int:
+	for q in obras.feitas:
+		if producao.usa(obras.feitas[q].id, id):
+			return economia.total(id)
+	var n := 0
+	for p in ajustes.pesquisas:
+		if not economia.sabe.get(p.id, false):
+			n += p.custo.get(id, 0)
+	return mini(n, economia.total(id))
+
+
+## Quanto "vender tudo" rende.
+func sobra() -> int:
+	var v := 0
 	for id in economia.mochila:
-		vender(id, economia.mochila[id])
+		v += (economia.total(id) - reserva(id)) * ajustes.itens()[id].venda
+	return v
+
+
+func vender_tudo() -> int:
+	var ganho := sobra()
+	for id in economia.mochila:
+		vender(id, economia.total(id) - reserva(id))
 	return ganho
 
 
@@ -167,6 +212,247 @@ func comprar_terra() -> bool:
 	return true
 
 
+## Ao chegar no caixote: o que a esteira usa fica nele, e o resto do que estiver nele vai para a mochila se nao houver esteira.
+func arrumar() -> int:
+	var foi := 0
+	for id in economia.mochila:
+		if producao.puxa_do_caixote(id):
+			foi += economia.mochila[id]
+			economia.caixote[id] += economia.mochila[id]
+			economia.mochila[id] = 0
+		elif not _tem_esteira_no_caixote():
+			economia.mochila[id] += economia.caixote[id]
+			economia.caixote[id] = 0
+	mudou_bolsa.emit()
+	if foi > 0:
+		fato.emit(&"guardou", {quantos = foi})
+	return foi
+
+
+## Quantas coisas da mochila a esteira levaria.
+func para_guardar() -> int:
+	var n := 0
+	for id in economia.mochila:
+		if economia.mochila[id] > 0 and producao.puxa_do_caixote(id):
+			n += economia.mochila[id]
+	return n
+
+
+func _tem_esteira_no_caixote() -> bool:
+	for q in obras.feitas:
+		var o := obras.feitas[q]
+		if o.id == "esteira":
+			for d in Obras.DIRECOES:
+				if obras.id_em(q + d) == Obras.CAIXOTE:
+					return true
+	return false
+
+
+# ------------------------------------------------------------------ comandos de construir
+## O que ja vem na fazenda: caixote e laboratorio.
+func por_fixa(id: String, q: Vector2i, lado: Vector2i) -> void:
+	obras.por(id, q, lado)
+	producao.ligar()
+
+
+## Por que nao da para por aqui. Vazio quando da.
+func impede(id: String, q: Vector2i) -> String:
+	var c := ajustes.construcao(id)
+	if c == null or c.lado < 1:
+		return "Isso não se põe no chão."
+	for s in Obras.quadrados(q, Vector2i.ONE * c.lado):
+		if cultivos.tem(s):
+			return "Aqui tem canteiro."
+		if obras.tem(s):
+			return "Aqui já tem uma construção."
+		if not grade.livre(s):
+			return "Aqui não cabe."
+	return ""
+
+
+func comprar_peca(id: String) -> bool:
+	var c := ajustes.construcao(id)
+	if c == null or economia.falta_saber(c) != "" or (c.lado == 0 and economia.pecas[id] > 0) or not economia.pagar(c.preco):
+		return false
+	economia.pecas[id] += c.lote
+	mudou_bolsa.emit()
+	fato.emit(&"comprou_peca", {peca = id})
+	return true
+
+
+func construir(id: String, q: Vector2i, giro := 0) -> bool:
+	if economia.pecas.get(id, 0) <= 0 or impede(id, q) != "":
+		return false
+	economia.pecas[id] -= 1
+	obras.por(id, q, Vector2i.ONE * ajustes.construcao(id).lado, posmod(giro, 4))
+	mudou_bolsa.emit()
+	return _obrou(q, &"construiu", {peca = id})
+
+
+## Guarda a peca. O que estava dentro vai para a mochila.
+func retirar(q: Vector2i) -> bool:
+	var o := obras.em(q)
+	if o.is_empty() or Obras.fixa(o) or o.rachada:
+		return false
+	obras.tirar(o.q)
+	economia.pecas[o.id] += 1
+	for lista: Dictionary in [o.entrada, o.saida]:
+		for id: String in lista:
+			economia.mochila[id] += lista[id]
+	if o.receita >= 0:                          # o que estava sendo feito volta a ser ingrediente
+		var r := producao.receita(o)
+		economia.mochila[r.entra] += r.quantos
+	for x: Array in o.itens:
+		economia.mochila[x[0]] += 1
+	mudou_bolsa.emit()
+	return _obrou(o.q, &"retirou", {peca = o.id})
+
+
+## Muda de lugar com tudo que tem dentro. De graca.
+func mover(de: Vector2i, para: Vector2i, giro := -1) -> bool:
+	var o := obras.em(de)
+	if o.is_empty() or Obras.fixa(o):
+		return false
+	var velho: Vector2i = o.q
+	obras.tirar(velho)
+	if impede(o.id, para) != "":
+		obras.devolver(o, velho)
+		return false
+	obras.devolver(o, para)
+	if giro >= 0:
+		o.giro = giro % 4
+	mudou_obra.emit(velho)
+	return _obrou(para, &"moveu", {peca = o.id})
+
+
+func girar(q: Vector2i, giro := -1) -> bool:
+	var o := obras.em(q)
+	if o.is_empty() or Obras.fixa(o):
+		return false
+	o.giro = giro % 4 if giro >= 0 else (int(o.giro) + 1) % 4
+	return _obrou(o.q, &"girou", {peca = o.id})
+
+
+func _obrou(q: Vector2i, nome: StringName, dados: Dictionary) -> bool:
+	producao.ligar()
+	_cobrir()
+	mudou_obra.emit(q)
+	fato.emit(nome, dados)
+	return true
+
+
+## Quais canteiros os irrigadores alcancam: os mais perto de cada um, sem repetir.
+func _cobrir() -> void:
+	cobertos.clear()
+	for o in obras.todas("irrigador"):
+		var c := Obras.meio(o)
+		var perto: Array[Vector2i] = []
+		for q in cultivos.canteiros:
+			if not cobertos.has(q) and Grade.centro(q).distance_to(c) <= ajustes.alcance_irriga:
+				perto.append(q)
+		perto.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			var da := Grade.centro(a).distance_squared_to(c)
+			var db := Grade.centro(b).distance_squared_to(c)
+			return da < db if da != db else a < b)
+		for q in perto.slice(0, ajustes.irriga):
+			cobertos[q] = true
+	_irrigar()
+
+
+func _irrigar() -> void:
+	for q in cobertos:
+		if cultivos.com_sede(q):
+			cultivos.regar(q)
+			mudou_canteiro.emit(q)
+
+
+# ------------------------------------------------------------------ comandos nas maquinas
+## O que da para fazer nesta maquina com o que a pessoa carrega.
+func acao_na_obra(o: Dictionary) -> StringName:
+	if o.is_empty():
+		return &""
+	if o.rachada:
+		return &"consertar"
+	if not producao.e_maquina(o):
+		return &""
+	if not o.saida.is_empty():
+		return &"pegar"
+	for id in economia.mochila:
+		if economia.mochila[id] > 0 and producao.usa(o.id, id) and o.entrada.get(id, 0) < ajustes.fila:
+			return &"abastecer"
+	return &""
+
+
+func pegar(q: Vector2i) -> int:
+	var o := obras.em(q)
+	if o.is_empty() or o.saida.is_empty():
+		return 0
+	var n := 0
+	for id: String in o.saida:
+		economia.mochila[id] += o.saida[id]
+		n += o.saida[id]
+	o.saida.clear()
+	mudou_bolsa.emit()
+	fato.emit(&"pegou", {maquina = o.id, quantos = n})
+	return n
+
+
+func abastecer(q: Vector2i) -> int:
+	var o := obras.em(q)
+	if o.is_empty() or o.rachada:
+		return 0
+	var n := 0
+	for id in economia.mochila:
+		if producao.usa(o.id, id):
+			var cabe: int = mini(economia.mochila[id], ajustes.fila - o.entrada.get(id, 0))
+			if cabe > 0:
+				economia.mochila[id] -= cabe
+				o.entrada[id] = o.entrada.get(id, 0) + cabe
+				n += cabe
+	if n > 0:
+		mudou_bolsa.emit()
+		fato.emit(&"abasteceu", {maquina = o.id, quantos = n})
+	return n
+
+
+## Paga com raspas; quem nao tem paga com moedas.
+func consertar(q: Vector2i) -> bool:
+	var o := obras.em(q)
+	if o.is_empty() or not o.rachada:
+		return false
+	var com := "raspas"
+	if not economia.gastar("raspa", ajustes.conserto.raspa):
+		if not economia.pagar(ajustes.conserto.moedas):
+			return false
+		com = "moedas"
+	o.rachada = false
+	mudou_bolsa.emit()
+	return _obrou(o.q, &"consertou", {peca = o.id, com = com})
+
+
+# ------------------------------------------------------------------ laboratorio
+func pode_pesquisar(id: String) -> bool:
+	var p := ajustes.pesquisa(id)
+	if p == null or economia.sabe.get(id, false) or (p.antes != "" and not economia.sabe.get(p.antes, false)):
+		return false
+	for item in p.custo:
+		if economia.total(item) < p.custo[item]:
+			return false
+	return true
+
+
+func pesquisar(id: String) -> bool:
+	if not pode_pesquisar(id):
+		return false
+	var p := ajustes.pesquisa(id)
+	for item in p.custo:
+		economia.gastar(item, p.custo[item])
+	economia.sabe[id] = true
+	mudou_bolsa.emit()
+	fato.emit(&"pesquisou", {pesquisa = id})
+	return true
+
+
 # ------------------------------------------------------------------ guardar e voltar
 func para_dados() -> Dictionary:
 	var lista := []
@@ -174,26 +460,46 @@ func para_dados() -> Dictionary:
 		var c := cultivos.canteiros[q]
 		lista.append([q.x, q.y, c.cultivo, c.idade, c.molhado])
 	return {versao = VERSAO, dia = relogio.dia, passos = relogio.passos, moedas = economia.moedas, terra = economia.terra,
-		mochila = economia.mochila.duplicate(), sementes = economia.sementes.duplicate(), canteiros = lista}
+		mochila = economia.mochila.duplicate(), sementes = economia.sementes.duplicate(), canteiros = lista,
+		caixote = economia.caixote.duplicate(), pecas = economia.pecas.duplicate(), sabe = economia.sabe.keys(), obras = _obras_para_dados()}
+
+
+func _obras_para_dados() -> Array:
+	var r := []
+	for q in obras.feitas:
+		var o := obras.feitas[q]
+		if not Obras.fixa(o):
+			r.append({id = o.id, q = [q.x, q.y], giro = o.giro, rachada = o.rachada, entrada = o.entrada.duplicate(), saida = o.saida.duplicate(),
+				receita = o.receita, falta = o.falta, itens = o.itens.duplicate(true)})
+	return r
 
 
 ## Volta de um arquivo. Desconfia de tudo: numero fora do lugar vira o mais perto que faz sentido, e cultivo que nao existe some.
 func de_dados(d: Dictionary) -> bool:
-	if numero(d.get("versao")) != VERSAO or not d.get("canteiros") is Array:
+	if not numero(d.get("versao")) in [1, VERSAO] or not d.get("canteiros") is Array:
 		return false
 	relogio.dia = maxi(1, numero(d.get("dia"), 1))
 	relogio.passos = clampi(numero(d.get("passos")), 0, relogio.duracao_dia + relogio.duracao_noite - 1)
 	economia.moedas = maxi(0, numero(d.get("moedas")))
 	economia.terra = clampi(numero(d.get("terra")), ajustes.canteiros, ajustes.maximo)
+	for id in economia.mochila:
+		economia.mochila[id] = _contar(d.get("mochila"), id)
+		economia.caixote[id] = _contar(d.get("caixote"), id)
 	for c in ajustes.cultivos:
-		economia.mochila[c.id] = _contar(d.get("mochila"), c.id)
 		economia.sementes[c.id] = _contar(d.get("sementes"), c.id)
+	if d.get("pecas") is Dictionary:            # partida do Marco 1 nao tem: fica com as do comeco
+		for id in economia.pecas:
+			economia.pecas[id] = _contar(d.pecas, id)
+	if d.get("sabe") is Array:
+		for x: Variant in d.sabe:
+			if ajustes.pesquisa(str(x)) != null:
+				economia.sabe[str(x)] = true
 	cultivos.canteiros.clear()
 	for x: Variant in d.canteiros:
 		if not x is Array or x.size() < 5:
 			continue
 		var q := Vector2i(numero(x[0], -1), numero(x[1], -1))
-		if not Grade.dentro(q) or cultivos.canteiros.size() >= economia.terra:
+		if not grade.livre(q) or obras.tem(q) or cultivos.canteiros.size() >= economia.terra:
 			continue
 		cultivos.abrir(q)
 		var c := ajustes.cultivo(str(x[2]))
@@ -201,7 +507,36 @@ func de_dados(d: Dictionary) -> bool:
 			cultivos.canteiros[q].cultivo = c.id
 			cultivos.canteiros[q].idade = clampi(numero(x[3]), 0, c.dias)
 		cultivos.canteiros[q].molhado = x[4] is bool and x[4]
+	if d.get("obras") is Array:
+		for x: Variant in d.obras:
+			if x is Dictionary:
+				_obra_de_dados(x)
+	producao.ligar()
+	_cobrir()
 	return true
+
+
+func _obra_de_dados(d: Dictionary) -> void:
+	var c := ajustes.construcao(str(d.get("id")))
+	var l: Variant = d.get("q")
+	if c == null or not l is Array or l.size() != 2:
+		return
+	var q := Vector2i(numero(l[0], -1), numero(l[1], -1))
+	if impede(c.id, q) != "":                   # o mapa mudou: a peca volta para a mao
+		economia.pecas[c.id] += 1
+		return
+	var o := obras.por(c.id, q, Vector2i.ONE * c.lado, posmod(numero(d.get("giro")), 4))
+	o.rachada = d.get("rachada") is bool and d.rachada and producao.e_maquina(o)
+	for id in economia.mochila:
+		for lado: String in ["entrada", "saida"]:
+			var n := _contar(d.get(lado), id)
+			if n > 0:
+				o[lado][id] = n
+	producao.retomar(o, numero(d.get("receita"), -1), numero(d.get("falta")))
+	if c.id == "esteira" and d.get("itens") is Array:
+		for x: Variant in d.itens.slice(0, Producao.CABEM):
+			if x is Array and x.size() == 3 and economia.mochila.has(str(x[0])):
+				o.itens.append([str(x[0]), clampi(numero(x[1]), 0, ajustes.esteira), posmod(numero(x[2]), 4)])
 
 
 ## O JSON devolve todo numero como float.

@@ -7,6 +7,7 @@ signal apertou                                  ## o dedo encostou no botao de a
 signal soltou
 signal escolheu(id: String)
 signal pausou
+signal quis_construir
 
 const BARRA := ["enxada", "repolho", "milho", "abobora"]
 const BOTAO := 200.0
@@ -20,6 +21,7 @@ var _acao_nome: Label
 var _acao_atual := ["", ""]
 var _casas: Dictionary[String, Button] = {}
 var _contas: Dictionary[String, Label] = {}
+var _construir: Button
 var _anel: Anel
 var _dia: Label
 var _moedas: Label
@@ -85,7 +87,7 @@ func mostrar_bolsa(e: Economia) -> void:
 
 
 func mostrar_escolha(id: String) -> void:
-	for k in _casas:
+	for k: String in BARRA:
 		var s := Estilo.caixa(Color("ffe2ae") if k == id else Estilo.CREME, 24, 5, 8)
 		if k == id:
 			s.set_border_width_all(6)
@@ -123,10 +125,11 @@ func apontar_fora(alvo: Vector2, heroi: Vector2, ligada: bool) -> void:
 ## Aponta uma casa da barra, ou nenhuma.
 func apontar_barra(id: String) -> void:
 	_rumo_barra.visible = _casas.has(id)
+	_rumo_barra.rotation = PI / 2 if id != "construir" else -PI / 2
 	if _rumo_barra.visible:
 		var c := _casas[id]
 		var sobe := 6.0 if Time.get_ticks_msec() / 350 % 2 == 0 else 0.0
-		_rumo_barra.global_position = c.global_position + Vector2(c.size.x * 0.5, -48.0 - sobe)
+		_rumo_barra.global_position = c.global_position + Vector2(c.size.x * 0.5, -48.0 - sobe if id != "construir" else c.size.y + 48.0 + sobe)
 
 
 ## Solta o que os dedos estavam segurando. Ao sair do app, nem todo aparelho avisa que o dedo levantou.
@@ -203,6 +206,15 @@ func _fazer_topo() -> void:
 	pausa.pressed.connect(pausou.emit)
 	_por_no_meio(pausa, Estilo.icone("pausa", 52))
 	_area.add_child(pausa)
+	_construir = Estilo.botao("", Color("ffe2ae"))
+	_construir.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_construir.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_construir.offset_right = -Estilo.TOQUE - 16
+	_construir.offset_left = _construir.offset_right - Estilo.TOQUE
+	_construir.pressed.connect(quis_construir.emit)
+	_por_no_meio(_construir, Estilo.icone("construir", 66))
+	_area.add_child(_construir)
+	_casas["construir"] = _construir
 
 
 func _ficha(coisas: Array) -> PanelContainer:

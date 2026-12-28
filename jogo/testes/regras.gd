@@ -135,7 +135,7 @@ func teste_bagunca() -> void:
 			var e := m.economia
 			var ruim := e.moedas < 0 or e.terra > 36 or m.cultivos.canteiros.size() > e.terra or _riqueza(m) > antes + 200
 			for k in e.mochila:
-				ruim = ruim or e.mochila[k] < 0 or e.sementes[k] < 0
+				ruim = ruim or e.mochila[k] < 0 or e.sementes.get(k, 0) < 0
 			if ruim:
 				_certo(false, "conta impossivel no passo %d: %s" % [i, m.para_dados()])
 				return
@@ -263,7 +263,7 @@ func teste_guia() -> void:
 	m.abrir(Vector2i(19, 12))
 	_igual(g.dizer(m, Mira.ENXADA).barra, "repolho", "e ensina a voltar para a semente")
 	m.plantar(B, "milho")
-	_certo(g.acabou() and g.dizer(m, "milho").frase == "", "terminou a dica")
+	_certo(g.basico() and "moinho" in g.dizer(m, "milho").frase, "acabou a roca, vem o moinho")
 
 
 ## Joga ao acaso e confere que a dica nunca manda fazer o impossivel.

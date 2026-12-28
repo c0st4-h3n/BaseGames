@@ -1,16 +1,21 @@
 class_name PainelCaixote
 extends PanelContainer
-## Vender a colheita e comprar semente e terra.
+## Vender o que foi colhido e feito, comprar semente e terra.
 
 signal fechou
+
+const REPETE := 0.16                            ## segundos entre uma venda e outra com o dedo parado no cartao
 
 var mundo: Mundo
 var _moedas: Label
 var _vender: Dictionary[String, Dictionary] = {}
 var _comprar: Dictionary[String, Array] = {}
 var _tudo: Button
+var _nota: Label
 var _terra: Button
 var _terra_texto: Label
+var _segurado := ""
+var _espera := 0.0
 
 
 func montar(de: Mundo) -> void:
@@ -40,15 +45,24 @@ func montar(de: Mundo) -> void:
 	var lados := HBoxContainer.new()
 	lados.add_theme_constant_override(&"separation", 40)
 	c.add_child(lados)
-	var esq := _coluna(lados, "Vender a colheita")
+	var esq := _coluna(lados, "Vender: toque para vender 1")
+	var casas := GridContainer.new()
+	casas.columns = 3
+	casas.add_theme_constant_override(&"h_separation", 10)
+	casas.add_theme_constant_override(&"v_separation", 10)
+	esq.add_child(casas)
+	for id in mundo.ajustes.itens():
+		if mundo.ajustes.itens()[id].venda > 0:
+			_cartao(casas, mundo.ajustes.itens()[id])
+	_tudo = Estilo.botao("", Estilo.VERDE)
+	_tudo.pressed.connect(func() -> void: mundo.vender_tudo())
+	esq.add_child(_tudo)
+	_nota = Estilo.rotulo("", 21, Estilo.CLARO)
+	_nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	esq.add_child(_nota)
+
 	var dir := _coluna(lados, "Comprar semente")
 	for cv in mundo.ajustes.cultivos:
-		var l := _linha(esq, cv.id, cv.nome, "vale %d" % cv.venda)
-		var um := Estilo.botao("Vender 1", Estilo.CREME, 140)
-		um.pressed.connect(func() -> void: mundo.vender(cv.id, 1))
-		l.linha.add_child(um)
-		l.um = um
-		_vender[cv.id] = l
 		var s := _linha(dir, "semente_" + cv.id, cv.nome, "%s, vende por %d" % ["1 dia" if cv.dias == 1 else "%d dias" % cv.dias, cv.venda])
 		var botoes: Array[Button] = []
 		for n: int in [1, 5]:
@@ -57,9 +71,6 @@ func montar(de: Mundo) -> void:
 			s.linha.add_child(b)
 			botoes.append(b)
 		_comprar[cv.id] = [s.quantos, botoes]
-	_tudo = Estilo.botao("", Estilo.VERDE)
-	_tudo.pressed.connect(func() -> void: mundo.vender_tudo())
-	esq.add_child(_tudo)
 	var lt := HBoxContainer.new()
 	lt.add_theme_constant_override(&"separation", 14)
 	dir.add_child(lt)
@@ -74,26 +85,81 @@ func montar(de: Mundo) -> void:
 
 
 func abrir() -> void:
+	_segurado = ""
 	atualizar()
 	show()
+
+
+## Dedo parado no cartao continua vendendo.
+func _process(delta: float) -> void:
+	if _segurado == "" or not visible:
+		return
+	_espera -= delta
+	if _espera <= 0.0:
+		_espera = REPETE
+		if not mundo.vender(_segurado, 1):
+			_segurado = ""
 
 
 func atualizar() -> void:
 	var e := mundo.economia
 	_moedas.text = str(e.moedas)
+	var guardando := false
 	for id in _vender:
-		_vender[id].quantos.text = "× %d" % e.mochila[id]
-		_vender[id].um.disabled = e.mochila[id] == 0
+		var n := e.total(id)
+		_vender[id].quantos.text = "× %d" % n
+		_vender[id].botao.disabled = n == 0
+		_vender[id].icone.modulate.a = 1.0 if n > 0 else 0.35
+		guardando = guardando or mundo.reserva(id) > 0
+	for id in _comprar:
 		_comprar[id][0].text = "× %d" % e.sementes[id]
 		for i in 2:
 			_comprar[id][1][i].disabled = e.moedas < [1, 5][i] * mundo.ajustes.cultivo(id).semente
-	_tudo.disabled = e.na_mochila() == 0
-	_tudo.text = "Vender tudo por %d" % e.valor() if e.na_mochila() > 0 else "Nada para vender"
+	var ganho := mundo.sobra()
+	_tudo.disabled = ganho == 0
+	_tudo.text = "Vender tudo por %d" % ganho if ganho > 0 else "Nada sobrando para vender"
+	_nota.text = "fica guardado o que as máquinas e o laboratório usam" if guardando else ""
 	var cheio := e.terra >= mundo.ajustes.maximo
 	_terra_texto.text = "Terra para %d canteiros\n%s" % [e.terra, "é o máximo por enquanto" if cheio else "você abriu %d" % mundo.cultivos.canteiros.size()]
 	_terra.text = "+%d por %d" % [mundo.ajustes.lote, mundo.ajustes.preco_lote]
 	_terra.visible = not cheio
 	_terra.disabled = not mundo.pode_comprar_terra()
+
+
+func _cartao(pai: Control, item: Item) -> void:
+	var b := Estilo.botao("", Estilo.CREME)
+	b.custom_minimum_size = Vector2(176, 146)
+	for e: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		b.add_theme_stylebox_override(e, Estilo.caixa(Color("fbe6c6") if e != &"pressed" else Color("ffdca3"), 24, 5 if e != &"pressed" else 2, 8))
+	b.button_down.connect(func() -> void:
+		if mundo.vender(item.id, 1):
+			_segurado = item.id
+			_espera = 0.45)
+	b.button_up.connect(func() -> void: _segurado = "")
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_top = 4
+	v.offset_bottom = -10
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override(&"separation", -8)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var l := HBoxContainer.new()
+	l.alignment = BoxContainer.ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	var i := Estilo.icone(item.id, 66)
+	l.add_child(i)
+	var n := Estilo.rotulo("", 30, Estilo.CORAL.darkened(0.15))
+	l.add_child(n)
+	var nome := Estilo.rotulo(item.nome.get_slice(" ", 0), 24)
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nome)
+	var vale := Estilo.rotulo("vale %d" % item.venda, 21, Estilo.CLARO)
+	vale.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(vale)
+	pai.add_child(b)
+	_vender[item.id] = {botao = b, quantos = n, icone = i}
 
 
 func _coluna(pai: Control, titulo: String) -> VBoxContainer:

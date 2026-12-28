@@ -1,10 +1,13 @@
 class_name Economia
 extends RefCounted
-## Dinheiro, mochila e sementes.
+## Dinheiro, mochila, caixote, sementes, pecas de construir e o que ja se sabe fazer.
 
 var moedas := 0
-var mochila: Dictionary[String, int] = {}       ## o que foi colhido
+var mochila: Dictionary[String, int] = {}       ## o que a pessoa carrega
+var caixote: Dictionary[String, int] = {}       ## o que a esteira leva e traz
 var sementes: Dictionary[String, int] = {}
+var pecas: Dictionary[String, int] = {}         ## compradas e ainda nao postas na grade
+var sabe: Dictionary[String, bool] = {}         ## pesquisas feitas
 var terra := 0                                  ## quantos canteiros da para ter
 var _ajustes: Ajustes
 
@@ -13,9 +16,13 @@ func _init(ajustes: Ajustes) -> void:
 	_ajustes = ajustes
 	moedas = ajustes.moedas
 	terra = ajustes.canteiros
+	for id in ajustes.itens():
+		mochila[id] = 0
+		caixote[id] = 0
 	for c in ajustes.cultivos:
-		mochila[c.id] = 0
 		sementes[c.id] = int(ajustes.sementes.get(c.id, 0))
+	for c in ajustes.construcoes:
+		pecas[c.id] = int(ajustes.pecas.get(c.id, 0))
 
 
 func pagar(preco: int) -> bool:
@@ -29,12 +36,32 @@ func na_mochila() -> int:
 	return soma(mochila)
 
 
-## Quanto vale tudo que esta na mochila.
+## Quanto a pessoa tem de um item, na mochila e no caixote.
+func total(id: String) -> int:
+	return mochila.get(id, 0) + caixote.get(id, 0)
+
+
+## Tira primeiro da mochila.
+func gastar(id: String, n: int) -> bool:
+	if n <= 0 or total(id) < n:
+		return false
+	var da_mochila := mini(n, mochila[id])
+	mochila[id] -= da_mochila
+	caixote[id] -= n - da_mochila
+	return true
+
+
+## Quanto vale tudo que da para vender agora.
 func valor() -> int:
 	var v := 0
 	for id in mochila:
-		v += mochila[id] * _ajustes.cultivo(id).venda
+		v += total(id) * _ajustes.itens()[id].venda
 	return v
+
+
+## O que falta saber para usar uma construcao. Vazio quando ja pode.
+func falta_saber(c: Construcao) -> String:
+	return c.pesquisa if c.pesquisa != "" and not sabe.get(c.pesquisa, false) else ""
 
 
 static func soma(lista: Dictionary[String, int]) -> int:

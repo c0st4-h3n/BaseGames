@@ -3,9 +3,7 @@ extends Node3D
 ## Pedacinhos de massa que voam: terra, agua, moeda, coracao. Andam em poses, como tudo que e vivo.
 ## Tambem cuida da marca no chao, da seta da dica e do que foi colhido, acima da cabeca.
 
-const MAXIMO := 40
-
-var _lotes: Dictionary[String, MultiMesh] = {}
+var _lotes := Lotes.new()
 var _soltos: Array[Dictionary] = []             ## {peca, p, v, giro, vida, tamanho}
 var _malhas: Dictionary[String, Mesh]
 var _marca := MeshInstance3D.new()
@@ -17,19 +15,10 @@ var _n := 0
 
 func montar() -> void:
 	_malhas = Materiais.malhas("res://arte/fazenda.glb")
-	for n: String in ["Bolinha", "Gota", "Moeda", "Coracao"]:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _malhas[n]
-		mm.instance_count = MAXIMO
-		mm.visible_instance_count = 0
-		mm.custom_aabb = AABB(Vector3(-16, -0.2, -12), Vector3(32, 5, 24))
-		var inst := MultiMeshInstance3D.new()
-		inst.multimesh = mm
-		inst.material_override = Materiais.fresca()
-		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(inst)
-		_lotes[n] = mm
+	_malhas.merge(Materiais.malhas("res://arte/maquinas.glb"))
+	_lotes.malhas = _malhas
+	_lotes.sombra = false
+	add_child(_lotes)
 	for x: Array in [[_marca, "Mira"], [_seta, "Seta"], [_erguido, ""]]:
 		var no: MeshInstance3D = x[0]
 		no.material_override = Materiais.fresca()
@@ -45,6 +34,20 @@ func soltar(peca: String, onde: Vector3, quantos: int, forca := 1.0) -> void:
 		var a := TAU * (i + randf() * 0.7) / quantos
 		_soltos.append({peca = peca, p = onde, v = Vector3(cos(a) * randf_range(0.5, 1.1), randf_range(1.6, 2.8), sin(a) * randf_range(0.5, 1.1)) * forca,
 			giro = randf() * TAU, vida = randi_range(5, 7), tamanho = randf_range(0.7, 1.15)})
+
+
+## Coisas indo em arco de um lugar para o outro: abastecer, pegar, guardar.
+func voar(peca: String, de: Vector3, para: Vector3, quantos: int) -> void:
+	for i in mini(quantos, 6):
+		var t := 0.42
+		var v := (para - de) / t
+		v.y += 0.5 * 9.0 * t
+		_soltos.append({peca = peca, p = de + Vector3(randf_range(-0.15, 0.15), 0.12 * i, randf_range(-0.1, 0.1)), v = v, giro = randf() * TAU, vida = 6, tamanho = 0.9})
+
+
+## Uma bolinha de fumaca que sobe devagar.
+func fumegar(onde: Vector3) -> void:
+	_soltos.append({peca = "Fumaca", p = onde, v = Vector3(randf_range(0.05, 0.25), 0.7, 0.0), giro = randf() * TAU, vida = 12, tamanho = randf_range(0.8, 1.2), leve = true})
 
 
 ## Agua saindo do regador ate o alvo.
@@ -88,19 +91,17 @@ func _bateu(n: int) -> void:
 		_tempo_erguido -= 1
 		_erguido.rotation.y = n * 0.5
 		_erguido.scale = Vector3.ONE * (0.5 if _tempo_erguido == 0 else 1.0)
-	var usados := {}
+	_lotes.comecar()
 	for s: Dictionary in _soltos:
 		s.vida -= 1
-		s.v.y -= 9.0 * DT
+		if not s.has("leve"):
+			s.v.y -= 9.0 * DT
 		s.p += s.v * DT
 		if s.p.y < 0.06:
 			s.p.y = 0.06
 			s.v = Vector3(s.v.x * 0.3, 0.0, s.v.z * 0.3)
-		var k: int = usados.get(s.peca, 0)
-		if s.vida > 0 and k < MAXIMO:
+		if s.vida > 0:
 			var e: float = s.tamanho * (0.6 if s.vida == 1 else 1.0)
-			_lotes[s.peca].set_instance_transform(k, Transform3D(Basis(Vector3.UP, s.giro + n * 0.7).scaled(Vector3(e, e, e)), s.p))
-			usados[s.peca] = k + 1
+			_lotes.por(s.peca, Transform3D(Basis(Vector3.UP, s.giro + n * 0.7).scaled(Vector3(e, e, e)), s.p))
 	_soltos = _soltos.filter(func(s: Dictionary) -> bool: return s.vida > 0)
-	for peca in _lotes:
-		_lotes[peca].visible_instance_count = usados.get(peca, 0)
+	_lotes.terminar()
