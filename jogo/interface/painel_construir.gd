@@ -19,6 +19,7 @@ var mundo: Mundo
 var aba := "producao"
 var _cartoes := HBoxContainer.new()
 var _abas: Dictionary[String, Button] = {}
+var _largura := 172.0
 var _casas: Dictionary[String, Dictionary] = {}
 var _moedas: Label
 var _frase: Label
@@ -112,6 +113,7 @@ func atualizar() -> void:
 
 func _trocar_aba(qual: String) -> void:
 	aba = qual
+	_largura = 146.0 if qual == "enfeite" else CARTAO.x # os enfeites sao seis: mais estreito, para nao entrar embaixo dos botoes
 	for k in _abas:
 		Estilo.pintar(_abas[k], Estilo.AZUL if k == qual else Estilo.CREME)
 	for f in _cartoes.get_children():
@@ -131,7 +133,7 @@ func _trocar_aba(qual: String) -> void:
 func _cartao(id: String, icone: String, nome: String) -> void:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = CARTAO
+	b.custom_minimum_size = Vector2(_largura, CARTAO.y)
 	Estilo.com_som(b, "escolher")
 	b.pressed.connect(escolheu.emit.bind(id))
 	var v := VBoxContainer.new()
@@ -144,14 +146,14 @@ func _cartao(id: String, icone: String, nome: String) -> void:
 	b.add_child(v)
 	var i := Estilo.icone(icone, 72)
 	v.add_child(i)
-	var n := Estilo.rotulo(nome, 23)
+	var n := Estilo.rotulo(nome, 23 if _largura > 150.0 else 20)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
 	var l := Estilo.rotulo("", 23, Estilo.CLARO)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
 	var cadeado := Estilo.icone("cadeado", 44)
-	cadeado.position = Vector2(CARTAO.x - 52, 8)
+	cadeado.position = Vector2(_largura - 52, 8)
 	cadeado.hide()
 	b.add_child(cadeado)
 	_cartoes.add_child(b)
@@ -179,8 +181,8 @@ func _fazer_topo(area: Control) -> void:
 	var f := Estilo.painel(26)
 	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	f.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	f.anchor_left = 0.55
-	f.anchor_right = 0.55
+	f.anchor_left = 0.6
+	f.anchor_right = 0.6
 	f.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_frase = Estilo.rotulo("", 27)
 	_frase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -201,7 +203,7 @@ func _fazer_cartoes(area: Control) -> void:
 	v.add_child(l)
 	for x: Array in ABAS:
 		var b := Estilo.botao(x[1], Estilo.CREME, 180)
-		b.custom_minimum_size.y = 72
+		b.custom_minimum_size.y = 88
 		b.pressed.connect(_trocar_aba.bind(x[0]))
 		l.add_child(b)
 		_abas[x[0]] = b

@@ -1,6 +1,6 @@
 # Plano da V0
 
-> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) passou em 28/12/2026: 72 quadros por segundo no pior ataque, 67 já quente. O [Marco 1](MARCO_1.md) está em teste.
+> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) passou em 28/12/2026: 72 quadros por segundo no pior ataque, 67 já quente. O [Marco 1](MARCO_1.md) e as etapas 2 a 5 estão feitos e juntos no APK final: o que tem, como instalar, o roteiro de teste e os resultados estão em **[V0](V0.md)**.
 
 ## O que a V0 é
 
@@ -94,8 +94,8 @@ O que a conta mostra:
 
 - **Sinal em duas etapas.** Na **véspera**, pegadas secas na borda da fazenda, do lado de onde vêm. No **dia**, a vaca fica inquieta desde a manhã, olha para aquele lado, e aparece o aviso na tela.
 - **Começa ao anoitecer** e cabe no minuto da noite. Durante o ataque não dá para colher nem construir: acordado, a pessoa assiste.
-- **Farelo** estraga uma planta e vai embora. Se não houver planta, rouba até 5 itens do caixote. **Torrão** racha uma máquina e vai embora. Se não houver máquina, derruba uma cerca.
-- **Limite do estrago:** no máximo metade da plantação. Casa, vaca, bestas e dinheiro não são tocados. Decoração só lasca, e o conserto é de graça.
+- **Farelo** estraga uma planta e vai embora. Com menos de duas plantas na roça, rouba até 5 itens do caixote. **Torrão** racha uma máquina e vai embora. Se não houver máquina, derruba uma cerca.
+- **Limite do estrago:** no máximo metade da plantação. Casa, vaca, bestas e dinheiro não são tocados. Decoração no caminho cai e volta sozinha de manhã. *(Mudou ao fazer: se não caísse, um anel de vasos pararia qualquer ataque.)*
 - **Máquina rachada** não produz naquela noite e para até ser consertada. Custa **2 raspas secas**, ou 15 moedas para quem não tem.
 - **Raspa seca:** cada inimigo derrotado deixa 1.
 - **Reforçar sempre é possível:** mudar bestas e cercas de lugar é **de graça**, e cerca quebrada volta sozinha de manhã.
@@ -121,7 +121,7 @@ Números iniciais do combate:
 Essa conta supõe os inimigos em linha reta e a besta bem colocada. No jogo, o lugar da besta vai pesar mais.
 
 ### Fim
-Ao dormir no dia 10, aparece a fazenda em câmera lenta, os números da partida e a pergunta: "Se tivesse mais dez dias, você jogaria agora?". Depois dá para seguir jogando livre, sem novos ataques programados.
+Ao dormir no dia 10, aparece a fazenda em câmera lenta, os números da partida e a pergunta: "Se tivesse mais dez dias, você jogaria agora?". Depois dá para seguir jogando livre. *(Mudou ao fazer: os Ressecados voltam a cada três noites, senão a defesa montada perderia a função.)*
 
 ---
 

@@ -101,7 +101,8 @@ func texto(mundo: Mundo) -> String:
 		v.append("%s %d" % [f, vezes.get(String(f), 0)])
 	l.append("Quantas vezes: " + ", ".join(v))
 	for n: Dictionary in noites:
-		l.append("Noite %d: %d de %d caíram, perdeu %d plantas e %d máquinas, %s o replay, %s na defesa%s" % [n.dia, n.cairam, n.vieram, n.plantas, n.maquinas,
+		l.append("Noite %d: %d de %d caíram, perdeu %s e %s, %s o replay, %s na defesa%s" % [n.dia, n.cairam, n.vieram,
+			PainelManha._quantas(n.plantas, "planta", "plantas"), PainelManha._quantas(n.maquinas, "máquina", "máquinas"),
 			"viu" if n.replay else "não viu", "mexeu" if n.defesa else "não mexeu", ", pior segundo com %d quadros" % n.fps if n.fps > 0 else ", dormindo"])
 	if resposta != "":
 		l.append("Mais dez dias, jogaria agora? " + resposta)

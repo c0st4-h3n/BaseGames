@@ -78,8 +78,11 @@ func comecar(prontos: Array[Vector2i], id: String) -> void:
 ## Anda o tempo de um quadro. O dia vira sozinho se a pessoa nao dormir.
 func correr(delta: float) -> void:
 	for i in relogio.medir(delta):
+		var brigando := em_ataque()
 		if passo():
 			_virar(false)
+			return
+		if brigando and not em_ataque():        # quem esta assistindo ve o fim antes de o dia virar
 			return
 
 
@@ -105,7 +108,7 @@ func _virar(na_cama: bool) -> void:
 	rapido = true
 	while relogio.passos < relogio.duracao_dia + relogio.duracao_noite - 1:
 		if producao.parada():
-			if relogio.passos < relogio.duracao_dia - 1:
+			if relogio.passos < relogio.duracao_dia:
 				relogio.passos = relogio.duracao_dia - 1 # nada acontece ate anoitecer
 			elif ataque == null or ataque.acabou:
 				break
@@ -132,8 +135,7 @@ func _socorrer() -> int:
 		if not cultivos.vazio(q):
 			return 0
 	for q in obras.feitas:
-		var o := obras.feitas[q]
-		if o.receita >= 0 or not o.entrada.is_empty() or not o.saida.is_empty() or not o.itens.is_empty():
+		if producao.rende(obras.feitas[q]):     # rachada, ou com 1 fuba esperando o segundo, nao conta: ali nao sai nada
 			return 0
 	var n := 6
 	economia.sementes[ajustes.cultivos[0].id] += n
@@ -167,7 +169,7 @@ func _anoitecer() -> void:
 	if onda.is_empty() or not com_ataques:
 		return
 	foto = para_dados(false)
-	estrago = {dia = relogio.dia, lados = onda.lados, qual = onda.qual, vieram = onda.farelos + onda.torroes, cairam = 0, plantas = 0, maquinas = 0, cercas = 0, itens = 0}
+	estrago = {dia = relogio.dia, lados = onda.lados, qual = onda.qual, vieram = onda.farelos + onda.torroes, cairam = 0, plantas = 0, maquinas = 0, cercas = 0, enfeites = 0, itens = 0}
 	ataque = Ataque.new(self, onda)
 	if not rapido:
 		anoiteceu.emit()
@@ -187,7 +189,7 @@ func _estragar(f: Dictionary) -> void:
 			mudou_obra.emit(f.q)
 		&"quebrou":
 			obras.feitas[f.q].caida = true
-			estrago.cercas += 1
+			estrago["cercas" if obras.feitas[f.q].id == "cerca" else "enfeites"] += 1
 			mudou_obra.emit(f.q)
 		&"roubou":
 			for id in economia.caixote:
@@ -203,13 +205,14 @@ func _estragar(f: Dictionary) -> void:
 		na_noite.emit(f)
 
 
-## De manha a cerca volta sozinha e as raspas de quem caiu vao para a mochila.
+## De manha cerca e enfeite voltam sozinhos e as raspas de quem caiu vao para a mochila.
 func _amanhecer() -> Dictionary:
 	if ataque == null:
 		return {}
 	ataque = null
 	economia.mochila.raspa += estrago.cairam
-	for o in obras.todas("cerca"):
+	for q in obras.feitas:
+		var o := obras.feitas[q]
 		if o.get("caida", false):
 			o.erase("caida")
 			mudou_obra.emit(o.q)
@@ -587,7 +590,7 @@ func pesquisar(id: String) -> bool:
 # ------------------------------------------------------------------ guardar e voltar
 ## No meio de um ataque, o que se guarda e a foto do anoitecer e quantos passos ja foram: o resto se refaz igual.
 func para_dados(completo := true) -> Dictionary:
-	if completo and em_ataque():
+	if completo and ataque != null:             # vale tambem depois que o ultimo caiu: as raspas so chegam de manha
 		var f := foto.duplicate(true)
 		f.ate = relogio.passos
 		return f

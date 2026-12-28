@@ -47,6 +47,7 @@ var _cavando := false                           ## comecou cavando: segurar cont
 var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
 var _volta := 0.0                               ## segundos do passeio da camera na tela do fim
+var _fora := false                              ## o app nao esta na frente (barra de avisos aberta, por exemplo): o dia espera
 var _segundo := 0.0                             ## conta para o que nao precisa ser visto todo quadro
 var _ritmo := [0.0, 0]                          ## tempo e quadros desde que abriu, para aliviar o grafico se precisar
 var _parado := 0.0                              ## segundos sem mexer no direcional
@@ -170,8 +171,13 @@ func _ready() -> void:
 	ambiente.noite = mundo.relogio.escuro()
 	ambiente.seguir(heroi.position, -1.0)
 	_avisar_ataque()
-	if mundo.em_ataque():                       # fechou o jogo no meio da noite
+	if mundo.ataque != null:                    # fechou o jogo no meio da noite
 		_comecar_ataque()
+	else:
+		var r: Variant = guardado.get("resumo")  # ou com o resumo da manha ainda na tela
+		if r is Array and r.size() == 2 and r[1] is Dictionary and r[1].has_all(["cairam", "vieram", "plantas", "maquinas", "itens", "cercas"]):
+			_resumo = [str(r[0]), Mundo._inteiros(r[1])]
+		_depois_de_acordar()
 
 
 # ------------------------------------------------------------------ cada quadro
@@ -179,7 +185,7 @@ func _process(delta: float) -> void:
 	var agora := Time.get_ticks_usec()
 	relatorio.quadro((agora - _antes) / 1000.0)
 	_antes = agora
-	var solto := not _dormindo and not _com_painel()
+	var solto := not _dormindo and not _fora and not _com_painel()
 	heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0) if solto else Vector2.ZERO
 	_parado = _parado + delta if heroi.direcao == Vector2.ZERO else 0.0
 	if solto:
@@ -305,6 +311,8 @@ func _mexer_na_obra(acao: StringName, q: Vector2i) -> void:
 
 
 func _mexeu(acao: StringName, q: Vector2i, dentro: Vector3) -> void:
+	if mundo.ataque != null:                    # anoiteceu com o gesto no ar: ja entrou em casa
+		return
 	match acao:
 		&"consertar":
 			var com_raspa := mundo.economia.total("raspa") >= int(ajustes.conserto.raspa)
@@ -341,6 +349,8 @@ func _abrir_construir() -> void:
 
 ## O instante em que a ferramenta encosta: aqui a regra vale e o que voa aparece.
 func _bater(acao: StringName, q: Vector2i, com: String) -> void:
+	if mundo.ataque != null:
+		return
 	var colhido: String = mundo.cultivos.canteiros[q].cultivo if acao == Mira.COLHER and mundo.cultivos.pronto(q) else ""
 	if not Mira.fazer(mundo, acao, q, com):
 		return
@@ -473,18 +483,25 @@ func _dormir(na_cama: bool) -> void:
 		gravar())
 	_dormindo = false
 	Som.tocar("acordar", -5.0)
+	_depois_de_acordar()
+
+
+## O resumo de quem foi atacado, ou o fim dos dez dias. Os dois ficam guardados ate a pessoa fechar.
+func _depois_de_acordar() -> void:
 	if not (_resumo[1] as Dictionary).is_empty():
 		manha.abrir(_resumo[1], ajustes, _resumo[0])
-		_resumo[1] = {}
 		_abriu_painel()
-	elif mundo.relogio.dia == ajustes.dias + 1 and not guia.feitos.has(&"viu_fim"):
+	elif _falta_o_fim():
 		_mostrar_fim()
+
+
+func _falta_o_fim() -> bool:
+	return mundo.relogio.dia > ajustes.dias and not guia.feitos.has(&"viu_fim")
 
 
 # ------------------------------------------------------------------ o fim dos dez dias
 ## A fazenda da pessoa trabalhando em camera lenta, os numeros dela e a pergunta que o teste quer responder.
 func _mostrar_fim() -> void:
-	guia.ouvir(&"viu_fim")
 	heroi.hide()
 	_filme = mapa.mundo(ajustes)
 	_filme.de_dados(mundo.para_dados(false))
@@ -509,6 +526,7 @@ func _rodar_filme(delta: float) -> void:
 
 
 func _fechar_fim() -> void:
+	guia.ouvir(&"viu_fim")
 	_filme = null
 	roca.ligar(mundo)
 	oficina.ligar(mundo)
@@ -542,6 +560,7 @@ func _avisar_ataque() -> void:
 
 
 func _ver_replay() -> void:
+	_leu_o_resumo()
 	for p in _paineis():
 		p.hide()
 	heroi.hide()
@@ -569,11 +588,17 @@ func _virou_dia(r: Dictionary) -> void:
 	if r.presente > 0:
 		partes.append("deixaram %d sementes de repolho na sua porta" % r.presente)
 	var frase := "Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
+	if mundo.sinal().get("quando") == "amanha":
+		frase += "\nApareceram pegadas secas %s da fazenda…" % ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][mundo.sinal().lados[0]]
 	_resumo = [frase, r.ataque]
-	if (r.ataque as Dictionary).is_empty():
-		if mundo.sinal().get("quando") == "amanha":
-			frase += "\nApareceram pegadas secas %s da fazenda…" % ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][mundo.sinal().lados[0]]
+	if (r.ataque as Dictionary).is_empty() and not _falta_o_fim():
 		hud.recado(frase, 5.0)
+
+
+func _leu_o_resumo() -> void:
+	if manha.visible:
+		_resumo[1] = {}
+		_gravar_em = ESPERA
 
 
 # ------------------------------------------------------------------ paineis
@@ -592,6 +617,7 @@ func _abriu_painel() -> void:
 
 
 func _fechar_paineis() -> void:
+	_leu_o_resumo()
 	if _vendeu:
 		_vendeu = false
 		heroi.agir(&"comemorar", heroi.lugar() + Vector2(0, 1), "", Callable())
@@ -702,7 +728,7 @@ func gravar() -> bool:
 	var antes := Time.get_ticks_usec()
 	var l := heroi.lugar()
 	var deu := salvamento.gravar({mundo = mundo.para_dados(), lugar = [snappedf(l.x, 0.01), snappedf(l.y, 0.01)], na_mao = na_mao,
-		guia = guia.feitos, relatorio = relatorio.para_dados()})
+		guia = guia.feitos, relatorio = relatorio.para_dados(), resumo = _resumo})
 	relatorio.gravou(deu, (Time.get_ticks_usec() - antes) / 1000.0)
 	if not deu:
 		_gravar_em = 5.0
@@ -718,15 +744,28 @@ static func _contagem(d: Variant) -> Dictionary[StringName, int]:
 	return s
 
 
+func _sair_da_frente(sim: bool) -> void:
+	_fora = sim
+	assistir.parado_fora = sim
+
+
+## Tocou na tela, entao o app esta na frente, mesmo que o celular nao tenha avisado.
+func _input(e: InputEvent) -> void:
+	if _fora and e is InputEventScreenTouch and e.pressed:
+		_sair_da_frente(false)
+
+
 func _notification(o_que: int) -> void:
 	match o_que:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			gravar()
+			_sair_da_frente(o_que != NOTIFICATION_WM_CLOSE_REQUEST)
 			_segurando = false
 			_pedido = false
 			Hud.soltar_dedos()
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
 			_antes = Time.get_ticks_usec()      # o tempo que passou fora nao e engasgo
+			_sair_da_frente(false)
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if fim.visible:
 				pass                            # so sai pelo botao: a resposta importa

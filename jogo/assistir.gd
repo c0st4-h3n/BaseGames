@@ -30,6 +30,7 @@ var _camera := Vector2.ZERO
 var _largura := 16.0
 var _fim := 0.0                                 ## segundos desde que o ultimo saiu
 var _cairam := 0
+var parado_fora := false                        ## o app saiu da frente: a noite espera
 
 
 func montar(de: Mundo, mapa: Mapa, ambiente: Ambiente, roca: Roca, oficina: Oficina, efeitos: Efeitos) -> void:
@@ -43,6 +44,8 @@ func montar(de: Mundo, mapa: Mapa, ambiente: Ambiente, roca: Roca, oficina: Ofic
 	painel.montar()
 	painel.arrastou.connect(_arrastar)
 	painel.tocou_pausa.connect(func() -> void:
+		if not _tem_noite():
+			return
 		if mundo.ataque.acabou:
 			_ir_para(0)
 			_parado = false
@@ -50,6 +53,8 @@ func montar(de: Mundo, mapa: Mapa, ambiente: Ambiente, roca: Roca, oficina: Ofic
 			_parado = not _parado)
 	painel.tocou_velocidade.connect(func() -> void: _velocidade = VELOCIDADES[(VELOCIDADES.find(_velocidade) + 1) % VELOCIDADES.size()])
 	painel.quis_ir.connect(func(parte: float, soltou: bool) -> void:
+		if not _tem_noite():
+			return
 		var p := roundi(parte * _total)
 		if soltou or p >= mundo.ataque.passos:  # para tras refaz desde o comeco: so quando soltar o dedo
 			_ir_para(p))
@@ -83,7 +88,9 @@ func ver_de_novo(foto: Dictionary) -> void:
 	_refazer()
 	var marcas: Array[Dictionary] = []
 	mundo.rapido = true
-	while not mundo.ataque.acabou:
+	for i in mundo.relogio.duracao_noite:       # nunca um laco sem fim
+		if mundo.ataque.acabou:
+			break
 		mundo.passo()
 		for f in mundo.ataque.fatos:
 			if f.nome in ESTRAGOS:
@@ -136,11 +143,13 @@ func fechar() -> void:
 
 func _refazer() -> void:
 	mundo = _mapa.mundo(_de_verdade.ajustes)
-	mundo.rapido = true
-	mundo.de_dados(_foto)
-	mundo.relogio.passos = mundo.relogio.duracao_dia - 1
-	mundo.passo()
-	mundo.rapido = false
+	var f := _foto.duplicate()
+	f.ate = mundo.relogio.duracao_dia           # a foto e do instante em que anoiteceu: comeca dali, sem dar um passo a mais
+	mundo.de_dados(f)
+
+
+func _tem_noite() -> bool:
+	return aberto and mundo != null and mundo.ataque != null
 
 
 func _mostrar_refeito() -> void:
@@ -167,7 +176,7 @@ func _ir_para(passo: int) -> void:
 
 # ------------------------------------------------------------------ cada quadro
 func _process(delta: float) -> void:
-	if not aberto:
+	if not aberto or parado_fora:
 		return
 	if not _parado and not mundo.ataque.acabou:
 		var d := delta * _velocidade
@@ -180,7 +189,7 @@ func _process(delta: float) -> void:
 	if not replay:
 		quadro.emit(delta)
 	if mundo.ataque == null:                    # a noite acabou junto com o ataque
-		parar()
+		fechar()
 		return
 	if mundo.ataque.acabou:
 		_fim += delta
@@ -232,7 +241,8 @@ func _narrar(f: Dictionary) -> void:
 		&"rachou":
 			painel.falar("Um Torrão rachou o %s." % mundo.ajustes.construcao(mundo.obras.em(f.q).id).nome.to_lower())
 		&"quebrou":
-			painel.falar("Derrubaram uma cerca.")
+			var o := mundo.obras.em(f.q)
+			painel.falar("Derrubaram uma cerca." if o.id == "cerca" else "Derrubaram: %s." % mundo.ajustes.construcao(o.id).nome.to_lower())
 		&"roubou":
 			if f.has("item"):
 				painel.falar("Um Farelo levou %s do caixote." % mundo.ajustes.itens()[f.item].nome.to_lower())
@@ -240,7 +250,7 @@ func _narrar(f: Dictionary) -> void:
 			painel.contar(mundo.estrago.cairam, mundo.estrago.vieram)
 		&"acabou":
 			var e := mundo.estrago
-			if e.cairam == e.vieram:
+			if e.cairam == e.vieram and e.plantas + e.maquinas + e.itens == 0:
 				painel.falar("Nenhum passou!", 5.0)
 				Som.tocar("defendeu")
 			else:

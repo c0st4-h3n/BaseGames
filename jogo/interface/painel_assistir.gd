@@ -184,7 +184,10 @@ class LinhaDoTempo extends Control:
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventScreenTouch and (_dedo < 0 or _dedo == e.index):
 			_dedo = e.index if e.pressed else -1
-			_ir(e.position.x, not e.pressed)
+			if e.pressed:
+				_ir(e.position.x, false)
+			else:
+				quis.emit(_parte, true)         # vale onde o dedo estava; quando o app sai da frente, a posicao vem zerada
 		elif e is InputEventScreenDrag and e.index == _dedo:
 			_ir(e.position.x, false)
 

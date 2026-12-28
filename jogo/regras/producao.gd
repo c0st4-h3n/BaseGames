@@ -15,6 +15,7 @@ var _obras: Obras
 var _economia: Economia
 var _ordem: Array[Dictionary] = []              ## esteiras, da ponta para o comeco
 var _frente: Dictionary[Vector2i, Dictionary] = {} ## esteira -> obra ou esteira que recebe
+var _linha: Dictionary[Vector2i, Dictionary] = {} ## esteira que sai do caixote -> tudo que ela alcanca
 var _puxa: Dictionary[Vector2i, Array] = {}     ## maquina ou caixote -> esteiras que saem dela
 var _vez: Dictionary[Vector2i, int] = {}
 var _maquinas: Array[Dictionary] = []
@@ -48,7 +49,7 @@ func puxa_do_caixote(item: String) -> bool:
 
 ## Refaz quem empurra para quem. Chamar sempre que uma obra muda.
 func ligar() -> void:
-	_ordem.clear(); _frente.clear(); _puxa.clear(); _pede.clear(); _maquinas.clear()
+	_ordem.clear(); _frente.clear(); _puxa.clear(); _pede.clear(); _linha.clear(); _maquinas.clear()
 	var alimentadas := {}
 	var esteiras: Array[Dictionary] = []
 	for q in _obras.feitas:
@@ -113,13 +114,19 @@ func _que_usam(comeco: Dictionary) -> Dictionary:
 		for x: Receita in _receitas[o.id]:
 			r[x.entra] = r.get(x.entra, 0) + 1
 		fila.append_array(_puxa.get(o.q, []))
+	_linha[comeco.q] = visto
 	return r
 
 
 # ------------------------------------------------------------------ andar
+## Desta maquina ainda sai alguma coisa sem ninguem mexer nela?
+func rende(o: Dictionary) -> bool:
+	return e_maquina(o) and not o.rachada and (o.receita >= 0 or not o.saida.is_empty() or _escolher(o) >= 0)
+
+
 func parada() -> bool:
 	for o in _maquinas:
-		if o.receita >= 0 or not o.saida.is_empty() or _escolher(o) >= 0:
+		if rende(o):
 			return false
 	for o in _ordem:
 		if not o.itens.is_empty():
@@ -203,7 +210,11 @@ func _entregar(o: Dictionary, id: String) -> bool:
 		return true
 	if f.rachada:
 		return false
-	_somar(f.entrada if usa(f.id, id) else f.saida, id, 1)
+	# ja tem bastante: passa adiante, para a proxima maquina da linha. Se nao tem para onde, espera na esteira
+	var cheia: bool = usa(f.id, id) and f.entrada.get(id, 0) >= POR_MAQUINA
+	if cheia and not tem_saida(f.q):
+		return false
+	_somar(f.entrada if usa(f.id, id) and not cheia else f.saida, id, 1)
 	return true
 
 
@@ -242,7 +253,7 @@ func _mandar(q: Vector2i) -> void:
 	for k in ids.size():
 		var i: int = (_vez.get(q, 0) + k) % ids.size()
 		var id: String = ids[i]
-		if _economia.caixote[id] <= 0 or _a_caminho(id) >= POR_MAQUINA * int(pede[id]):
+		if _economia.caixote[id] <= 0 or _a_caminho(id, _linha[q]) >= POR_MAQUINA * int(pede[id]):
 			continue
 		var e := _obras.feitas[q]
 		if _receber(e, id, _vindo_de(_obras.todas(Obras.CAIXOTE)[0], e)):
@@ -251,14 +262,18 @@ func _mandar(q: Vector2i) -> void:
 		return
 
 
-func _a_caminho(id: String) -> int:
+## Quanto deste item ja esta nesta linha. As outras linhas da fazenda nao contam.
+func _a_caminho(id: String, linha: Dictionary) -> int:
 	var n := 0
 	for o in _ordem:
+		if not linha.has(o.q):
+			continue
 		for x: Array in o.itens:
 			if x[0] == id:
 				n += 1
 	for o in _maquinas:
-		n += o.entrada.get(id, 0)
+		if linha.has(o.q):
+			n += o.entrada.get(id, 0)
 	return n
 
 

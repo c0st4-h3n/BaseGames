@@ -138,7 +138,7 @@ func _desenhar_paradas() -> void:
 			_paradas.por(x[0], _por(o, x[1], pulo))
 		if o.id == "forno" and not o.get("rachada", false):
 			luz.append([_por(o, Transform3D.IDENTITY) * ponto("Forno", "fogo"), 3.2])
-		elif o.id == "lampiao":
+		elif o.id == "lampiao" and not o.get("caida", false):
 			luz.append([_por(o, Transform3D.IDENTITY) * ponto("Lampiao_novo", "luz"), 5.0])
 	_paradas.terminar()
 	mudaram_luzes.emit(luz)
@@ -146,6 +146,8 @@ func _desenhar_paradas() -> void:
 
 func _por(o: Dictionary, t: Transform3D, pulo := 1.0) -> Transform3D:
 	var c := Obras.meio(o)
+	if o.get("caida", false) and o.id != "cerca": # enfeite tombado de lado; a cerca tem a peca quebrada
+		t = Transform3D(Basis(Vector3(0.4, 0, 1).normalized(), 1.4), Vector3(0.3, 0.16, 0)) * t
 	return Transform3D(Basis.from_scale(Vector3(1.0, pulo, 1.0)), Vector3(c.x, 0, c.y)) * t
 
 
@@ -201,7 +203,8 @@ func _desenhar_vivas() -> void:
 			"irrigador":
 				_vivas.por("Irrigador_cabeca", _por(o, Transform3D(Basis(Vector3.UP, _n * 0.3), ponto("Irrigador", "cabeca"))))
 			"catavento":
-				_vivas.por("Catavento_pas", _por(o, Transform3D(Basis(Vector3.UP, -int(o.giro) * PI / 2), Vector3.ZERO) * Transform3D(Basis(Vector3.BACK, _n * 0.22), ponto("Catavento", "pas"))))
+				var vento: float = 0.0 if o.get("caida", false) else _n * 0.22
+				_vivas.por("Catavento_pas", _por(o, Transform3D(Basis(Vector3.UP, -int(o.giro) * PI / 2), Vector3.ZERO) * Transform3D(Basis(Vector3.BACK, vento), ponto("Catavento", "pas"))))
 			"besta":
 				var nome := "Besta_topo_%s%d" % ["pedra_" if forte else "", 1 if _disparo.has(q) else 0]
 				_vivas.por(nome, _por(o, Transform3D(Basis(Vector3.UP, _mira.get(q, 0.0)), ponto("Besta", "topo"))))

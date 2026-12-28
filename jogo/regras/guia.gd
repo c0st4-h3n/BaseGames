@@ -18,6 +18,10 @@ func ouvir(nome: StringName, dados := {}) -> void:
 		feitos[StringName("%s_%s" % [nome, dados.get("peca", dados.get("pesquisa", ""))])] = 1
 	if nome == &"plantou" and feitos.has(&"abriu"):
 		feitos[&"plantou_no_novo"] = 1
+	if nome == &"dormiu" and atual() == &"entregou":
+		feitos[&"insistiu"] = feitos.get(&"insistiu", 0) + 1
+		if feitos[&"insistiu"] >= 3:            # tres dias dizendo a mesma coisa: a pessoa ja leu
+			feitos[&"entregou"] = 1
 
 
 func atual() -> StringName:

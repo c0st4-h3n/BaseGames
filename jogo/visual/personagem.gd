@@ -47,6 +47,8 @@ func montar(onde: Vector2) -> void:
 ## Poe em outro lugar, olhando para a frente.
 func levar(onde: Vector2) -> void:
 	_lugar = cenario.livre(onde)
+	if cenario.dentro(_lugar):
+		_lugar = cenario.vaga(onde)
 	_giro = 0.0
 	_corpo.rotation.y = 0.0
 	position = Vector3(_lugar.x, 0, _lugar.y)

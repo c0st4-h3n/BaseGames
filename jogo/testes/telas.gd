@@ -253,9 +253,18 @@ func teste_tudo_cabe() -> void:
 		var r := p.get_global_rect()
 		_certo(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).encloses(r), "%s sai da tela: %s" % [nome, r])
 		p.hide()
-	jogo.manha.abrir({dia = 9, lados = [0, 1], vieram = 18, cairam = 7, plantas = 12, maquinas = 2, itens = 5, cercas = 6}, m.ajustes, "Dia 10. 12 plantas cresceram, 12 no ponto de colher, 3 sem água não cresceram.")
+	jogo.manha.abrir({dia = 9, lados = [0, 1], vieram = 18, cairam = 7, plantas = 12, maquinas = 2, itens = 5, cercas = 6, enfeites = 3}, m.ajustes, "Dia 10. 12 plantas cresceram, 12 no ponto de colher, 3 sem água não cresceram.\nApareceram pegadas secas na beirada esquerda da fazenda…")
 	await _quadros(3)
 	_certo(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).encloses(jogo.manha.get_global_rect()), "manha sai da tela: %s" % jogo.manha.get_global_rect())
+	jogo._fechar_paineis()
+	jogo._abrir_construir()
+	jogo.construir.painel._trocar_aba("enfeite")
+	await _quadros(3)
+	for id: String in jogo.construir.painel._casas:
+		var r: Rect2 = jogo.construir.painel._casas[id].botao.get_global_rect()
+		_certo(r.end.x < 1230.0, "%s entra embaixo dos botoes da direita num celular com recorte: %s" % [id, r])
+		for l: Label in jogo.construir.painel._casas[id].botao.find_children("*", "Label", true, false):
+			_certo(l.get_minimum_size().x <= r.size.x, "%s nao cabe no cartao" % l.text)
 	_fechar()
 
 

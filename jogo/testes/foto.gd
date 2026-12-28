@@ -107,6 +107,13 @@ func _ready() -> void:
 			if jogo.assistir.aberto:
 				for i in 60:
 					jogo.assistir._enquadrar(0.1)
+	if a.has("tomba"):
+		for o: Dictionary in jogo.mundo.obras.feitas.values():
+			if ajustes_de(jogo, o.id) == "enfeite":
+				o.caida = true
+		jogo.oficina.refazer()
+	if a.has("grafico"):
+		jogo._por_grafico(int(a.grafico))
 	if a.has("fim"):
 		jogo.mundo.relogio.dia = 11
 		jogo.mundo.contas = {colheu = 143, ganhou = 2210, fez = 87, cairam = 24, perdeu = 9}
@@ -178,3 +185,8 @@ func _fabrica(m: Mundo) -> void:
 func _par(t: String) -> Vector2:
 	var p := t.split(",")
 	return Vector2(float(p[0]), float(p[1]))
+
+
+func ajustes_de(jogo: Node, id: String) -> String:
+	var c: Construcao = jogo.mundo.ajustes.construcao(id)
+	return c.tipo if c != null else ""

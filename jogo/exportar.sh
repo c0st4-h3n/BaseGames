@@ -12,7 +12,7 @@ parar() { grep -E "ERROR|falhou|FALHA" "$diario" | head -20; echo "PAROU: $1. AP
 
 timeout 300 "$GODOT" --headless --path . --import >"$diario" 2>&1 || parar "a importacao falhou"
 # as partes dos testes rodam juntas, cada uma no seu diario
-partes=(regras fabrica partida ataque combate salvar jogo telas dez_dias da_prova)
+partes=(regras fabrica partida ataque combate salvar jogo telas dez_dias revisao da_prova)
 for p in "${partes[@]}"; do
   timeout 120 "$GODOT" --headless --fixed-fps 60 --path . res://testes/rodar.tscn -- so="$p" >"$diario.$p" 2>&1 &
 done

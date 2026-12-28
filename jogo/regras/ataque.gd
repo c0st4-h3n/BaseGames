@@ -12,6 +12,7 @@ const RAIO := [0.40, 0.75]                      ## quanto cada um empurra os viz
 const TEMPO_CAINDO := 1.6
 const VOO := 13.0                               ## metros por segundo da flecha
 const PESO_CERCA := [9, 6]                      ## quantos metros a mais cada tipo anda para nao bater numa cerca
+const PESO_ENFEITE := [4, 3]                    ## o mesmo, para um vaso ou um banco no caminho
 const SOBRA := 60                               ## passos antes de amanhecer em que todos ja vao embora
 
 var ajustes: Ajustes
@@ -35,7 +36,7 @@ var _jurado := PackedInt32Array()               ## dano que ja esta a caminho na
 
 var bestas: Array[Dictionary] = []              ## {q, p, espera}
 var flechas: Array[Dictionary] = []             ## {de, em, quem, sai, chega}
-var cercas: Dictionary[Vector2i, float] = {}    ## vida de cada cerca em pe
+var cercas: Dictionary[Vector2i, float] = {}    ## vida de cada cerca ou enfeite em pe: os dois barram, e os dois caem
 var fatos: Array[Dictionary] = []               ## os deste passo: {nome, onde, ...}
 var rastros: Array[Array] = []                  ## [onde, giro, tipo]: as pegadas que ficam, para explicar o caminho
 var _pegada := PackedVector2Array()             ## onde cada um deixou a ultima
@@ -45,6 +46,8 @@ var _maquinas: Dictionary[Vector2i, Dictionary] = {}
 var _tomados: Dictionary[Vector2i, int] = {}    ## alvo -> quem esta nele
 var _pode_comer := 0                            ## quantas plantas ainda podem ser perdidas
 var _pode_roubar := 0
+var _rouba := false                             ## quase sem roca, o Farelo vai atras do caixote
+var _enfeites: Dictionary[Vector2i, bool] = {}
 var _caixote: Array[Vector2i] = []
 var _peso: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
 var _campos: Dictionary = {}                    ## nome -> Campo; some quando algo muda
@@ -63,6 +66,7 @@ func _init(mundo: Mundo, desta: Dictionary) -> void:
 		if mundo.cultivos.canteiros[q].cultivo != "":
 			_plantas[q] = true
 	_pode_comer = _plantas.size() / 2           # nunca mais que metade
+	_rouba = _pode_comer == 0                   # uma planta sozinha nao serve de escudo para o caixote
 	_pode_roubar = mini(ajustes.roubo, Economia.soma(mundo.economia.caixote))
 	var livre := PackedInt32Array()
 	livre.resize(Campo.L * Campo.A)
@@ -70,6 +74,9 @@ func _init(mundo: Mundo, desta: Dictionary) -> void:
 		livre[i] = 1 if mundo.chao.livre(Vector2i(i % Campo.L, i / Campo.L)) else 0
 	for q in mundo.obras.feitas:
 		var o := mundo.obras.feitas[q]
+		if enfeite(o.id):
+			cercas[q] = ajustes.vida_enfeite
+			_enfeites[q] = true
 		match o.id:
 			"cerca":
 				cercas[q] = ajustes.vida_cerca
@@ -79,14 +86,20 @@ func _init(mundo: Mundo, desta: Dictionary) -> void:
 				_caixote = _volta(o)
 		if mundo.producao.e_maquina(o) and not o.rachada:
 			_maquinas[q] = {p = Obras.meio(o), lado = o.lado, volta = _volta(o)}
-		if o.id != "cerca" and o.id != "esteira":
+		if o.id != "esteira" and not cercas.has(q):
 			for s in Obras.quadrados(q, o.lado):
 				livre[s.y * Campo.L + s.x] = 0
 	for t in 2:
 		_peso[t] = livre.duplicate()
 		for q in cercas:
-			_peso[t][q.y * Campo.L + q.x] = PESO_CERCA[t]
+			_peso[t][q.y * Campo.L + q.x] = (PESO_ENFEITE if _enfeites.has(q) else PESO_CERCA)[t]
 	_escalar()
+
+
+## Vaso, banco, anao...: sem isso, um anel de vasos seria a melhor defesa do jogo.
+func enfeite(id: String) -> bool:
+	var c := ajustes.construcao(id)
+	return c != null and c.tipo == "enfeite"
 
 
 ## Os quadrados em volta de uma obra.
@@ -132,6 +145,10 @@ func passo() -> void:
 	antes = pos.duplicate()
 	_voar()
 	_atirar()
+	if passos >= _fim + SOBRA - 5:              # amanheceu: some quem ainda estiver no meio de qualquer coisa
+		for i in pos.size():
+			if estado[i] != Estado.FORA:
+				_mudar(i, Estado.FORA)
 	var vivos := 0
 	for i in pos.size():
 		tempo[i] += PASSO
@@ -169,7 +186,7 @@ func _campo(t: int) -> Campo:
 			for q in _plantas:
 				if not _tomados.has(q):
 					alvos.append(q)
-		elif _pode_roubar > 0 and _plantas.is_empty():
+		elif _pode_roubar > 0 and _rouba:
 			alvos = _caixote.duplicate()
 	else:
 		for q in _maquinas:
@@ -177,7 +194,7 @@ func _campo(t: int) -> Campo:
 				alvos.append_array(_maquinas[q].volta)
 		if _maquinas.is_empty():
 			for q in cercas:
-				if not _tomados.has(q):
+				if not _tomados.has(q) and not _enfeites.has(q):
 					alvos.append(q)
 	alvos = alvos.filter(func(q: Vector2i) -> bool: return Grade.dentro(q) and _peso[t][q.y * Campo.L + q.x] > 0)
 	_campos[t] = Campo.new(_peso[t], alvos)
@@ -230,7 +247,7 @@ func _alcanca(i: int, q: Vector2i) -> Vector2i:
 			for p: Vector2i in [q] + Array(Campo.VIZINHOS.map(func(v: Vector2i) -> Vector2i: return q + v)):
 				if _plantas.has(p) and not _tomados.has(p) and Grade.centro(p).distance_to(pos[i]) < 0.62:
 					return p
-		elif _pode_roubar > 0 and _plantas.is_empty() and q in _caixote:
+		elif _pode_roubar > 0 and _rouba and q in _caixote:
 			return q
 		return Vector2i(-1, -1)
 	for m in _maquinas:
@@ -238,7 +255,7 @@ func _alcanca(i: int, q: Vector2i) -> Vector2i:
 			var d: Vector2 = (pos[i] - _maquinas[m].p).abs() - Vector2(_maquinas[m].lado) * 0.5
 			if d.max(Vector2.ZERO).length() < 0.62:
 				return m
-	if _maquinas.is_empty() and cercas.has(q) and not _tomados.has(q):
+	if _maquinas.is_empty() and cercas.has(q) and not _tomados.has(q) and not _enfeites.has(q):
 		return q
 	return Vector2i(-1, -1)
 

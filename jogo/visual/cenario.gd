@@ -66,6 +66,20 @@ func livre(p: Vector2, raio := 0.3) -> Vector2:
 	return p
 
 
+## O meio do quadrado vazio mais perto. Para quando construiram em cima da pessoa, com tudo em volta ocupado.
+func vaga(p: Vector2) -> Vector2:
+	var melhor := p
+	var perto := INF
+	for y in Grade.TAMANHO.y:
+		for x in Grade.TAMANHO.x:
+			var c := Grade.centro(Vector2i(x, y))
+			var d := c.distance_squared_to(p)
+			if d < perto and passeio.has_point(c) and not dentro(c):
+				perto = d
+				melhor = c
+	return melhor
+
+
 func dentro(p: Vector2, folga := 0.25) -> bool:
 	for b: Dictionary in _perto(p):
 		var l: Vector2 = (p - b.centro).rotated(b.giro)

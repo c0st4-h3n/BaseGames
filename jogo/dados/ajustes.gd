@@ -40,6 +40,7 @@ extends Resource
 @export var espera_besta := 2.2                 ## segundos entre um tiro e outro
 @export var dano_virote := 2                    ## com virote de pedra. Sem ele, 1
 @export var vida_cerca := 40.0
+@export var vida_enfeite := 12.0                ## enfeite no caminho cai mais facil, e volta de manha
 @export var bate_farelo := 1.0                  ## vida que a cerca perde por segundo
 @export var bate_torrao := 3.0
 @export var roubo := 5                          ## itens do caixote, no maximo, por noite

@@ -2,7 +2,7 @@
 
 > Ainda em debate. **Decidido** é o que já foi definido. **Proposta** é ideia que apareceu na conversa e ainda precisa de um "sim". Última atualização: 28/12/2026.
 >
-> **Continua em:** [Design thinking](DESIGN_THINKING.md) · [Guia visual](GUIA_VISUAL.md) · [Arquitetura](ARQUITETURA.md) · [Plano da V0](PLANO_V0.md) · [Marco 0](MARCO_0.md)
+> **Continua em:** [Design thinking](DESIGN_THINKING.md) · [Guia visual](GUIA_VISUAL.md) · [Arquitetura](ARQUITETURA.md) · [Plano da V0](PLANO_V0.md) · [Marco 0](MARCO_0.md) · [Marco 1](MARCO_1.md) · **[V0](V0.md)**
 
 ## Em uma frase
 
