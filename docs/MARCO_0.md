@@ -64,4 +64,34 @@ Conferi de novo a regra do Google em 28/12/2026. Hoje a exigência de desenvolve
 
 ## Resultado
 
-*Esperando o teste no celular.*
+**Passou**, em 28/12/2026. Testado num celular intermediário-alto: GPU Mali-G720 MC8, Android 16, tela de 2756x1268 a 120 Hz.
+
+| Situação | Quadros/s | Quadros lentos | Pior quadro | GPU |
+|---|---:|---:|---:|---:|
+| Fazenda calma, de dia | 92,8 | 0% | 20,0 ms | 9,3 ms |
+| **Pior ataque, tudo ligado** | **72,7** | 0% | 26,1 ms | 12,2 ms |
+| Sem desfoque | 85,0 | 0% | 24,9 ms | 8,7 ms |
+| Sem brilho | 70,5 | 0% | 25,6 ms | 12,5 ms |
+| Sem sombras | 73,4 | 0% | 18,4 ms | 11,8 ms |
+| 3D a 80% | 80,6 | 0% | 25,2 ms | 9,9 ms |
+| 80 Ressecados | 59,2 | 0% | 27,7 ms | 15,0 ms |
+| Modo leve | 81,9 | 0% | 18,9 ms | 8,0 ms |
+| **Pior ataque de novo, já quente** | **67,8** | 0% | 26,3 ms | 13,0 ms |
+
+### O que isso diz
+
+- **A massinha fica.** Dá para manter todos os efeitos neste celular, com mais que o dobro da meta no pior ataque.
+- **Quem limita é a GPU.** No pior ataque ela usa 12,2 dos 13,8 ms de cada quadro. Regra, animação e inimigos quase não pesam.
+- **O desfoque é o efeito mais caro:** 3,5 ms, perto de 30% da GPU. Sombra custa 0,4 ms, e o brilho não apareceu na conta. Se faltar velocidade, o desfoque sai primeiro e a sombra fica.
+- **Inimigo é barato:** passar de 18 para 80 custou 2,8 ms.
+- **Esquentar tirou 7%** em pouco mais de um minuto. Uma partida longa ainda não foi medida.
+
+### O que muda no plano
+
+1. **O jogo trava em 60 quadros por segundo.** O pior ataque passou de 60 mesmo quente, e correr atrás de 120 só gastaria bateria.
+2. **Qualidade automática continua necessária para celular de entrada.** No 3DMark Wild Life, os números publicados dão uns [12 a 13 mil pontos para a família Mali-G720](https://www.notebookcheck.net/ARM-Immortalis-G720-MP7-Benchmarks-and-Specs.960074.0.html) e uns [1.200 para a Mali-G57 MC2](https://www.notebookcheck.net/Mali-G57-MP4-vs-Mali-G57-MP2_10599_10691.247598.0.html), comum em aparelho barato: perto de dez vezes menos. Nesses, a conta não fecha com tudo ligado. É estimativa: falta medir num de verdade.
+3. **Teste de calor de 20 minutos** entra no Marco 3, quando existir ataque de verdade.
+
+### Ainda sem resposta
+
+A velocidade passou. Falta o gosto: andar *Liso* ou *Em passos*, quantas poses por segundo, e se o direcional responde bem no polegar.

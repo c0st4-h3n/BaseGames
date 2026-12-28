@@ -91,7 +91,7 @@ Tudo isso está na documentação, mas **ainda não foi testado junto num celula
 | Marca de dedo em textura repetida | Mais barato que calcular na hora |
 | Texturas compactadas para celular (ASTC) | Menos memória |
 
-**Alvos a medir:** 30 quadros por segundo firmes no pior ataque da V0 (18 inimigos), 60 com a fazenda calma, toque respondendo em até 100 ms, APK abaixo de 150 MB.
+**Alvos:** 30 quadros por segundo firmes no pior ataque da V0 (18 inimigos), 60 com a fazenda calma (os dois [medidos e aprovados no Marco 0](MARCO_0.md#resultado)), jogo travado em 60, toque respondendo em até 100 ms, APK abaixo de 150 MB.
 
 **Se ficar pesado, corta nesta ordem:** desfoque de fundo → resolução do 3D → sombras → quantidade de grama. A massinha e as 12 poses são as últimas a sair.
 

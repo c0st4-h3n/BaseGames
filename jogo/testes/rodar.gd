@@ -156,6 +156,9 @@ func _prova() -> void:
 	_certo("Pesado" in p.veredito(), "deveria dizer que e pesado")
 	_certo(p.relatorio(Vector2i(2400, 1080)).count("\n") == Prova.CASOS.size() + 5, "relatorio incompleto")
 	_certo(p.tabela().size() == Prova.CASOS.size() + 1, "tabela incompleta")
+	if FileAccess.file_exists("/proc/meminfo"):
+		var real: int = OS.get_memory_info().physical / 1048576
+		_certo(absi(Prova.memoria_do_sistema() - real) < 64, "memoria lida do sistema nao bate: %d e %d" % [Prova.memoria_do_sistema(), real])
 
 
 ## Abre o jogo de verdade e faz a prova inteira, so que com menos tempo por situacao.

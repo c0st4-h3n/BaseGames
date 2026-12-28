@@ -83,7 +83,7 @@ func relatorio(tela: Vector2i) -> String:
 		"PROVA DA MASSINHA %s" % ProjectSettings.get_setting("application/config/version"),
 		"Aparelho: %s | %s | build %s" % [OS.get_model_name(), OS.get_version_alias(), OS.get_version()],
 		"Chip: %s | GPU: %s (%s)" % [OS.get_processor_name(), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()],
-		"Renderizador: %s | Tela: %dx%d | Memória: %d MB" % [renderizador, tela.x, tela.y, OS.get_memory_info().physical / 1048576],
+		"Renderizador: %s | Tela: %dx%d | Memória: %s" % [renderizador, tela.x, tela.y, memoria()],
 		"situação | quadros/s | % lentos | pior ms | GPU ms | tela Hz",
 	]
 	for i in resultados.size():
@@ -91,6 +91,22 @@ func relatorio(tela: Vector2i) -> String:
 		l.append("%s | %.1f | %.2f | %.1f | %.1f | %d" % [CASOS[i][0], r.fps, r.lentos, r.pior, r.gpu, r.get("hz", 0)])
 	l.append(veredito())
 	return "\n".join(l)
+
+
+## No Android a Godot pode responder -1 aqui, entao a segunda tentativa le direto do sistema.
+static func memoria() -> String:
+	var mb: int = OS.get_memory_info().physical / 1048576
+	if mb <= 0:
+		mb = memoria_do_sistema()
+	return "%d MB" % mb if mb > 0 else "não informada"
+
+
+static func memoria_do_sistema() -> int:
+	var f := FileAccess.open("/proc/meminfo", FileAccess.READ)
+	if f == null:
+		return 0
+	# primeira linha: "MemTotal:   11543210 kB"
+	return f.get_line().to_int() / 1024
 
 
 static func _pt(numero: String) -> String:

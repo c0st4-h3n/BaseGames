@@ -1,6 +1,6 @@
 # Plano da V0
 
-> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) começou em 28/12/2026.
+> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) passou em 28/12/2026: 72 quadros por segundo no pior ataque, 67 já quente. O próximo é o Marco 1.
 
 ## O que a V0 é
 
@@ -208,6 +208,6 @@ Hoje o APK instala normal. O Google vai ampliando ao longo de **2027** a exigên
 
 ## O que falta você decidir
 
-- **Em qual celular você vai testar?** Marca e modelo. O relatório do Marco 0 já traz isso.
+- **A V0 precisa rodar também em celular barato?** O seu passou com folga, mas um aparelho de entrada tem perto de dez vezes menos força gráfica. Detalhes no [resultado do Marco 0](MARCO_0.md#resultado).
 
 Decidido em 28/12/2026: os inimigos são os **Ressecados** e, na V0, o jogador **só monta a defesa**.
