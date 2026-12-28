@@ -73,4 +73,4 @@ Um revisor que não escreveu o código tentou quebrar o jogo antes da entrega. T
 
 ## Resultado
 
-Não foi testado sozinho: tudo que está aqui segue dentro do APK final, e o teste no celular agora é o da **[V0](V0.md)**.
+**O APK 0.1.0 saiu com defeito e abria no ambiente de teste, não na fazenda** ([o que houve](V0.md#o-defeito-dos-apks-010-a-021)). Não foi testado no celular: tudo que está aqui segue dentro do APK final, e o teste no celular agora é o da **[V0](V0.md)**.
