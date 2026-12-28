@@ -187,3 +187,15 @@ func teste_fazenda_antiga() -> void:
 	m.semente = 5
 	_certo(m.de_dados({versao = 1, dia = 14, passos = 900, moedas = 77, terra = 18, canteiros = [[20, 13, "milho", 1, true]]}), "abre")
 	_igual([m.relogio.dia, m.relogio.passos, m.economia.moedas, m.cultivos.canteiros.size(), m.semente], [1, 0, 77, 1, 5], "fica a fazenda, recomecam os dias")
+
+
+## Cada replay cria uma fazenda inteira: ao fechar, ela tem que sumir da memoria.
+func teste_replay_nao_vaza() -> void:
+	var m := mapa.mundo(ajustes)
+	var w: WeakRef = weakref(m)
+	m.semente = 7
+	m.relogio.dia = 3
+	m.relogio.passos = m.relogio.duracao_dia - 1
+	m.passo()
+	m = null
+	_certo(w.get_ref() == null, "a fazenda do replay ficou presa na memoria")

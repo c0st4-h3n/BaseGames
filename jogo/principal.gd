@@ -542,6 +542,8 @@ func _fechar_paineis() -> void:
 		heroi.agir(&"comemorar", heroi.lugar() + Vector2(0, 1), "", Callable())
 	if construir.aberto:
 		construir.fechar()
+		if cenario.dentro(heroi.lugar()):
+			heroi.levar(heroi.lugar())          # construiu em cima dele: sai para o lado
 		return
 	for p in _paineis():
 		p.hide()

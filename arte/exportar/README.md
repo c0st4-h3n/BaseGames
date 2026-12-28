@@ -1,6 +1,6 @@
 # Exportar os modelos para o jogo
 
-Gera tudo que está em `jogo/arte/` a partir dos modelos em Python de `testes-visuais/` e `telas-v0/`. Nada é modelado à mão: para mudar uma peça, muda o código e gera de novo.
+Gera tudo que está em `jogo/arte/`, e os ícones do app, a partir dos modelos em Python de `testes-visuais/` e `telas-v0/`. Nada é modelado à mão: para mudar uma peça, muda o código e gera de novo.
 
 ## Gerar
 
@@ -8,8 +8,8 @@ Precisa do Blender como módulo (`pip install bpy numpy pillow`, testado com bpy
 
 ```bash
 cd arte/exportar
-python gerar_tudo.py                      # tudo, cerca de 2 minutos
-python gerar_tudo.py fazenda mapa         # só uma parte: texturas, inimigos, cenario, personagem, vaca, fazenda, mapa
+python gerar_tudo.py                      # tudo, cerca de 6 minutos (os ícones são os mais demorados)
+python gerar_tudo.py fazenda mapa         # só uma parte: texturas, inimigos, cenario, personagem, vaca, fazenda, maquinas, mapa, icone
 ```
 
 ## Conferir
@@ -20,6 +20,7 @@ FOLHAS=/tmp/folhas python folha.py farelo                           # imagem com
 python folha.py personagem --anim parado
 python folha.py personagem --anim cavar --giro 60                   # um gesto; escolhe sozinho a ferramenta da mão
 python folha.py fazenda --so 'Terra*,Broto*' --incl 43              # peças do Marco 1
+python folha.py maquinas --so 'Besta*,Virote*' --incl 43            # máquinas, defesa, enfeites e itens
 python folha.py cena --noite                                        # a cena da prova de velocidade (cenario.json)
 python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jogável (fazenda.json), com a câmera olhando para x,z
 ```
@@ -37,12 +38,14 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 | `personagem.py` | Esqueleto, `parado`, `andar`, os gestos e o que vai na mão |
 | `cenario.py` | Peças do cenário e `cenario.json` (a prova de velocidade usa os dois: não mexer) |
 | `fazenda.py` | Peças do Marco 1: terra, brotos, colheita, caixote, mira, seta, caminho, flor leve |
+| `maquinas.py` | Peças do Marco 2: máquinas, esteiras, defesa, itens, marcas do ataque, enfeites; e `maquinas.json` com os pontos de encaixe |
 | `mapa.py` | O mapa jogável de 32 x 24 m, `fazenda.json`. Não precisa do Blender e roda na hora |
+| `icone.py` | Os quatro ícones em `jogo/icone*.png`, renderizados no Blender com o modelo cheio, não com a malha do jogo |
 
 ## Como a malha chega no jogo
 
 - Uma superfície por peça, material `massa`, sem textura dentro do arquivo.
-- Cor de vértice: cor da peça em espaço linear, já com a sombra dos cantos. O alfa diz a superfície: **1** massa fosca, **0,5** polida (olho, nariz, metal, água), **0** brilha (olho aceso, vidro). Três peças ficam no meio de propósito: `Terra_molhada` em **0,69** (úmida) e `Mira` e `Seta` em **0,22** (fosca com um fio de luz própria, para não sumir à noite).
+- Cor de vértice: cor da peça em espaço linear, já com a sombra dos cantos. O alfa diz a superfície: **1** massa fosca, **0,5** polida (olho, nariz, metal, água), **0** brilha (olho aceso, vidro). Algumas peças ficam no meio de propósito: `Terra_molhada` em **0,69** (úmida) e `Mira`, `Seta`, `Quadrado` e `Alcance` em **0,22** (fosca com um fio de luz própria, para não sumir à noite).
 - UV: 1 unidade = 1 metro.
 - A densidade de cada peça desce sozinha até caber no limite de triângulos.
 
@@ -52,6 +55,22 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 - **Altura de plantar: 0,10 m.** `Semente`, brotos e plantas nascem ali, no camalhão do meio. `conferir.py` cobra.
 - **Escala das plantas do `cenario.glb` em 1 quadrado:** Milho 0,8; Milho_medio 0,9; Repolho 0,95; Abobora 0,85; Abobora_media 0,9.
 - **Origem:** `Seta` na ponta de baixo; `Colhido_*`, `Moeda`, `Gota`, `Bolinha` e `Coracao` no meio; o resto no chão. `Mira` já vai de 3 a 11 cm de altura: serve na grama e em cima da terra.
+
+## Máquinas, defesa e enfeites
+
+- **Origem no centro do quadrado (ou do 2 x 2), no chão, frente para +Z.** O que gira vem em peça separada, com a origem no eixo: `Moinho_pas` e `Catavento_pas` giram em Z; `Irrigador_cabeca` e `Besta_topo_*` giram em Y.
+- **`maquinas.json`** diz onde encaixar, em metros da Godot, a partir da origem da máquina: `Moinho.pas`, `Moinho.fumaca`, `Forno.fumaca`, `Forno.fogo`, `Irrigador.cabeca`, `Besta.topo`, `Catavento.pas`, `Lampiao_novo.luz` e `esteira.altura`.
+- **Esteira:** `Esteira_reta`, `_esq` e `_dir`, três poses cada (`_0` a `_2`). As pontas são iguais em todas, na forma e no tom, e os riscos andam um terço de passo por pose. `conferir.py` compara os cantos.
+- **Cerca:** um `Cerca_poste` no centro e um `Cerca_braco` para cada vizinha, girado de 90 em 90 graus. Cada braço vai do poste até a beirada (+X); a ponta é simétrica, por isso liga em L, T e cruz.
+- **Besta:** `_0` armada, `_1` disparada. `Besta_topo_pedra_*` tem os reforços claros e a ponta de pedra. Os virotes têm a origem no meio e apontam para +Z.
+- **`Planta_comida`** nasce na altura de plantar (0,10 m), como as outras plantas.
+- **`Alcance`** tem raio 1 e a largura já conta com escala perto de 5.
+
+## Ressecados
+
+Os dois têm `andar` e `cair`; o Torrão tem `bater`; o Farelo tem `comer` e `cheio_0` a `cheio_5`, indo embora de barriga cheia, para tocar mais devagar que `andar`.
+
+No Torrão, as sobrancelhas são achatadas contra a cabeça (`encostar`), porque soltas apareciam por trás como lascas pretas, e a rachadura é casada entre os lados do UV em cubo (`casar_fendas`), porque a emenda cortava a fenda em triângulos escuros.
 
 ## Gestos
 

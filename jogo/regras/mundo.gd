@@ -40,10 +40,18 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	cultivos = Cultivos.new(ajustes)
 	economia = Economia.new(ajustes)
 	producao = Producao.new(ajustes, obras, economia)
-	producao.entregou.connect(func(id: String) -> void:
-		mudou_bolsa.emit()
-		fato.emit(&"entregou", {item = id}))
-	producao.terminou.connect(func(o: Dictionary, id: String) -> void: fato.emit(&"produziu", {maquina = o.id, item = id}))
+	# metodos e nao funcoes soltas: uma funcao solta seguraria este mundo na memoria para sempre
+	producao.entregou.connect(_entregou)
+	producao.terminou.connect(_terminou)
+
+
+func _entregou(id: String) -> void:
+	mudou_bolsa.emit()
+	fato.emit(&"entregou", {item = id})
+
+
+func _terminou(o: Dictionary, id: String) -> void:
+	fato.emit(&"produziu", {maquina = o.id, item = id})
 
 
 ## A fazenda do primeiro dia: canteiros abertos ja com planta no ponto.

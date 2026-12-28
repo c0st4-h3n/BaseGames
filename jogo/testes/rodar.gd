@@ -1,10 +1,11 @@
 extends Node
 ## Testes sem tela. Uso: godot --headless --fixed-fps 60 --path jogo res://testes/rodar.tscn [-- so=salvar]
 
-const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "da_prova"]
+const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "da_prova"]
 
 
 func _ready() -> void:
+	get_window().size = Vector2i(1600, 720)         # sem tela, a janela nasce quadrada
 	var so := ""
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("so="):

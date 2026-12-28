@@ -13,62 +13,58 @@ import bpy        # sem massa.py de proposito: aqui vale o modelo cheio, nao a m
 from mathutils import Vector as V
 import base as B, cena as C, gerar, animacao as An
 
-R = math.radians; JOGO = os.path.join(AQUI, '..', '..', 'jogo'); FRENTE = 432; SEGURO = 264; CENTRO = V((0, 0, 1.335))
-RAIO = .705        # do centro ate a ponta da aba, em metros: e o que tem de caber no circulo seguro
+R = math.radians; JOGO = os.path.join(AQUI, '..', '..', 'jogo'); FRENTE = 432; SEGURO = 264; CENTRO = V((-.045, 0, 1.335))
+RAIO = .69        # do centro ate a ponta da aba, em metros: e o que tem de caber no circulo seguro
 
 
 def heroi():
     """Busto de frente, cabeca tombada de leve e sorrindo. Bracos soltos; sem enxada nem pernas."""
-    e = gerar.ESTILOS['4_massinha']; e.mats = {}; B.usar(e); B.COL = bpy.context.scene.collection; J, _ = An.heroi(); D = An.D; some = []
-    J['pos'].location = (0, 0, 0); J['pos'].rotation_euler.z = 0; J['tronco'].rotation_euler = (0, 0, R(-6)); J['cabeca'].rotation_euler = (R(-3), R(-5), R(-7))
-    for n in ('anteE', 'anteD', 'pernaE', 'pernaD', 'peE', 'peD', 'enxada'): some.append(J[n])
+    e = gerar.ESTILOS['4_massinha']; e.mats = {}; e.segs = 72; e.cores = dict(e.cores, grama='#7DBB52', cal='#FFF0C8'); B.usar(e); B.COL = bpy.context.scene.collection; J, _ = An.heroi(); D = An.D; some = []
+    J['pos'].location = (0, 0, 0); J['pos'].rotation_euler.z = 0; J['tronco'].rotation_euler = (0, 0, R(-6)); J['cabeca'].rotation_euler = (R(-2), R(-5), R(-7)); J['chapeu'].rotation_euler.x = R(7)
+    for n in ('pernaE', 'pernaD', 'peE', 'peD', 'enxada'): some.append(J[n])
     for n, o in J['rosto'].items():
         if n not in ('olho_aberto', 'boca_sorriso'): some.append(o)
     for s, l in ((1, 'E'), (-1, 'D')):
         p = V((s * D['C'] * .84, 0, D['L'] + D['T'] * .74)); q = p + V((s * .13, -.03, -.24)); r = V((0, 0, 1)).rotation_difference(q - p)
-        for n, a in (('braco', p), ('manga', p.lerp(q, .8))): J[n + l].location = a; J[n + l].rotation_quaternion = r
+        for n, a in (('braco', p), ('manga', p.lerp(q, .8)), ('ante', q)): J[n + l].location = a; J[n + l].rotation_quaternion = r
     for o in some:
         for c in o.children_recursive: c.hide_render = True
     return J
 
 
 def parede():
-    """Parede verde com um disco mais claro apertado nela e bolinhas de massa em volta."""
-    antes = set(bpy.context.scene.collection.objects); g = B.G
-    p = g('grama', 'parede'); p.caixa((9, .3, 9), (0, 1.25, 1.3)); p.fim(bevel=0)
-    d = g('grama_luz', 'disco'); d.cone(.98, .98, .12, (0, 1.10, CENTRO.z), (90, 0, 0), segs=64); d.fim(bevel=.05)
-    b = g('cal', 'bolinhas')
-    for i in range(16): a = R(i * 22.5 + 11); b.bola(.062, (1.20 * math.cos(a), 1.09, CENTRO.z + 1.20 * math.sin(a)), (1, .5, 1), irr=.03)
-    b.fim(); return [o for o in bpy.context.scene.collection.objects if o not in antes]
+    """Parede creme com um disco verde de massa apertado nela."""
+    antes = set(bpy.context.scene.collection.objects); p = B.G('cal', 'parede'); p.caixa((9, .3, 9), (0, 1.25, 1.3)); p.fim(bevel=0); d = B.G('grama', 'disco'); d.cone(.775, .775, .12, (CENTRO.x, 1.10, 1.17), (90, 0, 0)); d.fim(bevel=.05)
+    return [o for o in bpy.context.scene.collection.objects if o not in antes]
 
 
 def camera(meia, alvo=CENTRO):
     """Camera quase reta de frente, com `meia` metros do centro ate a beirada da imagem."""
-    c = C.camera('cam', alvo, 5, 7.5, 2 * meia); bpy.context.scene.camera = c
+    c = C.camera('cam', alvo, 10, 7.5, 2 * meia); bpy.context.scene.camera = c
 
 
 def tirar(lado, amostras, vazado, tom='AgX'):
     sc = bpy.context.scene; r = sc.render; r.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = amostras; cy.use_denoising = True; cy.max_bounces = 4; r.film_transparent = vazado; r.resolution_x = r.resolution_y = lado * 2; r.resolution_percentage = 100
-    sc.view_settings.view_transform = tom; sc.view_settings.look = 'AgX - Medium High Contrast' if tom == 'AgX' else 'None'; arq = os.path.join(tempfile.mkdtemp(), 'x.png'); r.filepath = arq; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; bpy.ops.render.render(write_still=True)
+    sc.view_settings.view_transform = tom; sc.view_settings.exposure = .3 if tom == 'AgX' else 0; sc.view_settings.look = 'AgX - Medium High Contrast' if tom == 'AgX' else 'None'; arq = os.path.join(tempfile.mkdtemp(), 'x.png'); r.filepath = arq; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(arq); a = np.empty(lado * lado * 16, 'f4'); im.pixels.foreach_get(a); a = a.reshape(lado * 2, lado * 2, 4)[::-1]; a = np.concatenate([a[..., :3] * a[..., 3:], a[..., 3:]], 2).reshape(lado, 2, lado, 2, 4).mean((1, 3)); al = a[..., 3:]; return np.concatenate([np.where(al > 1e-4, a[..., :3] / np.maximum(al, 1e-4), 0), al], 2)
 
 
 def salvar(a, arq, alfa=True):
     n = a.shape[0]; im = bpy.data.images.new('s', n, n, alpha=alfa); im.alpha_mode = 'STRAIGHT' if alfa else 'NONE'; im.pixels.foreach_set(np.clip(a[::-1], 0, 1).astype('f4').ravel()); im.update()
-    sc = bpy.context.scene; sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'; sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA' if alfa else 'RGB'; sc.render.image_settings.color_depth = '8'; im.filepath_raw = arq; im.file_format = 'PNG'; im.save(); print(os.path.basename(arq), n, flush=True)
+    sc = bpy.context.scene; sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA' if alfa else 'RGB'; sc.render.image_settings.color_depth = '8'; im.filepath_raw = arq; im.file_format = 'PNG'; im.save(); print(os.path.basename(arq), n, flush=True)
 
 
 def principal():
     a = sys.argv[1:]; op = lambda n, d: a[a.index(n) + 1] if n in a else d
     saida = op('--saida', JOGO); am = int(op('--amostras', 96)); os.makedirs(saida, exist_ok=True); f = lambda n: os.path.join(saida, n + '.png')
     bpy.ops.wm.read_factory_settings(use_empty=True); J = heroi(); fundo = parede()
-    for m in B.E.mats.values():
-        An.digitais(m, False)
+    for k, m in B.E.mats.items():
+        if k not in ('pele', 'cal'): An.digitais(m, False)        # dedada em cima da boca parece ruga
         for n in m.node_tree.nodes:
             if n.type == 'BSDF_PRINCIPLED': n.inputs['Subsurface Weight'].default_value = 0
-    C.sol(3.0, (1, .94, .85), 12, alt=46, az=-32); C.ceu('#FFF1E0', .85); mostra = lambda sim: [setattr(o, 'hide_render', not sim) for o in fundo]; gente = [o for o in J['pos'].children_recursive if o.type == 'MESH' and not o.hide_render]
+    C.sol(3.4, (1, .94, .85), 12, alt=44, az=-34); C.ceu('#FFF1E0', .55); mostra = lambda sim: [setattr(o, 'hide_render', not sim) for o in fundo]; gente = [o for o in J['pos'].children_recursive if o.type == 'MESH' and not o.hide_render]
     # icone cheio: mais perto, com a parede atras
-    camera(.80, CENTRO + V((0, 0, -.04))); q = tirar(512, am, False); y, x = np.mgrid[:512, :512] + .5; r = 96; d = np.hypot(np.maximum(np.abs(x - 256) - 256 + r, 0), np.maximum(np.abs(y - 256) - 256 + r, 0)); q[..., 3] = np.clip(r - d + .5, 0, 1); salvar(q, f('icone'))
+    camera(.75, CENTRO + V((0, 0, -.02))); q = tirar(512, am, False); y, x = np.mgrid[:512, :512] + .5; r = 96; d = np.hypot(np.maximum(np.abs(x - 256) - 256 + r, 0), np.maximum(np.abs(y - 256) - 256 + r, 0)); q[..., 3] = np.clip(r - d + .5, 0, 1); salvar(q, f('icone'))
     # camadas do icone que o Android recorta
     camera(RAIO * FRENTE / SEGURO); mostra(False); salvar(tirar(FRENTE, am, True), f('icone_frente'))
     mostra(True); [setattr(o, 'hide_render', True) for o in gente]; salvar(tirar(FRENTE, am, False), f('icone_fundo'), False)

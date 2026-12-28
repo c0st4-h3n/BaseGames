@@ -18,6 +18,9 @@ var reage := true                               ## reforca a defesa depois de ca
 var defende := true                             ## poe a besta que ja vem
 var _tempo := 0.0
 var _centro := Vector2i(18, 13)
+var noites: Array[Dictionary] = []              ## o estrago de cada ataque
+var reforcou: Array[int] = []                   ## dias seguintes a um ataque em que deu para comprar defesa
+var _apanhou := false
 
 
 func _init(mundo: Mundo, quanto_foca: float) -> void:
@@ -31,6 +34,9 @@ func _ouvir(nome: StringName, d: Dictionary) -> void:
 		dias[d.peca] = m.relogio.dia
 	elif nome == &"pesquisou":
 		dias["sabe_" + d.pesquisa] = m.relogio.dia
+	elif nome == &"defendeu":
+		noites.append(d.duplicate())
+		_apanhou = true
 
 
 ## Gasta tempo e deixa o mundo correr junto. Falso quando o dia de trabalho acabou.
@@ -120,12 +126,19 @@ func _progredir() -> void:
 	var ordem := ["moinho", "forno", "esteira", "irrigador", "virote"]
 	if defende and m.economia.pecas.besta > 0:
 		_por_besta()
-	if reage and m.economia.has_meta(&"apanhou"):
-		m.economia.remove_meta(&"apanhou")
-		if m.economia.moedas >= 60 and m.comprar_peca("besta"):
+	if reage and _apanhou:
+		_apanhou = false
+		if m.comprar_peca("besta"):
 			_por_besta()
-		elif m.economia.moedas >= 25 and m.comprar_peca("cerca"):
+			reforcou.append(m.relogio.dia)
+		elif m.comprar_peca("cerca"):
 			_por_cercas()
+			reforcou.append(m.relogio.dia)
+	# sabendo que vem ataque hoje e com dinheiro sobrando, mais uma besta. Bestas mudam de lado de graca
+	if reage and not m.sinal().is_empty():
+		_virar_defesa()
+		if m.sinal().quando == "hoje" and m.economia.moedas > 160 and m.comprar_peca("besta"):
+			_por_besta()
 	for id: String in ordem:
 		var c := m.ajustes.construcao(id)
 		if m.economia.falta_saber(c) != "" or (m.economia.pecas[id] > 0 and id != "esteira") or not m.obras.todas(id).is_empty():
@@ -153,14 +166,36 @@ func _ligar_tudo() -> bool:
 
 func _por_besta() -> void:
 	if _gastar(OBRA):
-		m.construir("besta", _livre_perto(_centro + Vector2i([4, -5, 0, 5][m.obras.todas("besta").size() % 4], [0, 1, 4, 3][m.obras.todas("besta").size() % 4]), 1, 6))
+		m.construir("besta", _posto(m.obras.todas("besta").size()))
 
 
+## Onde por a n-esima besta: entre a roca e o lado de onde vem o proximo ataque.
+func _posto(n: int) -> Vector2i:
+	var lados: Array = m.sinal().get("lados", [1])
+	var rumo: Vector2 = Mapa.RUMO[lados[n % lados.size()]]
+	var atras := Vector2(-rumo.y, rumo.x)
+	var p: Vector2 = Vector2(_centro) + rumo * 4.5 + atras * [0.0, 2.5, -2.5, 4.0][n / lados.size() % 4]
+	return _livre_perto(Vector2i(p.round()), 1, 6)
+
+
+## Na vespera e no dia: leva as bestas para o lado certo. Mudar de lugar e de graca.
+func _virar_defesa() -> void:
+	var n := 0
+	for o in m.obras.todas("besta"):
+		var para := _posto(n)
+		n += 1
+		if para.x >= 0 and Vector2(para - (o.q as Vector2i)).length() > 2.5 and _gastar(OBRA * 0.5):
+			m.mover(o.q, para)
+
+
+## Seis cercas em pe, atravessadas no caminho, um pouco a frente das bestas.
 func _por_cercas() -> void:
-	if _gastar(OBRA):
-		var x := _centro.x + 7
-		for i in 6:
-			m.construir("cerca", Vector2i(x, _centro.y - 3 + i))
+	if not _gastar(OBRA):
+		return
+	var rumo: Vector2 = Mapa.RUMO[m.sinal().get("lados", [1])[0]]
+	var atras := Vector2(-rumo.y, rumo.x)
+	for i in 6:
+		m.construir("cerca", Vector2i((Vector2(_centro) + rumo * 6.5 + atras * (i - 2.5)).round()))
 
 
 func _livre_perto(de: Vector2i, lado: int, alcance: int) -> Vector2i:
