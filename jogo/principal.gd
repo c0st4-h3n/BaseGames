@@ -7,7 +7,7 @@ const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plant
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
-const ESPERA := 1.0                             ## segundos entre mudar alguma coisa e gravar
+const ESPERA := 0.5                             ## segundos entre mudar alguma coisa e gravar
 
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var salvamento := Salvamento.new()

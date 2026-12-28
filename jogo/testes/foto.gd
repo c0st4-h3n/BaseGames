@@ -3,6 +3,8 @@ extends Node
 ## Uso: godot --path jogo res://testes/foto.tscn -- saida=/tmp/a.png quadros=40 noite=1 andar=1,0 painel=1 aperto=12
 
 func _ready() -> void:
+	Salvamento.pasta = "user://foto_%d/" % OS.get_process_id()   # partida nova a cada foto
+	DirAccess.make_dir_recursive_absolute(Salvamento.pasta)
 	var a := {}
 	for x in OS.get_cmdline_user_args():
 		var kv := x.split("=")
@@ -38,6 +40,26 @@ func _ready() -> void:
 		jogo.heroi._giro = atan2(o.x, o.y)
 	if a.has("mao"):
 		jogo._escolher(a.mao)
+	if a.has("roca"):
+		# uma roca com tudo que existe, em todas as idades
+		var m: Mundo = jogo.mundo
+		m.economia.terra = 36
+		m.economia.moedas = 146
+		var k := 0
+		for c in m.ajustes.cultivos:
+			for idade in c.dias + 1:
+				for vez in 2:
+					var q := Vector2i(17 + k % 6, 12 + k / 6)
+					k += 1
+					m.abrir(q)
+					m.cultivos.canteiros[q] = {cultivo = c.id, idade = idade, molhado = vez == 0}
+			m.economia.sementes[c.id] = 7
+			m.economia.mochila[c.id] = 3
+		for x in 4:
+			m.abrir(Vector2i(17 + x, 15))
+		m.mudou_bolsa.emit()
+		for f: Array in Guia.PASSOS:
+			jogo.guia.feitos[f[0]] = 9
 	if a.has("hora"):
 		jogo.mundo.relogio.passos = int(float(a.hora) * 3000)
 	if a.has("abre"):

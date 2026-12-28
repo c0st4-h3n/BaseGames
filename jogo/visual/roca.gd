@@ -3,7 +3,8 @@ extends Node3D
 ## Desenha os canteiros e as plantas. Um lote por peca: 36 canteiros custam o mesmo numero de desenhos que 1.
 ## Le o mundo e escuta os avisos. Quem muda da um pulinho, em passos de stop motion.
 
-const SEDE := 2.2                               ## tamanho da gota que avisa a sede
+const ALTURA_DA_GOTA := [0.32, 0.62, 0.7, 0.8]  ## por idade: logo acima da planta, para nao parecer do canteiro de tras
+const SEDE := 2.6                               ## tamanho da gota que avisa a sede
 const PULO := [0.35, 0.8, 1.18, 0.94, 1.04, 1.0] ## tamanho em cada pose depois de mudar
 
 var mundo: Mundo
@@ -92,7 +93,7 @@ func _desenhar() -> void:
 			var cv := mundo.ajustes.cultivo(c.cultivo)
 			var i := mini(c.idade, cv.pecas.size() - 1)
 			if mundo.cultivos.com_sede(q):
-				_por("Gota", usados, onde, 0.6, SEDE, [0.45, 0.55, 0.8, 1.1][i] + 0.35 + 0.06 * _balanco)
+				_por("Gota", usados, onde, 0.6, SEDE, ALTURA_DA_GOTA[i] + 0.06 * _balanco)
 			_por(cv.pecas[i], usados, onde, torto * 2.6, pulo * cv.escalas[i] * (0.95 + 0.1 * absf(torto)), 0.06)
 	for n in _lotes:
 		_lotes[n].visible_instance_count = usados.get(n, 0)

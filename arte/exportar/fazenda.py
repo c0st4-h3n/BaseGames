@@ -7,7 +7,7 @@ from mapa import CAMINHO
 
 CORES = dict(terra_seca='#BC8D63', terra_umida='#5B3524', terra_media='#8F5E42', semente='#F6E3B4', creme='#FFF4E2', coral='#F0694F', gota='#8FDCF2', coracao='#F0566E',
              moeda='#EDB62F', moeda_luz='#FFD64F', papel='#E9CFA0', papel2='#C9A56E', tabua='#D9A46C', tabua2='#A8713F', folha_repolho='#8ACFA0', folha_abobora='#5FAE4A', folha_milho='#7CC24A')
-UMIDA = .66         # entre fosca (1) e polida (0,5): o brilho aparece sem parecer agua
+UMIDA = .69         # entre fosca (1) e polida (0,5): o brilho aparece sem parecer agua
 
 
 def G_(*a, **k): return GLeve(*a, **k)
@@ -29,19 +29,18 @@ def rn3(p, s=1., k=0): return noise.noise(V(p) * s + V((k * 3.7 + 1.3, k * 5.1 +
 # ------------------------------------------------------------------ terra
 def altura_terra(x, y):
     """Tres camalhoes ao longo de X, na mesma distancia uns dos outros e dos vizinhos: por isso varios juntos viram roca."""
-    return .058 + .030 * math.cos(2 * math.pi * y * 3)
+    return .064 + .036 * math.cos(2 * math.pi * y * 3)
 
 
 def terra(cor, alfa=None):
-    us = (-1, -.90, -.55, -.18, .18, .55, .90, 1); nv = 12; v, t = [], []
+    us = (-1, -.925, -.60, -.20, .20, .60, .925, 1); nv = 12; v, t = [], []
     for j in range(nv + 1):
         w = -1 + 2 * j / nv; camalhao = round(w * 1.5)
         for i, u in enumerate(us):
-            sobra = .030 + .016 * rn3((camalhao * 2.3, math.copysign(3, u), 0), 1, 1)       # cada camalhao acaba num lugar
-            x = u * (.5 + sobra * abs(u) ** 3); y = w * .507
-            canto = max(0, abs(u) - .55) * max(0, abs(w) - .55) / .2025; x *= 1 - .10 * canto; y *= 1 - .10 * canto
-            y += .014 * rn3((x * 4, camalhao * 3, 0), 1, 2) * (1 - w * w)
-            z = altura_terra(x, w * .5) * (.80 if abs(u) == .9 else 1) + .016 * rn3((x * 5, y * 5, 0), 1, 3)
+            ponta = abs(u) > .9; x = u * (.541 + .020 * rn3((camalhao * 2.3, math.copysign(3, u), 0), 1, 1) * ponta); y = w * .526      # a ponta entra no vizinho: a linha segue
+            canto = max(0, abs(u) - .6) * max(0, abs(w) - .6) / .16; x *= 1 - .055 * canto; y *= 1 - .055 * canto
+            y += .020 * rn3((x * 4, camalhao * 3, 0), 1, 2) * (1 - w * w)
+            z = altura_terra(x, w * .5) * (.90 if ponta else 1 + .34 * rn3((i * 1.7, camalhao * 2.1, 0), 1, 3))      # torta, como apertada com a mao
             if abs(u) == 1 or j in (0, nv): z = -.012
             v.append((x, y, z))
     n = len(us)
@@ -50,24 +49,22 @@ def terra(cor, alfa=None):
             a, b, c, d = j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i
             t += [(a, b, c), (a, c, d)] if (i + j) % 2 else [(a, b, d), (b, c, d)]
     ps = [por_malha(v, t, cor, 'terra', 0, alfa=alfa)]
-    for k, (x, y, r) in enumerate(((-.30, .17, .040), (.33, -.16, .036), (.12, .335, .030))):       # torroezinhos
-        z = altura_terra(x, y) + r * .15; a = [k + q * math.pi * 2 / 5 for q in range(5)]
-        ps.append(por_malha([(x + r * 1.25 * math.cos(q), y + r * math.sin(q), z - r * .5) for q in a] + [(x, y, z + r * .75)], [(q, (q + 1) % 5, 5) for q in range(5)], cor, 'torrao', k + 1, alfa=alfa))
+    for k, (x, y, r) in enumerate(((-.31, .17, .050), (.34, -.15, .044), (.13, .345, .036))):       # torroezinhos
+        z = altura_terra(x, y) + r * .2; a = [k + q * math.pi * 2 / 5 for q in range(5)]
+        ps.append(por_malha([(x + r * 1.25 * math.cos(q), y + r * math.sin(q), z - r * .6) for q in a] + [(x, y, z + r * .70)], [(q, (q + 1) % 5, 5) for q in range(5)], cor, 'torrao', k + 1, alfa=alfa))
     soltar(ps, 'terra')
 
 
 def semente():
     ps = []
-    for k, (x, y, r) in enumerate(((-.23, .03, .135), (.04, -.07, .15), (.27, .06, .125))):
-        n = 8; v = [(x + r * math.cos(a) * (1 + .10 * rn3((a, k, 0), 1, 5)), y + r * .85 * math.sin(a), -.03) for a in np.arange(n) * 2 * math.pi / n]
-        v += [(x + r * .66 * math.cos(a), y + r * .56 * math.sin(a), r * .30) for a in np.arange(n) * 2 * math.pi / n] + [(x, y, r * .44)]
-        t = [q for i in range(n) for j in [(i + 1) % n] for q in ((i, j, n + j), (i, n + j, n + i))]
-        t += [(n + i, n + (i + 1) % n, 2 * n) for i in range(n)]
+    for k, (x, y, r) in enumerate(((-.25, .03, .140), (.03, -.05, .155), (.29, .05, .132))):
+        n = 7; as_ = np.arange(n) * 2 * math.pi / n + k; v = [(x + r * math.cos(a) * (1 + .14 * rn3((a, k, 0), 1, 5)), y + r * .85 * math.sin(a), -.03) for a in as_]
+        v += [(x + r * .70 * math.cos(a), y + r * .60 * math.sin(a), r * .32) for a in as_] + [(x, y, r * .42)]
+        t = [q for i in range(n) for j in [(i + 1) % n] for q in ((i, j, n + j), (i, n + j, n + i), (n + i, n + j, 2 * n))]
         ps.append(por_malha(v, t, 'terra_media', 'montinho', k))
-    for k, (x, y, z, g) in enumerate(((-.23, .0, .060, 25), (.02, -.10, .066, -35), (.27, .03, .056, 60))):     # semente grande, deitada
-        c, s = math.cos(R(g)), math.sin(R(g)); a, b, h = .058, .034, .034
-        v = [(x + c * a, y + s * a, z), (x - s * b, y + c * b, z), (x - c * a, y - s * a, z), (x + s * b, y - c * b, z), (x, y, z + h)]
-        ps.append(por_malha(v, [(i, (i + 1) % 4, 4) for i in range(4)], 'semente', 'semente', k, alfa=.5))
+    for k, (x, y, z, g) in enumerate(((-.25, -.005, .050, 25), (.03, -.09, .056, -30), (.29, .015, .048, 50))):     # semente gorda, deitada
+        c, s_ = math.cos(R(g)), math.sin(R(g)); v = [(x + c * .066 * math.cos(a) - s_ * .044 * math.sin(a), y + s_ * .066 * math.cos(a) + c * .044 * math.sin(a), z - .006 * math.sin(a)) for a in np.arange(8) * math.pi / 4]
+        ps.append(por_malha(v + [(x, y - .006, z + .040)], [(i, (i + 1) % 8, 8) for i in range(8)], 'semente', 'semente', k))
     soltar(ps, 'semente')
 
 
@@ -84,19 +81,16 @@ def broto_repolho():
 def broto_milho():
     """Laminas altas e finas, que caem para os lados."""
     f = G_('folha_milho', 'laminas')
-    for az, c, l, s, cai, z in ((25, .20, .085, .50, .16, 0), (165, .23, .085, .46, .20, 0), (275, .20, .080, .40, .16, 0), (95, .06, .075, .42, .02, .02)): f.folha((0, 0, z), az, c, l, s, cai, n=4, dobra=.55, esp=.05)
-    f.fim(); t = G_('verde_claro', 'pe'); t.membro((0, 0, -.02), (0, 0, .12), .040, .030, segs=6); t.fim()
+    for az, c, l, s, cai, z in ((15, .24, .066, .50, .20, 0), (168, .26, .066, .47, .22, 0), (262, .22, .064, .40, .20, 0), (100, .07, .062, .44, .03, .0)): f.folha((0, 0, z), az, c, l, s, cai, n=4, dobra=.6, esp=.05)
+    f.fim(); t = G_('verde_claro', 'pe'); t.membro((0, 0, -.02), (0, 0, .045), .046, .040, segs=6); t.fim()
 
 
 def broto_abobora():
-    """Duas folhas gordas abertas e uma gavinha enrolada com flor."""
-    t = G_('verde_folha', 'cabo'); t.membro((0, 0, -.02), (0, 0, .13), .030, .024, segs=5); t.fim()
+    """Duas folhas gordas abertas como asas, e a pontinha da flor em cima."""
+    t = G_('verde_folha', 'cabo'); t.membro((0, 0, -.02), (.0, 0, .20), .034, .024, segs=5); t.fim()
     f = G_('folha_abobora', 'folhas')
-    for s, z, r in ((1, .19, .125), (-1, .165, .115)): f.bola(r, (s * .125, 0, z), (1.12, .92, .30), (0, s * -24, s * 12), irr=0)
-    f.fim()
-    c = G_('verde_claro', 'gavinha'); pts = [V((0, -.02, .10)), V((.03, -.13, .10)), V((.0, -.21, .05)), V((-.08, -.21, .05))]
-    for u, v in zip(pts, pts[1:]): c.membro(u, v, .018, segs=4)
-    c.fim(); b = G_('ipe', 'botao'); b.bola(.045, (-.02, .03, .26), (1, 1, 1.25), irr=0); b.fim()
+    for s, z, r in ((1, .165, .135), (-1, .145, .125)): f.bola(r, (s * .140, -.01, z), (1.10, 1.0, .30), (14, s * -22, s * 10), irr=0)
+    f.fim(); b = G_('ipe', 'botao'); b.bola(.050, (0, 0, .235), (1, 1, 1.35), irr=0); b.fim()
 
 
 # ------------------------------------------------------------------ colheita, centrada na origem
@@ -122,10 +116,22 @@ def colhido_milho():
     f.membro((0, 0, -.27), (0, 0, -.15), .034, .050, segs=6, M=M); f.fim()
 
 
+def abobora_leve(k, pos, n=3, nome='abobora'):
+    """Abobora de oito gomos com vinco marcado. n = lados por gomo."""
+    perf = [(0, .04), (.20, .015), (.335, .10), (.372, .215), (.325, .335), (.19, .415), (0, .375)]; m = 8 * n; v = [(pos[0], pos[1], pos[2] + perf[0][1] * k)]; t = []
+    for r, z in perf[1:-1]:
+        for i in range(m): a = 2 * math.pi * i / m; f = k * r * (.86 if i % n == 0 else 1.03); v.append((pos[0] + f * math.cos(a), pos[1] + f * math.sin(a), pos[2] + z * k))
+    v.append((pos[0], pos[1], pos[2] + perf[-1][1] * k)); q = len(perf) - 2; u = len(v) - 1
+    for i in range(m):
+        j = (i + 1) % m; t += [(0, 1 + j, 1 + i), (u, 1 + (q - 1) * m + i, 1 + (q - 1) * m + j)]
+        for a in range(q - 1): b, c = 1 + a * m, 1 + (a + 1) * m; t += [(b + i, b + j, c + j), (b + i, c + j, c + i)]
+    soltar([por_malha(v, t, 'laranja', nome)], nome)
+
+
 def colhido_abobora():
-    k = .57; a = G_('laranja', 'abobora'); a.torno([(r * k, (z - .22) * k) for r, z in [(0, .05), (.2, .015), (.33, .1), (.37, .22), (.32, .34), (.18, .42), (0, .39)]], pos=(0, 0, -.02), gomos=8, amp=.13); a.fim(bevel=0)
-    t = G_('madeira', 'cabinho'); t.membro((0, 0, .08), (.045, -.02, .185), .032, .025, segs=6); t.fim()
-    f = G_('verde_folha'); f.folha((.01, -.02, .085), 215, .20, .085, .05, .07, n=3, dobra=.3); f.fim()
+    abobora_leve(.57, (0, 0, -.145))
+    t = G_('madeira', 'cabinho'); t.membro((0, 0, .055), (.050, -.03, .175), .036, .028, segs=6); t.fim()
+    f = G_('verde_folha'); f.folha((.0, -.02, .085), 215, .20, .085, .03, .09, n=3, dobra=.3); f.fim()
 
 
 # ------------------------------------------------------------------ caixote
@@ -143,57 +149,70 @@ def disco_moeda(r, esp, M, seg=12, costas=True):
 
 
 def caixote():
-    LX, LY = 1.86, .92; po, ta = G_('tabua2', 'postes'), G_('tabua', 'tabuas')
+    """Caixa de feira cheia ate a boca. A beirada azul e a moeda dizem que aqui se faz negocio."""
+    LX, LY = 1.80, .88; po, ta = G_('tabua2', 'postes'), G_('tabua', 'tabuas')
     for x in (-1, 1):
-        for y in (-1, 1): po.caixa((.13, .13, .70), (x * LX / 2, y * LY / 2, .35))
-    for j, z in enumerate((.14, .345, .55)):
+        for y in (-1, 1): po.caixa((.15, .15, .64), (x * LX / 2, y * LY / 2, .32))
+    for j, z in enumerate((.115, .315, .515)):
         for s in (-1, 1):
-            ta.caixa((LX - .02, .075, .165), (0, s * (LY / 2 + .03), z), (0, (j - 1) * s * .7, 0)); ta.caixa((.075, LY - .04, .165), (s * (LX / 2 + .03), 0, z), ((j - 1) * -.8, 0, 0))
-    po.fim(); ta.fim(); fx, fy = LX / 2, LY / 2; soltar([por_malha([(-fx, -fy, .42), (fx, -fy, .42), (fx, fy, .42), (-fx, fy, .42)], [(0, 1, 2), (0, 2, 3)], 'tabua2')], 'fundo')
-    az = G_('azul', 'beirada')              # azul e construcao: marca a caixa como lugar de fazer coisa
-    for s in (-1, 1): az.caixa((LX + .20, .15, .075), (0, s * LY / 2, .70)); az.caixa((.15, LY + .06, .075), (s * LX / 2, 0, .70))
+            ta.caixa((LX - .02, .08, .165), (0, s * (LY / 2 + .035), z), (0, (j - 1) * s * .8, 0)); ta.caixa((.08, LY - .04, .165), (s * (LX / 2 + .035), 0, z), ((j - 1) * -.8, 0, 0))
+    po.fim(); ta.fim(); fx, fy = LX / 2, LY / 2; soltar([por_malha([(-fx, -fy, .50), (fx, -fy, .50), (fx, fy, .50), (-fx, fy, .50)], [(0, 1, 2), (0, 2, 3)], 'tabua2')], 'fundo')
+    az = G_('azul', 'beirada')
+    for s in (-1, 1): az.caixa((LX + .20, .13, .075), (0, s * (LY / 2 + .01), .645)); az.caixa((.13, LY + .06, .075), (s * (LX / 2 + .01), 0, .645))
     az.fim()
-    # verdura
     mv, fr = G_('verde_claro', 'miolos'), G_('repolho', 'folhas')
-    for x, y, r in ((-.60, -.12, .185), (-.27, .19, .165)):
-        mv.bola(r * .86, (x, y, .67), irr=0)
-        for i in range(4): a = i * 90 + 250; fr.bola(r * .92, (x + r * .62 * math.cos(R(a)), y + r * .62 * math.sin(R(a)), .635), (.40, 1, 1), (0, 24, a), irr=0)
-    mv.fim(); fr.fim()
-    ab = G_('laranja', 'abobora'); k = .62; ab.torno([(r * k, z * k) for r, z in [(0, .05), (.2, .015), (.33, .1), (.37, .22), (.32, .34), (.18, .42), (0, .39)]], pos=(.58, .06, .55), gomos=8, amp=.13); ab.fim(bevel=0)
-    cb = G_('madeira', 'cabinho'); cb.membro((.58, .06, .79), (.62, .04, .89), .036, .028, segs=6); cb.fim()
+    for x, y, z, r in ((-.62, -.10, .635, .215), (-.24, .17, .64, .20)):
+        mv.bola(r * .84, (x, y, z + .05), irr=0)
+        for i in range(4): a = i * 90 + 250; fr.bola(r * .95, (x + r * .60 * math.cos(R(a)), y + r * .60 * math.sin(R(a)), z), (.40, 1, 1), (0, 24, a), irr=0)
+    mv.fim(); fr.fim(); abobora_leve(.84, (.55, .05, .50), 2); cb = G_('madeira', 'cabinho'); cb.membro((.55, .05, .80), (.60, .02, .895), .042, .032, segs=6); cb.fim()
     es, pa = G_('amarelo', 'espigas'), G_('folha_milho', 'palhas')
-    for x, y, g, i in ((.06, -.20, 16, -14), (.23, -.16, -20, -10), (.13, .10, 4, 6)):
-        d = V((math.sin(R(g)), math.sin(R(i)), 1)).normalized(); p = V((x, y, .56)); es.membro(p, p + d * .27, .072, .046); pa.membro(p - d * .02, p + d * .13, .088, .084)
+    for x, y, g, i in ((-.20, -.22, -24, -26), (.03, -.24, 8, -30), (.06, .02, -6, -8)):
+        d = V((math.sin(R(g)), math.sin(R(i)), 1)).normalized(); p = V((x, y, .55)); es.membro(p, p + d * .30, .084, .054); pa.membro(p - d * .02, p + d * .14, .100, .096)
     es.fim(); pa.fim()
     # a moeda: grande, na frente, virada um pouco para cima
-    M = Matrix.Translation((0, -LY / 2 - .125, .37)) @ Matrix.Rotation(R(90 - 10), 4, 'X'); ps = disco_moeda(.285, .11, M, 20, False)
-    soltar(ps, 'moeda'); br = G_('moeda', 'emblema'); s0 = M @ V((0, 0, .03))
-    br.membro(M @ V((0, -.115, .03)), M @ V((0, .02, .03)), .026, segs=6)
-    for s in (-1, 1): br.bola(.085, (s * .075, .055, .035), (1.05, .62, .40), (0, 0, s * 32), M=M, irr=0)
+    M = Matrix.Translation((0, -LY / 2 - .135, .33)) @ Matrix.Rotation(R(90 - 14), 4, 'X'); soltar(disco_moeda(.30, .11, M, 20, False), 'moeda')
+    br = G_('moeda', 'emblema'); br.membro(M @ V((0, -.125, .03)), M @ V((0, .02, .03)), .028, segs=6)
+    for s in (-1, 1): br.bola(.092, (s * .080, .060, .035), (1.05, .62, .40), (0, 0, s * 32), M=M, irr=0)
     br.fim()
 
 
 # ------------------------------------------------------------------ marcas e pedacinhos
 def mira():
-    """Quatro cantos em L: corte em arco, para parecer rolinho de massa achatado."""
+    """Quatro cantos em L, de rolinho achatado. Vai de 3 a 10 cm de altura: aparece na grama e por cima da terra fofa."""
     ps = []; e, l, r = .5, .27, .11; arco = [(e - l, e - .035)] + [(e - r + (r - .035) * math.sin(R(a)), e - r + (r - .035) * math.cos(R(a))) for a in (0, 30, 60, 90)] + [(e - .035, e - l)]
     for q in range(4):
         M = Matrix.Rotation(R(90 * q), 3, 'Z'); pts = [V((*p, 0)) for p in arco]; v, t = [], []
         for i, p in enumerate(pts):
             d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); n = V((-d.y, d.x, 0))
-            for w, z in ((.045, 0), (.026, .055), (-.026, .055), (-.045, 0)): v.append(p + n * w + V((0, 0, z)))
+            for w, z in ((.045, .03), (.027, .105), (-.027, .105), (-.045, .03)): v.append(p + n * w + V((0, 0, z)))
         for i in range(len(pts) - 1):
             for j in range(3): a = i * 4 + j; t += [(a, a + 1, a + 5), (a, a + 5, a + 4)]
         for i, s in ((0, -1), (len(pts) - 1, 1)):       # pontas arredondadas
-            d = (pts[1] - pts[0]).normalized() if s < 0 else (pts[-1] - pts[-2]).normalized(); k = len(v); v += [pts[i] + d * s * .040, pts[i] + d * s * .022 + V((0, 0, .048))]; b = i * 4
+            d = (pts[1] - pts[0]).normalized() if s < 0 else (pts[-1] - pts[-2]).normalized(); k = len(v); v += [pts[i] + d * s * .042 + V((0, 0, .03)), pts[i] + d * s * .024 + V((0, 0, .095))]; b = i * 4
             t += [(b, k, k + 1), (b, k + 1, b + 1), (b + 1, k + 1, b + 2), (b + 2, k + 1, b + 3), (b + 3, k + 1, k)] if s < 0 else [(b, k + 1, k), (b, b + 1, k + 1), (b + 1, b + 2, k + 1), (b + 2, b + 3, k + 1), (b + 3, k, k + 1)]
         ps.append(por_malha([tuple(M @ x) for x in v], t, 'creme', 'canto', q))
     soltar(ps, 'mira')
 
 
+def almofada(contorno, meia, bojo, dentro):
+    """Contorno 2D (x, z) com espessura e frente estufada, como massa cortada e alisada."""
+    from mathutils.geometry import tessellate_polygon
+    c = [V((x, z, 0)) for x, z in contorno]; n = len(c); ce = sum(c, V()) / n; ins = []
+    for i in range(n):          # borda recuada pela bissetriz
+        a, b = (c[i] - c[i - 1]).normalized(), (c[(i + 1) % n] - c[i]).normalized(); q = V((a.y + b.y, -a.x - b.x, 0)).normalized(); ins.append(c[i] - q * dentro)
+    tri = tessellate_polygon([ins]); aneis = [(ins, -bojo), (c, -meia), (c, meia), (ins, bojo)]; v = [(p.x, y, p.y) for a, y in aneis for p in a]; t = []
+    for k in range(3):
+        for i in range(n): j = (i + 1) % n; t += [(k * n + i, k * n + j, (k + 1) * n + j), (k * n + i, (k + 1) * n + j, (k + 1) * n + i)]
+    for a, b, d in tri:
+        if (ins[b] - ins[a]).cross(ins[d] - ins[a]).z < 0: b, d = d, b
+        t += [(a, b, d), (3 * n + a, 3 * n + d, 3 * n + b)]
+    return v, [x[::-1] for x in t[:6 * n]] + t[6 * n:]
+
+
 def seta():
     """Ponta na origem, apontando para baixo; o resto sobe."""
-    g = G_('coral', 'seta'); g.torno([(0, .0), (.055, .02), (.235, .235), (.215, .285), (.10, .285), (.105, .50), (.075, .545), (0, .555)], esc=(1, .62, 1), segs=10); g.fim(bevel=0)
+    m = [(.035, .010), (.262, .215), (.285, .262), (.255, .300), (.122, .300), (.118, .520), (.082, .565)]
+    v, t = almofada(m + [(-x, z) for x, z in reversed(m)], .055, .100, .040); soltar([por_malha(v, t, 'coral', 'seta', 0, 75)], 'seta')
 
 
 def moeda():
@@ -202,7 +221,7 @@ def moeda():
 
 
 def gota():
-    g = G_('gota', 'gota'); g.torno([(0, -.052), (.040, -.030), (.040, .008), (0, .068)], segs=6); g.fim(bevel=0)
+    g = G_('gota', 'gota'); g.torno([(0, -.052), (.041, -.022), (.030, .020), (0, .070)], segs=8); g.fim(bevel=0)
 
 
 def bolinha():
@@ -262,7 +281,7 @@ def pecas(so=None):
             return ps if solta else aparar_chao(ps)
         ps, d = caber(faz, lim, **aj); m = fechar(ps, alc, chao=not solta)
         if n.startswith('Terra'):       # camalhao claro, sulco escuro: le de longe mesmo sem sombra
-            k = np.clip((m['pos'][:, 2] - .03) / .055, 0, 1); m['cor'][:, :3] = np.clip(m['cor'][:, :3] * (.74 + .34 * k)[:, None], 0, 1)
+            k = np.clip((m['pos'][:, 2] - .025) / .065, 0, 1); m['cor'][:, :3] = np.clip(m['cor'][:, :3] * (.66 + .44 * k)[:, None], 0, 1)
         g.no(n, mesh=g.malha(n, m)); tab[n] = contar(ps); print(f'{n}: {tab[n]}/{lim} (densidade {d}, {__import__("time").time() - t0:.0f}s)', flush=True)
     arq = os.path.join(SAIDA, 'fazenda.glb'); g.salvar(arq + '.tmp'); os.replace(arq + '.tmp', arq); return tab
 

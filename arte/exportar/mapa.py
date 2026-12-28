@@ -5,8 +5,8 @@ O mapa vai de -16 a 16 em x e de -12 a 12 em z. Fora disso e so moldura, para a 
 import json, math, os, random
 AQUI = os.path.dirname(os.path.abspath(__file__)); SAIDA = os.path.normpath(os.path.join(AQUI, '..', '..', 'jogo', 'arte'))
 # contorno do caminho; fazenda.py faz a peca com ele
-CAMINHO = [(-6.80, -3.92), (-5.42, -3.92), (-4.95, -3.25), (-3.95, -2.78), (-2.60, -2.86), (-1.20, -2.90), (-.42, -2.45), (-.16, -1.55), (-.14, -.55), (-.42, .45), (-.55, 1.8), (-.28, 3.5), (.12, 5.3), (.42, 7.3), (.66, 9.6), (.86, 12.2), (1.02, 15.2), (1.1, 19),
-           (-.85, 19), (-.95, 15.2), (-1.08, 12.2), (-1.30, 9.6), (-1.55, 7.3), (-1.92, 5.3), (-2.34, 3.5), (-2.52, 1.8), (-2.48, .35), (-2.92, -.62), (-3.95, -1.08), (-5.20, -1.62), (-6.20, -2.45), (-6.85, -3.25)]
+CAMINHO = [(-6.75, -3.92), (-5.45, -3.92), (-4.95, -3.22), (-3.95, -2.80), (-2.70, -2.86), (-1.30, -2.88), (-.55, -2.50), (-.22, -1.70), (-.20, -.75), (-.55, .35), (-.72, 1.8), (-.50, 3.5), (-.12, 5.3), (.22, 7.3), (.48, 9.6), (.68, 12.2), (.85, 15.2), (.95, 19),
+           (-.75, 19), (-.85, 15.2), (-1.00, 12.2), (-1.20, 9.6), (-1.48, 7.3), (-1.85, 5.3), (-2.22, 3.5), (-2.36, 1.8), (-2.32, .45), (-2.75, -.62), (-3.85, -1.18), (-5.15, -1.72), (-6.15, -2.50), (-6.80, -3.25)]
 CASA, CAIXOTE, LAGO, VACA, PERSONAGEM = (-6, -5.5), (-2, -3.5), (11.2, 8.0), (-10, 2.0, .75), (-1, -1)
 ROCA, MAQUINAS = (0, 9, -2, 5), (1, 11, -8, -3)                    # x0, x1, z0, z1: nada que barre
 LESTE, SUL = (11, 23, -2.4, 3.4), (-3.2, 3.2, 5, 18)               # por onde o inimigo entra
@@ -73,7 +73,7 @@ def montar():
     def rasteiro(x, z):
         mancha = sum(math.sin(a * x + b * z + c) for a, b, c in ondas) / 4; dentro_ = em(x, z, (-16, 16, -12, 12)); ralo = em(x, z, ROCA, .4) or em(x, z, MAQUINAS, .2)
         if no_caminho(x, z, .22) or not longe(x, z, .12): return
-        if r.random() > (.34 if ralo else .62 + .5 * mancha if dentro_ else .42): return
+        if r.random() > (.55 if ralo else .92 + .6 * mancha if dentro_ else .6): return
         if r.random() < (.10 if ralo else .17):
             c = min(cor, key=lambda q: math.hypot(q[0] - x, q[1] - z))[2]
             for i in range(2 if ralo else 3):
