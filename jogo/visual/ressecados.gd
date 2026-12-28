@@ -6,7 +6,6 @@ extends Node3D
 const ANDAR := 6
 const CAIR := 4
 
-var enxame: Enxame
 var em_passos := false                          ## a posicao tambem anda em 12 por segundo
 var _lotes := [{}, {}]                          ## [farelo, torrao] -> {nome da pose: MultiMesh}
 var _pose_n := 0
@@ -33,15 +32,13 @@ func montar(maximo: int) -> void:
 	Compasso.bateu.connect(func(n: int) -> void: _pose_n = n)
 
 
-func _process(delta: float) -> void:
-	if enxame == null:
-		return
-	var f := enxame.correr(delta)
+## So le o enxame. `f` diz quanto do passo de regra ja passou, para o movimento sair liso.
+func desenhar(enxame: Enxame, f: float) -> void:
 	var usados := {}
 	for i in enxame.pos.size():
 		if enxame.estado[i] == Enxame.Estado.FORA:
 			continue
-		var mm: MultiMesh = _lotes[enxame.tipo[i]][pose_de(i)]
+		var mm: MultiMesh = _lotes[enxame.tipo[i]][pose_de(enxame, i)]
 		var p := enxame.antes[i].lerp(enxame.pos[i], f)
 		if em_passos:
 			p = enxame.pos[i].snapped(Vector2(0.09, 0.09))
@@ -56,7 +53,7 @@ func _process(delta: float) -> void:
 			mm.visible_instance_count = usados.get(mm, 0)
 
 
-func pose_de(i: int) -> String:
+func pose_de(enxame: Enxame, i: int) -> String:
 	var t := enxame.tipo[i]
 	var n := _pose_n + i * 5                    # cada um comeca o passo num momento
 	match enxame.estado[i]:

@@ -22,8 +22,8 @@ func _ready() -> void:
 	if a.has("resultado"):
 		var p := Prova.new()
 		for i in Prova.CASOS.size():
-			p.resultados.append({fps = 58.2 - i * 3, fps_1 = 44.0 - i * 2, pior = 31.0, gpu = 9.4, quadros = 460})
-		jogo.tela.mostrar_resultado(p.veredito(), p.tabela(), p.relatorio(Vector2i(2400, 1080), 60.0))
+			p.resultados.append({fps = 58.2 - i * 3, lentos = 0.1 * i, pior = 31.0 + i, gpu = 9.4, quadros = 460, hz = 60})
+		jogo.tela.mostrar_resultado(p.veredito(), p.tabela(), p.relatorio(Vector2i(2400, 1080)))
 	if a.has("andar"):
 		var d: PackedStringArray = a.andar.split(",")
 		for par: Array in [["ui_right", float(d[0])], ["ui_left", -float(d[0])], ["ui_down", float(d[1])], ["ui_up", -float(d[1])]]:

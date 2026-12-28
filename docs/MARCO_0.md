@@ -5,7 +5,7 @@
 ## O que tem no APK
 
 - Uma fazenda, o personagem que anda com o polegar, a vaca e os **Ressecados** indo atacar a plantação. Eles comem, desmontam e voltam pela borda, sem estragar nada de verdade.
-- **Fazer o teste:** passa sozinho por 8 situações em 1 min 20 s e mostra o resultado. **Copiar relatório** deixa o texto pronto para colar na nossa conversa. Nada sai do aparelho sozinho.
+- **Fazer o teste:** passa sozinho por 9 situações em 1 min 40 s e mostra o resultado. **Copiar relatório** deixa o texto pronto para colar na nossa conversa. Nada sai do aparelho sozinho.
 - **Ajustes:** liga e desliga cada efeito, para você sentir a diferença na hora.
 
 **Ainda não tem:** plantar, colher, construir, som, salvar. Isso começa no Marco 1.
@@ -18,9 +18,13 @@
 4. Tocar em **Copiar relatório** e colar aqui.
 5. Em **Ajustes**, comparar *Andar: Liso* com *Em passos* e as *Poses por segundo*. Essa parte é gosto, e quem decide é você.
 
-Dica: teste sem o modo de economia de bateria, que limita a velocidade.
+Dica: teste sem o modo de economia de bateria, que limita a velocidade. Se sair do jogo ou puxar as notificações no meio, o teste para, e é só fazer de novo. O último relatório fica guardado em *Ajustes*.
 
-**Passa se** o pior ataque (noite, 18 Ressecados, tudo ligado) segura 30 quadros por segundo: média de 30 ou mais e, no 1% de quadros mais lentos, nunca abaixo de 27. Essa folga existe porque um celular travado certinho em 30 oscila uns décimos.
+**Passa se** o pior ataque (noite, 18 Ressecados, tudo ligado) segura 30 quadros por segundo no começo **e** de novo no fim, com o celular já quente. Segurar quer dizer:
+
+- média de 30 quadros por segundo (29,5 já conta como 30);
+- no máximo 1% de quadros lentos, que são os que passam de 37 ms. Um quadro certinho de 30 leva 33 ms, e perder uma troca de tela leva 42 ms ou mais;
+- nenhum engasgo acima de 100 ms.
 
 ## O que escolhi na Godot, e por quê
 
@@ -36,7 +40,9 @@ Pesquisado antes de escrever o código, na documentação da 4.8.
 | Sombra de contato | Pintada no modelo e no chão, porque o Mobile não tem SSAO | [Renderizadores](https://docs.godotengine.org/en/4.8/tutorials/rendering/renderers.html) |
 | Bordas lisas | MSAA 2x, que suaviza justamente contorno de modelo | [Suavização](https://docs.godotengine.org/en/4.8/tutorials/3d/3d_antialiasing.html) |
 | Nitidez do 3D | Escala simples (bilinear). O FSR pode custar mais do que economiza em celular fraco | [Escala de resolução](https://docs.godotengine.org/en/4.8/tutorials/3d/resolution_scaling.html) |
-| Engasgo na primeira vez | Nada extra: no Mobile a Godot já prepara os shaders antes. O teste ignora os 2 primeiros segundos de cada situação | [Compilação de shaders](https://docs.godotengine.org/en/4.8/tutorials/performance/pipeline_compilations.html) |
+| Ritmo de quadros | Ajuste automático desligado neste APK. Por padrão a Godot rebaixa sozinha para 30 cravados quem roda entre 40 e 60, e o teste mostraria sempre 60 ou 30. No jogo final dá para religar | [Ajustes do projeto](https://docs.godotengine.org/en/4.8/classes/class_projectsettings.html) |
+| Texturas do relevo | Compactadas e com versões menores para longe, senão o relevo cintila e pesa | [Importar imagens](https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_images.html) |
+| Engasgo na primeira vez | Nada extra: no Mobile a Godot já prepara os shaders antes. O teste ignora os 3 primeiros segundos de cada situação | [Compilação de shaders](https://docs.godotengine.org/en/4.8/tutorials/performance/pipeline_compilations.html) |
 
 ## Instalar o APK em 2027
 

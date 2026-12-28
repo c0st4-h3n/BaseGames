@@ -7,7 +7,7 @@ enum Estado { ANDANDO, COMENDO, CAINDO, FORA }
 
 const PASSO := 0.1                              ## segundos por passo: 10 por segundo
 const VELOCIDADE := [1.1, 0.55]                 ## farelo, torrao (metros por segundo)
-const RAIO := [0.34, 0.75]
+const RAIO := [0.42, 0.95]
 const TEMPO_COMENDO := [4.0, 8.0]
 const TEMPO_CAINDO := 1.6
 const TEMPO_FORA := 1.2
@@ -20,7 +20,8 @@ var giro := PackedFloat32Array()
 var tempo := PackedFloat32Array()               ## ha quanto tempo esta no estado atual
 var passos := 0
 
-var _alvo := PackedVector2Array()
+var _alvo := PackedVector2Array()               ## onde ele para
+var _qual := PackedInt32Array()                 ## qual planta ou maquina ele quer
 var _sorte := RandomNumberGenerator.new()
 var _alvos: Array[PackedVector2Array]
 var _borda: Rect2
@@ -35,6 +36,7 @@ func _init(farelos: int, torroes: int, semente: int, plantas: PackedVector2Array
 		tipo.append(0 if i < farelos else 1)
 		estado.append(Estado.ANDANDO)
 		pos.append(Vector2.ZERO); antes.append(Vector2.ZERO); _alvo.append(Vector2.ZERO)
+		_qual.append(-1)
 		giro.append(0.0); tempo.append(0.0)
 		_nascer(i)
 		# espalha pelo caminho, para a cena ja comecar cheia
@@ -70,6 +72,8 @@ func passo() -> void:
 				if tempo[i] > 40.0:
 					_mudar(i, Estado.CAINDO)
 			Estado.COMENDO:
+				var olhar := _alvos[t][_qual[i]] - pos[i]
+				giro[i] = rotate_toward(giro[i], atan2(olhar.x, olhar.y), 5.0 * PASSO)
 				if tempo[i] >= TEMPO_COMENDO[t]:
 					_mudar(i, Estado.CAINDO)
 			Estado.CAINDO:
@@ -93,15 +97,36 @@ func _mudar(i: int, novo: Estado) -> void:
 
 
 func _nascer(i: int) -> void:
-	# entram pelo lado leste ou pelo sul, como no terceiro ataque da V0
-	if _sorte.randf() < 0.6:
-		pos[i] = Vector2(_borda.end.x, _sorte.randf_range(_borda.position.y + 2.0, _borda.end.y))
+	# entram pelo leste ou pelo sul, desviando do lago
+	if _sorte.randf() < 0.65:
+		pos[i] = Vector2(_borda.end.x, _borda.position.y + _sorte.randf_range(2.0, 6.5))
 	else:
-		pos[i] = Vector2(_sorte.randf_range(_borda.position.x + 4.0, _borda.end.x), _borda.end.y)
+		pos[i] = Vector2(_borda.position.x + _sorte.randf_range(4.0, 7.5), _borda.end.y)
+	_escolher(i)
+	var falta := _alvo[i] - pos[i]
+	giro[i] = atan2(falta.x, falta.y)
+
+
+## Vai no alvo com menos gente. Farelo da a volta e come por tras da planta, de cara para a camera; Torrao bate de lado.
+func _escolher(i: int) -> void:
 	var lista := _alvos[tipo[i]]
-	_alvo[i] = lista[_sorte.randi() % lista.size()]
-	_alvo[i] += Vector2.from_angle(_sorte.randf() * TAU) * (0.25 if tipo[i] == 0 else 0.1)
-	giro[i] = atan2(_alvo[i].x - pos[i].x, _alvo[i].y - pos[i].y)
+	var cheio := PackedInt32Array()
+	cheio.resize(lista.size())
+	for j in pos.size():
+		if j != i and tipo[j] == tipo[i] and _qual[j] >= 0 and estado[j] != Estado.FORA:
+			cheio[_qual[j]] += 1
+	var comeco := _sorte.randi() % lista.size()
+	var melhor := comeco
+	for k in lista.size():
+		var q := (comeco + k) % lista.size()
+		if cheio[q] < cheio[melhor]:
+			melhor = q
+	_qual[i] = melhor
+	var n := cheio[melhor]
+	if tipo[i] == 0:
+		_alvo[i] = lista[melhor] + Vector2(_sorte.randf_range(-0.12, 0.12) + 0.45 * (n % 2), -0.5 - 0.4 * (n / 2))
+	else:
+		_alvo[i] = lista[melhor] + Vector2(1.15 if n % 2 == 0 else -1.15, 0.45 + 0.8 * (n / 2))
 
 
 func _afastar(i: int) -> Vector2:
@@ -113,5 +138,5 @@ func _afastar(i: int) -> Vector2:
 		var perto: float = RAIO[tipo[i]] + RAIO[tipo[j]]
 		var dist := d.length()
 		if dist < perto and dist > 0.001:
-			soma += d / dist * (1.0 - dist / perto) * 1.4
+			soma += d / dist * (1.0 - dist / perto) * 2.2
 	return soma

@@ -2,6 +2,7 @@ extends Node3D
 ## A prova do Marco 0: uma fazenda, um personagem, os Ressecados e um medidor.
 
 const SEMENTE := 2027
+const PARTIDA := Vector2(-1.2, 1.4)              ## onde a prova sempre comeca
 const TORROES_EM := 0.22                        ## parte do enxame que e Torrao (4 de 18)
 
 var cenario := Cenario.new()
@@ -9,6 +10,7 @@ var ambiente := Ambiente.new()
 var heroi := Personagem.new()
 var vaca := Vaca.new()
 var ressecados := Ressecados.new()
+var enxame: Enxame
 var tela := Tela.new()
 var valores := {}
 var _virar: Tween
@@ -19,6 +21,8 @@ var _relogio := 0.0
 var _aviso := 0.0
 var _antes := Time.get_ticks_usec()
 var _guardado := {}
+var _lugar_antes := Vector2.ZERO
+var _medindo := false
 
 
 func _ready() -> void:
@@ -49,23 +53,32 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
-	ambiente.seguir(heroi.position, delta)
 	# relogio de verdade: o delta da Godot e suavizado e esconderia os engasgos
 	var agora := Time.get_ticks_usec()
 	var ms := (agora - _antes) / 1000.0
 	_antes = agora
-	_medidor.anotar(ms, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
 	_relogio += delta
+	if _prova != null:
+		# na prova ele anda sozinho em circulo, sempre igual
+		heroi.direcao = Vector2.from_angle(_relogio * 0.9) * 0.7
+	else:
+		# zona morta 0 aqui: o direcional ja tem a dele
+		heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0)
+	ambiente.seguir(heroi.position, delta)
+	ressecados.desenhar(enxame, enxame.correr(delta))
+	_medidor.anotar(ms, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
 	if _prova != null:
 		_medir()
 		return
 	_aviso += delta
 	if _aviso >= 0.5:
-		var r := _medidor.resumo()
-		tela.mostrar_quadros(r.fps, 1000.0 / maxf(r.fps, 0.001))
+		_mostrar(_medidor.resumo())
 		_medidor = Medidor.new()
 		_aviso = 0.0
+
+
+func _mostrar(r: Dictionary) -> void:
+	tela.mostrar_quadros(r.fps, r.gpu)
 
 
 func aplicar(opcao: StringName, valor: Variant) -> void:
@@ -107,16 +120,17 @@ func aplicar(opcao: StringName, valor: Variant) -> void:
 
 func _chamar(quantos: int) -> void:
 	var torroes := roundi(quantos * TORROES_EM)
-	ressecados.enxame = Enxame.new(quantos - torroes, torroes, SEMENTE, cenario.plantas, cenario.maquinas, Rect2(-7.0, -4.0, 16.0, 10.5))
+	enxame = Enxame.new(quantos - torroes, torroes, SEMENTE, cenario.plantas, cenario.maquinas, Rect2(-7.0, -4.0, 16.0, 10.5))
 
 
 # ------------------------------------------------------------------ medicao automatica
 func _comecar_prova() -> void:
+	if _prova != null:
+		return
 	_guardado = valores.duplicate()
+	_lugar_antes = Vector2(heroi.position.x, heroi.position.z)
 	_prova = Prova.new()
 	_situar(0)
-
-
 
 
 func _situar(i: int) -> void:
@@ -124,26 +138,35 @@ func _situar(i: int) -> void:
 	var s := Prova.situacao(i)
 	for o: StringName in s:
 		aplicar(o, s[o])
+	heroi.levar(PARTIDA)
+	ambiente.seguir(heroi.position, -1.0)
 	_relogio = 0.0
-	_medidor = Medidor.new()
-	tela.medindo("Medindo %d de %d: %s" % [i + 1, Prova.CASOS.size(), (Prova.CASOS[i][0] as String).strip_edges()])
+	_medindo = false
+	tela.medindo("Medindo %d de %d: %s" % [i + 1, Prova.CASOS.size(), Prova.CASOS[i][0]])
 
 
 func _medir() -> void:
-	if _relogio < Prova.AQUECER:
-		_medidor = Medidor.new()
+	if not _medindo:
+		if _relogio >= Prova.AQUECER * Prova.pressa:
+			_medindo = true
+			_medidor = Medidor.new()
 		return
-	if _relogio < Prova.AQUECER + Prova.MEDIR:
+	if _relogio < (Prova.AQUECER + Prova.CASOS[_caso][2]) * Prova.pressa:
 		return
 	var r := _medidor.resumo()
+	r.hz = roundi(DisplayServer.screen_get_refresh_rate())
 	_prova.resultados.append(r)
-	tela.mostrar_quadros(r.fps, 1000.0 / maxf(r.fps, 0.001))
+	_mostrar(r)
 	if _caso + 1 < Prova.CASOS.size():
 		_situar(_caso + 1)
 		return
 	var feita := _prova
 	_parar_prova()
-	tela.mostrar_resultado(feita.veredito(), feita.tabela(), feita.relatorio(DisplayServer.window_get_size(), DisplayServer.screen_get_refresh_rate()))
+	var texto := feita.relatorio(DisplayServer.window_get_size())
+	var arquivo := FileAccess.open(Prova.GUARDADO, FileAccess.WRITE)
+	if arquivo:
+		arquivo.store_string(texto)
+	tela.mostrar_resultado(feita.veredito(), feita.tabela(), texto)
 
 
 func _parar_prova() -> void:
@@ -153,9 +176,23 @@ func _parar_prova() -> void:
 	tela.medindo("")
 	for o: StringName in _guardado:
 		aplicar(o, _guardado[o])
+	heroi.levar(_lugar_antes)
+	ambiente.seguir(heroi.position, -1.0)
 
 
 func _notification(o_que: int) -> void:
-	# sair do app no meio estragaria a conta
-	if o_que == NOTIFICATION_APPLICATION_PAUSED:
-		_parar_prova()
+	match o_que:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			# sair do jogo ou puxar as notificacoes no meio estragaria a conta
+			if _prova != null and OS.has_feature("mobile"):
+				_interromper()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if _prova != null:
+				_parar_prova()
+			elif not tela.voltar():
+				get_tree().quit()
+
+
+func _interromper() -> void:
+	_parar_prova()
+	tela.mostrar_resultado("Teste interrompido", [], "")

@@ -81,10 +81,11 @@ func seguir(quem: Vector3, delta: float) -> void:
 
 func _por_noite(v: float) -> void:
 	noite = v
-	sol.light_color = Color(1.0, 0.94, 0.85).lerp(Color(0.50, 0.64, 1.0), v)
-	sol.light_energy = lerpf(1.9, 0.75, v)
+	sol.light_color = Color(1.0, 0.94, 0.85).lerp(Color(0.62, 0.72, 1.0), v)
+	sol.light_energy = lerpf(1.6, 0.85, v)
 	_mundo.ambient_light_color = Color("fff1e0").lerp(Color("5a6fc4"), v)
-	_mundo.ambient_light_energy = lerpf(0.75, 0.55, v)
+	_mundo.ambient_light_energy = lerpf(0.48, 0.62, v)
+	_mundo.tonemap_agx_contrast = lerpf(1.5, 1.3, v)
 	_mundo.background_color = Cenario.GRAMA.lerp(Color("1c3350"), v)
 	for l in luzes:
 		l.light_energy = 3.2 * v

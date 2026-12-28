@@ -34,11 +34,18 @@ func montar(onde: Vector2) -> void:
 	position = Vector3(onde.x, 0, onde.y)
 
 
+## Poe em outro lugar, olhando para a frente.
+func levar(onde: Vector2) -> void:
+	_lugar = cenario.livre(onde)
+	_giro = 0.0
+	position = Vector3(_lugar.x, 0, _lugar.y)
+
+
 func _process(delta: float) -> void:
 	var forca := direcao.limit_length(1.0)
 	_anda = forca.length() > 0.12
 	if _anda:
-		_lugar = cenario.livre(_lugar + forca * VELOCIDADE * delta)
+		_lugar = cenario.andar(_lugar, _lugar + forca * VELOCIDADE * delta)
 	if not em_passos:
 		position = Vector3(_lugar.x, 0, _lugar.y)
 

@@ -28,11 +28,14 @@ var _ajustes: PanelContainer
 var _abrir: HBoxContainer
 var _resultado: PanelContainer
 var _texto: Label
+var _linhas: GridContainer
+var _copiar: Button
 var _titulo: Label
 var _faixa: PanelContainer
 var _faixa_texto: Label
 var _grupos := {}
 var _relatorio := ""
+var _recorte := {}
 
 
 func _ready() -> void:
@@ -53,11 +56,28 @@ func _ready() -> void:
 	_fazer_resultado(raiz)
 	_respeitar_recorte()
 	get_viewport().size_changed.connect(_respeitar_recorte)
+	# virar o celular de um lado para o outro muda o recorte sem mudar o tamanho, e nenhum sinal avisa
+	var relogio := Timer.new()
+	relogio.wait_time = 0.7
+	relogio.autostart = true
+	relogio.timeout.connect(_respeitar_recorte)
+	add_child(relogio)
 
 
-func mostrar_quadros(fps: float, ms: float) -> void:
+func mostrar_quadros(fps: float, gpu: float) -> void:
 	_quadros.text = "%d quadros/s" % roundi(fps)
-	_detalhe.text = "%.1f ms por quadro" % ms
+	_detalhe.text = ("GPU %.1f ms" % gpu).replace(".", ",") if gpu > 0.0 else "GPU sem medida"
+
+
+## O botao de voltar do Android. Devolve falso se nao havia nada para fechar.
+func voltar() -> bool:
+	if _resultado.visible:
+		_resultado.hide()
+		return true
+	if _ajustes.visible:
+		_fechar_ajustes()
+		return true
+	return false
 
 
 ## Marca no painel o valor que esta valendo.
@@ -69,6 +89,7 @@ func marcar(opcao: StringName, valor: Variant) -> void:
 
 func medindo(texto: String) -> void:
 	_ajustes.hide()
+	_resultado.hide()
 	_abrir.hide()
 	_faixa.visible = texto != ""
 	_faixa_texto.text = texto
@@ -76,12 +97,27 @@ func medindo(texto: String) -> void:
 		_abrir.show()
 
 
-func mostrar_resultado(titulo: String, texto: String, relatorio: String) -> void:
+func mostrar_resultado(titulo: String, tabela: Array[PackedStringArray], relatorio: String) -> void:
 	medindo("")
 	_titulo.text = titulo
-	_texto.text = texto
 	_relatorio = relatorio
+	_copiar.text = "Copiar relatório"
+	_copiar.visible = relatorio != ""
+	_texto.visible = tabela.is_empty()
+	_texto.text = relatorio if relatorio != "" else "O jogo saiu da frente no meio da medição.\nÉ só tocar em Fazer o teste de novo."
+	for c in _linhas.get_children():
+		c.queue_free()
+	for i in tabela.size():
+		for k in tabela[i].size():
+			var r := Estilo.rotulo(tabela[i][k], 24, Estilo.CLARO if i == 0 or k > 1 else Estilo.TINTA)
+			r.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if k == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+			_linhas.add_child(r)
 	_resultado.show()
+
+
+func _fechar_ajustes() -> void:
+	_ajustes.hide()
+	_abrir.show()
 
 
 func _fazer_direcional(pai: Control) -> void:
@@ -162,8 +198,13 @@ func _fazer_ajustes(pai: Control) -> void:
 	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topo.add_child(titulo)
 	var fechar := Estilo.botao("Fechar")
-	fechar.pressed.connect(func() -> void: _ajustes.hide(); _abrir.show())
+	fechar.pressed.connect(_fechar_ajustes)
+	var ultimo := Estilo.botao("Último resultado")
+	ultimo.pressed.connect(func() -> void:
+		mostrar_resultado("Último resultado", [], FileAccess.get_file_as_string(Prova.GUARDADO)))
+	topo.add_child(ultimo)
 	topo.add_child(fechar)
+	_ajustes.visibility_changed.connect(func() -> void: ultimo.visible = FileAccess.file_exists(Prova.GUARDADO))
 
 	var rolar := ScrollContainer.new()
 	rolar.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -202,20 +243,24 @@ func _fazer_resultado(pai: Control) -> void:
 	_resultado.add_child(c)
 	_titulo = Estilo.rotulo("", 42)
 	c.add_child(_titulo)
-	_texto = Estilo.rotulo("", 26)
-	_texto.add_theme_constant_override(&"line_spacing", -4)
+	_linhas = GridContainer.new()
+	_linhas.columns = 5
+	_linhas.add_theme_constant_override(&"h_separation", 30)
+	_linhas.add_theme_constant_override(&"v_separation", -5)
+	c.add_child(_linhas)
+	_texto = Estilo.rotulo("", 20)
 	c.add_child(_texto)
 	var l := HBoxContainer.new()
 	l.add_theme_constant_override(&"separation", 14)
 	c.add_child(l)
-	var copiar := Estilo.botao("Copiar relatório", Estilo.AZUL)
-	copiar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	copiar.pressed.connect(func() -> void:
+	_copiar = Estilo.botao("Copiar relatório", Estilo.AZUL)
+	_copiar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_copiar.pressed.connect(func() -> void:
 		DisplayServer.clipboard_set(_relatorio)
-		copiar.text = "Copiado! Agora é só colar")
-	l.add_child(copiar)
+		_copiar.text = "Copiado! Agora é só colar")
+	l.add_child(_copiar)
 	var ok := Estilo.botao("Fechar")
-	ok.pressed.connect(func() -> void: _resultado.hide(); copiar.text = "Copiar relatório")
+	ok.pressed.connect(func() -> void: _resultado.hide())
 	l.add_child(ok)
 
 
@@ -230,5 +275,8 @@ func _respeitar_recorte() -> void:
 		m.top = maxf(m.top, livre.position.y * escala.y + 10)
 		m.right = maxf(m.right, (janela.x - livre.end.x) * escala.x + 10)
 		m.bottom = maxf(m.bottom, (janela.y - livre.end.y) * escala.y + 10)
+	if m == _recorte:
+		return
+	_recorte = m
 	for lado: String in m:
 		_margem.add_theme_constant_override("margin_" + lado, int(m[lado]))

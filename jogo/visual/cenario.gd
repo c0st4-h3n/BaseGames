@@ -42,18 +42,39 @@ func montar() -> void:
 	_chao()
 
 
-## Empurra um ponto para fora do que barra a passagem.
+## Para onde da para andar: escorrega na beirada das coisas e, num canto apertado, fica onde estava.
+func andar(de: Vector2, para: Vector2) -> Vector2:
+	var p := livre(para)
+	return de if dentro(p) else p
+
+
+## O ponto livre mais perto, saindo de cada barreira pelo lado mais curto.
 func livre(p: Vector2, raio := 0.3) -> Vector2:
+	for vez in 3:
+		p = p.clamp(AREA.position + Vector2(4.5, 5.0), AREA.end - Vector2(4.5, 3.0))
+		var mexeu := false
+		for b in barreiras:
+			var l: Vector2 = (p - b.centro).rotated(b.giro)
+			var m: Vector2 = b.meia + Vector2(raio, raio)
+			if absf(l.x) >= m.x or absf(l.y) >= m.y:
+				continue
+			if m.x - absf(l.x) < m.y - absf(l.y):
+				l.x = m.x if l.x >= 0.0 else -m.x
+			else:
+				l.y = m.y if l.y >= 0.0 else -m.y
+			p = b.centro + l.rotated(-b.giro)
+			mexeu = true
+		if not mexeu:
+			break
+	return p
+
+
+func dentro(p: Vector2, folga := 0.25) -> bool:
 	for b in barreiras:
 		var l: Vector2 = (p - b.centro).rotated(b.giro)
-		var m: Vector2 = b.meia + Vector2(raio, raio)
-		if absf(l.x) < m.x and absf(l.y) < m.y:
-			if m.x - absf(l.x) < m.y - absf(l.y):
-				l.x = signf(l.x) * m.x
-			else:
-				l.y = signf(l.y) * m.y
-			p = b.centro + l.rotated(-b.giro)
-	return p.clamp(AREA.position + Vector2(4.5, 5.0), AREA.end - Vector2(4.5, 3.0))
+		if absf(l.x) < b.meia.x + folga and absf(l.y) < b.meia.y + folga:
+			return true
+	return false
 
 
 func _registrar(i: Dictionary) -> void:
@@ -62,7 +83,11 @@ func _registrar(i: Dictionary) -> void:
 	if peca in ["Milho", "Repolho", "Abobora"]:
 		plantas.append(p)
 	elif peca == "Moinho":
-		maquinas.append(p + Vector2(0.0, 1.0))
+		maquinas.append(p + Vector2(0.0, 0.4))
+	elif peca == "Torre":
+		maquinas.append(p + Vector2(0.0, 0.4))
+	elif peca == "Casa":
+		maquinas.append(p + Vector2(1.2, 1.5))
 	elif peca == "Lampiao":
 		lampioes.append(Transform3D(Basis(Vector3.UP, i.giro), Vector3(i.x, i.y, i.z)) * Vector3(0.28, 1.1, 0.0))
 	if BARRA.has(peca):
