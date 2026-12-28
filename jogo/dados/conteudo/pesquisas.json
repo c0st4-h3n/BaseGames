@@ -1,12 +1,12 @@
 [
-{"id":"forno","nome":"Forno","texto":"Libera o forno: broa e doce valem muito mais.","custo":{"fuba":2},"icone":"forno"},
-{"id":"esteira","nome":"Esteira","texto":"Libera a esteira: as máquinas trabalham sozinhas.","custo":{"fuba":2},"antes":"forno","icone":"esteira"},
-{"id":"irrigador","nome":"Irrigador","texto":"Libera o irrigador: 24 canteiros regados sem você.","custo":{"doce":1},"icone":"irrigador"},
+{"id":"forno","nome":"Forno","texto":"Libera o forno: broa e doce valem muito mais.","custo":{"fuba":2},"outras":[{},{"tomate":4},{"oleo":2},{"farinha":2}],"icone":"forno"},
+{"id":"esteira","nome":"Esteira","texto":"Libera a esteira: as máquinas trabalham sozinhas.","custo":{"fuba":2},"outras":[{},{"tomate":4},{"oleo":2},{"farinha":2}],"antes":"forno","icone":"esteira"},
+{"id":"irrigador","nome":"Irrigador","texto":"Libera o irrigador: 24 canteiros regados sem você.","custo":{"doce":1},"outras":[{},{"melancia":2},{"uva":2},{"morango":2}],"icone":"irrigador"},
 {"id":"virote","nome":"Virote de pedra","texto":"Todas as bestas passam a bater em dobro.","custo":{"raspa":5},"icone":"virote"},
-{"id":"criacao","nome":"Criação","texto":"Libera o galinheiro: milho vira ovo.","custo":{"broa":2,"milho":6},"antes":"esteira","icone":"galinheiro"},
-{"id":"tacho","nome":"Tacho","texto":"Libera o tacho: doce, suco, molho e geleia.","custo":{"doce":2,"ferragem":2},"antes":"irrigador","icone":"tacho"},
+{"id":"criacao","nome":"Criação","texto":"Libera o galinheiro: a roça vira ovo.","custo":{"broa":2,"milho":6},"outras":[{},{"tomate":10},{"girassol":14},{"trigo":14}],"antes":"esteira","icone":"galinheiro"},
+{"id":"tacho","nome":"Tacho","texto":"Libera o tacho: doce, suco, molho e geleia.","custo":{"doce":2,"ferragem":2},"outras":[{},{"abacaxi":3,"ferragem":2},{"uva":3,"ferragem":2},{"morango":3,"ferragem":2}],"antes":"irrigador","icone":"tacho"},
 {"id":"curral","nome":"Curral","texto":"Libera o curral e a queijeira: leite e queijo.","custo":{"ovo":6,"ferragem":3},"antes":"criacao","icone":"curral"},
 {"id":"tear","nome":"Tear","texto":"Libera a ovelha e o tear: lã e tecido.","custo":{"queijo":2,"ferragem":3},"antes":"curral","icone":"tear"},
-{"id":"isca","nome":"Repolho de mentira","texto":"Libera a isca: os Farelos caem nela.","custo":{"raspa":8,"repolho":6},"antes":"virote","icone":"isca"},
+{"id":"isca","nome":"Repolho de mentira","texto":"Libera a isca: os Farelos caem nela.","custo":{"raspa":8,"repolho":6},"outras":[{},{"raspa":8,"tomate":4},{"raspa":8,"girassol":6},{"raspa":8,"trigo":6}],"antes":"virote","icone":"isca"},
 {"id":"esguicho","nome":"Esguicho","texto":"Libera o esguicho: água amolece massa seca.","custo":{"raspa":12,"ferragem":3},"antes":"irrigador","icone":"esguicho"}
 ]
