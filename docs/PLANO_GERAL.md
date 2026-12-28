@@ -125,6 +125,7 @@ Cada fase termina num **APK que você joga**. Só passa para a próxima quando a
 
 ### Fase 3 · A vila viva
 - Os outros 10 moradores, níveis de amizade, cartas, loja, feira de sábado, vaca, galinha e ovelha.
+- As outras 20 roupas e metade dos enfeites que faltam, trazidos pelos moradores. O resto vem com as estações, na Fase 4.
 - **Passa se:** em cinco horas de jogo, conversa repetida não incomoda, e 12 moradores rodam liso no seu celular.
 - **Saída de emergência:** se aqui já estiver gostoso, dá para lançar menor e entregar as estações como atualização de graça.
 
