@@ -28,6 +28,7 @@ var foto := {}                                  ## a fazenda no anoitecer do ult
 var estrago := {}                               ## o que o ultimo ataque fez
 var com_ataques := true                         ## os testes de economia desligam
 var rapido := false                             ## simulando sem ninguem olhar: nao avisa cada passo
+var contas := {colheu = 0, ganhou = 0, fez = 0, cairam = 0, perdeu = 0} ## para a tela do fim
 var _sinal := [[], {}]
 var restos: Dictionary[Vector2i, bool] = {}     ## canteiros onde comeram a planta e ninguem mexeu ainda
 
@@ -43,11 +44,22 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	# metodos e nao funcoes soltas: uma funcao solta seguraria este mundo na memoria para sempre
 	producao.entregou.connect(_entregou)
 	producao.terminou.connect(_terminou)
+	fato.connect(_somar)
 
 
 func _entregou(id: String) -> void:
 	mudou_bolsa.emit()
 	fato.emit(&"entregou", {item = id})
+
+
+func _somar(nome: StringName, d: Dictionary) -> void:
+	match nome:
+		&"colheu": contas.colheu += 1
+		&"vendeu": contas.ganhou += int(d.ganho)
+		&"produziu": contas.fez += 1
+		&"defendeu":
+			contas.cairam += int(d.cairam)
+			contas.perdeu += int(d.plantas)
 
 
 func _terminou(o: Dictionary, id: String) -> void:
@@ -583,7 +595,7 @@ func para_dados(completo := true) -> Dictionary:
 	for q in cultivos.canteiros:
 		var c := cultivos.canteiros[q]
 		lista.append([q.x, q.y, c.cultivo, c.idade, c.molhado])
-	var r := {versao = VERSAO, semente = semente, dia = relogio.dia, passos = relogio.passos, moedas = economia.moedas, terra = economia.terra,
+	var r := {versao = VERSAO, contas = contas.duplicate(), semente = semente, dia = relogio.dia, passos = relogio.passos, moedas = economia.moedas, terra = economia.terra,
 		mochila = economia.mochila.duplicate(), sementes = economia.sementes.duplicate(), canteiros = lista,
 		caixote = economia.caixote.duplicate(), pecas = economia.pecas.duplicate(), sabe = economia.sabe.keys(), obras = _obras_para_dados(),
 		restos = restos.keys().map(func(q: Vector2i) -> Array: return [q.x, q.y])}
@@ -611,6 +623,8 @@ func de_dados(d: Dictionary) -> bool:
 	semente = numero(d.get("semente"), semente)
 	relogio.dia = maxi(1, numero(d.get("dia"), 1))
 	relogio.passos = clampi(numero(d.get("passos")), 0, relogio.duracao_dia + relogio.duracao_noite - 1)
+	for k: String in contas:
+		contas[k] = _contar(d.get("contas"), k)
 	if numero(d.versao) == 1:                   # fazenda da versao antiga: fica tudo, e os dez dias comecam agora
 		relogio.dia = 1
 		relogio.passos = 0

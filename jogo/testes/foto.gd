@@ -107,6 +107,10 @@ func _ready() -> void:
 			if jogo.assistir.aberto:
 				for i in 60:
 					jogo.assistir._enquadrar(0.1)
+	if a.has("fim"):
+		jogo.mundo.relogio.dia = 11
+		jogo.mundo.contas = {colheu = 143, ganhou = 2210, fez = 87, cairam = 24, perdeu = 9}
+		jogo._mostrar_fim()
 	if a.has("hora"):
 		jogo.mundo.relogio.passos = int(float(a.hora) * 3000)
 	if a.has("abre"):
@@ -126,7 +130,11 @@ func _ready() -> void:
 		var q: PackedStringArray = a.perto.split(",")
 		c.fov = float(q[2]); c.position += Vector3(float(q[0]), 0, float(q[1]))
 	for k in fotos:
+		# sem desenhar enquanto espera, que aqui e lento. Precisa de --fixed-fps: quadro sem desenho passa voando
+		RenderingServer.render_loop_enabled = n < 8
 		for i in n:
+			if i == n - 5:
+				RenderingServer.render_loop_enabled = true
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var nome: String = a.saida if fotos == 1 else (a.saida as String).replace(".png", "_%02d.png" % k)

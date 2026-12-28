@@ -2,7 +2,8 @@ class_name Relatorio
 extends RefCounted
 ## Anota no proprio aparelho o que importa para o teste. Nada sai daqui sozinho: a pessoa copia e cola se quiser.
 
-const PRIMEIROS: Array[StringName] = [&"colheu", &"plantou", &"regou", &"vendeu", &"comprou", &"abriu", &"dormiu", &"comprou_terra"]
+const PRIMEIROS: Array[StringName] = [&"colheu", &"plantou", &"regou", &"vendeu", &"comprou", &"abriu", &"dormiu", &"comprou_terra",
+	&"construiu", &"abasteceu", &"produziu", &"pesquisou", &"entregou", &"defendeu", &"viu_replay", &"reforcou", &"consertou"]
 
 var segundos := 0.0                             ## jogando, somando todas as vezes que abriu
 var aberturas := 0
@@ -13,12 +14,24 @@ var pior_ms := 0.0
 var gravacoes := 0
 var gravacoes_ruins := 0
 var pior_gravacao := 0.0                        ## milissegundos
+var noites: Array = []                          ## um por ataque: o estrago, se viu o replay e se mexeu na defesa no dia seguinte
+var resposta := ""                              ## "Se tivesse mais dez dias, voce jogaria agora?"
+var _fps := [0.0, 0, 0.0]                       ## durante o ataque ao vivo: tempo, quadros e o pior segundo
 var _ultima_acao := -100.0
 var _quadros := 0
 var _lentos := 0
 
 
-func ouvir(nome: StringName, _dados := {}) -> void:
+func ouvir(nome: StringName, dados := {}) -> void:
+	if nome == &"defendeu":
+		noites.append({dia = dados.dia, vieram = dados.vieram, cairam = dados.cairam, plantas = dados.plantas, maquinas = dados.maquinas, replay = false, defesa = false,
+			fps = roundi(_fps[2])})
+		_fps = [0.0, 0, 0.0]
+	elif not noites.is_empty():
+		if nome == &"viu_replay":
+			noites[-1].replay = true
+		elif nome in [&"construiu", &"moveu", &"comprou_peca"] and dados.get("peca", "") in ["besta", "cerca", "virote"]:
+			noites[-1].defesa = true
 	vezes[String(nome)] = int(vezes.get(String(nome), 0)) + 1
 	if not primeira.has(String(nome)):
 		primeira[String(nome)] = snappedf(segundos, 0.1)
@@ -28,6 +41,17 @@ func ouvir(nome: StringName, _dados := {}) -> void:
 			ritmo[0] += segundos - _ultima_acao
 			ritmo[1] += 1
 		_ultima_acao = segundos
+
+
+## Quadros por segundo no ataque ao vivo: guarda o pior segundo.
+func no_ataque(delta: float) -> void:
+	_fps[0] += delta
+	_fps[1] += 1
+	if _fps[0] >= 1.0:
+		var f: float = _fps[1] / _fps[0]
+		_fps[2] = f if _fps[2] == 0.0 else minf(_fps[2], f)
+		_fps[0] = 0.0
+		_fps[1] = 0
 
 
 func quadro(ms: float) -> void:
@@ -45,7 +69,7 @@ func gravou(deu: bool, ms: float) -> void:
 
 
 func para_dados() -> Dictionary:
-	return {segundos = segundos, aberturas = aberturas, primeira = primeira, vezes = vezes, ritmo = ritmo}
+	return {segundos = segundos, aberturas = aberturas, primeira = primeira, vezes = vezes, ritmo = ritmo, noites = noites, resposta = resposta}
 
 
 func de_dados(d: Dictionary) -> void:
@@ -54,6 +78,9 @@ func de_dados(d: Dictionary) -> void:
 	if d.get("primeira") is Dictionary and d.get("vezes") is Dictionary:
 		primeira = d.primeira
 		vezes = d.vezes
+	if d.get("noites") is Array:
+		noites = (d.noites as Array).filter(func(x: Variant) -> bool: return x is Dictionary and x.has_all(["dia", "vieram", "cairam", "plantas", "maquinas", "replay", "defesa", "fps"]))
+	resposta = str(d.get("resposta", ""))
 	var r: Variant = d.get("ritmo")
 	if r is Array and r.size() == 2 and r[0] is float and r[1] is float:
 		ritmo = [r[0], int(r[1])]
@@ -73,6 +100,11 @@ func texto(mundo: Mundo) -> String:
 	for f in PRIMEIROS:
 		v.append("%s %d" % [f, vezes.get(String(f), 0)])
 	l.append("Quantas vezes: " + ", ".join(v))
+	for n: Dictionary in noites:
+		l.append("Noite %d: %d de %d caíram, perdeu %d plantas e %d máquinas, %s o replay, %s na defesa%s" % [n.dia, n.cairam, n.vieram, n.plantas, n.maquinas,
+			"viu" if n.replay else "não viu", "mexeu" if n.defesa else "não mexeu", ", pior segundo com %d quadros" % n.fps if n.fps > 0 else ", dormindo"])
+	if resposta != "":
+		l.append("Mais dez dias, jogaria agora? " + resposta)
 	if ritmo[1] > 0:
 		l.append("Ritmo na roça: %.2f s por ação" % (ritmo[0] / ritmo[1]))
 	l.append("Quadros lentos nesta vez: %.2f%% | pior %.0f ms" % [100.0 * _lentos / maxi(1, _quadros), pior_ms])

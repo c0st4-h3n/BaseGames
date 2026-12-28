@@ -6,6 +6,7 @@ extends Node3D
 signal terminou                                 ## ao vivo: o ultimo saiu, ou a pessoa quis dormir
 signal fechou                                   ## saiu do replay
 signal quer_reforcar(onde: Vector2)
+signal quadro(delta: float)                     ## um quadro do ataque ao vivo, para o relatorio
 
 const VELOCIDADES := [1, 2, 4]
 const ESTRAGOS := [&"comeu", &"rachou", &"quebrou", &"roubou"]
@@ -176,6 +177,8 @@ func _process(delta: float) -> void:
 					mundo.passo()
 		else:
 			mundo.correr(d)
+	if not replay:
+		quadro.emit(delta)
 	if mundo.ataque == null:                    # a noite acabou junto com o ataque
 		parar()
 		return

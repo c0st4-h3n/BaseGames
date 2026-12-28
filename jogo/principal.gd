@@ -46,6 +46,7 @@ var _pedido := false                            ## um toque que ainda nao virou 
 var _cavando := false                           ## comecou cavando: segurar continua cavando
 var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
+var _volta := 0.0                               ## segundos do passeio da camera na tela do fim
 var _segundo := 0.0                             ## conta para o que nao precisa ser visto todo quadro
 var _ritmo := [0.0, 0]                          ## tempo e quadros desde que abriu, para aliviar o grafico se precisar
 var _parado := 0.0                              ## segundos sem mexer no direcional
@@ -55,6 +56,8 @@ var _apagou := false                            ## recomecando: nao gravar a par
 var _lugar_caixote: Vector2
 var _lugar_porta: Vector2
 var _avisou_noite := false
+var fim := PainelFim.new()
+var _filme: Mundo                               ## a copia da fazenda que trabalha atras da tela do fim
 var _resumo := ["", {}]                         ## a frase da roca e o estrago da noite, para o resumo da manha
 var _gravar_em := -1.0
 var _antes := Time.get_ticks_usec()
@@ -119,9 +122,10 @@ func _ready() -> void:
 	add_child(assistir)
 	assistir.montar(mundo, mapa, ambiente, roca, oficina, efeitos)
 	manha.montar()
+	fim.montar()
 	add_child(sinais)
 	sinais.montar(vaca)
-	for painel: Control in _paineis() + [construir.painel, assistir.painel]:
+	for painel: Control in _paineis() + [construir.painel, assistir.painel, fim]:
 		hud.raiz.add_child(painel)
 		hud.raiz.move_child(painel, 1)
 	for k in opcoes.valores:
@@ -151,6 +155,12 @@ func _ready() -> void:
 	manha.fechou.connect(_fechar_paineis)
 	manha.quis_replay.connect(_ver_replay)
 	pausa.pediu_replay.connect(_ver_replay)
+	assistir.quadro.connect(relatorio.no_ataque)
+	fim.respondeu.connect(func(r: String) -> void:
+		relatorio.resposta = r
+		gravar())
+	fim.pediu_relatorio.connect(func() -> void: DisplayServer.clipboard_set(relatorio.texto(mundo)))
+	fim.fechou.connect(_fechar_fim)
 	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
 		na_mao = Mira.ENXADA
 	heroi.segurar("Enxada" if na_mao == Mira.ENXADA else "")
@@ -183,7 +193,9 @@ func _process(delta: float) -> void:
 			_mirar()
 			if _pedido or _segurando:
 				_agir(_pedido)
-	if not construir.aberto and not assistir.aberto:
+	if _filme != null:
+		_rodar_filme(delta)
+	elif not construir.aberto and not assistir.aberto:
 		ambiente.seguir(heroi.position, delta)
 	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
@@ -462,6 +474,46 @@ func _dormir(na_cama: bool) -> void:
 		manha.abrir(_resumo[1], ajustes, _resumo[0])
 		_resumo[1] = {}
 		_abriu_painel()
+	elif mundo.relogio.dia == ajustes.dias + 1 and not guia.feitos.has(&"viu_fim"):
+		_mostrar_fim()
+
+
+# ------------------------------------------------------------------ o fim dos dez dias
+## A fazenda da pessoa trabalhando em camera lenta, os numeros dela e a pergunta que o teste quer responder.
+func _mostrar_fim() -> void:
+	guia.ouvir(&"viu_fim")
+	heroi.hide()
+	_filme = mapa.mundo(ajustes)
+	_filme.de_dados(mundo.para_dados(false))
+	for id in _filme.economia.caixote:          # so no filme: nao falta nada para a esteira
+		if ajustes.itens()[id].venda > 0:
+			_filme.economia.caixote[id] = 99
+	roca.ligar(_filme)
+	oficina.ligar(_filme)
+	_volta = 0.0
+	Compasso.por_segundo = 7.0
+	Som.tocar("fim")
+	Som.musica("fim")
+	fim.abrir(mundo)
+	_abriu_painel()
+
+
+func _rodar_filme(delta: float) -> void:
+	_volta += delta
+	for i in _filme.relogio.medir(delta * 0.5):
+		_filme.producao.passo()
+	ambiente.assistir(Vector2(2.5 + 5.0 * cos(_volta * 0.12), 1.0 + 3.0 * sin(_volta * 0.12)), 17.0, delta, 0.8)
+
+
+func _fechar_fim() -> void:
+	_filme = null
+	roca.ligar(mundo)
+	oficina.ligar(mundo)
+	Compasso.por_segundo = opcoes.valores.poses
+	fim.hide()
+	_fechar_paineis()
+	hud.recado("A fazenda continua sua. De vez em quando, eles voltam…", 5.0)
+	gravar()
 
 
 # ------------------------------------------------------------------ Ressecados
@@ -523,7 +575,7 @@ func _virou_dia(r: Dictionary) -> void:
 
 # ------------------------------------------------------------------ paineis
 func _com_painel() -> bool:
-	return construir.aberto or assistir.aberto or _paineis().any(func(p: Control) -> bool: return p.visible)
+	return construir.aberto or assistir.aberto or fim.visible or _paineis().any(func(p: Control) -> bool: return p.visible)
 
 
 func _paineis() -> Array[Control]:
@@ -602,7 +654,9 @@ func _aliviar(delta: float) -> void:
 func _escutar() -> void:
 	var noite := ambiente.noite > 0.5
 	Som.ambiente("noite" if noite else "dia")
-	if assistir.aberto:
+	if _filme != null:
+		Som.musica("fim")
+	elif assistir.aberto:
 		Som.musica("ataque")
 	else:
 		Som.musica("noite" if noite else "dia")
@@ -671,7 +725,9 @@ func _notification(o_que: int) -> void:
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
 			_antes = Time.get_ticks_usec()      # o tempo que passou fora nao e engasgo
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if assistir.aberto:
+			if fim.visible:
+				pass                            # so sai pelo botao: a resposta importa
+			elif assistir.aberto:
 				if assistir.replay:
 					assistir.fechar()
 			elif _com_painel():

@@ -257,3 +257,32 @@ func teste_tudo_cabe() -> void:
 	await _quadros(3)
 	_certo(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).encloses(jogo.manha.get_global_rect()), "manha sai da tela: %s" % jogo.manha.get_global_rect())
 	_fechar()
+
+
+func teste_fim_dos_dez_dias() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	m.com_ataques = false
+	m.relogio.dia = 10
+	m.contas.colheu = 88
+	m.economia.pecas.moinho = 1
+	m.construir("moinho", Vector2i(16, 9))
+	var moedas := m.economia.moedas
+	jogo._dormir(true)
+	for i in 200:
+		await _quadros(1)
+		if jogo.fim.visible:
+			break
+	_certo(jogo.fim.visible and jogo._filme != null, "depois do dia 10 vem o fim")
+	await _quadros(120)
+	_certo(m.economia.moedas == moedas and m.relogio.passos == 0, "o filme nao mexe na partida")
+	await _apertar(jogo.fim._pergunta.get_child(1).get_child(0))
+	_igual(jogo.relatorio.resposta, "Agora mesmo", "guardou a resposta")
+	_certo("Agora mesmo" in jogo.relatorio.texto(m), "e ela vai no relatorio")
+	await _apertar(jogo.fim._obrigado.get_child(1).get_child(1))
+	_certo(not jogo.fim.visible and jogo.roca.mundo == m and jogo.hud._area.visible and jogo.heroi.visible, "e a fazenda continua")
+	await _quadros(5)
+	jogo._dormir(true)
+	await _quadros(150)
+	_certo(not jogo.fim.visible, "o fim aparece uma vez so")
+	_fechar()

@@ -18,6 +18,7 @@ extends Resource
 @export var maximo := 36
 @export_group("Tempo")
 @export var dia := 240.0                        ## segundos
+@export var dias := 10                          ## depois disso vem a tela do fim, e a fazenda continua
 @export var noite := 60.0
 
 
