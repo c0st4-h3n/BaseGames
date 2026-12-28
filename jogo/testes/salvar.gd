@@ -96,6 +96,16 @@ func teste_sem_espaco() -> void:
 	_certo(s.gravar({n = 3}) and int(Salvamento.new().ler().n) == 3, "volta a gravar depois")
 
 
+## Partida de uma versao mais nova: o jogo comeca outra, mas nao joga a antiga fora.
+func teste_versao_mais_nova() -> void:
+	_limpo()
+	s.gravar({mundo = {versao = 99, canteiros = []}, n = 7})
+	var antes := _texto(s.atual())
+	s.separar()
+	_certo(s.ler().is_empty(), "sai do caminho")
+	_certo(_texto(Salvamento.pasta.path_join("fazenda_nao_lida.save")) == antes, "e continua guardada")
+
+
 func teste_tempo_de_gravar() -> void:
 	_limpo()
 	var m := Mundo.new(load("res://dados/ajustes.tres"), Grade.new())

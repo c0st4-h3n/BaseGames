@@ -9,10 +9,12 @@ var segundos := 0.0                             ## jogando, somando todas as vez
 var aberturas := 0
 var primeira := {}                              ## fato -> segundos de jogo na primeira vez
 var vezes := {}
+var ritmo := [0.0, 0]                           ## soma dos intervalos entre duas acoes seguidas na roca, e quantos
 var pior_ms := 0.0
 var gravacoes := 0
 var gravacoes_ruins := 0
 var pior_gravacao := 0.0                        ## milissegundos
+var _ultima_acao := -100.0
 var _quadros := 0
 var _lentos := 0
 
@@ -21,6 +23,12 @@ func ouvir(nome: StringName, _dados := {}) -> void:
 	vezes[String(nome)] = int(vezes.get(String(nome), 0)) + 1
 	if not primeira.has(String(nome)):
 		primeira[String(nome)] = snappedf(segundos, 0.1)
+	if nome in [&"colheu", &"plantou", &"regou", &"abriu"]:
+		# parada longa e a pessoa pensando ou passeando, nao trabalhando
+		if segundos - _ultima_acao < 4.0:
+			ritmo[0] += segundos - _ultima_acao
+			ritmo[1] += 1
+		_ultima_acao = segundos
 
 
 func quadro(ms: float) -> void:
@@ -38,7 +46,7 @@ func gravou(deu: bool, ms: float) -> void:
 
 
 func para_dados() -> Dictionary:
-	return {segundos = segundos, aberturas = aberturas, primeira = primeira, vezes = vezes}
+	return {segundos = segundos, aberturas = aberturas, primeira = primeira, vezes = vezes, ritmo = ritmo}
 
 
 func de_dados(d: Dictionary) -> void:
@@ -46,6 +54,9 @@ func de_dados(d: Dictionary) -> void:
 	aberturas = int(d.get("aberturas", 0))
 	primeira = d.get("primeira", {})
 	vezes = d.get("vezes", {})
+	var r: Variant = d.get("ritmo")
+	if r is Array and r.size() == 2:
+		ritmo = [float(r[0]), int(r[1])]
 
 
 func texto(mundo: Mundo) -> String:
@@ -62,6 +73,8 @@ func texto(mundo: Mundo) -> String:
 	for f in PRIMEIROS:
 		v.append("%s %d" % [f, vezes.get(String(f), 0)])
 	l.append("Quantas vezes: " + ", ".join(v))
+	if ritmo[1] > 0:
+		l.append("Ritmo na roça: %.2f s por ação" % (ritmo[0] / ritmo[1]))
 	l.append("Quadros lentos nesta vez: %.2f%% | pior %.0f ms" % [100.0 * _lentos / maxi(1, _quadros), pior_ms])
 	l.append("Gravou %d vezes, %d falhas, a mais demorada %.0f ms" % [gravacoes, gravacoes_ruins, pior_gravacao])
 	return "\n".join(l)

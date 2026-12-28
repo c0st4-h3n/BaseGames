@@ -50,6 +50,13 @@ func existe() -> bool:
 	return FileAccess.file_exists(atual()) or FileAccess.file_exists(reserva()) or FileAccess.file_exists(novo())
 
 
+## Uma partida que esta versao nao sabe ler (veio de uma versao mais nova, por exemplo) sai do caminho sem ser apagada.
+func separar() -> void:
+	for caminho: String in [atual(), novo(), reserva()]:
+		if FileAccess.file_exists(caminho):
+			DirAccess.rename_absolute(caminho, caminho.trim_suffix(".save") + "_nao_lida.save")
+
+
 func apagar() -> void:
 	for caminho: String in [atual(), novo(), reserva()]:
 		if FileAccess.file_exists(caminho):

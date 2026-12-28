@@ -72,6 +72,7 @@ func _ready() -> void:
 		guia.feitos = _contagem(guardado.get("guia", {}))
 		relatorio.de_dados(guardado.get("relatorio", {}))
 	else:
+		salvamento.separar()
 		mundo.comecar(PRIMEIROS, "repolho")
 	relatorio.aberturas += 1
 

@@ -97,6 +97,34 @@ func teste_segurar() -> void:
 	_fechar()
 
 
+## Quanto tempo a pessoa gasta por planta, contando a caminhada. A conta da economia supoe 1,5 s por acao.
+func teste_ritmo() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	m.economia.sementes.repolho = 50
+	for x in 6:
+		for y in 2:
+			var q := Vector2i(17 + x, 12 + y)
+			m.abrir(q)
+			m.cultivos.canteiros[q] = {cultivo = "repolho", idade = 1, molhado = false}
+	await _ir(Vector2(1.0, 2.2))
+	jogo.hud.apertou.emit()
+	var quadros := 0
+	var ida := true
+	while jogo.relatorio.vezes.get("regou", 0) < 12 and quadros < 6000:
+		# anda de leve pela frente da roca, sem esperar terminar
+		var para := Vector2(7.0 if ida else 1.0, 1.9)
+		if absf(jogo.heroi.lugar().x - para.x) < 0.2:
+			ida = not ida
+		_empurrar((para - jogo.heroi.lugar()).normalized() * 0.6)
+		await get_tree().process_frame
+		quadros += 1
+	print("       12 canteiros, 36 acoes em %.0f s: %.2f s por acao" % [quadros / 60.0, quadros / 60.0 / 36.0])
+	_igual(m.economia.mochila.repolho, 12, "colheu os 12")
+	_certo(quadros / 60.0 / 36.0 < 1.5, "mais lento do que a conta da economia supoe")
+	_fechar()
+
+
 ## Dia inteiro com tudo: vender, comprar, abrir, tapar, dormir com e sem sede, e abrir o jogo de novo igualzinho.
 func teste_dia_inteiro() -> void:
 	await _abrir()

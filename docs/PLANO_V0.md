@@ -1,6 +1,6 @@
 # Plano da V0
 
-> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) passou em 28/12/2026: 72 quadros por segundo no pior ataque, 67 já quente. O próximo é o Marco 1.
+> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) passou em 28/12/2026: 72 quadros por segundo no pior ataque, 67 já quente. O [Marco 1](MARCO_1.md) está em teste.
 
 ## O que a V0 é
 
@@ -40,7 +40,9 @@ Ela existe para responder uma pergunta: **esse ciclo diverte o bastante para que
 ### Plantar
 - A **enxada** abre o canteiro, uma vez só. Depois é plantar, regar e colher.
 - Planta sem água **não cresce naquele dia**, mas não morre.
-- Começa com **12 canteiros**, 6 deles já com repolho. Mais 6 custam 20 moedas, até 36.
+- Começa com terra para **12 canteiros**: 6 já abertos, com repolho no ponto, e 6 para abrir com a enxada. Mais 6 custam 20 moedas, até 36.
+- Canteiro vazio pode ser tapado de graça, para quem errou o lugar.
+- O **regador** não ocupa lugar na barra: perto de uma planta com sede, o botão de ação já vira Regar.
 
 | Cultivo | Semente | Fica pronto em | Vende por |
 |---|---|---|---|
@@ -62,7 +64,7 @@ Ela existe para responder uma pergunta: **esse ciclo diverte o bastante para que
 
 ### Pesquisa e construção
 
-O laboratório já vem na fazenda. Pesquisar gasta **derivados e raspas**; construir gasta **dinheiro**. O jogador começa com 100 moedas.
+O laboratório já vem na fazenda. Pesquisar gasta **derivados e raspas**; construir gasta **dinheiro**. O jogador começa com 90 moedas e 6 sementes de repolho.
 
 | | Pesquisa custa | Construir custa |
 |---|---|---|
@@ -79,7 +81,7 @@ O que a conta mostra:
 
 - **Jogador mediano:** moinho no dia 1, forno no 4 ou 5, esteira entre o 4 e o 7, irrigador até o 7 e virote até o 8, antes do último ataque.
 - **Dá para reagir:** na manhã depois de cada ataque, ele consegue comprar ao menos uma cerca, e quase sempre uma besta.
-- **A automação devolve tempo, não moedas.** Do dia 6 em diante, sobram uns 56 segundos livres por dia, contra 2 sem máquinas, com quase o mesmo dinheiro no fim. O teste precisa dizer se isso *parece* recompensa.
+- **A automação devolve tempo, não moedas.** Do dia 6 em diante, sobram uns 54 segundos livres por dia, contra 2 sem máquinas, com quase o mesmo dinheiro no fim. O teste precisa dizer se isso *parece* recompensa.
 - **Pontos a vigiar:** quem joga com dificuldade às vezes fica sem moeda depois do segundo ataque, e quem é experiente termina com dinheiro sobrando.
 
 ### Ataques

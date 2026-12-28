@@ -111,9 +111,9 @@ design define a regra → Godot pesquisa e implementa ─┐
 
 ## Em aberto
 
-- [ ] A massinha com stop motion funciona em tempo real na Godot, num celular, com muita coisa na tela? *(Marco 0 do plano)*
+- [x] A massinha com stop motion funciona em tempo real na Godot, num celular, com muita coisa na tela? *(funciona: [Marco 0](MARCO_0.md#resultado))*
 - [ ] Depois da V0, o jogador luta junto?
-- [ ] Em qual celular vamos testar?
+- [x] Em qual celular vamos testar? *(num intermediário-alto com Mali-G720; falta decidir se também em um barato)*
 - [ ] O que é a vila: moradores com função, loja, algo que cresce junto? *(fica para depois da V0, que se passa só na fazenda)*
 - [ ] Ideias da pesquisa que ainda não foram escolhidas nem descartadas: feira de sábado, folclore (Saci, Curupira) e recuperação de terra degradada
 - [ ] Nome do jogo

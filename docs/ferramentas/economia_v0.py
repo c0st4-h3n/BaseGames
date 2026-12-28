@@ -11,7 +11,7 @@ DIAS = dict(repolho=1, milho=2, abobora=3)
 VENDA = dict(repolho=8, milho=16, abobora=36, fuba=26, broa=70, doce=64)
 PRECO = dict(moinho=60, forno=60, esteira=30, irrigador=60, virote=40, besta=50, cerca=15, canteiros=20, enfeite=20)
 PESQUISA = dict(forno=dict(fuba=2), esteira=dict(fuba=2), irrigador=dict(doce=1), virote=dict(raspas=5))
-INICIO, CONSERTO = 100, 2                            # consertar maquina custa raspas, nao moedas
+INICIO, CONSERTO = 102, 2                            # 90 moedas + 6 sementes de repolho; consertar maquina custa raspas
 CANTEIROS, LOTE, MAXIMO = 12, 6, 36
 IRRIGA = 24                                          # canteiros cobertos pelo irrigador
 ONDAS = (4, 10, 18)
