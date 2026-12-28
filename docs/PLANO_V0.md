@@ -1,6 +1,6 @@
 # Plano da V0
 
-> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). **Nada aqui começou a ser feito.** O jogo só começa depois do seu "sim".
+> Feito em 27/12/2026. A V0 termina num **APK** que você instala no celular e manda para outras pessoas testarem. Vem do [design thinking](DESIGN_THINKING.md) e segue a [arquitetura](ARQUITETURA.md) e o [guia visual](GUIA_VISUAL.md). O [Marco 0](MARCO_0.md) começou em 28/12/2026.
 
 ## O que a V0 é
 
@@ -204,12 +204,10 @@ O jogo anota no próprio aparelho os fatos importantes, como quando fez a primei
 1. Abrir o arquivo no celular e permitir "instalar apps desconhecidos" para o app que abriu o arquivo.
 2. Tocar em instalar.
 
-No Brasil, desde 30/09/2026, o Android exige desenvolvedor verificado **nas lojas participantes**. Instalar o APK direto [ainda não foi afetado](https://developer.android.com/developer-verification/guides/faq), mas o Google diz que a regra se amplia em **2027**, que é justamente quando a V0 vai estar sendo feita. Não achei o mês exato.
-
-Por isso a gente confere no Marco 0 e de novo no Marco 5. Se a regra já valer, existe uma conta gratuita de distribuição limitada, para até 50 aparelhos, que cobre o nosso teste. Quem cria essa conta é você.
+Hoje o APK instala normal. O Google vai ampliando ao longo de **2027** a exigência de desenvolvedor verificado, e o que fazer quando isso chegar está no [Marco 0](MARCO_0.md#instalar-o-apk-em-2027).
 
 ## O que falta você decidir
 
-1. **Os inimigos são os Ressecados?** Recomendo que sim.
-2. **Na V0, o jogador só monta a defesa, sem lutar?** Recomendo que sim.
-3. **Em qual celular você vai testar?** Marca e modelo. Ele vira nossa referência de desempenho.
+- **Em qual celular você vai testar?** Marca e modelo. O relatório do Marco 0 já traz isso.
+
+Decidido em 28/12/2026: os inimigos são os **Ressecados** e, na V0, o jogador **só monta a defesa**.

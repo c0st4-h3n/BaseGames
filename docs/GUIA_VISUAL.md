@@ -8,7 +8,7 @@
 
 **A fazenda é uma maquete de massinha em cima de uma mesa, e alguém está animando ela à mão.**
 
-Isso também conta a história: tudo que está vivo é **massa fresca**. O inimigo é a **massa que secou** e quer a sua. *(Os Ressecados ainda são proposta.)*
+Isso também conta a história: tudo que está vivo é **massa fresca**. O inimigo é a **massa que secou** e quer a sua.
 
 ## Regras de forma
 
@@ -47,7 +47,7 @@ Estado nunca depende só da cor: planta seca murcha, máquina quebrada racha e s
 - Fundo levemente desfocado, para parecer miniatura.
 - **Dia:** luz quente e sombra macia. **Fim de tarde de ataque:** sombra comprida, cor mais laranja. **Noite:** azul em volta e amarelo nos lampiões, sem nunca esconder inimigo.
 
-## Inimigos (proposta)
+## Inimigos
 
 ![Farelo e Torrão](imagens/inimigos.jpg)
 

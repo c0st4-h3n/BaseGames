@@ -1,0 +1,49 @@
+; Configuracao do projeto. Os motivos de cada escolha estao em docs/MARCO_0.md.
+config_version=5
+
+[application]
+
+config/name="Fazenda de Massinha"
+config/version="0.0.1"
+config/description="Marco 0: prova da massinha em stop motion no celular"
+run/main_scene="res://principal.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
+boot_splash/bg_color=Color(0.549, 0.769, 0.396, 1)
+boot_splash/show_image=false
+config/icon="res://icone.png"
+
+[autoload]
+
+Compasso="*res://visual/compasso.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2
+environment/defaults/default_clear_color=Color(0.549, 0.769, 0.396, 1)
+
+[shader_globals]
+
+pose={
+"type": "float",
+"value": 0.0
+}
+massa_mexida={
+"type": "float",
+"value": 1.0
+}

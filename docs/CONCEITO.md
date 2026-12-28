@@ -1,8 +1,8 @@
 # Conceito do jogo (documento vivo)
 
-> Ainda em debate. **Decidido** é o que já foi definido. **Proposta** é ideia que apareceu na conversa e ainda precisa de um "sim". Última atualização: 27/12/2026.
+> Ainda em debate. **Decidido** é o que já foi definido. **Proposta** é ideia que apareceu na conversa e ainda precisa de um "sim". Última atualização: 28/12/2026.
 >
-> **Continua em:** [Design thinking](DESIGN_THINKING.md) · [Guia visual](GUIA_VISUAL.md) · [Arquitetura](ARQUITETURA.md) · [Plano da V0](PLANO_V0.md)
+> **Continua em:** [Design thinking](DESIGN_THINKING.md) · [Guia visual](GUIA_VISUAL.md) · [Arquitetura](ARQUITETURA.md) · [Plano da V0](PLANO_V0.md) · [Marco 0](MARCO_0.md)
 
 ## Em uma frase
 
@@ -28,6 +28,8 @@ O que a gente quer resolver:
 - Podem acontecer **enquanto o personagem dorme**.
 - O jogador pode **se preparar**, sabendo que vem um ataque.
 - Depois do ataque, o jogador **vê o estrago** e pode **assistir ao replay** para achar as fragilidades e melhorar a defesa.
+- Quem ataca são os **Ressecados**, criaturas de massa que secou e quer a massa fresca da fazenda. Detalhes no [guia visual](GUIA_VISUAL.md#inimigos).
+- Na V0, o jogador **só monta a defesa**, sem lutar.
 
 ### Progressão
 - **Pesquisa** desenvolve os novos aprimoramentos.
@@ -66,8 +68,6 @@ plantar e criar → derivados ──→ vender ──→ dinheiro ──┐
   - Marcas de dedo na massa, troca de peças de rosto (olhos e boca) e corpo que estica e achata.
 - **Plantas, máquinas e receitas em arquivos de dados**, com as regras separadas do visual e salvamento desde o começo.
 - **Android primeiro, na horizontal e sem internet.** PC pode vir depois, com o mesmo projeto.
-- **Inimigos: os Ressecados**, criaturas de massa que secou e quer a massa fresca da fazenda. Detalhes no [guia visual](GUIA_VISUAL.md#inimigos-proposta).
-- **Na V0, o jogador só monta a defesa**, sem lutar.
 - **Primeiras cadeias:** milho → fubá → broa, e abóbora → doce.
 - **Ritmo na V0:** três ataques em dez dias, sempre de noite. Perde no máximo metade da plantação, e máquina racha mas não some.
 - **Clima e apego** *(da conversa por voz)*: fazenda muito customizável, inspirada em Animal Crossing, para o jogador criar afeto pelo que construiu e voltar sempre. Perder uma defesa tem que doer e dar vontade de se preparar para a próxima.
@@ -112,8 +112,7 @@ design define a regra → Godot pesquisa e implementa ─┐
 ## Em aberto
 
 - [ ] A massinha com stop motion funciona em tempo real na Godot, num celular, com muita coisa na tela? *(Marco 0 do plano)*
-- [ ] Quem ataca, e por quê? *(proposta: Ressecados)*
-- [ ] O jogador luta junto ou só monta a defesa? *(proposta: só monta, na V0)*
+- [ ] Depois da V0, o jogador luta junto?
 - [ ] Em qual celular vamos testar?
 - [ ] O que é a vila: moradores com função, loja, algo que cresce junto? *(fica para depois da V0, que se passa só na fazenda)*
 - [ ] Ideias da pesquisa que ainda não foram escolhidas nem descartadas: feira de sábado, folclore (Saci, Curupira) e recuperação de terra degradada

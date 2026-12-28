@@ -1,0 +1,47 @@
+extends Node
+## Tira fotos da cena para conferencia. Precisa de tela (xvfb-run serve).
+## Uso: godot --path jogo res://testes/foto.tscn -- saida=/tmp/a.png quadros=40 noite=1 andar=1,0 painel=1 aperto=12
+
+func _ready() -> void:
+	var a := {}
+	for x in OS.get_cmdline_user_args():
+		var kv := x.split("=")
+		a[kv[0]] = kv[1]
+	var jogo: Node3D = load("res://principal.tscn").instantiate()
+	add_child(jogo)
+	await get_tree().process_frame
+	if a.has("noite"):
+		jogo._relogio = 0.0
+		jogo.aplicar(&"noite", true)
+		jogo.aplicar(&"brilho", true)
+	for o: Array in Tela.OPCOES:
+		if o[0] != &"noite" and a.has(String(o[0])):
+			jogo.aplicar(o[0], str_to_var(a[String(o[0])]))
+	if a.has("painel"):
+		(jogo.tela._abrir.get_child(1) as Button).pressed.emit()
+	if a.has("resultado"):
+		var p := Prova.new()
+		for i in Prova.CASOS.size():
+			p.resultados.append({fps = 58.2 - i * 3, fps_1 = 44.0 - i * 2, pior = 31.0, gpu = 9.4, quadros = 460})
+		jogo.tela.mostrar_resultado(p.veredito(), p.tabela(), p.relatorio(Vector2i(2400, 1080), 60.0))
+	if a.has("andar"):
+		var d: PackedStringArray = a.andar.split(",")
+		for par: Array in [["ui_right", float(d[0])], ["ui_left", -float(d[0])], ["ui_down", float(d[1])], ["ui_up", -float(d[1])]]:
+			if par[1] > 0.0:
+				Input.action_press(par[0], par[1])
+	var n := int(a.get("quadros", "20"))
+	var fotos := int(a.get("fotos", "1"))
+	if a.has("perto"):
+		jogo.set_process(false)
+		var c: Camera3D = jogo.ambiente.camera
+		var q: PackedStringArray = a.perto.split(",")
+		c.fov = float(q[2]); c.position += Vector3(float(q[0]), 0, float(q[1]))
+	for k in fotos:
+		for i in n:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var nome: String = a.saida if fotos == 1 else (a.saida as String).replace(".png", "_%02d.png" % k)
+		get_viewport().get_texture().get_image().save_png(nome)
+	print("GPU %s | %s | desenhos %d | triangulos %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	get_tree().quit()
