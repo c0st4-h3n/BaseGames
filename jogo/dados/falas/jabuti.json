@@ -69,7 +69,7 @@
 {"quando": {"evento": "presente_nao_curte"}, "texto": ["Isso faz barulho, não faz?", "Eu já escuto pouco, criança, e gosto do pouco que escuto. Obrigado."], "gesto": "conversar"},
 {"quando": {"evento": "presente_nao_curte"}, "texto": ["Hum. Vou guardar no casco. Lá tem um cantinho para o que eu não entendo."], "gesto": "conversar"},
 {"quando": {"evento": "presente_repetido"}, "texto": ["Você já me deu hoje. Isso eu lembro. Olha só, eu lembro!"], "gesto": "conversar"},
-{"quando": {"evento": "presente_repetido"}, "texto": ["Um por dia, criança, que velho come alegria aos pouquinhos. Traz amanhã."], "gesto": "conversar"},
+{"quando": {"evento": "presente_repetido"}, "texto": ["Um por dia, criança. Presente eu mastigo devagar, e ainda estou no laço do primeiro."], "gesto": "conversar"},
 {"quando": {"evento": "pede"}, "texto": ["Preciso de {n} {item} para terminar um caso.", "É que tem uma ceia no meio e eu parei de fome."], "gesto": "conversar"},
 {"quando": {"evento": "pede"}, "texto": ["No meu tempo eu mesmo ia buscar. Saía em abril.", "São {n} {item}, criança. Dou {moedas} moedas, que são quase todas novas."], "gesto": "conversar"},
 {"quando": {"evento": "pede", "nivel": [2, 5]}, "texto": ["Já te pedi {n} {item}? Não?", "Então foi seu avô. Ou eu sonhei. Traz para mim?"], "gesto": "conversar"},
@@ -89,14 +89,15 @@
 {"quando": {"evento": "feira"}, "texto": ["Troquei um caso por um queijo. O queijo já acabou, e o freguês ainda está na metade."], "gesto": "conversar"},
 {"quando": {"evento": "feira"}, "texto": ["No meu tempo a feira era na segunda e chamava sábado. Ninguém reclamava."], "gesto": "conversar"},
 {"quando": {"evento": "festa", "festa": "flores"}, "texto": ["A primeira Festa das Flores tinha uma flor só. Fizemos fila. Foi bonita, a fila."], "gesto": "dancar"},
-{"quando": {"evento": "festa", "festa": "luau"}, "texto": ["Senta perto do fogo, criança. Agora chega mais. É aqui que os casos ficam compridos."], "gesto": "sentar"},
+{"quando": {"evento": "festa", "festa": "luau"}, "texto": ["Senta perto do fogo, criança. Conta você um. Eu fico quieto. Deixa eu ver se consigo."], "gesto": "sentar"},
 {"quando": {"evento": "festa", "festa": "colheita"}, "texto": ["Olha essa mesa. Tem uma cadeira vazia ali na ponta. Deixa. Eu é que pedi."], "gesto": "comer"},
 {"quando": {"evento": "festa", "festa": "junina"}, "texto": ["Eu danço, sim! Começo agora e na outra Festa Junina você me vê terminar o passo!"], "gesto": "dancar"},
-{"quando": {"evento": "sem_comida"}, "texto": ["Hoje contei um caso só para mim. Já sabia o final e ri do mesmo jeito."], "gesto": "conversar"},
+{"quando": {"evento": "sem_comida"}, "texto": ["Hoje contei um caso só para mim. No meio eu me interrompi com uma pergunta muito boa."], "gesto": "conversar"},
 {"quando": {"evento": "sem_comida"}, "texto": ["Comi um fiapo de couve e um caso de peixe. Fico bem. Amanhã eu conto um para a vila."], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Repeti três vezes. Na segunda já tinha esquecido da primeira. Que jantar comprido!"], "gesto": "comer"},
 {"quando": {"evento": "comeu"}, "texto": ["Comida quente solta a lembrança. Hoje escrevi uma história inteira, com começo e tudo!"], "gesto": "conversar"},
 {"quando": {"evento": "banca"}, "texto": ["Tem uma história na banca, criança. A letra é ruim, mas o assunto presta."], "gesto": "trabalhar"},
-{"quando": {"evento": "banca"}, "texto": ["Deixei um caso na banca. Se faltar uma folha, é a do meio. Ela volta. Elas sempre voltam."], "gesto": "conversar"},
-{"quando": {"evento": "banca", "nivel": [3, 5]}, "texto": ["A história de hoje está na banca. É sobre os secos, do tempo em que eles tinham apelido."], "gesto": "conversar"}
+{"quando": {"evento": "banca"}, "texto": ["Deixei um caso na banca. Se faltar uma folha, é a do meio. Ela volta. Já fugiu antes."], "gesto": "conversar"},
+{"quando": {"evento": "banca", "nivel": [3, 5]}, "texto": ["A história de hoje está na banca. É sobre os secos, do tempo em que eles tinham apelido."], "gesto": "conversar"},
+{"quando": {"evento": "subiu", "nivel": [4, 5]}, "texto": ["Vou te dar a coisa mais antiga que eu tenho, criança. Fecha a mão. Abre.", "Não tem nada, né? É a marca da mão de quem me amassou. Agora está na sua também."], "gesto": "presente"}
 ]
