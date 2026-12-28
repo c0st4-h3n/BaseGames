@@ -363,7 +363,7 @@ def batata_doce():
     """Tres batatas roxas furando a terra em volta do pe."""
     ps = [raiz(M_(polar(.255, az, z), az + g, s), r, k, i=i) for i, (az, z, g, s, r, k) in enumerate(((258, .055, 8, 12, .118, .40), (18, .050, -8, 10, .108, .38), (140, .050, 6, 12, .108, .38)))]
     cam = [[(0, 0, .02), (-.18, -.08, .08), (-.38, -.20, .03)], [(0, 0, .02), (.18, -.12, .08), (.36, -.28, .03)], [(0, 0, .02), (.04, .18, .08), (.14, .38, .03)]]
-    ps += ramas(cam, [(0, -.03, .12, 286, 58, .21), (.02, .02, .13, 50, 52, .23), (-.03, .0, .13, 178, 52, .23), (.0, .02, .15, 110, 66, .20), (-.20, -.10, .08, 205, 28, .23), (-.33, -.18, .06, 262, 22, .17), (.20, -.15, .08, 318, 28, .23), (.09, .26, .07, 75, 28, .23), (-.10, .24, .05, 95, 20, .20)], 'bat_folha', 'bat_folha2', CORACAO, 'bat_rama', .60, .034, .04)
+    ps += ramas(cam, [(0, -.03, .12, 286, 58, .21), (.02, .02, .13, 50, 52, .23), (-.03, .0, .13, 178, 52, .23), (.0, .02, .16, 110, 68, .25), (-.20, -.10, .08, 205, 28, .23), (-.33, -.18, .06, 262, 22, .17), (.20, -.15, .08, 318, 28, .23), (.09, .26, .07, 75, 28, .23), (-.10, .24, .05, 95, 20, .20)], 'bat_folha', 'bat_folha2', CORACAO, 'bat_rama', .60, .034, .04)
     for k, (az, d, r) in enumerate(((238, .22, .050), (283, .30, .042), (40, .24, .045), (0, .33, .038), (120, .26, .045), (165, .30, .040))): ps.append(conta(polar(d, az, .012), r, 'terra_media', n=5, aneis=2, ate=92, esc=(1.2, 1, .75), nome='torrao', i=k))      # terra que a batata empurrou
     soltar(ps, 'batata')
 
@@ -563,6 +563,14 @@ def centrar(ps):
     return ps
 
 
+def caber(ps, livre=.36, limite=.515):
+    """Puxa para dentro a ponta de folha que passaria do quadrado de 1 m, com qualquer giro. O miolo (ate `livre`) nao muda."""
+    if max(np.hypot(p.v[p.t.ravel(), 0], p.v[p.t.ravel(), 1]).max() for p in ps) <= limite: return ps
+    for p in ps:
+        r = np.maximum(np.hypot(p.v[:, 0], p.v[:, 1]), 1e-9); k = np.where(r > livre, (livre + (limite - livre) * np.tanh((r - livre) / (limite - livre))) / r, 1); p.v = p.v * np.c_[k, k, np.ones(len(k))]
+    return ps
+
+
 DIRECOES = massa._direcoes
 
 
@@ -577,8 +585,8 @@ def gerar_pecas(tabela, cores, arq, quais=None, dens=16):
     for n, (fn, lim, alc, modo) in tabela.items():
         if quais and not any(n == q or (q.endswith('*') and n.startswith(q[:-1])) for q in quais): continue
         limpar(); rn = random.Random(sum(map(ord, n))); solta = modo == 'solta'; ps = modelar(fn)[0]
-        if solta: ps = centrar(ps)
-        so_do_alto(-.15 if solta else .28); ps = cortar_escondidos([uv_cubo(p, rn) for p in ps], ceu=not solta); ps = ps if solta else aparar_chao(ps); tab[n] = contar(ps)
+        ps = centrar(ps) if solta else caber(ps)
+        so_do_alto(.15 if solta else .28); ps = cortar_escondidos([uv_cubo(p, rn) for p in ps], ceu=not solta); ps = ps if solta else aparar_chao(ps); tab[n] = contar(ps)
         if tab[n] > lim: ruim.append(f'{n}: {tab[n]} > {lim}')
         g.no(n, mesh=g.malha(n, pintar(fechar(ps, alc, chao=not solta), ps))); print(f'{n}: {tab[n]}/{lim} ({__import__("time").time() - t0:.0f}s)', flush=True)
     if ruim: print('PASSOU DO LIMITE:', *ruim, sep='\n  ')
