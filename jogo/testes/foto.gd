@@ -12,6 +12,7 @@ func _ready() -> void:
 	for x in OS.get_cmdline_user_args():
 		var kv := x.split("=")
 		a[kv[0]] = kv[1]
+	Amostra.visitando = int(a.get("amostra", "-1")) # amostra=0..3: a vila pronta desta estacao; as chaves lugar_* valem nela
 	var jogo: Node3D = load("res://prova/cena.tscn" if a.has("prova") else "res://principal.tscn").instantiate()
 	add_child(jogo)
 	if not a.has("prova"):
@@ -137,6 +138,8 @@ func _ready() -> void:
 		jogo._por_grafico(int(a.grafico))
 	if a.has("hora"):
 		jogo.mundo.relogio.passos = int(float(a.hora) * 3000)
+	if a.has("tela"):                            # tela=amostra: abre esta tela da V1
+		jogo._abrir_tela(StringName(a.tela))
 	if a.has("abre"):
 		jogo.get(a.abre).callv("abrir", ["4 plantas estão com sede e não vão crescer.\nDormir assim mesmo?", "Vou regar", "Dormir"] if a.abre == "pergunta" else [])
 		jogo._abriu_painel()

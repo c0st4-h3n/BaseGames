@@ -47,5 +47,5 @@ XDG_DATA_HOME="$dentro/abre" timeout 60 "$GODOT" --headless --fixed-fps 60 --pat
 grep "^ABRIU" "$diario"
 grep -q "^ABRIU CERTO" "$diario" || { mv "$saida" "$saida.ruim"; parar "o APK nao abre na fazenda (guardado em $saida.ruim)"; }
 echo "Dentro do APK:"
-testar "$dentro/apk/assets" jogo telas telas_fazenda telas_vila noite criar por_dentro lugar jornada textos sons dez_dias revisao folego
+testar "$dentro/apk/assets" jogo telas telas_fazenda telas_vila noite criar por_dentro lugar jornada textos sons dez_dias revisao folego amostra
 ls -la "$saida"
