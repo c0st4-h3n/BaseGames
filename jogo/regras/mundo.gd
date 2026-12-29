@@ -416,6 +416,9 @@ func _amanhecer() -> Dictionary:
 		_somar_em(x[0], x[1], 1)
 	_caidos.clear()
 	_cargas.clear()
+	for id: String in vila.abertas.keys():      # levaram o prato que estava pela metade: o proximo igual vem inteiro
+		if not vila.mesa.has(id):
+			vila.abertas.erase(id)
 	for q in obras.feitas:
 		var o := obras.feitas[q]
 		if o.get("caida", false):
