@@ -145,7 +145,7 @@ func teste_toda_roupa_em_todo_corpo() -> void:
 
 func teste_gestos() -> void:
 	var b := _boneco()
-	var quero := {parado = 24, andar = 8, cavar = 6, plantar = 5, regar = 6, colher = 6, comemorar = 10}
+	var quero := {parado = 24, andar = 8, cavar = 6, plantar = 5, regar = 6, colher = 6, comemorar = 10, cortar = 7}
 	for n: String in ["acenar", "conversar", "presente", "entregar", "trabalhar", "comer", "dancar", "sentar", "assustar", "carinho", "consertar", "lanterna"]:
 		quero[n] = int(Boneco.dados().animacoes.get(n, {poses = 0}).poses)
 	for n: String in quero:

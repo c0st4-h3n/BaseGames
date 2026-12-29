@@ -1,9 +1,9 @@
-"""Os 12 moradores de massinha: um .glb por bicho, todos no mesmo esqueleto (o do personagem, mais rabo, orelhas e a bancada do oficio).
+"""Os 16 moradores de massinha: um .glb por bicho, todos no mesmo esqueleto (o do personagem, mais rabo, orelhas e a bancada do oficio).
 
 Tres arquivos: este (nucleo: esqueleto, pose, ferramentas de modelar e exportar), moradores_corpos.py (a forma de cada um)
 e moradores_gestos.py (as animacoes, compartilhadas e com o jeito de cada bicho).
 
-Uso: python moradores.py [capivara tatu ...]        sem nada, gera os 12 e o moradores.json
+Uso: python moradores.py [capivara tatu ...]        sem nada, gera os 16 e o moradores.json
 """
 import contextlib, glob, json, os, re, sys
 import numpy as np
@@ -37,6 +37,7 @@ class Bicho:
         s.nariz_alto = 8                      # quanto a cabeca ja olha para cima, para a camera do jogo ver o rosto
         s.ferr = (0, 0, 0)                    # como a ferramenta fica quando nao trabalha
         s.piv = {}; s.jeito = {}; s.dens = 20
+        s.roupa = None                        # cor de fabrica da roupa que troca de cor (tudo que for modelado em 'tinge'): vai para a ficha, e o jogo poe no `tom`
         for a, x in k.items(): setattr(s, a, x)
         s.u, s.k = T / .45, 1.                # escala dos deslocamentos de pose; e da modelagem para a altura da tabela
         s.solto = dict(s.__dict__)            # medidas como foram escritas
@@ -290,11 +291,26 @@ def bolha(*cs, suave=9, onda=.10, freq=5.):
     return f
 
 
+TINGIDA = 2.                                  # soma no alfa do triangulo que troca de cor, ate `separar`: a mesma peca pode ter roupa e pele
+
+
+def separar(ps):
+    """O que troca de cor vira pedaco a parte, porque a marca da massa (`tinge`) vale para o pedaco inteiro."""
+    out = []
+    for p in ps:
+        m = p.alfa > TINGIDA - .5
+        if not m.any(): out.append(p); continue
+        q = p.copia(m); q.alfa, q.tinge = q.alfa - TINGIDA, 1.; out.append(q)
+        if not m.all(): out.append(p.copia(~m))
+    return out
+
+
 def manchar(p, f, c, alto=.010, dentro=.008):
     """Mancha como pedaco de massa grudado: corta a malha na borda, levanta e fecha com beira redonda. Com alto = 0, so troca a cor.
     Igual a da vaca, mas guarda as cores que o pedaco ja tinha: da para por uma mancha em cima da outra."""
+    if p.tinge: p = p.copia(); p.alfa, p.tinge = p.alfa + TINGIDA, 0.
     w = f(p.v); w[np.abs(w) < 1e-3] = 1e-3; vn = np.zeros_like(p.v); vn[p.t] = p.cn; v, n = [list(x) for x in p.v], [list(x) for x in vn]; topo, corte, tri, cores, alfas = {}, {}, [], [], []
-    c2, a2 = np.array(B.rgb(B.E.cores[cor(c)])[:3]), SUPERFICIE.get(c, FOSCA)
+    c2, a2 = np.array(B.rgb(B.E.cores[cor(c)])[:3]), SUPERFICIE.get(c, FOSCA) + TINGIDA * c.startswith('tinge')
     def novo(x, m): v.append(list(x)); n.append(list(uni(np.array(m)))); return len(v) - 1
     def pos(*fs, i, nova):
         for q in fs: tri.append(q); cores.append(c2 if nova else p.cor[i]); alfas.append(a2 if nova else p.alfa[i])
@@ -332,7 +348,7 @@ def modelar_bicho(b, corpos):
             q = [p for p in g if p.malha == m]; r = cortar_escondidos(q, oclusores=q + (fixas if m not in ('Corpo', 'Oficio') else []), n=40, ceu=False)
             for x in r: x.malha = m; x.junta = j
             out += r
-    return out
+    return separar(out)
 
 
 def montar(b, quadros, senta=False):
@@ -418,7 +434,7 @@ def medidas(b, corpo, M_, quadros):
     """O que o jogo precisa saber sem abrir a malha. Metros, no eixo da Godot (x, y para cima, z para a frente)."""
     v = np.concatenate([p.v for p in corpo if not OSSOS[p.junta][0].startswith('rabo')]); f3 = lambda p: [round(float(x), 3) for x in (p[0], p[2], -p[1])]; G0 = globais(M_['parado'][0]); pe = b.anda; Gp = globais(M_['presente'][b.abraca]); braco = lambda G_, l: G_['antebraco_' + l] @ [0, 0, b.braco[1], 1]
     tr = np.concatenate([p.v for p in corpo if OSSOS[p.junta][0] in ('tronco', 'cabeca')])
-    return dict(altura=round(float(v[:, 2].max()), 3), passada=round(pe, 3), raio=round(float(np.percentile(np.abs(tr[:, 0]), 98)), 3), cabeca=f3((G0['cabeca'] @ [0, b.boca[1], b.boca[2] + .12, 1])[:3]), mao=f3(braco(G0, 'E')), abraco=f3((braco(Gp, 'E') + braco(Gp, 'D')) / 2), bancada=f3(b.piv.get('bancada', (0, 0, 0))),
+    return dict(altura=round(float(v[:, 2].max()), 3), passada=round(pe, 3), **(dict(roupa=b.roupa) if b.roupa else {}), raio=round(float(np.percentile(np.abs(tr[:, 0]), 98)), 3), cabeca=f3((G0['cabeca'] @ [0, b.boca[1], b.boca[2] + .12, 1])[:3]), mao=f3(braco(G0, 'E')), abraco=f3((braco(Gp, 'E') + braco(Gp, 'D')) / 2), bancada=f3(b.piv.get('bancada', (0, 0, 0))),
                 rosto={k: dict(olhos=''.join(str(int(q.get('olho', 0))) for q in x), boca=''.join(str(int(q.get('boca', 0))) for q in x)) for k, x in quadros.items() if any(q.get('olho') or q.get('boca') for q in x)}, poses={k: len(x) for k, x in quadros.items()})
 
 
@@ -437,10 +453,11 @@ def acertar_import():
 def principal(ids=()):
     import moradores_corpos as C_, moradores_gestos as Ge
     arq = os.path.join(PASTA, 'moradores.json'); fichas = json.load(open(arq)) if os.path.exists(arq) else {}; tabela = {m['id']: m for m in json.load(open(os.path.join(SAIDA, '..', 'dados', 'conteudo', 'moradores.json')))}
-    for i in ids or tabela:
+    ordem = list(tabela) + [i for i in C_.BICHOS if i not in tabela]
+    for i in ids or ordem:
         if i not in C_.BICHOS: print(i, 'ainda nao existe'); continue
         fichas[i] = exportar(C_.BICHOS[i], C_.CORPOS, Ge)
-    fichas = {i: fichas[i] for i in tabela if i in fichas}; os.makedirs(PASTA, exist_ok=True); open(arq, 'w').write('{\n' + ',\n'.join(f'"{i}": {json.dumps(x, separators=(",", ":"))}' for i, x in fichas.items()) + '\n}\n'); acertar_import()
+    fichas = {i: fichas[i] for i in ordem if i in fichas}; os.makedirs(PASTA, exist_ok=True); open(arq, 'w').write('{\n' + ',\n'.join(f'"{i}": {json.dumps(x, separators=(",", ":"))}' for i, x in fichas.items()) + '\n}\n'); acertar_import()
 
 
 if __name__ == '__main__':

@@ -13,7 +13,7 @@ const DO_CORPO: Array[String] = ["Corpo_cabeca", "Corpo_maos", "Corpo_bracos", "
 const PARTES: Array[String] = ["cabeca", "tronco", "pernas", "pes", "extra"]
 const SOLTA := Vector3(0.0, 0.10, 0.08)         ## onde a peca do Acervo fica, a partir do osso da mao
 const BARRA := {1: "pe_D", 5: "pe_E"}           ## poses do andar em que o cano da galocha furaria a saia, e o pe que sobe
-const FERRAMENTAS: Array[String] = ["Enxada", "Regador", "Saquinho", "Lanterna", "Martelo", "Cesta"]
+const FERRAMENTAS: Array[String] = ["Enxada", "Regador", "Saquinho", "Lanterna", "Martelo", "Cesta", "Machado", "Picareta"]
 
 static var _pecas: Dictionary[String, Array] = {}       ## nome -> [malha, amarracao]
 static var _folgadas: Dictionary[String, Skin] = {}     ## "peca folga" -> a mesma amarracao, mais larga

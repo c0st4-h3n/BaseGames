@@ -414,6 +414,8 @@ func montar(quem: String) -> void:
 	_corpo.material_override = Materiais.marcada()
 	_corpo.custom_aabb = CAIXA
 	_corpo.set_instance_shader_parameter(&"vivo", 1.0)
+	if ficha.has("roupa"):                       # a roupa das familias sai branca do Blender: a cor de fabrica esta na ficha
+		_corpo.set_instance_shader_parameter(&"tom", Color(ficha.roupa as String))
 	_esqueleto.add_child(_corpo)
 	_corpo.skeleton = NodePath("..")
 	_item.material_override = Materiais.marcada()

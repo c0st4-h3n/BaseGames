@@ -1,5 +1,5 @@
 extends "res://testes/base.gd"
-## Os 12 moradores de massinha abrem na Godot, com o esqueleto, as malhas trocaveis e as animacoes do contrato.
+## Os 16 moradores de massinha abrem na Godot, com o esqueleto, as malhas trocaveis e as animacoes do contrato.
 
 const MALHAS := ["Corpo", "Olhos_abertos", "Olhos_fechados", "Boca_sorriso", "Boca_aberta", "Oficio"]
 const ANIMACOES := ["parado", "andar", "acenar", "conversar", "presente", "trabalhar", "comer", "dancar", "sentar", "assustar", "comemorar"]
@@ -9,16 +9,14 @@ const OSSOS := ["raiz", "corpo", "tronco", "cabeca", "chapeu", "mao_E", "mao_D",
 var _fichas := {}
 
 
+## Pela ficha da arte, e nao pela tabela do jogo: o modelo existe antes de o vizinho se mudar.
 func _ids() -> PackedStringArray:
-	var ids := PackedStringArray()
-	for m: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://dados/conteudo/moradores.json")):
-		ids.append(m.id)
-	return ids
+	if _fichas.is_empty():
+		_fichas = JSON.parse_string(FileAccess.get_file_as_string("res://arte/moradores/moradores.json"))
+	return PackedStringArray(_fichas.keys())
 
 
 func _abrir(id: String) -> Node3D:
-	if _fichas.is_empty():
-		_fichas = JSON.parse_string(FileAccess.get_file_as_string("res://arte/moradores/moradores.json"))
 	var n: Node3D = (load("res://arte/moradores/%s.glb" % id) as PackedScene).instantiate()
 	add_child(n)
 	return n
@@ -31,9 +29,11 @@ func _poses_dos_ossos(e: Skeleton3D) -> Array[Transform3D]:
 	return p
 
 
-func teste_os_doze_abrem() -> void:
+func teste_os_dezesseis_abrem() -> void:
 	var ids := _ids()
-	_igual(ids.size(), 12, "quantos moradores")
+	_igual(ids.size(), 16, "quantos moradores")
+	for m: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://dados/conteudo/moradores.json")):
+		_certo(m.id in ids, "%s esta na tabela e nao tem corpo" % m.id)
 	for id in ids:
 		var n := _abrir(id)
 		var triangulos := 0
@@ -102,3 +102,23 @@ func teste_uma_animacao_nao_suja_a_outra() -> void:
 			pior = maxf(pior, (limpo[i].basis.x - depois[i].basis.x).length())
 		_certo(pior < 0.001, "%s: sobrou pose de trabalhar (%.3f)" % [id, pior])
 		n.free()
+
+
+## Os parentes sao o mesmo modelo com outra cor: a roupa marcada na malha tem que chegar ate a malha junta do jogo, e a pele nao.
+func teste_a_roupa_das_familias_troca_de_cor() -> void:
+	for id in _ids():
+		var familia := id in ["galinha", "vaca", "ovelha"]
+		_igual(_fichas[id].has("roupa"), familia, "%s: cor de roupa na ficha" % id)
+		var v := Vizinho.new()
+		add_child(v)
+		v.montar(id)
+		var a := (Vizinho.molde(id).malha as ArrayMesh).surface_get_arrays(0)
+		var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var marcados := 0
+		for x in uv2:
+			marcados += 1 if x.x > 0.5 else 0
+		var parte := float(marcados) / uv2.size()
+		_certo(parte > 0.05 and parte < 0.6 if familia else marcados == 0, "%s: %.2f da malha troca de cor" % [id, parte])
+		var tom: Variant = (v.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).get_instance_shader_parameter(&"tom")
+		_certo(tom == Color(_fichas[id].roupa as String) if familia else tom == null, "%s: a roupa saiu com %s" % [id, tom])
+		v.free()

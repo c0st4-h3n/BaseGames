@@ -1,4 +1,4 @@
-"""Confere os moradores contra o contrato, direto do .glb: nomes, triangulos, osso, chave em degrau, sola no chao, pe que nao escorrega, junta que nao abre.
+"""Confere os moradores contra o contrato, direto do .glb: nomes, triangulos, osso, chave em degrau, sola no chao, pe que nao escorrega, junta que nao abre, roupa que troca de cor.
 
 Uso: python conferir_moradores.py [ids] [--buracos GODOT]
      --buracos: abre a folha de poses com o avesso da massa em rosa (todas as animacoes, de frente e de costas, no tamanho do jogo) e procura mancha rosa. Precisa de tela (xvfb-run).
@@ -11,6 +11,8 @@ ANIMS = ['parado', 'andar', 'acenar', 'conversar', 'presente', 'trabalhar', 'com
 EXTRAS = {'mao_D', 'rabo', 'rabo2', 'orelha_E', 'orelha_D', 'bancada', 'obra'}
 TRIANGULOS, KB, FPS = 4000, 800, 12
 JUNTAS = [('antebraco_E', 'braco_E'), ('antebraco_D', 'braco_D'), ('braco_E', 'tronco'), ('braco_D', 'tronco'), ('perna_E', 'pe_E'), ('perna_D', 'pe_D'), ('perna_E', 'tronco'), ('perna_D', 'tronco'), ('cabeca', 'tronco'), ('rabo', 'tronco'), ('rabo2', 'rabo'), ('orelha_E', 'cabeca'), ('orelha_D', 'cabeca')]
+ALTURAS = dict(joao=1.05, galinha=1.10, vaca=1.45, ovelha=1.20)       # do combinado, para quem a tabela do jogo ainda nao tem
+FAMILIAS = ('galinha', 'vaca', 'ovelha')                                 # os parentes sao o mesmo modelo com outra cor de roupa
 ERROS = []
 
 
@@ -48,6 +50,25 @@ def longe(v, f, g):
     a, b = (BVHTree.FromPolygons(v.tolist(), x.tolist()) for x in (f, g)); return 0. if a.overlap(b) else min(b.find_nearest(x)[3] for x in v[np.unique(f)].tolist())
 
 
+def conferir_roupa(i, ficha, uv2, cor, osso, area):
+    """So a roupa das tres familias tem UV2.x = 1: rosto, mao e pe nunca mudam de cor. uv2, cor e osso por vertice do Corpo; area por vertice."""
+    import re
+    if i not in FAMILIAS:
+        if uv2 is not None and uv2.any(): erro(i, 'troca de cor sem ser de familia')
+        if 'roupa' in ficha: erro(i, 'cor de roupa na ficha sem ser de familia')
+        return
+    if not re.fullmatch('#[0-9A-Fa-f]{6}', ficha.get('roupa', '')): erro(i, 'falta a cor de fabrica da roupa na ficha')
+    if uv2 is None: return erro(i, 'a roupa nao troca de cor')
+    if not np.isin(uv2, (0, 1)).all(): erro(i, 'marca de troca pela metade')
+    m = uv2 > .5; parte = area[m].sum() / area.sum(); tronco = osso == 'tronco'; no_tronco = area[m & tronco].sum() / area[tronco].sum()
+    if not .15 < parte < .60: erro(i, 'a roupa e %.0f%% do corpo' % (parte * 100))
+    if no_tronco < .45: erro(i, 'so %.0f%% do tronco troca de cor' % (no_tronco * 100))
+    if (m & np.isin(osso, ('mao_E', 'mao_D', 'pe_E', 'pe_D', 'perna_E', 'perna_D', 'orelha_E', 'orelha_D', 'rabo', 'rabo2', 'chapeu'))).any(): erro(i, 'pele trocando de cor')
+    x = cor[m, :3]
+    if len(x) and ((x.max(1) - x.min(1)).max() > .10 or np.percentile(x.max(1), 90) < .55): erro(i, 'a roupa tem que sair clara e sem cor: o jogo multiplica')      # senao a cor escolhida sai suja
+    print('%-10s roupa: %.0f%% do corpo, %.0f%% do tronco, de fabrica %s' % (i, parte * 100, no_tronco * 100, ficha.get('roupa', 'nenhuma')))
+
+
 def conferir(i, ficha, tabela, ossos_do_personagem):
     arq = os.path.join(PASTA, i + '.glb'); kb = os.path.getsize(arq) / 1024; d, ac = ler(arq); nos = d['nodes']; malha = {x['name']: d['meshes'][x['mesh']]['primitives'] for x in nos if 'mesh' in x}
     if sorted(malha) != sorted(MALHAS): erro(i, 'malhas', sorted(malha))
@@ -65,6 +86,9 @@ def conferir(i, ficha, tabela, ossos_do_personagem):
         if np.abs(np.linalg.norm(ac(a['NORMAL']).astype(float), axis=1) - 1).max() > .03: erro(i, n, 'normal torta')
         c = ac(a['COLOR_0'])
         if not (0 <= c.min() and c.max() <= 1.001 and (n != 'Corpo' or (c.max(0) - c.min(0)).max() > .02)): erro(i, n, 'cor')
+        if n == 'Corpo':
+            f_ = F[n]; ar = np.linalg.norm(np.cross(V[n][f_[:, 1]] - V[n][f_[:, 0]], V[n][f_[:, 2]] - V[n][f_[:, 0]]), axis=1) / 6; area = np.bincount(f_.ravel(), np.repeat(ar, 3), len(V[n]))
+            conferir_roupa(i, ficha, ac(a['TEXCOORD_1'])[:, 0] if 'TEXCOORD_1' in a else None, c, np.array(ossos)[J[n]], area)
     nomes = [a['name'] for a in d['animations']]
     if sorted(nomes) != sorted(ANIMS): erro(i, 'animacoes', nomes)
     solta = lambda n: V[n]; onde = ''; pior_sola, pior_junta, desliza = 0., (0., ''), []; por_osso = {o: np.flatnonzero(J['Corpo'] == k) for k, o in enumerate(ossos)}; tri_osso = {o: F['Corpo'][J['Corpo'][F['Corpo'][:, 0]] == k] for k, o in enumerate(ossos)}; H = np.c_[V['Corpo'], np.ones(len(V['Corpo']))]; alto = 0.
@@ -125,6 +149,7 @@ def buracos(ids, godot):
 
 if __name__ == '__main__':
     ar = sys.argv[1:]; godot = ar[ar.index('--buracos') + 1] if '--buracos' in ar else None; fichas = json.load(open(os.path.join(PASTA, 'moradores.json'))); tabela = {m['id']: m for m in json.load(open(os.path.join(JOGO, 'dados', 'conteudo', 'moradores.json')))}
+    for i, a in ALTURAS.items(): tabela.setdefault(i, dict(id=i, altura=a))
     ids = [a for a in ar if a in tabela] or list(tabela); d, _ = ler(os.path.join(ARTE, 'personagem.glb')); base = [d['nodes'][j]['name'] for j in d['skins'][0]['joints']]
     for i in tabela:
         if i not in fichas or not os.path.exists(os.path.join(PASTA, i + '.glb')): erro(i, 'nao existe')
