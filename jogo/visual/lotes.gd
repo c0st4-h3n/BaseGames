@@ -7,11 +7,14 @@ extends Node3D
 ## terminar()                   pronto: o que ninguem disse some
 ## trocar(peca, malha)          as mesmas copias com outra malha: e assim que a esteira anda, em poses
 ## pedaco                       metros de cada pedaco do mapa. 0 = um lote so por peca. Com pedacos, o que esta longe da camera nem e desenhado
+## juntar_sombra                para o que quase nunca muda: a sombra de cada pedaco vira uma malha so, sem cor e com metade dos triangulos.
+##                              Cinquenta enfeites diferentes na tela fazem sombra em um desenho, em vez de cinquenta. Pede `assentar()` a cada pose
 ##
 ## A cor viaja no dado de cada copia (INSTANCE_CUSTOM em massa.gdshader): alfa 1 = pintada, 2 = pintada e com a janela apagada, 0 = sem cor.
 ## Nao da para usar a cor do MultiMesh: ela multiplicaria a peca inteira e estragaria o alfa, que aqui diz se a massa e fosca, polida ou brilha.
 
 const SEM_COR := Color(0, 0, 0, 0)
+const ERRO_DA_SOMBRA := 0.6                     ## ate onde a malha da sombra pode ser simplificada
 
 var malhas: Dictionary[String, Mesh] = {}
 var sombra := true
@@ -19,6 +22,13 @@ var sem_sombra := {}                            ## pecas deste conjunto que nao 
 var material: Material = Materiais.fresca()
 var vivo := 0.0                                 ## quanto a massa se mexe de uma pose para outra
 var pedaco := 0.0
+var juntar_sombra := false
+var refeitas := 0                               ## quantas sombras juntas ja foram feitas, para medir
+var _sombras: Dictionary[Vector2i, MeshInstance3D] = {}
+var _mudou: Dictionary[Vector2i, int] = {}      ## pedaco que mudou -> poses ate refazer a sombra dele
+
+static var _contornos: Dictionary[String, Array] = {} ## peca -> [pontos, triangulos] da malha simplificada
+static var _preto: StandardMaterial3D
 var _casas: Dictionary[Vector2i, Dictionary] = {} ## pedaco -> {peca: Lote}
 var _trocas: Dictionary[String, String] = {}    ## peca -> a malha que ela mostra agora
 
@@ -54,7 +64,10 @@ func por(peca: String, t: Transform3D, cor := SEM_COR) -> void:
 		l.lugares.append(t)
 		l.cores.append(cor)
 		l.cresce = true
+		_marcar(c)
 	elif l.lugares[k] != t or l.cores[k] != cor:
+		if l.lugares[k] != t:
+			_marcar(c)
 		l.lugares[k] = t
 		l.cores[k] = cor
 		if not l.cresce:
@@ -73,6 +86,7 @@ func terminar() -> void:
 				for k in l.lugares.size():
 					_enviar(l, k)
 			if l.n != l.antes:
+				_marcar(c)
 				l.antes = l.n
 				l.mm.visible_instance_count = l.n
 				l.no.visible = l.n > 0
@@ -81,6 +95,96 @@ func terminar() -> void:
 				casa.erase(peca)
 		if casa.is_empty():
 			_casas.erase(c)
+	if juntar_sombra and _sombras.is_empty():   # acabou de abrir: ninguem quer ver a sombra chegar depois
+		_mudou.keys().map(_fazer_sombra)
+		_mudou.clear()
+
+
+func _marcar(c: Vector2i) -> void:
+	if juntar_sombra:
+		_mudou[c] = 2
+
+
+## Uma vez por pose. O pedaco que parou de mudar ganha a sombra nova, um por pose para nao pesar.
+func assentar() -> void:
+	var feita := false
+	for c: Vector2i in _mudou.keys():
+		_mudou[c] -= 1
+		if _mudou[c] <= 0 and not feita:
+			feita = true
+			_mudou.erase(c)
+			_fazer_sombra(c)
+
+
+func _fazer_sombra(c: Vector2i) -> void:
+	refeitas += 1
+	var pontos := PackedVector3Array()
+	var ordem := PackedInt32Array()
+	for peca: String in _casas.get(c, {}):
+		if sem_sombra.has(peca):
+			continue
+		var l: Lote = _casas[c][peca]
+		var x := _contorno(peca, malhas[peca])
+		for k in l.n:
+			var de := pontos.size()
+			pontos.append_array(l.lugares[k] * (x[0] as PackedVector3Array))
+			var i := ordem.size()
+			ordem.append_array(x[1])
+			for j in range(i, ordem.size()):
+				ordem[j] += de
+	if pontos.is_empty():
+		if _sombras.has(c):
+			_sombras[c].queue_free()
+			_sombras.erase(c)
+		return
+	if not _sombras.has(c):
+		var no := MeshInstance3D.new()
+		no.name = "Sombra_%d_%d" % [c.x, c.y]
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if _preto == null:
+			_preto = StandardMaterial3D.new()
+		no.material_override = _preto
+		add_child(no)
+		_sombras[c] = no
+	var partes := []
+	partes.resize(Mesh.ARRAY_MAX)
+	partes[Mesh.ARRAY_VERTEX] = pontos
+	partes[Mesh.ARRAY_INDEX] = ordem
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, partes)
+	_sombras[c].mesh = m
+
+
+## A malha da peca so com os pontos, na versao mais simples que ainda tem a mesma silhueta (a importacao ja a deixou pronta).
+## Ler da placa de video custa: uma vez por peca, e fica guardado.
+static func _contorno(peca: String, malha: Mesh) -> Array:
+	if _contornos.has(peca):
+		return _contornos[peca]
+	var partes := malha.surface_get_arrays(0)
+	var todos: PackedVector3Array = partes[Mesh.ARRAY_VERTEX]
+	var ordem: PackedInt32Array = partes[Mesh.ARRAY_INDEX]
+	var s := RenderingServer.mesh_get_surface(malha.get_rid(), 0)
+	for x: Dictionary in s.get("lods", []):
+		if float(x.edge_length) > ERRO_DA_SOMBRA:
+			break
+		var bytes: PackedByteArray = x.index_data
+		if todos.size() > 65536:
+			ordem = bytes.to_int32_array()
+		else:
+			ordem.resize(bytes.size() / 2)
+			for k in ordem.size():
+				ordem[k] = bytes.decode_u16(k * 2)
+	# so os pontos que sobraram
+	var novo := {}
+	var pontos := PackedVector3Array()
+	for k in ordem.size():
+		var v := ordem[k]
+		if not novo.has(v):
+			novo[v] = pontos.size()
+			pontos.append(todos[v])
+		ordem[k] = novo[v]
+	_contornos[peca] = [pontos, ordem]
+	return _contornos[peca]
 
 
 func trocar(peca: String, malha: String) -> void:
@@ -128,7 +232,7 @@ func _fazer(peca: String, c: Vector2i) -> Lote:
 	l.no.visible = false
 	if vivo > 0.0:
 		l.no.set_instance_shader_parameter(&"vivo", vivo)
-	if not sombra or sem_sombra.has(peca):
+	if not sombra or juntar_sombra or sem_sombra.has(peca):
 		l.no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(l.no)
 	return l

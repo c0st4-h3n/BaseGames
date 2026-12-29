@@ -182,11 +182,12 @@ func _andar_levado(s: Dictionary) -> void:
 	_lotes.por(s.peca, Transform3D(Basis.from_scale(Vector3(e / sqrt(estica), e * estica, e / sqrt(estica))) * Basis(Vector3.UP, s.giro + t * 5.0), s.p))
 
 
-## Junta as pecas feitas aqui mesmo: a rodelinha do confete e a estrelinha.
+## Junta as pecas feitas aqui mesmo: a rodelinha do confete, a estrelinha e o pingo da garoa.
 static func com_pedacinhos(malhas: Dictionary[String, Mesh]) -> Dictionary[String, Mesh]:
 	if not malhas.has("Confete"):
 		malhas["Confete"] = _confete()
 		malhas["Brilho"] = _estrela()
+		malhas["Pingo"] = _achatada(4, func(k: int) -> float: return 0.15 if k % 2 == 0 else 0.022, 0.02, Color(0.72, 0.88, 1.0, 0.5), 0.0)
 	return malhas
 
 

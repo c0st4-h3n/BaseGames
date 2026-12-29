@@ -13,7 +13,7 @@ extends Node3D
 
 const PULO := [0.35, 0.8, 1.15, 0.94, 1.04, 1.0]
 const GIRO_PAS := 0.34                          ## quanto as pas do moinho andam em cada pose
-const PEDACO := 8.0                             ## metros
+const PEDACO := 6.0                             ## metros
 const CERCAS := {cerca = "Cerca", cerquinha_branca = "Cerquinha_branca", cerca_viva = "Cerca_viva"} ## ligam sozinhas nas vizinhas, e a pessoa pula
 const DE_FRENTE := ["producao", "vila", "defesa"] ## tipos feitos para serem vistos de frente: nao giram
 const OBRA := 30                                ## poses de andaime antes de a casa aparecer
@@ -29,7 +29,8 @@ var criacao := CriacaoViva.new()
 var _cenario: Cenario
 var _efeitos: Efeitos
 var _paradas := Lotes.new()                     ## so refaz quando alguem constroi
-var _fervendo := Lotes.new()                    ## a maquina trabalhando: a mesma peca, com a massa remexida a cada pose
+var _maquinas := Lotes.new()                    ## as maquinas paradas
+var _fervendo := Lotes.new()                    ## e trabalhando: a mesma peca, com a massa remexida a cada pose
 var _vivas := Lotes.new()                       ## o que se mexe: pas, topo da besta, balanco
 var _itens := Lotes.new()
 var _pulando: Dictionary[Vector2i, int] = {}
@@ -57,15 +58,19 @@ func montar(de: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 	cenario.efeitos = efeitos
 	pontos = tabela("maquinas").merged(tabela("criacao")).merged(tabela("defesas"))
 	var m := Acervo.malhas()
-	for l: Lotes in [_paradas, _fervendo, _vivas, _itens]:
+	for l: Lotes in [_paradas, _maquinas, _fervendo, _vivas, _itens]:
 		l.malhas = m
 	for x in mundo.ajustes.construcoes:
 		if x.tipo == "chao" or x.id in ["amarelinha", "laguinho"]:
 			_paradas.sem_sombra[x.peca] = true
+	for peca in m:                              # do que mexe, so o que e grande faz sombra que se nota
+		if not (peca.begins_with("Moinho") or peca.begins_with("Catavento") or peca.begins_with("Besta") or peca in ["Balanco_assento", "Cadeira_balanco", "Rede_pano"]):
+			_vivas.sem_sombra[peca] = true
 	_paradas.pedaco = PEDACO
+	_paradas.juntar_sombra = true
 	_fervendo.vivo = 1.0
 	_itens.sombra = false
-	for l: Lotes in [_paradas, _fervendo, _vivas, _itens]:
+	for l: Lotes in [_paradas, _maquinas, _fervendo, _vivas, _itens]:
 		add_child(l)
 	add_child(praca)
 	add_child(criacao)
@@ -222,6 +227,7 @@ func _bateu(n: int) -> void:
 			_sujo = true
 	if _sujo:
 		_desenhar_paradas()
+	_paradas.assentar()
 	var olho := a_vista(self)
 	_desenhar_vivas(olho)
 	criacao.desenhar(n, olho)
@@ -268,6 +274,7 @@ func _desenhar_paradas() -> void:
 	_sujo = false
 	var luz := praca.luzes()
 	_paradas.comecar()
+	_maquinas.comecar()
 	_fervendo.comecar()
 	_mexem.clear()
 	_casas.clear()
@@ -288,12 +295,14 @@ func _desenhar_paradas() -> void:
 		var trabalha := _trabalha(o)
 		_andando[q] = trabalha
 		var sobe := Transform3D(Basis.IDENTITY, Vector3(0, _piso(q), 0)) if _tipo(o.id) == "chao" else Transform3D.IDENTITY
+		var onde := _fervendo if trabalha else (_maquinas if mundo.producao.e_maquina(o) else _paradas)
 		for x: Array in partes(o, mundo):
-			(_fervendo if trabalha else _paradas).por(x[0], _por(o, sobe * x[1], pulo), cor)
+			onde.por(x[0], _por(o, sobe * x[1], pulo), cor)
 		_juntar_luz(o, luz)
 		if o.id in ["besta", "irrigador", "catavento", "esteira"] or mundo.producao.e_maquina(o) or tabela("enfeites").get(Acervo.peca_de(o.id), {}).has("mexe"):
 			_mexem.append(o)
 	_paradas.terminar()
+	_maquinas.terminar()
 	_fervendo.terminar()
 	mudaram_luzes.emit(luz)
 
@@ -569,8 +578,8 @@ func _pedir(o: Dictionary) -> void:
 	var c := _em_cima(o) + Vector3(0.35, 0.05 + 0.05 * ((_n / 6 + absi(hash(o.q))) % 2), 0.1)
 	var largo := 0.55 + 0.38 * quais.size()
 	_itens.por("Balao", Transform3D(de_frente * Basis.from_scale(Vector3(largo, 0.92, 1.0)), c))
-	_itens.por("Balao", Transform3D(de_frente * Basis.from_scale(Vector3(0.2, 0.2, 1.0)), c + de_frente * Vector3(-0.22, -0.52, 0.02)))
-	_itens.por("Balao", Transform3D(de_frente * Basis.from_scale(Vector3(0.12, 0.12, 1.0)), c + de_frente * Vector3(-0.32, -0.70, 0.04)))
+	_itens.por("Balao_bolha", Transform3D(de_frente * Basis.from_scale(Vector3(0.2, 0.2, 1.0)), c + de_frente * Vector3(-0.22, -0.52, 0.02)))
+	_itens.por("Balao_bolha", Transform3D(de_frente * Basis.from_scale(Vector3(0.12, 0.12, 1.0)), c + de_frente * Vector3(-0.32, -0.70, 0.04)))
 	for k in quais.size():
 		var peca: String = quais[k]
 		var t := Acervo.caber(peca, 0.5)

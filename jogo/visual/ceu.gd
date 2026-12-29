@@ -16,7 +16,7 @@ const CAI := [
 	{peca = "Petala", quantos = 30, alto = 4.2, desce = 0.075, vento = 0.035, deita = 30, tamanho = 1.5},
 	{peca = "Brilho", quantos = 22, alto = 1.9, desce = -0.012, vento = 0.012, deita = 0, tamanho = 0.30},
 	{peca = "Folha_cai", quantos = 34, alto = 4.4, desce = 0.085, vento = 0.045, deita = 70, tamanho = 1.7},
-	{peca = "Gota", quantos = 46, alto = 5.0, desce = 0.52, vento = 0.06, deita = 0, tamanho = 0.42},
+	{peca = "Pingo", quantos = 46, alto = 5.0, desce = 0.52, vento = 0.06, deita = 0, tamanho = 1.0},
 ]
 
 var mundo: Mundo
@@ -116,7 +116,7 @@ func _cair(c: Dictionary, n: int, escuro: float, so_antes: int, faz: int) -> voi
 			e *= sin(PI * float(fase) / ciclo) * (1.0 if escuro < 0.5 else (1.5 if (n / 3 + i) % 7 < 3 else 0.0))
 			b = Basis(Vector3.RIGHT, -Ambiente.INCLINACAO)
 		elif c.desce > 0.2:
-			b = Basis(Vector3.BACK, 0.12).scaled(Vector3(0.45, 1.5, 0.45))
+			b = Basis(Vector3.BACK, 0.12)
 		elif no_ar < queda:
 			b = Basis(Vector3(cos(i), 0.6, sin(i)).normalized(), fase * 0.55 + i)
 		else:

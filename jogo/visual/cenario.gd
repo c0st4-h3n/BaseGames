@@ -15,6 +15,7 @@ extends Node3D
 
 const PEDACO := 9.0                             ## metros
 const PEDACO_TERRA := Vector2(8, 12)            ## nas terras: casa com o tamanho delas
+const PEDACO_CAPIM := Vector2(8, 6)
 const RASTEIRAS: Array[String] = ["Caminho", "Pedras_caminho", "Caminho_fazenda", "Pedras_fazenda", "Lago", "Largo", "Lago_grande", "Poca", "Seco_rachado"]
 const GRAMA := Color("8cc465")
 const SECO := Color("d9c6ac")
@@ -680,7 +681,8 @@ func _lotes(instancias: Array, pedaco: Vector2, seca: bool, pai: Node3D) -> void
 	var lotes := {}
 	for i: Dictionary in instancias:
 		var t := Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z))
-		var chave := [i.peca, Vector2i((Vector2(i.x, i.z) / pedaco).floor())]
+		# capim tem em toda parte: em pedaco menor, menos capim fora da tela e desenhado junto
+		var chave := [i.peca, Vector2i((Vector2(i.x, i.z) / (pedaco if i.peca != "Tufo" else PEDACO_CAPIM)).floor())]
 		if not lotes.has(chave):
 			lotes[chave] = []
 		lotes[chave].append(t)

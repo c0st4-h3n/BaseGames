@@ -18,7 +18,8 @@ static func malhas() -> Dictionary[String, Mesh]:
 			var c := "res://arte/%s.glb" % a
 			if ResourceLoader.exists(c):
 				_malhas.merge(Materiais.malhas(c), true)
-		_malhas["Balao"] = _balao()
+		_malhas["Balao"] = _balao(16, 5)
+		_malhas["Balao_bolha"] = _balao(8, 3)
 	return _malhas
 
 
@@ -33,12 +34,12 @@ static func caber(peca: String, metros: float) -> float:
 
 
 ## Uma bolacha de massa cor de creme, de frente para +Z e com um metro de altura: o balaozinho de quem precisa de alguma coisa.
-static func _balao() -> Mesh:
+static func _balao(gomos: int, aneis: int) -> Mesh:
 	var bola := SphereMesh.new()
 	bola.radius = 0.5
 	bola.height = 1.0
-	bola.radial_segments = 16
-	bola.rings = 7
+	bola.radial_segments = gomos
+	bola.rings = aneis
 	var partes := bola.get_mesh_arrays()
 	var lugar: PackedVector3Array = partes[Mesh.ARRAY_VERTEX]
 	var normal: PackedVector3Array = partes[Mesh.ARRAY_NORMAL]

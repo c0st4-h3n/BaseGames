@@ -198,6 +198,11 @@ func _lugar(jogo: Node, a: Dictionary) -> void:
 		jogo.ambiente.seguir(Vector3(olha.x, 0, olha.y), -1.0)
 	if a.has("lugar_largura"):
 		jogo.ambiente.visitar(jogo.ambiente.alvo(), float(a.lugar_largura))
+	if a.has("lugar_roca"):
+		Lugar.roca(m, int(a.lugar_roca))
+	if a.has("lugar_tabela"):
+		jogo.hud.show()
+		await Lugar.tabela(jogo, [Vector2(0, 0), Vector2(-4, 4), Vector2(0, 17), Vector2(22, 0)] if m.terras.vivas.size() > 1 else [Vector2(0, 0), Vector2(-8, 4)])
 	if a.has("lugar_carinho"):
 		for q in m.obras.feitas:
 			if CriacaoViva.BICHOS.has(m.obras.feitas[q].id):

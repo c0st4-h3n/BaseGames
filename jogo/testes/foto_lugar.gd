@@ -6,6 +6,8 @@ extends RefCounted
 ## lugar_noite=1       luz da noite
 ## lugar_em=x,y        a camera do jogo olhando para este ponto, em metros
 ## lugar_peso=1        conta desenhos e triangulos, e diz quem pesa
+## lugar_tabela=1      conta em varios lugares, nas 4 estacoes e de noite, com os botoes na tela
+## lugar_roca=96       tantos canteiros com planta pronta, todos juntos
 ## lugar_hora=0.5      parte do dia, 0 a 1
 ## lugar_cena=praca    praca, criacao, maquinas, enfeites, roca: um canto montado para olhar de perto, na terra do sul
 ## lugar_festa=flores  e dia desta festa
@@ -190,3 +192,28 @@ static func bater() -> void:
 	Compasso.n += 1
 	RenderingServer.global_shader_parameter_set(&"pose", float(Compasso.n % 1024))
 	Compasso.bateu.emit(Compasso.n)
+
+
+static func roca(m: Mundo, quantos: int) -> void:
+	for k in quantos:
+		var q := Grade.quadrado(Vector2(-6.5 + k % 13, -3.5 + k / 13))
+		m.cultivos.abrir(q)
+		m.cultivos.plantar(q, m.ajustes.cultivos[k / 13 % m.ajustes.cultivos.size()].id)
+		m.cultivos.canteiros[q].idade = 99
+		m.mudou_canteiro.emit(q)
+
+
+static func tabela(jogo: Node, onde: Array) -> void:
+	for x: Array in [["primavera", 0, 0.0], ["verao", 1, 0.0], ["outono", 2, 0.0], ["inverno", 3, 0.0], ["noite", 0, 1.0]]:
+		jogo.cenario.estacao(x[1])
+		jogo.mundo.relogio.passos = jogo.mundo.relogio.duracao_dia + 10 if x[2] > 0.0 else 400
+		jogo.ambiente.noite = x[2]
+		for p: Vector2 in onde:
+			jogo.ambiente.seguir(Vector3(p.x, 0, p.y), -1.0)
+			bater()
+			bater()
+			for i in 2:
+				await jogo.get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			print("GPU %-9s %-10s desenhos %3d  triangulos %6d | %s" % [x[0], p, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), contar(jogo.get_viewport())])
