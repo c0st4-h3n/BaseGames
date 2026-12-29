@@ -122,7 +122,7 @@ J.zona('coutada', {
     { tipo: 'batedor', em: 'bat7', id: 'bat7', rota: ['r7a', 'r7b'] }, { tipo: 'sabujo', em: 'sab5', id: 'sab5' },
     { tipo: 'montaria', em: 'montaria', id: 'montaria', unico: true, muros: [MURO], se: S => !S.flags.montaria_morta }],
   get npcs() { return [...npc('jonas', 'jonas', { dy: .36, se: S => !S.flags.jonas_solto && !S.flags.jonas_entregue }), ...npc('chaleira', 'chaleira', {})]; },
-  altares: [{ em: 'altar_acampamento', id: 'acampamento', nome: 'Acampamento do monteiro' }],
+  altares: [{ em: 'altar_ponte', id: 'encruzilhada', nome: 'Encruzilhada da ponte' }, { em: 'altar_acampamento', id: 'acampamento', nome: 'Acampamento do monteiro' }],
   itens: [{ id: 'segredo1', em: 'segredo1', lascas: 1, texto: 'Pegar a lasca', cor: [.6, 1, .7] }, { id: 'segredo2', em: 'segredo2', lascas: 1, texto: 'Pegar a lasca', cor: [.6, 1, .7] }, { id: 'segredo3', em: 'segredo3', lascas: 1, cobres: 60, texto: 'Pegar a lasca', cor: [.6, 1, .7] },
     { id: 'pao', em: 'item_pao', paes: 1, texto: 'Pegar o pão' }, { id: 'valeta', em: 'item_valeta', cobres: 25, texto: 'Revistar a trouxa' }, { id: 'canil', em: 'item_canil', cobres: 30, texto: 'Pegar os cobres' }, { id: 'mirante', em: 'item_mirante', cobres: 45, texto: 'Revistar o caçador' }],
   saidas: [{ em: 'saida_vila', para: 'vila', chega: 'de_coutada', texto: 'Voltar à vila', r: 2.2 }, { em: 'saida_pavilhao', para: 'pavilhao', chega: 'de_coutada', texto: 'Seguir para o Pavilhão', r: 2.4, se: S => S.flags.montaria_morta }],

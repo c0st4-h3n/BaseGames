@@ -478,7 +478,7 @@ tora((-40.4, -9.2, Hh(-40.4, -9.2) - .3), (-40.3, -9.2, Hh(-40.4, -9.2) + 1.9), 
 for a, L in ((.4, 2.6), (2.5, 2.2), (4.4, 2.9)): corda([(-40.4 + math.cos(a) * .22, -9.2 + math.sin(a) * .22, Hh(-40.4, -9.2) + 1.45), (-40.4 + math.cos(a) * .7, -9.2 + math.sin(a) * .7, Hh(-40.4, -9.2) + .2), (-40.4 + math.cos(a + .2) * L, -9.2 + math.sin(a + .2) * L, Hh(-40.4 + math.cos(a + .2) * L, -9.2 + math.sin(a + .2) * L) + .06)], .035, 'ferro')
 box('madeira', (-44.8, -12.6, Hh(-44.8, -12.6) - .05), (.7, 2.4, .5), 24, sc=.9); seg((-45.2, -13.5), (-44.4, -11.7), .7); ossos(-43.6, -14.2, 9, 1.1); ossos(-38, -6, 7, 1.2); cavalete(-35.2, -6.2, 80, 2.8, 2.7, 2); brazier(-47.2, -1.2, 1.4); barril(-46.4, -16.4); barril(-47.3, -15.8, .36); estandarte(-46.8, 1.0, 20); brazier(-33.6, -8.6, 1.3)
 # ---------------- cornija, ponte do Cavaleiro Chaleira
-placa(-29.4, 9.2, 30, 'pavilhao', 2.0); brazier(-30.4, 6.8, 1.4); cerca([(-19.6, 11.6), (-14.6, 11.4), (-10.6, 12.2), (-5.2, 12.9), (0., 12.1), (4.4, 11.3)], 1.0, False, .2); brazier(-12.6, 5.4, 1.35); tora((-2.6, 11.6, Hh(-2.6, 11.6) + .3), (1.2, 9.3, Hh(1.2, 9.3) + .35), .4, 'cou_casca', 7, True); pedregulho(-7.2, 7.0, .85); brazier(7.6, 11.2, 1.4); pedregulho(3.8, 5.6, .8); ossos(-9.4, 8.8, 6, .8)
+placa(-20.0, 9.9, -14, 'pavilhao', 2.0); brazier(-30.4, 6.8, 1.4); cerca([(-19.6, 11.6), (-14.6, 11.4), (-10.6, 12.2), (-5.2, 12.9), (0., 12.1), (4.4, 11.3)], 1.0, False, .2); brazier(-12.6, 5.4, 1.35); tora((-2.6, 11.6, Hh(-2.6, 11.6) + .3), (1.2, 9.3, Hh(1.2, 9.3) + .35), .4, 'cou_casca', 7, True); pedregulho(-7.2, 7.0, .85); brazier(7.6, 11.2, 1.4); pedregulho(3.8, 5.6, .8); ossos(-9.4, 8.8, 6, .8)
 def ponte():
     cx, cy = PONTE; ys = list(np.linspace(11.2, 37.8, 15)); top = [float(tabuleiro(y)) for y in ys]; W = 2.6
     def fundo_(y): 
@@ -538,6 +538,13 @@ for x, y, rot in ((29.8, -1.2, 60), (9.9, 8.4, 95)):       # pele esticada para 
 ax, ay = 40.6, 14.9; az = Hh(ax, ay); box('pedra', (ax, ay, az - .1), (1.2, 2.3, .95), 20, sc=.6); box('pedra', (ax + .1, ay + .05, az + .85), (1.45, 2.6, .18), 20, sc=.6); arch((ax + .75, ay + .25, az), 110, 1.7, 2.9, .5, 'pedra', bw=.34, N=5); seg((ax - .25, ay - 1.0), (ax - .1 + .2, ay + 1.1), 1.0)
 for i in range(4): velas(ax - .1 + R.uniform(-.25, .25), ay - .9 + i * .62, az + 1.02, 5, (1., .58, .2), 1.0 if i == 1 else 0, 8, .3)
 for x, y, h in ((ax - .2, ay - 1.6, .5), (ax - .5, ay + 1.7, .7), (ax - 1.0, ay - 1.5, .25)): part('vela', lathe('cera', [(.36, -.1), (.3, .1), (.16, h * .8), (.09, h), (0, h)], n=7), 1, (x, y, Hh(x, y)), 0, 60); luz(x, y, Hh(x, y) + h + .1, (1., .58, .2), 5, 0, 'vela', .2)
+def oratorio(ax, ay, rot):
+    """altar de beira de estrada: laje, nicho de pedra e velas; a frente é o -x local"""
+    guarda = R.getstate(); az = Hh(ax, ay); M = eul(0, 0, rot); g = lambda a, b, c=0.: tuple(M @ V(a, b, c) + V(ax, ay, az)); box('pedra', g(0, 0, -.25), (1.05, 1.9, 1.0), rot, sc=.6); box('pedra', g(.05, 0, .75), (1.3, 2.2, .16), rot, sc=.6); arch(g(.62, 0, -.1), rot + 90, 1.4, 2.6, .45, 'pedra', bw=.3, N=5); a, b = g(0, -1.05), g(0, 1.05); seg(a[:2], b[:2], 1.0)
+    for i in range(3): p = g(R.uniform(-.3, .2), -.65 + i * .62); velas(p[0], p[1], az + .91, 5, (1., .58, .2), 1.0 if i == 1 else 0, 8, .26)
+    for x, y, h in ((-.35, -1.4, .55), (-.6, 1.35, .35)): p = g(x, y); part('vela', lathe('cera', [(.34, -.1), (.28, .1), (.15, h * .8), (.08, h), (0, h)], n=7), 1, (p[0], p[1], Hh(p[0], p[1])), 0, 60); luz(p[0], p[1], Hh(p[0], p[1]) + h + .1, (1., .58, .2), 5, 0, 'vela', .2)
+    R.setstate(guarda)
+ORAT = (-28.9, 10.5); oratorio(*ORAT, 133); marca('altar_ponte', -27.1, 8.7, 225)
 marca('altar_acampamento', 38.4, 14., 70); marca('papel_monteiro', 27.1, 6.0, 90); marca('papel_batedores', 4.3, -61.5, 60); marca('papel_carta', -34.2, 51.9, 160)
 # ---------------- vau e subida
 for i, t in enumerate(np.linspace(.36, .66, 6)): x, y = on((16, 22), (6, 40), t); pedregulho(x + (.35 if i % 2 else -.35), y, .55, m='musgo', colide=False, afunda=.42)
@@ -613,7 +620,7 @@ HEROIS = [  # x, y, altura, raio, inclinação, brasão (graus)
     (20.6, 25, 8.5, .5, (-.3, 0), None), (11.8, 20.6, 8.5, .5, (.3, 0), None), (2.2, 36.6, 8.5, .5, (.3, 0), None), (10.4, 43.2, 9, .55, (-.3, -.1), None), (-4.8, 45.2, 8.5, .5, (.3, 0), -30), (5.6, 48.6, 8, .5, (-.2, 0), None),
     (-29.6, 40.6, 8.5, .5, (.2, .1), None), (-41.4, 48.4, 9, .55, (.3, 0), None), (-33.2, 58, 9.5, .6, (0, -.3), None), (-24, 50.6, 8, .5, (.1, .3), None), (-24.4, 57.4, 8.5, .5, (.3, 0), None),
     (27, -12.4, 9, .55, (.3, 0), None), (34.8, -16, 0, 0, None, None), (40.4, -18, 9, .55, (-.3, 0), 180), (30.6, -23, 9, .5, (.3, 0), None), (29.4, -47, 9, .55, (.3, 0), 0), (40, -58.4, 9, .55, (-.35, 0), None), (28, -60.6, 8.5, .5, (.3, 0), None), (36.6, -70.4, 9, .55, (-.3, 0), None), (23.8, -73.6, 8.5, .5, (.3, -.1), None), (46.4, -39.6, 8.5, .5, (.2, .2), None), (48, -30.6, 8.5, .5, (0, -.3), None), (60.4, -37, 9, .55, (-.3, 0), None), (-6.4, 91, 9, .55, (.3, 0), None), (6.6, 88, 9, .55, (-.3, 0), None)]
-PLANTAS = []
+PLANTAS = [(*ORAT, 2.2)]
 for i, (x, y, h, r, inc, br) in enumerate(HEROIS):
     if h: arvore(x, y, h, 300 + i, r, 0, D1(x, y) < 1.2, inc, br); PLANTAS.append((x, y, 2.6))
 boneco(-3.4, -65.2, Hh(-3.4, -65.2) + 4.3, 30); boneco(39.2, -57.4, Hh(39.2, -57.4) + 4.2, -90)

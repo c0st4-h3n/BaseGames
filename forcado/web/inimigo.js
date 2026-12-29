@@ -63,7 +63,7 @@ class Inimigo {
   abre(dur, o = {}) { if (!this.vivo) return; dur ??= this.k.chefe ? 2.8 : 1.6; this.post = 0; this.muda('aberto', { dur, ...o }); this.g = null; const n = o.anim ?? 'aberto'; this.anim(n, { force: true, speed: this.c.tem(n) && !this.c.d.anims[n].loop ? this.c.dur(n) / dur : 1 }); if (!this.c.tem(n)) this.c.speed = this.c.dur('hit') / dur; SOM.toca('abre', this.x, this.z); J.emite('abriu', this); }
   atinge(dur, yaw) { this.muda('dor', { dur: dur ?? this.k.dorT ?? .38 }); this.g = null; this.anim('dor', { force: true, mix: .05 }); }
   morre(i = {}) { if (!this.vivo) return; this.vivo = false; this.vida = 0; this.g = null; this.muda('morto'); this.anim('morre', { force: true, mix: .08 }); SOM.toca(this.k.somMorte ?? 'morre', this.x, this.z); if (this.id !== undefined) J.S.mortos[J.z.id][this.id] = this.k.chefe || this.o.unico ? 2 : 1; const n = Math.round((this.k.cobres ?? 5) * (this.o.cobresMul ?? 1)); if (n) { J.ganha(n); UI.cobres?.(n); } this.k.aoMorrer?.(this, i); this.o.aoMorrer?.(this, i); J.emite('morte', this, i); if (J.chefeAtual === this) { J.chefeAtual = null; UI.chefe(null); J.lento(.25, 1.1); } J.salva(); }
-  remove() { J.cena.remove(this.c.root); J.cena.remove(this.som); if (this.barra) J.cena.remove(this.barra); this.k.aoRemover?.(this); }
+  remove() { if (this.vivo) this.est = 'fora'; J.cena.remove(this.c.root); J.cena.remove(this.som); if (this.barra) J.cena.remove(this.barra); this.k.aoRemover?.(this); }
 }
 J.Inimigo = Inimigo;
 /* cérebro padrão: aproxima, ronda enquanto espera a vez, golpeia. k: prefere (m), vel, velRonda, ronda (chance de rondar) */
