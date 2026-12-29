@@ -10,7 +10,7 @@ LACOS = list(gerar.LACOS); CURTOS = list(gerar.CURTOS) + LACOS; LONGOS = list(ge
 VELHOS = {*efeitos.EFEITOS, *efeitos.LACOS, *musicas.MUSICAS}                     # os da V0
 DURA = dict({n: (.055, .145) for n in vozes.VOZES if n[-1].isdigit()}, **{n: (.2, 1.1) for n in vozes.VOZES if not n[-1].isdigit()}, **{n: (60, 90) for n in LONGOS if n.startswith('musica_dia')}, **{n: (36, 60) for n in LONGOS if n.startswith(('musica_f', 'musica_d')) and not n.startswith('musica_dia')},
             **{n: (15, 25) for n in LONGOS if n.startswith('ambiente')}, **{n: (2, 4) for n in LACOS})
-DURA.update(presente=(1.1, 1.5), subiu_nivel=(1.4, 1.9), terra_revive=(3, 3.6), estacao=(2.2, 2.8), morador_chegou=(2.4, 3.1), conquista=(2.2, 2.9), grandao_cai=(2, 2.7), pedido_feito=(1, 1.4), poeira_voa=(.8, 1.1), bater_palma_1=(.8, 1.1), bater_palma_2=(.8, 1.1), musica_grandao=(36, 60),
+DURA.update(presente=(1.1, 1.5), subiu_nivel=(1.4, 1.9), terra_revive=(3, 3.6), estacao=(2.2, 2.8), morador_chegou=(2.4, 3.1), conquista=(2.2, 2.9), grandao_cai=(2, 2.7), pedido_feito=(1, 1.4), poeira_voa=(.8, 1.1), bater_palma_1=(.8, 1.1), bater_palma_2=(.8, 1.1), arvore_cai=(2, 2.6), assobio_joao=(1.5, 2), casa_cresce=(1.6, 2.2), cuco=(.7, 1.05), musica_grandao=(36, 60),
             pesquisa=(1.1, 1.4), dormir=(1.4, 1.7), acordar=(1.4, 1.7), aviso=(1.4, 1.7), defendeu=(1.8, 2.3), estrago=(1.8, 2.3), fim=(4, 6), moinho_laco=(2, 3), forno_laco=(2, 3), musica_dia=(60, 90), musica_noite=(40, 60), musica_ataque=(40, 60), musica_fim=(30, 45), ambiente_dia=(15, 25), ambiente_noite=(15, 25))
 erros = []
 

@@ -5,12 +5,15 @@ const VOZES := 12                               ## quantos efeitos ao mesmo temp
 const IGUAIS := 3                               ## quantos do mesmo nome ao mesmo tempo: o quarto toma o lugar do mais velho
 const BOCAS := 3                                ## so da fala: conversa nunca rouba a vez de um efeito, nem o contrario
 ## Nomes com mais de uma gravacao: passo_1, passo_2...
-const VARIOS := {passo = 3, cavar = 2, colher = 3, galinha = 3, ovelha = 2, vaquinha = 2, carinho = 2, grandao_passo = 2, bater_palma = 2, casca_rola = 2}
+const VARIOS := {passo = 3, cavar = 2, colher = 3, grandao_passo = 2, bater_palma = 2, casca_rola = 2,
+	machado = 3, picareta = 3, martelo_joao = 3, catavento = 2}
 ## Milissegundos ate o mesmo som poder tocar de novo. Sem linha aqui, so nao empilha (45).
-const DESCANSO := {galinha = 2500, ovelha = 4000, vaquinha = 4000, vaca = 4000, esguicho = 700, casca_rola = 600, poeira_voa = 900, isca_come = 350, grandao_passo = 250,
-	coracao = 200, pedido = 1500, presente = 400, conquista = 1500, subiu_nivel = 1500, morador_chegou = 3000, estacao = 3000, terra_revive = 3000, bater_palma = 500, porta = 300}
+const DESCANSO := {esguicho = 700, casca_rola = 600, poeira_voa = 900, isca_come = 350, grandao_passo = 250,
+	coracao = 200, pedido = 1500, presente = 400, conquista = 1500, subiu_nivel = 1500, morador_chegou = 3000, estacao = 3000, terra_revive = 3000, bater_palma = 500, porta = 300,
+	arvore_cai = 250, assobio_joao = 9000, casa_cresce = 1500, catavento = 700, cuco = 900}
 ## Os que tem nota: mudar o tom de leve desafinaria contra a musica.
-const AFINADOS := ["presente", "coracao", "subiu_nivel", "carta", "pedido", "pedido_feito", "terra_revive", "estacao", "lanterna", "foto", "morador_chegou", "conquista"]
+const AFINADOS := ["presente", "coracao", "subiu_nivel", "carta", "pedido", "pedido_feito", "terra_revive", "estacao", "lanterna", "foto", "morador_chegou", "conquista",
+	"assobio_joao", "casa_cresce", "cuco"]
 
 ## O jeito de falar de cada vizinho.
 ## letras: quantas aparecem por segundo · passo: segundos entre silabas · junto: silabas ate respirar · respiro: segundos a mais nessa hora
@@ -28,6 +31,10 @@ const FALAS := {
 	onca = {letras = 30.0, passo = 0.135, junto = 4, respiro = 0.15, volume = -3.5, solto = 0.04, fim = 0.88},
 	jabuti = {letras = 22.0, passo = 0.175, junto = 6, respiro = 0.34, volume = -2.0, solto = 0.05, fim = 0.92},
 	lobo = {letras = 19.0, passo = 0.230, junto = 3, respiro = 0.38, volume = -1.0, solto = 0.03, fim = 0.86},
+	joao = {letras = 29.0, passo = 0.140, junto = 5, respiro = 0.20, volume = -3.0, solto = 0.07, fim = 0.94},
+	galinha = {letras = 33.0, passo = 0.118, junto = 8, respiro = 0.10, volume = -4.0, solto = 0.11, fim = 1.14},
+	vaca = {letras = 18.0, passo = 0.265, junto = 3, respiro = 0.42, volume = -1.0, solto = 0.03, fim = 0.88},
+	ovelha = {letras = 23.0, passo = 0.170, junto = 4, respiro = 0.28, volume = -2.5, solto = 0.05, fim = 1.04},
 }
 const SILABAS := 4
 const ABAIXA := 0.6                             ## a musica encolhe para 60% enquanto alguem fala

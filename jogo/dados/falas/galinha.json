@@ -102,7 +102,7 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Ninguém passou fome, eu dividi o que tinha. Só que dividir pouquinho deixa a gente lerda."], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Jantar com a mesa cheia! Contei os pratos, contei os risos. Os risos ganharam."], "gesto": "comer"},
 {"quando": {"evento": "comeu"}, "texto": ["Comi tão bem que nem me assustei com o sino. Ele tocou e eu disse \"pode entrar\"."], "gesto": "comer"},
-{"quando": {"evento": "banca"}, "texto": ["Ovo na banca, em caixa de treze! Leva retinho, conversando com eles. Eles gostam."], "gesto": "trabalhar"},
+{"quando": {"evento": "banca"}, "texto": ["Caixa de treze, prontinha! Leva retinho, conversando com os ovos. Eles gostam."], "gesto": "trabalhar"},
 {"quando": {"evento": "banca"}, "texto": ["Conferi um por um contra a luz. Só um me olhou torto. Eu olhei torto de volta."], "gesto": "trabalhar"},
 {"quando": {"evento": "banca", "nivel": [3, 5]}, "texto": ["A caixa da ponta é sua. É igual às outras. Só que eu arrumei com a mão mais devagar."], "gesto": "conversar"},
 {"quando": {"evento": "subiu", "nivel": [4, 5]}, "texto": ["Eu tinha parado de contar no doze, lá na outra vila. Doía continuar.", "Hoje eu contei até o fim. Você foi o primeiro número depois do silêncio."], "gesto": "presente"},
