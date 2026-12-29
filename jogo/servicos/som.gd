@@ -60,6 +60,7 @@ var _parou: Dictionary[String, Array] = {}      ## musica -> [segundo onde estav
 var _encolhe: Tween
 
 var _quem := ""                                 ## quem esta falando
+var _agudo := 1.0
 var _falta := 0.0                               ## segundos de fala que faltam
 var _proxima := 0.0                             ## segundos ate a proxima silaba
 var _no_folego := 0                             ## silabas ate respirar
@@ -140,13 +141,15 @@ func _vaga(nome: String) -> int:
 
 
 ## O vizinho tagarela enquanto o texto aparece. Devolve quantos segundos vai levar: e o tempo de mostrar as `letras`.
-func falar(id: String, letras: int) -> float:
+## `agudo` acima de 1 e a mesma voz numa garganta menor: os parentes.
+func falar(id: String, letras: int, agudo := 1.0) -> float:
 	calar()
 	if not FALAS.has(id) or letras <= 0:
 		return 0.0
 	for k in SILABAS:
 		_pegar("voz_%s_%d" % [id, k + 1])       # tudo na mao antes da primeira silaba
 	_quem = id
+	_agudo = agudo
 	_falta = letras / letras_por_segundo(id)
 	_proxima = 0.0
 	_no_folego = FALAS[id].junto
@@ -188,7 +191,7 @@ func _dizer(f: Dictionary) -> void:
 	var b := _bocas[_boca]
 	b.stream = _pegar("voz_%s_%d" % [_quem, _silaba + 1])
 	b.volume_db = f.volume + randf_range(-1.5, 0.5)
-	b.pitch_scale = (f.fim if ultima else randf_range(1.0 - f.solto, 1.0 + f.solto) + 0.012 * _no_folego)     # a voz cai ate o respiro
+	b.pitch_scale = (f.fim if ultima else randf_range(1.0 - f.solto, 1.0 + f.solto) + 0.012 * _no_folego) * _agudo     # a voz cai ate o respiro
 	if b.stream != null:
 		b.play()
 	_proxima = f.passo * randf_range(0.92, 1.08)

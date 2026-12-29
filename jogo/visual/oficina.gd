@@ -9,8 +9,10 @@ extends Node3D
 ## em_casa(q)          tem gente nesta casa agora? A janela acende e a chamine solta fumaca. Quem sabe e `quem_esta`, se alguem der
 ##                     (VilaViva.em_casa, que ve o vizinho entrar pela porta); sem ele, vale a rotina de `mundo.vila.onde`
 ##
+## quem_trabalha       func(q) -> bool: tem alguem da familia no posto, neste lugar de trabalho? (VilaViva.trabalha_em) Sem ele, vale a rotina
+##
 ## O que esta parado vai em lotes por pedaco do mapa e so e refeito quando alguem constroi. O que se mexe e refeito a cada pose,
-## mas so o que a camera ve. Os bichos ficam com `CriacaoViva`; mesa, banca, festa e portao com `Praca`.
+## mas so o que a camera ve. Granja, leiteria e fiacao ficam com `TrabalhoVivo`; mesa, banca, festa e portao com `Praca`.
 
 const PULO := [0.35, 0.8, 1.15, 0.94, 1.04, 1.0]
 const GIRO_PAS := 0.34                          ## quanto as pas do moinho andam em cada pose
@@ -18,16 +20,20 @@ const PEDACO := 6.0                             ## metros
 const CERCAS := {cerca = "Cerca", cerquinha_branca = "Cerquinha_branca", cerca_viva = "Cerca_viva"} ## ligam sozinhas nas vizinhas, e a pessoa pula
 const DE_FRENTE := ["producao", "vila", "defesa"] ## tipos feitos para serem vistos de frente: nao giram
 const OBRA := 30                                ## poses de andaime antes de a casa aparecer
+const CRESCE := 9                               ## o Joao acabou: poses de poeira no andaime antes de o quarto novo pular para fora
+const NOVO := [0.12, 0.55, 1.22, 0.86, 1.08, 0.97, 1.0] ## a altura do quarto novo, pose a pose
+const CASA_SACODE := [1.0, 0.95, 1.05, 0.98, 1.02, 1.0, 1.0] ## e a casa velha sentindo o tranco
 const PRENSA := [0.0, 0.0, 0.25, 0.7, 1.0, 1.0, 0.92, 1.0, 1.0, 0.6, 0.2, 0.0] ## quanto a prensa desce em cada pose
 const PENTE := [0.0, 0.0, 0.0, -0.08, 0.55, 1.0, 0.8, 1.0, 0.4, 0.0] ## o pente puxa, bate duas vezes e volta
 
 signal mudaram_luzes(onde: Array)               ## [lugar, alcance] de cada forno, lampiao, janela...
 
 var mundo: Mundo
-var pontos: Dictionary                          ## arte/maquinas.json, criacao.json e defesas.json: onde encaixam pas, topo e fumaca
+var pontos: Dictionary                          ## arte/maquinas.json, criacao.json, trabalho.json e defesas.json: onde encaixam pas, topo e fumaca
 var quem_esta := Callable()                     ## func(id do morador) -> bool
+var quem_trabalha := Callable()                 ## func(q do lugar de trabalho) -> bool
 var praca := Praca.new()
-var criacao := CriacaoViva.new()
+var trabalho := TrabalhoVivo.new()
 var _cenario: Cenario
 var _efeitos: Efeitos
 var _paradas := Lotes.new()                     ## so refaz quando alguem constroi
@@ -45,6 +51,8 @@ var _casas: Array[Dictionary] = []
 var _acesas: Dictionary[Vector2i, bool] = {}    ## casas com gente
 var _andando: Dictionary[Vector2i, bool] = {}   ## maquinas trabalhando
 var _andaimes: Dictionary[Vector2i, int] = {}   ## casa nova -> poses que faltam
+var _em_obra := Grade.NADA                      ## a casa que o Joao esta aumentando
+var _crescendo: Dictionary[Vector2i, int] = {}  ## casa que acabou de ganhar um quarto -> em que pose esta
 var _feitas: Dictionary[Vector2i, String] = {}  ## o que ja estava aqui, para saber o que e novo
 var _faltas: Dictionary[Vector2i, Array] = {}   ## maquina parada -> o que falta para ela andar
 var _sujo := true
@@ -58,7 +66,7 @@ func montar(de: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 	_cenario = cenario
 	_efeitos = efeitos
 	cenario.efeitos = efeitos
-	pontos = tabela("maquinas").merged(tabela("criacao")).merged(tabela("defesas"))
+	pontos = tabela("maquinas").merged(tabela("criacao")).merged(tabela("trabalho")).merged(tabela("defesas"))
 	var m := Acervo.malhas()
 	for l: Lotes in [_paradas, _maquinas, _fervendo, _vivas, _itens]:
 		l.malhas = m
@@ -78,9 +86,7 @@ func montar(de: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 	for l: Lotes in [_paradas, _maquinas, _fervendo, _vivas, _itens]:
 		add_child(l)
 	add_child(praca)
-	add_child(criacao)
 	praca.montar(mundo, cenario)
-	criacao.montar(efeitos)
 	Compasso.bateu.connect(_bateu)
 	ligar(mundo)
 
@@ -89,18 +95,21 @@ func montar(de: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 func ligar(de: Mundo) -> void:
 	if mundo.mudou_obra.is_connected(_mudou):
 		mundo.mudou_obra.disconnect(_mudou)
+		mundo.fato.disconnect(_fato)
 	mundo = de
 	mundo.mudou_obra.connect(_mudou)
+	mundo.fato.connect(_fato)
 	_mira.clear()
 	_disparo.clear()
 	praca.ligar(mundo)
-	criacao.ligar(mundo)
+	trabalho.esquecer()
 	refazer()
 
 
 func refazer() -> void:
 	_pulando.clear()
 	_andaimes.clear()
+	_crescendo.clear()
 	_feitas.clear()
 	for q in mundo.obras.feitas:
 		_feitas[q] = mundo.obras.feitas[q].id
@@ -153,11 +162,22 @@ func _mudou(q: Vector2i) -> void:
 	else:
 		_feitas.erase(q)
 		_andaimes.erase(q)
+		_crescendo.erase(q)
 		_pas.erase(q)
 		_faltas.erase(q)
 	_barrar_tudo()
 	_ver_casas()
 	praca.refazer()
+
+
+## O Joao acabou de aumentar a casa: poeira, e o quarto novo pula para fora.
+func _fato(nome: StringName, d: Dictionary) -> void:
+	if nome != &"cresceu":
+		return
+	var q := mundo.vila.casa_de(d.morador)
+	if q != Grade.NADA:
+		_crescendo[q] = 0
+		_sujo = true
 
 
 static func _e_casa(id: String) -> bool:
@@ -175,7 +195,7 @@ func _barrar_tudo() -> void:
 		if o.id in ["esteira", "amarelinha"] or CERCAS.has(o.id) or Obras.fixa(o) or _tipo(o.id) == "chao":
 			continue
 		_cenario.barrar("obra", Obras.meio(o), Vector2(o.lado) * 0.5 - Vector2(0.14, 0.14), 0.0, q)
-		for x: Array in partes(o):
+		for x: Array in partes(o, mundo if _e_casa(o.id) else null):
 			if _paradas.malhas.has(x[0]):
 				_cenario.escondido.por(x[0], _paradas.malhas[x[0]], _por(o, x[1]))
 
@@ -225,6 +245,8 @@ func _bateu(n: int) -> void:
 			_sujo = true                        # assentou: volta para o lote dos parados
 	for q: Vector2i in _andaimes.keys():
 		_levantar(q)
+	for q: Vector2i in _crescendo.keys():
+		_crescer(q)
 	for q: Vector2i in _disparo.keys():
 		_disparo[q] -= 1
 		if _disparo[q] <= 0:
@@ -239,8 +261,9 @@ func _bateu(n: int) -> void:
 	_paradas.assentar()
 	var olho := a_vista(self)
 	_desenhar_vivas(olho)
-	criacao.desenhar(n, olho)
 	_fumaca(olho)
+	if n % 4 == 0:
+		trabalho.escutar(_mexem, _andando, olho.get_center())
 
 
 ## A casa nova passa uns instantes no andaime, com serragem voando, e entao aparece.
@@ -256,6 +279,29 @@ func _levantar(q: Vector2i) -> void:
 		_efeitos.soltar("Fumaca", Vector3(c.x, 0.4, c.y + 1.0), 6, 1.2)
 		_efeitos.confete(Vector3(c.x, 2.2, c.y), 14)
 		_sujo = true
+
+
+func _crescer(q: Vector2i) -> void:
+	_crescendo[q] += 1
+	var k := _crescendo[q]
+	var c := Obras.meio(mundo.obras.feitas[q])
+	var lado: float = [1.15, -1.2, 0.8][clampi(mundo.vila.familia(_dono(mundo.obras.feitas[q])) - 2, 0, 2)]
+	if k < CRESCE:
+		if k % 2 == 1:
+			_efeitos.soltar("Fumaca", Vector3(c.x + lado * (0.5 + 0.12 * k), 0.35 + 0.1 * k, c.y + 1.0 - 0.1 * k), 3, 0.9)
+			_efeitos.soltar("Lasca", Vector3(c.x + lado * 0.7, 1.1, c.y + 0.9), 3, 1.1)
+	elif k == CRESCE:
+		Som.tocar("casa_cresce", -2.0)
+		_efeitos.soltar("Fumaca", Vector3(c.x + lado, 0.5, c.y + 0.9), 8, 1.5)
+		_efeitos.confete(Vector3(c.x + lado * 0.6, 2.3, c.y + 0.3), 22)
+	elif k >= CRESCE + NOVO.size():
+		_crescendo.erase(q)
+		_barrar_tudo()
+	_sujo = true
+
+
+static func _dono(o: Dictionary) -> String:
+	return (o.id as String).trim_prefix("casa_")
 
 
 ## O pedaco de chao que a camera ve, com folga para sombra e para o que e alto e fica logo abaixo da tela.
@@ -301,6 +347,11 @@ func _desenhar_paradas() -> void:
 			if _andaimes.has(q):
 				_paradas.por("Casa_andaime", _por(o, Transform3D.IDENTITY), cor)
 				continue
+			if _em_obra == q or _crescendo.get(q, CRESCE) < CRESCE:
+				_paradas.por("Casa_andaime", _por(o, Transform3D.IDENTITY), cor)
+			if _crescendo.get(q, 0) >= CRESCE:
+				_saltando.append([o, Transform3D.IDENTITY])
+				continue
 		var trabalha := _trabalha(o)
 		_andando[q] = trabalha
 		var sobe := Transform3D(Basis.IDENTITY, Vector3(0, _cenario.piso_do_quadrado(q), 0)) if _tipo(o.id) == "chao" else Transform3D.IDENTITY
@@ -309,8 +360,13 @@ func _desenhar_paradas() -> void:
 			_registrar(o, luz)
 			continue
 		var onde := _fervendo if trabalha else (_maquinas if mundo.producao.e_maquina(o) else _paradas)
-		for x: Array in partes(o, mundo):
+		var pecas := partes(o, mundo)
+		if _crescendo.has(q):                   # ainda atras da poeira
+			pecas.pop_back()
+		for x: Array in pecas:
 			onde.por(x[0], _por(o, sobe * x[1]), cor)
+		if TrabalhoVivo.e(o) and TrabalhoVivo.espera(o, mundo) != "":
+			_paradas.por("Placa_madeira", _por(o, Transform3D(Basis(Vector3.UP, 0.06), Vector3(0, 0, o.lado.y * 0.5 - 0.12))))
 		_registrar(o, luz)
 	_paradas.terminar()
 	_maquinas.terminar()
@@ -324,9 +380,17 @@ func _registrar(o: Dictionary, luz: Array) -> void:
 		_mexem.append(o)
 
 
-## Maquina com a receita andando. Cercado nao conta: quem se mexe la sao os bichos.
+## Maquina com a receita andando, ou lugar de trabalho com gente dentro.
 func _trabalha(o: Dictionary) -> bool:
-	return o.receita >= 0 and not o.get("rachada", false) and mundo.producao.e_maquina(o) and not CriacaoViva.BICHOS.has(o.id)
+	if o.get("rachada", false):
+		return false
+	if TrabalhoVivo.e(o):
+		if quem_trabalha.is_valid():
+			return quem_trabalha.call(o.q)
+		var dono := TrabalhoVivo.de_quem(o, mundo)
+		var faz := mundo.vila.onde(dono) if dono != "" else {}
+		return faz.get("lugar", &"") == &"oficio" and faz.fazendo == &"trabalhar"
+	return o.receita >= 0 and mundo.producao.e_maquina(o)
 
 
 func _por(o: Dictionary, t: Transform3D, pulo := 1.0) -> Transform3D:
@@ -368,8 +432,14 @@ static func partes(o: Dictionary, no_mundo: Mundo = null) -> Array:
 				peca += fim
 				break
 	var c := _construcao(o.id)
+	if TrabalhoVivo.PARTE.has(o.id) and not no_mundo and not rachada:
+		return [[peca, Transform3D.IDENTITY], [TrabalhoVivo.peca_que_gira(o), Transform3D(Basis.IDENTITY, vetor(tabela("trabalho")[peca][TrabalhoVivo.PARTE[o.id]]))]]
 	if c.get("tipo", "") in DE_FRENTE:
-		return [[peca, Transform3D.IDENTITY]]
+		var r := [[peca, Transform3D.IDENTITY]]
+		if no_mundo and _e_casa(o.id):          # um quarto a mais para cada parente
+			for k in no_mundo.vila.familia(_dono(o)) - 1:
+				r.append(["%s_mais_%d" % [peca, k + 1], Transform3D.IDENTITY])
+		return r
 	if c.get("tipo", "") == "chao":             # cada quadrado virado para um lado, sempre o mesmo; tabua so inverte
 		var vira := absi(hash(o.get("q", Vector2i.ZERO)) / 7) % 4
 		return [[peca, Transform3D(Basis(Vector3.UP, (vira if o.id != "caminho_madeira" else vira / 2 * 2) * PI / 2), Vector3.ZERO)]]
@@ -458,6 +528,12 @@ func _ver_casas() -> void:
 	if agora != _acesas:
 		_acesas = agora
 		_sujo = true
+	var obra := Grade.NADA                      # so a que esta na vez: as outras esperam sem andaime
+	if not mundo.empreitada.fila.is_empty() and mundo.empreitada.fila[0].tipo == &"casa":
+		obra = mundo.vila.casa_de(mundo.empreitada.fila[0].id)
+	if obra != _em_obra:
+		_em_obra = obra
+		_sujo = true
 
 
 # ---------------------------------------------------------------- o que se mexe
@@ -470,7 +546,13 @@ func _desenhar_vivas(olho: Rect2) -> void:
 		var cor := cor_de(o)
 		if _e_casa(o.id) and not _acesas.has(o.q):
 			cor.a = 2.0
-		for y: Array in partes(o, mundo):
+		var pecas := partes(o, mundo)
+		if _crescendo.has(o.q):
+			var k := clampi(_crescendo[o.q] - CRESCE, 0, NOVO.size() - 1)
+			for i in pecas.size():
+				_vivas.por(pecas[i][0], _por(o, pecas[i][1], NOVO[k] if i == pecas.size() - 1 else CASA_SACODE[k]), cor)
+			continue
+		for y: Array in pecas:
 			_vivas.por(y[0], _por(o, x[1] * y[1], PULO[_pulando.get(o.q, PULO.size() - 1)]), cor)
 	var forte: bool = mundo.economia.pecas.get("virote", 0) > 0
 	for o in _mexem:
@@ -499,6 +581,9 @@ func _desenhar_vivas(olho: Rect2) -> void:
 			"tear":
 				var bate: float = PENTE[(_n + hash(q) % 10) % PENTE.size()] if anda else 0.0
 				_vivas.por("Tear_pente", _por(o, Transform3D(Basis.IDENTITY, ponto("Tear", "pente").lerp(ponto("Tear", "pente_ate"), bate)), pulo))
+			"granja", "leiteria", "fiacao":
+				if not o.get("rachada", false):
+					_vivas.por(TrabalhoVivo.peca_que_gira(o), _por(o, trabalho.encaixe(o, anda, _n), pulo))
 			"irrigador":
 				_vivas.por("Irrigador_cabeca", _por(o, Transform3D(Basis(Vector3.UP, _n * 0.3), ponto("Irrigador", "cabeca")), pulo))
 			"catavento":
