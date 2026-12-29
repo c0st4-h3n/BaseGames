@@ -632,18 +632,18 @@ func teste_ataque() -> void:
 	Fotos.situar(jogo.mundo, {ataque = "0"})
 	_na_hora(0.72)
 	Fotos.camera(jogo, Vector2.ZERO, 60.0)
-	var quem := {}
+	var quem := {}                              # quem bate -> onde estava batendo: depois ele segue para outra cerca
 	for n in 200:
 		_batidas(1)
 		for id in vv.gente:
 			if vv.gente[id]._cima == &"martelo":
-				quem[id] = true
+				quem[id] = vv.gente[id].lugar()
 	var batem := quem.keys()
 	_igual(batem.size(), 2, "reforcam a cerca")
 	for id: String in batem:
 		var perto := INF
 		for o: Dictionary in jogo.mundo.obras.todas("cerca"):
-			perto = minf(perto, Obras.meio(o).distance_to(vv.gente[id].lugar()))
+			perto = minf(perto, Obras.meio(o).distance_to(quem[id]))
 		_certo(perto < 1.2, "%s longe da cerca: %.2f" % [id, perto])
 	_na_hora(1.05)
 	var espiaram := {}
