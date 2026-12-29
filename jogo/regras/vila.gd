@@ -73,6 +73,7 @@ var _atacou := 0                                ## em que manha a vila acordou d
 var _cancao := 0                                ## ate que dia vale a cancao
 var _roda := 0                                  ## dia da ultima historia contada
 var _mapa := 0                                  ## dia da ultima busca com mapinha
+var primeiro: Array[String] = []                ## de uma fazenda antiga: quem passa na frente da fila, um por manha, sem pedir dia nem amizade
 var _entregues := 0                             ## encomendas, desde sempre
 var _vendidos := 0                              ## na feira de hoje
 var _recentes: Array = []                       ## ultimos itens pedidos, para variar
@@ -106,6 +107,7 @@ func _zerar() -> void:
 	_ultima_chegada = -99
 	_atacou = 0; _cancao = 0; _roda = 0; _mapa = 0; _vendidos = 0; _entregues = 0; _semente = 0
 	_recentes = []
+	primeiro = []
 	_hora_da_rotina = []
 	_escrever(_ajustes.moradores[0].id, "chegando") # no primeiro dia ja tem alguem querendo vir
 
@@ -323,6 +325,7 @@ func conferir() -> void:
 		return
 	var id := esperando
 	esperando = ""
+	primeiro.erase(id)
 	estado[id] = _novo(dia())
 	niveis[id] = 0
 	_ultima_chegada = dia()
@@ -1164,7 +1167,12 @@ func _trazer_pecas() -> void:
 
 ## Quem chegaria neste dia, com a amizade de agora. Um de cada vez, na ordem da tabela.
 func _quem_chega(quando: int) -> String:
-	if esperando != "" or quando - _ultima_chegada < ESPERA:
+	if esperando != "":
+		return ""
+	for id in primeiro:
+		if not estado.has(id):
+			return id if quando > _ultima_chegada else ""
+	if quando - _ultima_chegada < ESPERA:
 		return ""
 	for m in _ajustes.moradores:
 		if not estado.has(m.id):
@@ -1322,10 +1330,13 @@ func para_dados() -> Dictionary:
 	var t := {}
 	for id in tarefas:
 		t[id] = [tarefas[id].x, tarefas[id].y]
-	return {semente = _semente, estado = estado.duplicate(true), esperando = esperando, mesa = mesa.duplicate(), abertas = abertas.duplicate(), banca = banca.duplicate(),
+	var r := {semente = _semente, estado = estado.duplicate(true), esperando = esperando, mesa = mesa.duplicate(), abertas = abertas.duplicate(), banca = banca.duplicate(),
 		pedidos = pedidos.duplicate(true), encomendas = encomendas.duplicate(true), cartas = cartas.duplicate(true), loja = loja.duplicate(true),
 		festa = festa.duplicate(), album = album.duplicate(true), visita = visita.duplicate(), tarefas = t, ataque_em = ataque_em, quati_vende = quati_vende,
 		ultima_chegada = _ultima_chegada, atacou = _atacou, cancao = _cancao, roda = _roda, mapa = _mapa, vendidos = _vendidos, entregues = _entregues, recentes = _recentes.duplicate()}
+	if not primeiro.is_empty():
+		r.primeiro = primeiro.duplicate()
+	return r
 
 
 ## Desconfia de tudo. Partida de antes da vila: comeca do zero, e o primeiro vizinho chega na manha seguinte.
@@ -1392,6 +1403,10 @@ func de_dados(d: Variant) -> void:
 	_entregues = maxi(0, Mundo.numero(d.get("entregues")))
 	if d.get("recentes") is Array:
 		_recentes = d.recentes.filter(func(x: Variant) -> bool: return x is String and _ajustes.itens().has(x)).slice(-RECENTES)
+	if d.get("primeiro") is Array:
+		for x: Variant in d.primeiro:
+			if _ajustes.morador(str(x)) != null and not estado.has(str(x)) and str(x) not in primeiro:
+				primeiro.append(str(x))
 
 
 func _vizinho_de_dados(id: String, x: Dictionary) -> void:

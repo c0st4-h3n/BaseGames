@@ -12,7 +12,7 @@ signal anoiteceu                                ## comecou uma noite com ataque
 signal na_noite(f: Dictionary)                  ## cada coisa que acontece no ataque, para a tela e o som
 signal fato(nome: StringName, dados: Dictionary) ## para o relatorio de teste e para a dica do comeco
 
-const VERSAO := 4                               ## 1 = Marco 1, so com a roca; 2 = nunca saiu daqui; 3 = a V0; 4 = a vila
+const VERSAO := 5                               ## 1 = Marco 1, so com a roca; 2 = nunca saiu daqui; 3 = a V0; 4 = a vila; 5 = o Joao e as familias
 
 const FERRO := 2                                ## amizade com o Joao em que ele da o machado de ferro
 const TETO := 99999999                          ## moedas ou itens: mais que isso so em arquivo estragado
@@ -1316,6 +1316,9 @@ func _obras_para_dados() -> Array:
 func de_dados(d: Dictionary) -> bool:
 	if not numero(d.get("versao")) in range(1, VERSAO + 1) or not d.get("canteiros") is Array:
 		return false
+	var antiga := numero(d.versao) < 5
+	if antiga:
+		d = FazendaAntiga.traduzir(d)
 	semente = numero(d.get("semente"), semente)
 	relogio.dia = maxi(1, numero(d.get("dia"), 1))
 	relogio.passos = clampi(numero(d.get("passos")), 0, relogio.duracao_dia + relogio.duracao_noite - 1)
@@ -1355,6 +1358,8 @@ func de_dados(d: Dictionary) -> bool:
 	aparencia.de_dados(d.get("aparencia"))
 	casa.de_dados(d.get("casa"))
 	vila.de_dados(d.get("vila"))
+	if antiga:                                  # o Joao conta o que mudou. Guardada, a partida ja e da versao nova: a carta chega uma vez so
+		vila._escrever(Empreitada.QUEM, "mudou_040", {"tijolo": 3})
 	cultivos.canteiros.clear()
 	for x: Variant in d.canteiros:
 		if not x is Array or x.size() < 5:
