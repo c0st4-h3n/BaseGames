@@ -2,7 +2,6 @@
 'use strict';
 {
 const zu = J.zu, F = () => J.S.flags, jonasEmCasa = S => S.flags.jonas_solto || S.flags.jonas_entregue;
-SOM.def('martelo', v => { SOM.tom(.13 * v, .001, .7, 1480, 1430, 'triangle'); SOM.tom(.07 * v, .001, .4, 2310, 2290, 'sine'); SOM.ruido(.12 * v, .001, .05, 3000, 900, 'bandpass', 2); });
 SOM.def('corvo', v => { for (let i = 0; i < 2; i++) { SOM.tom(.05 * v, .01, .20, 560, 380, 'sawtooth', i * .27); SOM.ruido(.05 * v, .01, .18, 1500, 800, 'bandpass', 3, i * .27); } });
 J.zona('vila', {
   nome: 'Vila de Poeira', arquivo: 'z_vila', get frase() { return typeof HIST !== 'undefined' && HIST.zonas?.vila?.frase || 'Todo mundo aqui deve alguma coisa.'; },
@@ -18,13 +17,11 @@ J.zona('vila', {
   itens: [{ id: 's1', em: 'segredo1', lascas: 1, texto: 'Pegar a lasca' }, { id: 's2', em: 'segredo2', paes: 1, cobres: 25, texto: 'Pegar o farnel', cor: [.95, .7, .35] }],
   saidas: [{ em: 'saida_canil', para: 'canil', chega: 'de_vila', texto: 'Subir ao canil', r: 2.6 }, { em: 'saida_coutada', para: 'coutada', chega: 'de_vila', texto: 'Entrar na Coutada', r: 2.8 }],
   entra() {
-    const q = J.z.mem, m = J.marca; q.bate = 1; q.corvo = 6; festa(!!F().barao_morto); for (const [id, t] of [['edital', 'Ler o edital'], ['sopa', 'Olhar a panela']]) { const p = m(id); p && zu.bilhete(id, p.x, p.z, t, 1.9); }
+    const q = J.z.mem, m = J.marca; q.corvo = 6; festa(!!F().barao_morto); for (const [id, t] of [['edital', 'Ler o edital'], ['sopa', 'Olhar a panela']]) { const p = m(id); p && zu.bilhete(id, p.x, p.z, t, 1.9); }
   },
   quadro(dt) {
     const q = J.z.mem, f = F(); if (!!f.barao_morto !== q.festa) festa(!!f.barao_morto);
     if (jonasEmCasa(J.S) && !zu.quem('jonas') && zu.npc('jonas', 'jonas').length) { const p = J.marca('jonas'); J.npc({ ...zu.npc('jonas', 'jonas')[0], x: p.x, z: p.z, yaw: p.yawP }); }
-    /* a Dita martela quando ninguém fala com ela: três batidas e uma pausa, com faísca na bigorna */
-    if (J.modo === 'jogo' && (q.bate -= dt) <= 0) { q.k = ((q.k ?? 0) + 1) % 4; q.bate = q.k ? .62 : 2.6; const x = 16.05, z = 2.5; if (q.k && Math.hypot(J.P.x - x, J.P.z - z) > 3.2) { SOM.toca('martelo', x, z); J.faisca(x, .92, z, 5, [1, .55, .15], { v: 1.6, g: 4, s: .05, l: .5 }); } }
     if ((q.corvo -= dt) <= 0) { q.corvo = 9 + Math.random() * 14; const a = Math.random() * 6.28; SOM.toca('corvo', J.P.x + Math.cos(a) * 14, J.P.z + Math.sin(a) * 14); }
   }
 });

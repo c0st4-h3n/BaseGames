@@ -138,7 +138,7 @@ const ENG = (() => {
       this.d = k.d; this.mat = charMat(k.t, o); this.root = new THREE.Group(); this.bones = {};
       const bs = k.d.bones.map(([n]) => { const b = new THREE.Bone(); b.name = n; this.bones[n] = b; return b; });
       k.d.bones.forEach(([n, p, h], i) => { const q = p >= 0 ? k.d.bones[p][2] : [0, 0, 0]; bs[i].position.set(h[0] - q[0], h[1] - q[1], h[2] - q[2]); if (p >= 0) bs[p].add(bs[i]); });
-      this.list = bs; this.base = bs[0].position.clone(); this.mesh = new THREE.SkinnedMesh(k.g, this.mat); this.mesh.add(bs[0]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(bs)); this.mesh.frustumCulled = false; this.root.add(this.mesh);
+      this.list = bs; this.base = bs[0].position.clone(); this.mesh = new THREE.SkinnedMesh(k.g, this.mat); for (const b of bs) if (!b.parent) this.mesh.add(b); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(bs)); this.mesh.frustumCulled = false; this.root.add(this.mesh);
       this.cur = null; this.t = 0; this.p = 0; this.prev = null; this.prevR = null; this.mixT = 1; this.mixD = .18; this.speed = 1; this.done = false; this.add = {}; this.molas = []; this.tr = { x: 0, z: 0, vx: 0, vz: 0 };
       if (o.molas) for (const [n, m] of Object.entries(o.molas)) this.mola(n, m);
     }
