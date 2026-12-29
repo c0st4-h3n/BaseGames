@@ -43,13 +43,15 @@ func teste_vizinhos() -> void:
 	m.construir("casa_capivara", _lugar(m, "casa_capivara"))
 	_certo("mesa" in g.dizer(m, "repolho").frase, "depois a mesa")
 	m.construir("mesa", _lugar(m, "mesa"))
-	_certo("banca" in g.dizer(m, "repolho").frase, "a banca")
-	m.construir("banca", _lugar(m, "banca"))
 	_certo("moinho" in g.dizer(m, "repolho").frase, "sem comida na mao, nao manda servir")
 	m.economia.mochila.milho = 3
 	d = g.dizer(m, "repolho")
 	_certo("comida na mesa" in d.frase and d.alvo == &"mesa", "a comida: %s" % d)
 	m.fato.emit(&"pos_na_mesa", {item = "milho", n = 1})
+	_certo("banca" not in g.dizer(m, "repolho").frase, "sem coracao ela nao deixa nada: a banca espera")
+	m.vila._ganhar("capivara", Vila.PONTOS[1], {})
+	_certo("Ponha a banca" in g.dizer(m, "repolho").frase, "com o primeiro coracao, a banca")
+	m.construir("banca", _lugar(m, "banca"))
 	m.vila.pedidos.append({de = "capivara", item = "milho", n = 3, ate = 99, prazo = 9, moedas = 30, premio = {}, texto = 0, desde = 1, dito = true})
 	d = g.dizer(m, "repolho")
 	_certo("Dona Capitu" in d.frase and "3 milhos" in d.frase and d.alvo == &"casa_capivara", "o pedido que ja da para entregar: %s" % d)
@@ -60,6 +62,43 @@ func teste_vizinhos() -> void:
 		g.dizer(m, "repolho")
 		m.dormir()
 	_certo("Capitu" not in g.dizer(m, "repolho").frase, "tres dias dizendo a mesma coisa: ja leu")
+
+
+## Os dois primeiros dias: acordou, colhe antes de qualquer recado; e quando so resta esperar, a tela diz que pode dormir.
+func teste_o_dia_tem_fim() -> void:
+	var m := _mundo()
+	var g := _sabido(m)
+	m.comecar([Vector2i(17, 12), Vector2i(18, 12)], "repolho")
+	m.vila.esperando = "capivara"
+	m.economia.pecas.casa_capivara = 1
+	var d := g.dizer(m, "repolho")
+	_certo("no ponto" in d.frase and d.alvo == &"pronto", "de manha, o que cresceu vem antes de quem chegou: %s" % d)
+	for q: Vector2i in m.cultivos.canteiros:
+		m.colher(q)
+	_certo("portão" in g.dizer(m, "repolho").frase, "colheu: agora sim o recado (%s)" % g.dizer(m, "repolho").frase)
+	m.construir("casa_capivara", _lugar(m, "casa_capivara"))
+	m.economia.pecas.moinho = 1
+	m.construir("moinho", _lugar(m, "moinho"))
+	m.economia.sementes.milho = 1; m.economia.sementes.repolho = 1
+	m.economia.mochila.clear()
+	m.plantar(Vector2i(17, 12), "milho")
+	d = g.dizer(m, "milho")
+	_certo("semente de repolho" in d.frase and d.barra == "repolho", "o milho cresce, e ainda ha semente e lugar: %s" % d)
+	m.plantar(Vector2i(18, 12), "repolho")
+	d = g.dizer(m, "repolho")
+	_igual(d.alvo, &"sede", "depois, a agua: %s" % d.frase)
+	for q: Vector2i in m.cultivos.canteiros:
+		m.regar(q)
+	m.economia.mochila.repolho = 5
+	d = g.dizer(m, "repolho")
+	_certo("Venda" in d.frase and d.alvo == &"caixote", "nao se dorme com a colheita na mochila: %s" % d)
+	m.vender("repolho", 5)
+	m.cultivos.abrir(Vector2i(19, 12))
+	d = g.dizer(m, "repolho")
+	_certo("canteiro vazio" in d.frase and d.alvo == &"caixote", "nem com canteiro vazio e moeda na mao: %s" % d)
+	m.economia.moedas = 0
+	d = g.dizer(m, "repolho")
+	_certo("pode dormir" in d.frase and d.alvo == &"porta", "nada mais a fazer hoje: %s" % d)
 
 
 func teste_processar_e_criar() -> void:

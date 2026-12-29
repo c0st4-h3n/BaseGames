@@ -21,6 +21,7 @@ var conhecidos: Dictionary[String, int] = {}    ## os tolerados que apareceram: 
 var marcos: Dictionary[String, Array] = {}      ## fato -> [segundos, dia, toques] da primeira vez
 var _dedo_em := {}                              ## dedo -> onde ele estava, em pixels da janela
 var caderneta := 0                              ## a conta de quem joga: moedas do comeco, mais e menos os precos lidos na tela
+var _riscos: Dictionary[String, Array] = {}     ## esteira de uma obra a outra: o que falta riscar, vazio se acabou
 var sem_ordem := 0                              ## vezes em que a dica nao disse o que fazer
 var parte := ""                                 ## so esta parte da jornada longa
 
@@ -66,6 +67,7 @@ func _comecar(semente := 0) -> void:
 	relogio = 0
 	toques = 0
 	sem_ordem = 0
+	_riscos.clear()
 	desistiu = false
 	_tropecos = 0
 	_andando = false
@@ -961,6 +963,8 @@ func _riscar_no_chao(id: String, passos: Array[Vector2i]) -> bool:
 	var de := 0
 	while de < passos.size() - 1 and not desistiu:
 		await _trazer_chao(passos[mini(de + 4, passos.size() - 1)])
+		if not _chao_livre(_na_tela(passos[de])):   # o comeco ficou atras da barra: e ele que tem de aparecer
+			await _trazer_chao(passos[de])
 		var pontos: Array[Vector2] = []
 		for i in range(de, passos.size()):
 			var p := _na_tela(passos[i])
@@ -1038,10 +1042,10 @@ func _pesquisar(id: String) -> bool:
 const MANDA := [                                ## o que a dica pede, do pedaco mais certo para o mais geral
 	["toque na semente", &"semente"], ["toque na enxada", &"enxada"], ["abrir canteiros", &"cavar"], ["a enxada abre mais", &"enxada"],
 	["compre mais terra", &"terra"], ["toque no martelo", &"martelo"], ["escolha o lugar da casa", &"martelo"], ["ponha a banca", &"martelo"], ["ela está no martelo", &"martelo"],
-	["segure o botão grande, à direita", &"roca"], ["plante", &"roca"], ["regue", &"roca"], ["colha alguma", &"roca"],
+	["segure o botão grande, à direita", &"roca"], ["plante", &"roca"], ["regue", &"roca"], ["colha", &"roca"], ["falta regar", &"roca"], ["pode dormir", &"dormir"],
 	["venda", &"vender"], ["tem semente", &"comprar"], ["compre semente", &"comprar"], ["compre mais no caixote", &"comprar"],
 	["ao laboratório", &"laboratorio"], ["pegue na máquina", &"pegar"], ["para pegar", &"pegar"], ["leve", &"levar"], ["ponha comida", &"mesa"], ["na banca", &"banca"],
-	["abra o caderno, em terras", &"terras"], ["durma", &"dormir"], ["faça um carinho", &"carinho"]]
+	["abra o caderno, em terras", &"terras"], ["ligue em volta", &"ligar"], ["durma", &"dormir"], ["faça um carinho", &"carinho"]]
 
 
 ## O que esta dica manda fazer agora. Vazio: so conta alguma coisa ("Faltam 12 moedas"), e a pessoa segue a vida.
@@ -1158,6 +1162,7 @@ func _obedecer(frase: String) -> bool:
 			await _aperte("Quero ver!")
 			await _ate(func() -> bool: return jogo.cenario.festejando(), 120)
 			return await _ate(func() -> bool: return not jogo.cenario.festejando(), 900)
+		&"ligar": return (m.economia.moedas >= m.ajustes.construcao("esteira").preco or m.economia.pecas.get("esteira", 0) > 0) and await _ligar_as_maquinas()
 		&"mesa": return await _por_na_mesa(6) > 0
 		&"banca": return await _pegar_da_banca()
 	return false
@@ -1293,7 +1298,13 @@ func _ligar_as_maquinas() -> bool:
 
 
 ## Uma linha de esteiras de uma obra ate a outra, pelo caminho livre mais curto, riscada com um dedo so.
+## Sem moeda para terminar, guarda o resto do risco e volta nele depois, como qualquer um faria.
 func _ligar(de: Dictionary, ate: Dictionary) -> bool:
+	var qual := "%s>%s" % [de.id, ate.id]
+	if _riscos.has(qual) and _riscos[qual].is_empty():
+		return true
+	if _riscos.has(qual):
+		return await _riscar_esteira(qual, _riscos[qual])
 	var m: Mundo = jogo.mundo
 	var veio: Dictionary[Vector2i, Vector2i] = {}
 	var fila: Array[Vector2i] = Obras.quadrados(de.q, de.lado)
@@ -1318,12 +1329,22 @@ func _ligar(de: Dictionary, ate: Dictionary) -> bool:
 	var passos: Array[Vector2i] = [fim]
 	while veio[passos[0]] != passos[0]:
 		passos.push_front(veio[passos[0]])
+	return await _riscar_esteira(qual, passos)
+
+
+func _riscar_esteira(qual: String, passos: Array[Vector2i]) -> bool:
+	var m: Mundo = jogo.mundo
 	await _riscar_no_chao("esteira", passos)
 	for i in range(1, passos.size() - 1):
 		if m.obras.id_em(passos[i]) != "esteira":
-			return _falhou("risquei de %s até %s e ficou um buraco em %s: %s" % [de.id, ate.id, passos[i], jogo.construir.painel._dita])
-		if m.obras.em(passos[i]).giro != Obras.DIRECOES.find(passos[i + 1] - passos[i]):
+			if "moeda" in jogo.construir.painel._dita:
+				_riscos[qual] = passos.slice(i - 1)
+				return false
+			return _falhou("risquei %s e ficou um buraco em %s: %s" % [qual, passos[i], jogo.construir.painel._dita])
+	for i in passos.size() - 1:                 # a primeira tambem, se for a esteira em que o risco de ontem parou
+		if m.obras.id_em(passos[i]) == "esteira" and m.obras.em(passos[i]).giro != Obras.DIRECOES.find(passos[i + 1] - passos[i]):
 			return _falhou("a esteira em %s não aponta para a próxima" % passos[i])
+	_riscos[qual] = [] as Array[Vector2i]
 	return true
 
 

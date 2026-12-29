@@ -86,6 +86,57 @@ func teste_cadeia() -> void:
 	await _terminar()
 
 
+## O ano inteiro: a primavera monta as maquinas, o verao e o outono passam com uma visita por semana, e no inverno o trigo vira farinha e ovo.
+func teste_ano_ate_o_trigo() -> void:
+	await _comecar(8)
+	_ouvir_marcos()
+	var m: Mundo = jogo.mundo
+	var onde := {"moinho": Vector2i(20, 9), "forno": Vector2i(23, 9), "galinheiro": Vector2i(24, 13)}
+	while _dia() < 14 and m.obras.todas("galinheiro").is_empty() and not desistiu:
+		await _dia_de_fabrica("milho", ["forno", "esteira", "criacao"], ["moinho", "forno", "galinheiro"], onde)
+	_certo(not m.obras.todas("galinheiro").is_empty(), "o galinheiro saiu ainda na primavera [dia %d]" % _dia())
+	var visto := {}
+	while _dia() < 43 and not desistiu:
+		if _com_tela():
+			await _fechar_tela()
+		var estacao: String = m.da_estacao()[0].id
+		if not visto.has(estacao) or _dia() % 7 == 0:
+			visto[estacao] = _dia()
+			for o in m.obras.feitas.values():
+				if m.acao_na_obra(o) == &"consertar":
+					await _consertar(o)
+			await _rotina(estacao, false)
+			await _conferir_guardado("no dia %d" % _dia())
+		var hoje := _dia()
+		if not await _dormir_na_cama() and jogo.assistir.aberto:
+			await _ate(func() -> bool: return not jogo.assistir.aberto, 9000)
+		if _dia() == hoje:
+			break
+	_igual(_dia(), 43, "chegou ao inverno")
+	_igual(visto.keys(), ["repolho", "tomate", "girassol"], "uma planta de cada estação passou pela roça")
+	if _com_tela():
+		await _fechar_tela()
+	await _foto("inverno")
+	for nova: String in ["trigo", "cenoura", "morango"]:
+		_certo(_na_barra(nova), "%s está na barra" % nova)
+	m.fato.connect(func(nome: StringName, d: Dictionary) -> void: # a galinha pode estar acabando o girassol do outono: so vale o ovo do trigo
+		if nome == &"produziu" and d.maquina == "galinheiro":
+			var o: Dictionary = m.obras.todas("galinheiro")[0]
+			if (m.producao.receitas_de("galinheiro")[o.ultima] as Receita).entra.has("trigo") and not marcos.has("ovo do trigo"):
+				_marco("ovo do trigo"))
+	while _dia() < 47 and not (marcos.has("vendeu farinha") and marcos.has("ovo do trigo")) and not desistiu:
+		await _colher_tudo()
+		await _girar_maquinas(3600)
+		await _replantar("trigo")
+		if not await _dormir_na_cama() and jogo.assistir.aberto:
+			await _ate(func() -> bool: return not jogo.assistir.aberto, 9000)
+	_tabela(["construiu galinheiro", "plantou tomate", "plantou girassol", "plantou trigo", "colheu trigo", "vendeu farinha", "ovo do trigo"])
+	_certo(marcos.has("vendeu farinha"), "o trigo virou farinha e foi vendido")
+	_certo(marcos.has("ovo do trigo"), "as galinhas comeram trigo e deram ovo")
+	_igual(m.economia.moedas, caderneta, "as moedas de um ano inteiro são a conta feita com os preços da tela")
+	await _terminar()
+
+
 # ------------------------------------------------------------------ a vila
 ## A Capivara chega, ganha casa, conversa, ganha presente, janta e deixa pao na banca. O Tatu vem depois, e a ferragem dele vira barril.
 func teste_vila() -> void:
@@ -146,6 +197,85 @@ func teste_vila() -> void:
 			await _fechar_tela()
 			_igual(m.economia.total("ferragem"), tinha - 1, "o barril gastou uma ferragem")
 	await _terminar()
+
+
+## Um dia inteiro olhando a rua: quem mora aqui anda, nao entra em obra nem some, e atende quando se chega perto, a qualquer hora.
+func teste_vizinhos_na_rua() -> void:
+	await _comecar(11)
+	var m: Mundo = jogo.mundo
+	if not _tem_rua():
+		print("       ninguém na rua nesta versão")
+		await _terminar()
+		return
+	await _rotina("repolho")
+	var chegou: Vector2 = jogo.vila_viva.onde(m.vila.esperando)
+	await _ir_ate(chegou + Vector2(0, -2.5), 0.4, Callable(), 900)
+	await _foto("no portao")
+	var alto := _tela().size.y
+	var pes: Vector2 = jogo.ambiente.camera.unproject_position(Vector3(chegou.x, 0.0, chegou.y))
+	print("       quem chegou está em %s: os pés aparecem em %s, numa tela de %.0f de alto" % [chegou, pes.round(), alto])
+	await _arrumar_a_vila()
+	while _dia() < 5 and not desistiu:
+		await _rotina("repolho")
+		await _arrumar_a_vila()
+	await _colher_tudo()
+	var v: Node = jogo.vila_viva
+	var quem: Array = m.vila.presentes()
+	_certo(not quem.is_empty(), "alguém já mora aqui no dia 5")
+	var andou := {}
+	var antes := {}
+	var parado := {}
+	var dentro := {}
+	var falou := 0
+	var proxima := 0.0
+	while m.relogio.parte() < 0.7 and not desistiu:
+		await _quadros(6)
+		for id: String in quem:
+			if v.em_casa(id):
+				antes.erase(id)
+				continue
+			var p: Vector2 = v.onde(id)
+			if antes.has(id):
+				var passo: float = p.distance_to(antes[id])
+				andou[id] = andou.get(id, 0.0) + passo
+				_certo_so_se(passo < 1.5, "%s pulou %.1f m de um lugar para outro" % [id, passo])
+			antes[id] = p
+			if jogo.cenario.dentro(p, -0.6):           # a frente da casa, em cima do piso dela, e lugar de ficar
+				var onde := "%s em (%.1f, %.1f)%s" % [_obra_em(p), p.x, p.y, " " + v.sei[id].assento if v.sei[id].assento != "" else ""]
+				dentro[id + ": " + onde] = dentro.get(id + ": " + onde, 0) + 1
+				if dentro[id + ": " + onde] == 12:
+					await _foto("dentro de obra " + id)
+		if m.relogio.parte() >= proxima:
+			proxima = m.relogio.parte() + 0.15
+			for id: String in quem:
+				if not v.em_casa(id):
+					var de := _agora()
+					if await _chamar(id):
+						await _ouvir_falas()
+						if _com_tela():
+							await _fechar_tela()
+						falou += 1
+						parado[id] = maxf(parado.get(id, 0.0), _agora() - de)
+					antes.clear()
+	print("       andaram %s m; conversas %d; a mais demorada, com a caminhada, %s s; dentro de obra %s" % [andou, falou, parado, dentro])
+	for id: String in quem:
+		_certo(andou.get(id, 0.0) > 3.0, "%s andou pela fazenda: %.1f m" % [id, andou.get(id, 0.0)])
+	_certo(dentro.is_empty(), "ninguém atravessou obra: %s" % [dentro])
+	_certo(falou >= quem.size() * 2, "deu para conversar ao longo do dia: %d vezes" % falou)
+	await _foto("na rua")
+	await _terminar()
+
+
+func _obra_em(p: Vector2) -> String:
+	for o: Dictionary in jogo.mundo.obras.feitas.values():
+		if Obras.distancia(o, p) < 0.3:
+			return o.id
+	return "coisa do cenário"
+
+
+func _certo_so_se(vale: bool, aviso: String) -> void:
+	if not vale:
+		_certo(false, aviso)
 
 
 ## Alguem no portao: com a rua viva, vai la conversar e escolhe o lugar pela conversa. Sem ela, pelo martelo, como a dica manda.
@@ -633,6 +763,99 @@ func teste_criar() -> void:
 	await _terminar()
 
 
+## Do icone ao fim do segundo dia, sem pular nada: cria a pessoa, segue so o que a tela diz, entra em casa e dorme la dentro.
+## Cada frase nova vira uma linha com segundos e toques, e uma foto. E o ensaio de quem nunca viu o jogo.
+func teste_primeira_vez() -> void:
+	await _abrir_pela_primeira_vez(11)
+	_ouvir_marcos()
+	var m: Mundo = jogo.mundo
+	var t: Painel = jogo.telas[&"criar"]
+	await _passo("abriu o jogo")
+	if _tem_criar():
+		for aba: String in ["rosto", "cabelo", "roupa", "nome"]:
+			await _ler(" ".join(_escrito()).left(60))
+			await _criar_ate(aba, t)
+			await _passo("criar, pagina " + aba)
+		await _ler("E o nome, qual é? Alex Duda Ariel")
+		await _aperte_este(t._campos.nome.get_parent().find_child("Ideias", true, false).get_child(0))
+		await _quadros(20)
+		_certo(m.aparencia.nome != "", "tocar numa ideia dá o nome: %s" % m.aparencia.nome)
+		await _passo("escolheu o nome")
+		await _aperte("Começar!")
+		_certo(await _ate(func() -> bool: return not _com_tela(), 400), "a roda sai e o jogo começa")
+	await _passo("na fazenda, pode andar")
+	await _dia_de_quem_chegou(1)
+	# a noite: a porta tem dois botoes, e a pessoa curiosa entra
+	if _tem_quarto() and _dia() == 1 and await _entrar_em_casa():
+		await _passo("entrou em casa")
+		if await _achar_dentro("Dormir"):
+			await _passo("achou onde dormir")
+			await _aperte("Dormir")
+			await _quadros(10)
+			if jogo.pergunta.visible:
+				await _ler(jogo.pergunta._texto.text)
+				await _passo("a pergunta de dormir")
+				await _calma()
+				await _aperte("Dormir", jogo.pergunta)
+			await _acordar(1)
+			await _passo("acordou")
+			if await _achar_dentro("Sair"):
+				await _aperte("Sair")
+				await _ate(func() -> bool: return not jogo.por_dentro.aberto and not jogo.por_dentro.passando(), 400)
+			await _passo("saiu de casa")
+	_igual(_dia(), 2, "a primeira noite passou")
+	await _dia_de_quem_chegou(2)
+	await _dormir_na_cama()
+	_igual(_dia(), 3, "a segunda noite passou")
+	await _passo("terceiro dia")
+	print("       a dica não disse o que fazer %d vezes" % sem_ordem)
+	await _conferir_guardado("na manhã do dia 3")
+	_certo(sem_ordem == 0, "nos dois primeiros dias a tela sempre disse o que fazer")
+	await _terminar()
+
+
+## Faz o que a frase da tela manda ate ela mandar dormir, ou ate nao haver mais ordem que se consiga cumprir.
+func _dia_de_quem_chegou(dia: int) -> void:
+	var ultima := ""
+	var teima := 0
+	while _dia() == dia and not desistiu and jogo.mundo.relogio.parte() < 0.9:
+		if _com_tela():
+			await _ler(" ".join(_escrito()).left(120))
+			await _passo("uma tela por cima")
+			await _fechar_tela()
+		await _quadros(20)
+		var d := _dica()
+		if _ordem(d) == &"dormir":
+			await _passo("dica: " + d)
+			await _ler(d)
+			return
+		if d != ultima:
+			ultima = d
+			teima = 0
+			await _passo("dica: " + d if d != "" else "sem dica nenhuma")
+			await _ler(d)
+		teima += 1
+		if teima > 3:
+			await _passo("fiz e a frase não mudou: " + d)
+			sem_ordem += 1
+			return
+		if not await _obedecer(d):
+			await _passo("não consegui: " + d if d != "" else "fiquei sem saber")
+			sem_ordem += 1
+			await _colher_tudo()
+			if teima > 1:
+				return
+
+
+var _passo_antes := [0.0, 0]
+
+
+func _passo(nome: String) -> void:
+	print("       %5.0f s (+%3.0f)  %3d toques (+%2d)  dia %d %2.0f%%  %3d moedas   %s" % [_agora(), _agora() - _passo_antes[0], toques, toques - _passo_antes[1], _dia(), jogo.mundo.relogio.parte() * 100.0, jogo.mundo.economia.moedas, nome])
+	_passo_antes = [_agora(), toques]
+	await _foto(nome.left(48))
+
+
 ## Toque nervoso no botao verde nao pula o rosto, o cabelo e a roupa.
 func teste_criar_com_pressa() -> void:
 	await _abrir_pela_primeira_vez(11)
@@ -831,6 +1054,7 @@ func teste_celular_no_caderno() -> void:
 
 func _celular_em(nomes: Array) -> void:
 	var telas := _telas_de_hoje()
+	var janela := get_window().size
 	for nome: String in nomes:
 		if desistiu:
 			break
@@ -844,7 +1068,7 @@ func _celular_em(nomes: Array) -> void:
 		await _ligacao()
 		_certo(_com_tela(), "%s: segue aberta depois da ligação" % nome)
 		_igual(_escrito().size(), escrito.size(), "%s: e com as mesmas coisas escritas" % nome)
-		for t: Vector2i in [Vector2i(2400, 1080), Vector2i(1920, 1080), Vector2i(2340, 1080), Vector2i(1600, 720)]:
+		for t: Vector2i in [Vector2i(2400, 1080), Vector2i(1920, 1080), Vector2i(2340, 1080), Vector2i(1600, 720), janela]:
 			await _girar(t)
 			_certo(_com_tela(), "%s: segue aberta em %s" % [nome, t])
 			if t == Vector2i(1920, 1080):

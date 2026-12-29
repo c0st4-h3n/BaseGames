@@ -255,3 +255,26 @@ func teste_seta_da_dica() -> void:
 		_certo(_tela().grow(-30).has_point(p) and not c.has_point(p), "a seta de %s aparece na tela, fora do botão: %s" % [id, p])
 		_igual(p.y > c.get_center().y, id in ["construir", "caderno"], "e do lado de dentro da tela (%s)" % id)
 	await _terminar()
+
+
+## Mover o mapa com dois dedos, com a esteira na mao: o primeiro dedo caiu numa esteira pronta, e ela nao pode girar por isso.
+func teste_mapa_com_esteira_na_mao() -> void:
+	await _comecar(11)
+	var m: Mundo = jogo.mundo
+	m.economia.sabe.esteira = true
+	m.economia.pecas.esteira = 8
+	await _pegar_peca("esteira")
+	var linha: Array[Vector2i] = [Vector2i(20, 16), Vector2i(21, 16), Vector2i(22, 16), Vector2i(23, 16)]
+	await _riscar_no_chao("esteira", linha)
+	var giros := func() -> Array: return linha.map(func(q: Vector2i) -> int: return m.obras.em(q).get("giro", -1))
+	_igual(giros.call(), [0, 0, 0, 0], "a linha anda para a direita")
+	var camera: Vector2 = jogo.construir._camera
+	await _com_dois_dedos(_na_tela(linha[1]), Vector2(-120, 0))
+	await _quadros(20)
+	_certo(jogo.construir._camera != camera, "os dois dedos levaram o mapa")
+	_igual(giros.call(), [0, 0, 0, 0], "e a esteira embaixo do dedo segue como estava")
+	await _toque(_na_tela(linha[1]))
+	await _quadros(10)
+	_igual(giros.call(), [0, 1, 0, 0], "um toque só, de propósito, continua girando")
+	await _fechar_tela()
+	await _terminar()
