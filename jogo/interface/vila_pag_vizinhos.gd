@@ -111,11 +111,11 @@ func _folha(id: String) -> void:
 	volta.pressed.connect(voltar)
 	cabeca.add_child(volta)
 	titulo(m.chama, "%s, %s" % [m.nome, m.oficio])
-	var l := VilaPecas.linha(22)
+	var l := VilaPecas.linha(20)
 	add_child(VilaPecas.cheio(l))
 	# quem e, a amizade e onde esta
 	var a := VilaPecas.coluna(8, BoxContainer.ALIGNMENT_CENTER)
-	a.custom_minimum_size.x = 300
+	a.custom_minimum_size.x = 264
 	l.add_child(a)
 	var r := VilaPecas.retrato(m, 230)
 	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -133,7 +133,7 @@ func _folha(id: String) -> void:
 		var frase: String = LUGAR.get(o.lugar, "Por aí") + ", " + FAZ.get(o.fazendo, "por aí")
 		if o.has("com"):
 			frase += " com " + mundo.ajustes.morador(o.com).chama
-		x.add_child(VilaPecas.ao_meio(VilaPecas.texto(frase, 25, Estilo.TINTA, 270)))
+		x.add_child(VilaPecas.ao_meio(VilaPecas.texto(frase, 25, Estilo.TINTA, 240)))
 	# gostos: o que ainda nao provou fica com a pergunta
 	var g := VilaPecas.coluna(10)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -145,7 +145,7 @@ func _folha(id: String) -> void:
 		var h := VilaPecas.linha(10)
 		k.add_child(h)
 		var t := VilaPecas.coluna(-6, BoxContainer.ALIGNMENT_CENTER)
-		t.custom_minimum_size.x = 104
+		t.custom_minimum_size.x = 96
 		h.add_child(t)
 		var f := Estilo.icone(x[0], 56)
 		f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -153,13 +153,13 @@ func _folha(id: String) -> void:
 		t.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[1], 23, Estilo.CLARO)))
 		for i: String in x[2]:
 			var sabe := vila.sabe_o_gosto(id, i)
-			var q := Estilo.icone(i if sabe else "vila_pergunta", 84 if (x[2] as Array).size() < 5 else 66)
+			var q := Estilo.icone(i if sabe else "vila_pergunta", minf(80.0, 330.0 / (x[2] as Array).size() - 10.0))
 			q.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			q.modulate.a = 1.0 if sabe else 0.6
 			h.add_child(q)
 	# o caminho da amizade
 	var b := VilaPecas.coluna(6)
-	b.custom_minimum_size.x = 430
+	b.custom_minimum_size.x = 384
 	l.add_child(b)
 	var nivel := vila.nivel(id)
 	for n in range(1, Vila.PONTOS.size()):
@@ -172,22 +172,23 @@ func _degrau(m: Morador, n: int, ja: bool) -> Control:
 	var h := VilaPecas.linha(8)
 	k.add_child(h)
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(72, 72)
+	c.custom_minimum_size = Vector2(68, 68)
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(c)
-	c.add_child(VilaPecas.cheio(Estilo.icone("vila_coracao" if ja else "vila_coracao_vazio", 72)))
+	c.add_child(VilaPecas.cheio(Estilo.icone("vila_coracao" if ja else "vila_coracao_vazio", 68)))
 	var t := VilaPecas.ao_meio(Estilo.rotulo(str(n), 34, Color.WHITE if ja else Estilo.CLARO))
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	c.add_child(VilaPecas.cheio(t, Vector4(0, 0, 0, 4)))
 	var coisas: Array[Control] = []
 	if Vila.rende(n, false) > Vila.rende(n - 1, false):
-		coisas.append(VilaPecas.item(m.produz, 66, "× %d" % Vila.rende(n, false)))
+		coisas.append(VilaPecas.item(m.produz, 62, "× %d" % Vila.rende(n, false)))
 	var novas := mundo.vila.libera(m.id, n)
-	for x in novas.slice(0, 4):
-		coisas.append(VilaPecas.item(x.id if VilaPecas.tem_figura(x.id) else {"receita": "forno", "roupa": "linha"}.get(x.tipo, "vaso"), 66))
-	if novas.size() > 4:
-		coisas.append(Estilo.rotulo("+%d" % (novas.size() - 4), 28, Estilo.CLARO))
+	var cabem := 4 - coisas.size()
+	for x in novas.slice(0, cabem):
+		coisas.append(VilaPecas.item(x.id if VilaPecas.tem_figura(x.id) else {"receita": "forno", "roupa": "linha"}.get(x.tipo, "vaso"), 60))
+	if novas.size() > cabem:
+		coisas.append(Estilo.rotulo("+%d" % (novas.size() - cabem), 26, Estilo.CLARO))
 	var diz := "na banca" if coisas.size() == 1 and novas.is_empty() else ("para fazer" if coisas.size() == 1 else "")
 	if coisas.is_empty():                       # todo nivel traz ao menos uma carta com brinde
 		coisas.append(Estilo.icone("vila_carta", 62))

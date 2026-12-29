@@ -109,7 +109,9 @@ static func botao(texto: String, figura := "", cor := Estilo.CREME, largura := 0
 
 
 static func dizer(b: Button, texto: String) -> void:
-	(b.get_node(^"L/T") as Label).text = texto
+	var t := b.get_node(^"L/T") as Label
+	t.text = texto
+	t.visible = texto != ""
 
 
 ## Liga ou apaga sem desligar o toque: quem toca no apagado ouve por que nao da.

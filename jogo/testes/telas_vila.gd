@@ -471,14 +471,55 @@ func teste_caderno_abas() -> void:
 
 ## O primeiro botao ou texto que passa da folha e nao esta numa lista que rola.
 func _saiu_da_folha(c: PainelCaderno) -> String:
-	var folha := c._folha.get_global_rect().grow(6)
-	for x: Control in c.paginas[c.aba].find_children("*", "Control", true, false):
+	return _saiu(c.paginas[c.aba], c._folha.get_global_rect().grow(4))
+
+
+func _saiu(de: Control, folha: Rect2) -> String:
+	for x: Control in de.find_children("*", "Control", true, false):
 		var p: Node = x.get_parent()
-		while p != c and not p is ScrollContainer:
+		while p != de and not p is ScrollContainer:
 			p = p.get_parent()
-		if p == c and (x is Button or x is Label) and x.is_visible_in_tree() and not folha.encloses(x.get_global_rect()) and x.size.y < 200:
+		if p == de and (x is Button or x is Label or x is PanelContainer) and x.is_visible_in_tree() and not folha.encloses(x.get_global_rect()) and x.size.y < 190:
 			return "%s %s" % [x.get("text") if x is Label else x, x.get_global_rect()]
 	return ""
+
+
+## Com o recorte da camera dos dois lados, nada passa da beirada: as abas, a folha de cada um dos doze, a mesa e as bandejas.
+func teste_cabe_com_recorte() -> void:
+	await _abrir()
+	E.cheia(jogo.mundo, 2)
+	var c := _caderno()
+	for lado: int in [30, 77]:
+		jogo._abrir_tela(&"caderno")
+		E.recorte(jogo, lado)
+		await _esperar(0.3)
+		for k: StringName in c.abas:
+			c.trocar(k)
+			await _quadros(2)
+			_igual(_saiu_da_folha(c), "", "%s com recorte %d" % [k, lado])
+			_igual(_saiu(c._cabeca, c._cabeca.get_global_rect().grow(4)), "", "a faixa de cima de %s com recorte %d" % [k, lado])
+			_certo(c.fecha.get_global_rect().end.x <= 1600.0 - lado - VilaTela.FOLGA - PainelCaderno.LARGURA + 8.0, "%s empurrou o fechar: %s" % [k, c.fecha.get_global_rect()])
+		for id: String in E.TODOS:
+			c.trocar(&"vizinhos", id)
+			await _quadros(2)
+			_igual(_saiu_da_folha(c), "", "a folha de %s com recorte %d" % [id, lado])
+		jogo._fechar_paineis()
+		for aba: StringName in [&"mesa", &"banca"]:
+			jogo._abrir_tela(&"mesa", {aba = aba})
+			await _esperar(0.3)
+			var t := _mesa()
+			_igual(_saiu(t.area, t.area.get_global_rect().grow(4)), "", "%s com recorte %d" % [aba, lado])
+			jogo._fechar_paineis()
+		for x: Array in [["capivara", &"presente"], ["quati", &"loja"], ["quati", &"feira"], ["angola", &"encomendas"], ["tucano", &"pintar"]]:
+			jogo._abrir_tela(&"conversa", {id = x[0]})
+			await _ler()
+			var v := _conversa()
+			_igual(_saiu(v.area, v.area.get_global_rect().grow(4)), "", "conversa com %s, recorte %d" % [x[0], lado])
+			v._abrir_bandeja(x[1])
+			await _esperar(0.3)
+			_igual(_saiu(v.bandejas[x[1]], v.area.get_global_rect().grow(4)), "", "%s com recorte %d" % [x[1], lado])
+			jogo._fechar_paineis()
+	_fechar()
 
 
 func teste_caderno_vizinhos() -> void:

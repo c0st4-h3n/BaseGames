@@ -27,7 +27,6 @@ func encher() -> void:
 		l.add_child(t)
 		vende = VilaPecas.botao("", "confirmar" if vila.quati_vende else "cancelar", VilaPecas.MEL if vila.quati_vende else Estilo.CREME, 230)
 		VilaPecas.dizer(vende, "Pode vender" if vila.quati_vende else "Não vender")
-		vende.get_node(^"L/T").show()
 		vende.pressed.connect(func() -> void:
 			vila.quati_vende = not vila.quati_vende
 			vila.mudou.emit()

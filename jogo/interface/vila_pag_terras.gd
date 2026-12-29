@@ -30,7 +30,7 @@ func encher() -> void:
 	# a moldura do mapa: 64 x 48 quadrados
 	_mapa = Control.new()
 	_mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_mapa.custom_minimum_size.x = 640
+	_mapa.custom_minimum_size.x = 610
 	_mapa.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	l.add_child(_mapa)
 	for id: String in ["fazenda"] + t.todas():
@@ -77,7 +77,7 @@ func escolher(id: String) -> void:
 	var t := mundo.terras
 	var d := t.dados(id)
 	var viva := t.vivas.has(id)
-	var f := Estilo.icone("vila_terras" if viva else "vila_seca", 124)
+	var f := Estilo.icone("vila_terras" if viva else "vila_seca", 88)
 	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_lado.add_child(f)
 	_lado.add_child(VilaPecas.ao_meio(Estilo.rotulo(d.get("nome", "A fazenda"), 42)))
@@ -88,12 +88,12 @@ func escolher(id: String) -> void:
 		var faltam: Array = (d.antes as Array).filter(func(x: String) -> bool: return not t.vivas.has(x)).map(func(x: String) -> String: return t.dados(x).nome)
 		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Antes dela, %s." % " e ".join(faltam), 30, Estilo.CLARO, -1)))
 	else:
-		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Dá para plantar, construir e receber gente nela.", 28, Estilo.CLARO, -1)))
+		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Dá para plantar, construir e receber gente nela.", 26, Estilo.CLARO, -1)))
 	var paga := VilaPecas.mancha(VilaPecas.TRIGO, 28, 12)
 	_lado.add_child(paga)
 	paga.add_child(VilaPecas.preco(mundo.economia, int(d.preco), d.get("custa", {}), 58))
 	reviver = VilaPecas.botao("Reviver", "gota", Estilo.VERDE, 330, 38)
-	reviver.custom_minimum_size.y = 112
+	reviver.custom_minimum_size.y = 104
 	reviver.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	VilaPecas.acender(reviver, _por_que_nao(id) == "", Estilo.VERDE)
 	reviver.pressed.connect(_reviver.bind(id))

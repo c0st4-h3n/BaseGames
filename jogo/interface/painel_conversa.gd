@@ -249,11 +249,8 @@ func _dizer(t: String) -> void:
 	_texto.visible_characters = 0
 	_letras = 0.0
 	_total = t.length()
-	_ritmo = LETRAS
-	if Som.has_method(&"falar"):                # a voz diz quanto tempo leva
-		var s: Variant = Som.call(&"falar", id, _total)
-		if s is float and s > 0.0:
-			_ritmo = _total / float(s)
+	var s := Som.falar(id, _total)              # a voz diz quanto tempo leva
+	_ritmo = _total / s if s > 0.0 else LETRAS
 
 
 func escrevendo() -> bool:
@@ -286,8 +283,7 @@ func _terminar() -> void:
 func _calar() -> void:
 	_total = 0
 	_texto.visible_characters = -1
-	if Som.has_method(&"calar"):
-		Som.call(&"calar")
+	Som.calar()
 
 
 func _tocou(e: InputEvent) -> void:
