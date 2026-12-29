@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ceia Profana</title>
+<meta name="claude:search" content="Jogo de ação e exploração em primeira pessoa no navegador, em português. O jogador, um faminto com garfo gigante e lanterna verde, atravessa um cemitério, ruínas e uma capela para juntar três ingredientes e enfrentar o Bispo Abissal. Visual low-poly de fantasia sombria do fim dos anos 90, com lua violeta, névoa e monstros feitos de comida. Tem bestiário com retratos dos personagens.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;600&family=Grenze+Gotisch:wght@500;700&display=swap">
+<style>
+:root{--osso:#e9dfc9;--cera:#c9b98f;--verde:#5dffb8;--roxo:#8a5cff;--sangue:#c3264a;--noite:#0b0716}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--noite);color-scheme:dark}
+body{color:var(--osso);font:18px/1.35 Grenze,Georgia,serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.camada{position:fixed;inset:0;pointer-events:none}
+.some{opacity:0;visibility:hidden;pointer-events:none!important}
+h1,h2,.nome{font-family:"Grenze Gotisch","UnifrakturCook",Georgia,serif;font-weight:700;margin:0;line-height:.86;text-shadow:0 3px 0 #000,0 0 26px #000a}
+button{font:600 20px/1 Grenze,Georgia,serif;color:var(--osso);background:#120a24d9;border:1px solid #cdbb9166;padding:0 22px;min-height:50px;border-radius:2px;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+button:hover{background:#2a1655;border-color:var(--cera)}
+button:focus-visible{outline:2px solid var(--verde);outline-offset:3px}
+button.forte{background:var(--osso);color:#1a0d2b;border-color:var(--osso)}
+button.forte:hover{background:#fff}
+#capa{display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:24px max(24px,5vw) max(28px,5vh);background:linear-gradient(#0000 46%,#07040fd9 88%);transition:opacity .5s}
+#capa h1{font-size:clamp(68px,17vmin,150px)}
+#capa p{margin:0;max-width:31ch;color:#e9dfc9e0;text-shadow:0 2px 3px #000}
+#capa div{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#carga{height:50px;width:min(330px,80vw);border:1px solid #cdbb9166;position:relative;background:#120a24d9;display:grid;place-items:center;font-weight:600}
+#carga i{position:absolute;inset:0;background:#4a2796;transform-origin:left;transform:scaleX(0)}
+#carga span{position:relative}
+#teclas{font-size:16px;color:#e9dfc9b0;text-shadow:0 2px 3px #000}
+#hud{padding:14px 16px}
+#vitais{display:grid;gap:5px;width:min(230px,44vw)}
+.barra{height:13px;background:#0a0614c9;border:1px solid #cdbb9170;padding:1px}
+.barra i{display:block;height:100%;transform-origin:left;transition:transform .16s}
+#vida i{background:linear-gradient(#e2456a,#8d1236)}
+#folego{height:8px}#folego i{background:linear-gradient(#6fe8bb,#1f8a68)}
+#bolsa{display:flex;gap:14px;font-size:17px;text-shadow:0 2px 2px #000}
+#bolsa b{font-weight:600}
+#ing{position:absolute;right:16px;top:14px;display:flex;gap:7px}
+#ing svg{width:36px;height:36px;padding:5px;border:1px solid #cdbb9150;background:#0a0614b8;color:#cdbb9155}
+#ing svg.tem{color:var(--verde);border-color:var(--verde)}
+#meta{position:absolute;left:16px;top:80px;width:min(300px,56vw);font-size:17px;line-height:1.25;text-shadow:0 2px 3px #000,0 0 8px #000;transition:opacity .6s}
+#mira{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#e9dfc9b0}
+#dica{position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:9px 16px;background:#0a0614cc;border:1px solid #cdbb9166;white-space:nowrap;font-weight:600}
+#chefe{position:absolute;left:50%;bottom:max(26px,4vh);transform:translateX(-50%);width:min(560px,84vw);text-align:center}
+#chefe .nome{font-size:34px;margin-bottom:7px}#chefe .barra i{background:linear-gradient(#8effce,#14805c)}
+#aviso{display:grid;place-items:center;text-align:center;transition:opacity .7s}
+#aviso h2{font-size:clamp(46px,11vmin,96px)}#aviso p{margin:10px 0 0;font-size:20px;text-shadow:0 2px 3px #000}
+#fala{left:50%;right:auto;top:auto;bottom:max(18px,3vh);width:min(640px,calc(100vw - 28px));transform:translateX(-50%);background:#0a0614e8;border:1px solid #cdbb9180;padding:16px 18px 14px;pointer-events:auto}
+#fala .nome{font-size:32px;color:var(--cera)}
+#fala p{margin:9px 0 13px;min-height:4.1em;font-size:19px}
+#fala div{display:flex;flex-wrap:wrap;gap:8px}
+#fala button{min-height:46px;font-size:18px}
+#fim{display:grid;place-content:center;justify-items:center;text-align:center;gap:16px;padding:24px;background:#0a0515c9;pointer-events:auto;transition:opacity .8s}
+#fim h2{font-size:clamp(56px,13vmin,120px)}#fim p{margin:0;max-width:38ch}
+#fim div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#best{display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:18px max(18px,4vw) max(20px,3vh);background:linear-gradient(#0000 60%,#07040fd0 92%)}
+#best h2{font-size:clamp(44px,10vmin,84px)}#best p{margin:0;max-width:46ch;text-shadow:0 2px 3px #000}
+#best div{display:flex;gap:8px;flex-wrap:wrap}#best button{padding:0 18px;display:grid;place-items:center}
+#toque .b{position:absolute;width:66px;height:66px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:#120a2499;opacity:.92}
+#toque .b svg{width:32px;height:32px}
+#tatk{right:20px;bottom:44px;width:88px!important;height:88px!important}#tatk svg{width:44px!important;height:44px!important}
+#tesq{right:122px;bottom:30px}#tpao{right:26px;bottom:148px}#tint{right:112px;bottom:112px;border-color:var(--verde)!important;color:var(--verde)}
+#dir{position:absolute;width:112px;height:112px;margin:-56px;border:1px solid #e9dfc955;border-radius:50%;left:92px;bottom:36px;margin:0;left:32px}
+#dir i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#e9dfc955}
+#pausa{position:absolute;right:16px;top:60px;min-height:44px;height:44px;padding:0 13px;font-size:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="tela" aria-label="Cena do jogo"></canvas>
+<div id="hud" class="camada some">
+  <div id="vitais"><div id="vida" class="barra"><i></i></div><div id="folego" class="barra"><i></i></div><div id="bolsa"><span>Pão <b id="npao">3</b></span><span>Talheres <b id="ntal">0</b></span></div></div>
+  <div id="ing">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-label="Sal grosso"><path d="M8 3h8l-1.6 3.4C19 9 21 13 20 18c-.4 2-2 3-4 3H8c-2 0-3.600-1-4-3-1-5 1-9 5.600-11.600z"/></svg>
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-label="Caldo primordial"><path d="M9 2h6v2l-1 1v4c4 1.500 6 4.500 6 7.500 0 3.500-3 5.500-8 5.500s-8-2-8-5.500c0-3 2-6 6-7.500V5L9 4z"/></svg>
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-label="Vinho de raiz"><path d="M10 1h4v7c2.500 1.500 3 3 3 5v8c0 1-.5 2-2 2H9c-1.500 0-2-1-2-2v-8c0-2 .5-3.500 3-5z"/></svg>
+  </div>
+  <button id="pausa">Pausar</button>
+  <div id="meta"></div><div id="mira"></div><div id="dica" class="some"></div>
+  <div id="chefe" class="some"><div class="nome">Bispo Abissal</div><div class="barra"><i></i></div></div>
+</div>
+<div id="toque" class="camada some">
+  <div id="dir"><i></i></div>
+  <button class="b" id="tatk" aria-label="Atacar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22v-9M7 2v7c0 3 2 4 5 4s5-1 5-4V2M12 2v11"/></svg></button>
+  <button class="b" id="tesq" aria-label="Esquivar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
+  <button class="b" id="tpao" aria-label="Comer pão"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10c0-3 3.500-5 8-5s8 2 8 5c0 1.500-1 2.500-2 3v6H6v-6c-1-.5-2-1.500-2-3zM9 9l1.500 2M13 8.500l1.500 2"/></svg></button>
+  <button class="b some" id="tint" aria-label="Interagir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg></button>
+</div>
+<div id="aviso" class="camada some"><div><h2></h2><p></p></div></div>
+<section id="fala" class="camada some" aria-live="polite"><div class="nome"></div><p></p><div id="ops"></div></section>
+<section id="best" class="camada some"><h2></h2><p></p><div><button id="bant" aria-label="Anterior"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="bprox" aria-label="Próximo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><button id="besc">Só a foto</button><button id="bsai">Voltar</button></div></section>
+<section id="capa" class="camada"><h1>Ceia Profana</h1><p>A comida do reino se levantou da mesa. Só restou você, um garfo e muita fome.</p><div><div id="carga"><i></i><span>Acendendo as velas…</span></div><button id="bjog" class="forte some">Começar a ceia</button><button id="bbes" class="some">Bestiário</button></div><div id="teclas"></div></section>
+<section id="fim" class="camada some"><h2></h2><p></p><div><button id="bnov" class="forte">Recomeçar</button><button id="bcap">Ir para a capa</button></div></section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="engine.js"></script>
+<script src="som.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>
