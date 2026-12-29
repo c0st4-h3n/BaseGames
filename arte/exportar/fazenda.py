@@ -1,4 +1,4 @@
-"""Pecas do Marco 1 (fazenda.glb): terra, brotos, colheita, caixote, mira, seta, caminho. O mapa fica em mapa.py."""
+"""Pecas do Marco 1 (fazenda.glb): terra, brotos, colheita, caixote, mira, seta, caminho. O mapa fica em mapa.py; cata-vento, toco, fita e pilhas, em obras.py."""
 import os, sys
 import numpy as np
 from massa import *
@@ -300,8 +300,10 @@ def centrar(ps, sim=True):
 
 
 def pecas():
+    import obras as O       # so aqui: ela usa ferramentas que usam este arquivo
     comecar(); B.E.cores.update(CORES); g = glb.Glb(); tab = {}; t0 = __import__('time').time()
-    for n, (fn, lim, aj, alc, modo) in PECAS.items():
+    for n, (fn, lim, aj, alc, modo) in {**PECAS, **O.PECAS}.items():
+        if n in O.PECAS: B.E.cores.update(O.CORES)
         rn = random.Random(sum(map(ord, n))); solta = modo == 'solta'
         def faz():
             limpar(); ps = [uv_cubo(p, rn) for p in centrar(modelar(fn)[0], n.startswith('Colhido'))]; ps = cortar_escondidos(ps, ceu=not solta)
@@ -310,7 +312,7 @@ def pecas():
         if n.startswith('Terra'):       # camalhao claro, sulco escuro: le de longe mesmo sem sombra
             k = np.clip((m['pos'][:, 2] - .025) / .065, 0, 1)[:, None]; m['cor'][:, :3] = np.clip(m['cor'][:, :3] * (np.array([.86, .74, 1.0]) * (1 - k) + 1.1 * k), 0, 1)      # menos verde no escuro: o AgX puxa marrom para oliva
         g.no(n, mesh=g.malha(n, m)); tab[n] = contar(ps); print(f'{n}: {tab[n]}/{lim} (densidade {d}, {__import__("time").time() - t0:.0f}s)', flush=True)
-    arq = os.path.join(SAIDA, 'fazenda.glb'); g.salvar(arq + '.tmp'); os.replace(arq + '.tmp', arq); return tab
+    arq = os.path.join(SAIDA, 'fazenda.glb'); O.principal_pontos(SAIDA); g.salvar(arq + '.tmp'); os.replace(arq + '.tmp', arq); return tab
 
 
-if __name__ == '__main__': pecas()
+if __name__ == '__main__': import fazenda; fazenda.pecas()       # pelo nome, para existir um arquivo so na memoria

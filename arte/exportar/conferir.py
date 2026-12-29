@@ -12,7 +12,8 @@ ESPERA = dict(farelo={**{f'andar_{i}': 1500 for i in range(6)}, **{f'comer_{i}':
               torrao={**{f'andar_{i}': 2500 for i in range(6)}, **{f'bater_{i}': 2500 for i in range(3)}, **{f'cair_{i}': 2500 for i in range(4)}},
               vaca={f'parada_{i}': 5000 for i in range(8)}, cenario=CEN)      # personagem e roupas: conferir_personagem.py
 FAZ = dict(Terra=220, Terra_molhada=220, Semente=90, Broto_repolho=180, Broto_milho=180, Broto_abobora=180, Colhido_repolho=350, Colhido_milho=350, Colhido_abobora=350, Caixote=1800, Mira=160, Seta=120, Moeda=120, Gota=40, Bolinha=40,
-           Coracao=120, Caminho_fazenda=1500, Flor_leve_branca=90, Flor_leve_rosa=90, Flor_leve_amarela=90)
+           Coracao=120, Caminho_fazenda=1500, Flor_leve_branca=90, Flor_leve_rosa=90, Flor_leve_amarela=90,
+           Catavento_poste=1000, Catavento_galo=900, Toco=300, Pilha_madeira=600, Pilha_pedra=300, Fita=300, Fita_Tronco_caido=300, Fita_Rochedo=360)
 ESPERA['fazenda'] = FAZ
 MAQ = dict(Moinho=3000, Moinho_pas=900, Moinho_rachado=3300, Forno=3000, Forno_rachado=3300, Laboratorio=3200, **{f'Esteira_{t}_{i}': 350 for t in ('reta', 'esq', 'dir') for i in range(3)}, Irrigador=700, Irrigador_cabeca=400,
            Item_fuba=260, Item_broa=260, Item_doce=280, Item_raspa=200, Quadrado=180, Alcance=440,
@@ -21,7 +22,7 @@ MAQ = dict(Moinho=3000, Moinho_pas=900, Moinho_rachado=3300, Forno=3000, Forno_r
 ESPERA['maquinas'] = MAQ
 CABE = dict(Moinho=.9, Moinho_rachado=.95, Forno=.9, Forno_rachado=.9, Laboratorio=.9, Irrigador=.48, Quadrado=.5, Besta_base=.48, Besta_topo_0=.6, Besta_topo_1=.6, Besta_topo_pedra_0=.6, Besta_topo_pedra_1=.62, Cerca_poste=.1, Cerca_braco=.5, Cerca_quebrada=.5, Planta_comida=.48,
             Espantalho=.49, Vaso=.48, Banco=.48, Catavento_base=.48, Catavento_pas=.48, Lampiao_novo=.48, Anao=.48)      # meia largura maxima: 2x2 em 1,8 m, 1x1 em 0,96 m
-SOLTAS = {'Moinho_pas', 'Irrigador_cabeca', 'Besta_topo_0', 'Besta_topo_1', 'Besta_topo_pedra_0', 'Besta_topo_pedra_1', 'Virote', 'Virote_pedra', 'Fumaca', 'Lasca', 'Catavento_pas', 'Item_fuba', 'Item_broa', 'Item_doce', 'Item_raspa', 'Colhido_repolho', 'Colhido_milho', 'Colhido_abobora', 'Moeda', 'Gota', 'Bolinha', 'Coracao'}      # origem no meio, nao no chao
+SOLTAS = {'Catavento_galo', 'Moinho_pas', 'Irrigador_cabeca', 'Besta_topo_0', 'Besta_topo_1', 'Besta_topo_pedra_0', 'Besta_topo_pedra_1', 'Virote', 'Virote_pedra', 'Fumaca', 'Lasca', 'Catavento_pas', 'Item_fuba', 'Item_broa', 'Item_doce', 'Item_raspa', 'Colhido_repolho', 'Colhido_milho', 'Colhido_abobora', 'Moeda', 'Gota', 'Bolinha', 'Coracao'}      # origem no meio, nao no chao
 ALFA = dict(Terra_molhada={.69}, Mira={.22}, Seta={.22}, Quadrado={.22}, Alcance={.22})      # umida entre fosca e polida; mira e seta com um fio de luz propria
 BARRA = dict(Casa=(2.15, 1.6), Caixote=(1.05, .6), Laboratorio=(.9, .9), Ipe=(.3, .3), Mangueira=(.3, .3), Arvore=(.3, .3), Arbusto=(.45, .45), Pedra=(.3, .3), Cerca=(.65, .12), Poste=(.1, .1), Lampiao=(.12, .12), Lago=(1.9, 1.05))      # meia largura e profundidade, como no jogo
 MALHAS = {}         # nome -> (triangulos, menor e maior canto)

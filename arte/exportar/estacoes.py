@@ -232,9 +232,15 @@ def fardo_redondo():
     bolinhas('feno', [((.62, -.30, .04), .11, (1.3, 1, .5)), ((-.55, -.42, .03), .09, (1.3, 1, .5))], 'feno_solto')
 
 
-def cocho():
-    """Cocho de agua do pasto."""
-    c = mole('cocho', 'madeira', lambda g: g.caixa((1.35, .58, .36), (0, 0, .30), topo=(1.05, 1.1)), 90, .05); p = G_('madeira2', 'pes'); [p.caixa((.12, .60, .18), (x, 0, .07)) for x in (-.48, .48)]; p.fim(bevel=.02); soltar([por_malha([(x * .62, y * .22, .487) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2), (0, 2, 3)], 'agua', 'agua', 0, alfa=POLIDA)], 'agua'); b = G_('tabua', 'borda'); [b.caixa((1.46, .075, .07), (0, s * .285, .49)) for s in (-1, 1)]; [b.caixa((.075, .60, .07), (s * .69, 0, .49)) for s in (-1, 1)]; b.fim(bevel=.02)
+def carroca():
+    """Carrocinha de feno parada no pasto, com os varais no chao e o forcado espetado. Do tamanho do que havia aqui antes: 1,44 x 0,6."""
+    c = G_('madeira', 'caixa'); c.caixa((1.16, .46, .08), (.06, 0, .33)); [c.caixa((1.24, .055, .15), (.06, s * .235, .45), topo=(1.05, 1)) for s in (-1, 1)]; c.caixa((.055, .46, .15), (.66, 0, .45)); c.caixa((.055, .46, .15), (-.54, 0, .45)); c.fim(bevel=.02)
+    [tubo([(-.50, s * .17, .34), (-.68, s * .17, .20), (-.80, s * .15, .04)], [.034, .030, .028], 'madeira2', 5, 'varal', True) for s in (-1, 1)]
+    for s in (-1, 1): M = aqui(.12, s * .275, .27) @ Matrix.Rotation(R(90 * -s), 4, 'X'); gira([(.27, -.03), (.27, .03), (.205, .032), (.195, .008), (0, .008)] if s < 0 else [(.27, -.03), (.27, .03), (0, .03)], 'madeira2', M, 12, 'roda', 40); gira([(.075, .0), (.065, .06), (0, .07)], 'azul', M, 6, 'cubo_roda')
+    M = aqui(.12, -.275, .27) @ Matrix.Rotation(R(90), 4, 'X'); g = G_('tabua', 'raios'); [g.membro((0, 0, .012), (.21 * math.cos(a), .21 * math.sin(a), .012), .022, segs=4, M=M) for a in np.arange(5) * 2 * math.pi / 5 + .4]; g.fim()
+    mole('feno', 'feno', lambda g: (g.bola(.33, (.06, 0, .56), (1.62, .66, .80), irr=.02), g.bola(.24, (.16, .02, .76), (1.25, .80, .85), irr=.02)), 130, .035)
+    for i, (x, y, z, a, b) in enumerate(((-.36, -.20, .62, 200, 30), (.10, -.20, .84, 250, 40), (.48, -.18, .66, 320, 20), (.34, -.12, .90, 20, 50), (-.10, .0, .93, 130, 55), (-.42, .10, .60, 170, 10))): d = V((math.cos(R(a)) * math.cos(R(b)), math.sin(R(a)) * math.cos(R(b)), math.sin(R(b)))); tubo([V((x, y, z)) - d * .05, V((x, y, z)) + d * .13], [.020, .006], ('palha_teto2', 'feno')[i % 2], 3, 'fiapo')
+    tubo([(.30, .02, .80), (.44, .05, 1.30)], .024, 'madeira2', 5, 'cabo_forcado', True); bolinhas('feno', [((-.30, -.40, .03), .08, (1.4, 1, .5)), ((.58, -.38, .03), .07, (1.4, 1, .5))], 'feno_solto')
 
 
 def tronco_caido():
@@ -362,7 +368,7 @@ ESTACOES = {f'{n}_{e}': ((lambda f=f, e=e: f(e)), lim, dict(aj), alc) for n, f, 
 ESTACOES |= {
     'Petala': (lambda: fina('ipe_rosa2', [(.055, 0), (.02, .038), (-.035, .030), (-.050, 0), (-.035, -.030), (.02, -.038)], .5), 40, dict(minimo=5), .05, 'solta'), 'Folha_cai': (lambda: fina('copa_outono', [(.085, 0), (.030, .042), (-.040, .034), (-.075, 0), (-.040, -.034), (.030, -.042)], .45), 40, dict(minimo=5), .05, 'solta'),
     'Lago_grande': (lago_grande, 1200, dict(minimo=5), .3), 'Ponte': (ponte, 1050, dict(minimo=5, torto=.0, aresta=1.), .4), 'Nascente': (nascente, 1400, dict(minimo=5), .5), 'Rochedo': (rochedo, 700, dict(minimo=5), .7), 'Barranco': (barranco, 1100, dict(minimo=5), .5), 'Barranco_capa': (barranco_capa, 800, dict(minimo=5), .3),
-    'Taboa': (taboa, 500, dict(minimo=5), .3), 'Poca': (poca, 400, dict(minimo=5), .3), 'Fardo_redondo': (fardo_redondo, 700, dict(minimo=5), .5), 'Cocho': (cocho, 500, dict(minimo=5, torto=.0), .4), 'Tronco_caido': (tronco_caido, 500, dict(minimo=5), .4), 'Largo': (largo, 700, dict(minimo=5), .2)}
+    'Taboa': (taboa, 500, dict(minimo=5), .3), 'Poca': (poca, 400, dict(minimo=5), .3), 'Fardo_redondo': (fardo_redondo, 700, dict(minimo=5), .5), 'Carroca': (carroca, 700, dict(minimo=5, torto=.0), .4), 'Tronco_caido': (tronco_caido, 500, dict(minimo=5), .4), 'Largo': (largo, 700, dict(minimo=5), .2)}
 SECA = {'Seco_chao': (seco_chao, 200, dict(minimo=5), .06), **{f'Seco_tronco_{k}': ((lambda k=k: seco_tronco(k)), 700, dict(minimo=5), .7) for k in range(4)}, **{f'Seco_pedra_{k}': ((lambda k=k: seco_pedra(k)), 700, dict(minimo=5), .35) for k in range(3)}, 'Seco_moita': (seco_moita, 500, dict(minimo=5), .3), 'Seco_rachado': (seco_rachado, 700, dict(minimo=5), .08)}
 ARQUIVOS = {'estacoes': ESTACOES, 'terra_seca': SECA}
 
