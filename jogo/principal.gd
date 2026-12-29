@@ -137,7 +137,7 @@ func _ready() -> void:
 	add_child(construir)
 	construir.montar(mundo, ambiente, oficina, cenario.passeio)
 	add_child(assistir)
-	assistir.montar(mundo, mapa, ambiente, roca, oficina, efeitos)
+	assistir.montar(mundo, mapa, ambiente, roca, oficina, efeitos, heroi, vila_viva)
 	manha.montar()
 	add_child(sinais)
 	sinais.montar(vaca)
@@ -181,6 +181,7 @@ func _ready() -> void:
 	manha.quis_replay.connect(_ver_replay)
 	pausa.pediu_replay.connect(_ver_replay)
 	assistir.quadro.connect(relatorio.no_ataque)
+	assistir.ajudou.connect(func() -> void: _gravar_em = ESPERA)
 	hud.apertou_segunda.connect(_agir_segunda)
 	hud.quis_caderno.connect(_abrir_tela.bind(&"caderno"))
 	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
@@ -206,7 +207,8 @@ func _process(delta: float) -> void:
 	relatorio.quadro((agora - _antes) / 1000.0)
 	_antes = agora
 	var solto := not _dormindo and not _fora and not _com_painel()
-	heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0) if solto else Vector2.ZERO
+	if not assistir.replay:                     # no replay, quem anda e a noite que passou
+		heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0) if solto or (assistir.na_rua and not _dormindo and not _fora) else Vector2.ZERO
 	_parado = _parado + delta if heroi.direcao == Vector2.ZERO else 0.0
 	if solto:
 		relatorio.segundos += delta
@@ -592,16 +594,18 @@ func _dormir(na_cama: bool) -> void:
 ## O resumo de quem foi atacado. Fica guardado ate a pessoa fechar.
 func _depois_de_acordar() -> void:
 	if not (_resumo[1] as Dictionary).is_empty():
-		manha.abrir(_resumo[1], ajustes, _resumo[0])
+		manha.abrir(_resumo[1], ajustes, _resumo[0], mundo)
 		_abriu_painel()
 
 
 # ------------------------------------------------------------------ Ressecados
 func _comecar_ataque() -> void:
 	_abriu_painel()
-	heroi.hide()                                # entrou em casa; dali so da para olhar
 	efeitos.marcar(Vector2.ZERO, false)
-	assistir.ao_vivo()
+	var em_casa := por_dentro.aberto
+	if em_casa:
+		por_dentro.sair()
+	assistir.ao_vivo(em_casa)
 	gravar()
 
 

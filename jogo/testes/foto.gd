@@ -105,6 +105,8 @@ func _ready() -> void:
 			if jogo.assistir.aberto:
 				for i in 60:
 					jogo.assistir._enquadrar(0.1)
+	if a.has("noite_quem"):
+		await _noite_de(jogo, a)
 	if a.has("pesar"):
 		await _pesar(a.pesar)
 	if a.has("foco"):                            # foco=qualidade,forma do desfoque
@@ -181,6 +183,84 @@ func _fabrica(m: Mundo) -> void:
 	for i in 700:
 		m.producao.passo()
 	m.mudou_bolsa.emit()
+
+
+## Uma noite escolhida, ja em andamento: noite_quem=farelos,torroes,cascas,poeiras  noite_grandao=inverno  noite_lados=1,3  noite_qual=1
+## noite_defesa=isca:23,12;esguicho:22,14  noite_passo=200 anda tantos passos; noite_ate=descascou anda ate este fato e mais noite_mais passos.
+## noite_junto=casca poe a pessoa a noite_dist metros do primeiro desse tipo; noite_em=x,y poe ali; noite_ajuda=lanterna da a ajuda;
+## noite_apito=2 da apitos; noite_tonto=1 deixa tonto; noite_janela=1 olha de casa; noite_manha=1 mostra o resumo; noite_replay=0.6 ve de novo.
+func _noite_de(jogo: Node, a: Dictionary) -> void:
+	var m: Mundo = jogo.mundo
+	for x: String in (a.get("noite_defesa", "") as String).split(";", false):
+		var id := x.get_slice(":", 0)
+		m.economia.pecas[id] = 9
+		if not m.construir(id, Vector2i(_par(x.get_slice(":", 1)))):
+			print("ERROR nao coube %s: %s" % [x, m.impede(id, Vector2i(_par(x.get_slice(":", 1))))])
+	m.economia.mochila.apito = int(a.get("noite_apito", "0"))
+	m.economia.caixote.broa = 5
+	var q: PackedStringArray = a.noite_quem.split(",")
+	var g: String = a.get("noite_grandao", "")
+	m.relogio.dia = int(a.get("noite_dia", "12"))
+	m.relogio.passos = m.relogio.duracao_dia
+	if a.has("noite_em"):
+		jogo.heroi.levar(_par(a.noite_em))
+	m._vir({dia = m.relogio.dia, semente = 11, qual = int(a.get("noite_qual", "3")), lados = Array((a.get("noite_lados", "1") as String).split(",")).map(func(l: String) -> int: return int(l)),
+		farelos = int(q[0]), torroes = int(q[1]), cascas = int(q[2]), poeiras = int(q[3]), grandao = g, vida_grandao = int(a.get("noite_vida", "40")) if g != "" else 0})
+	if a.has("noite_janela"):
+		jogo.assistir.ver_da_janela()
+	jogo.ambiente.noite = 1.0
+	var viu := [false]
+	m.na_noite.connect(func(f: Dictionary) -> void: viu[0] = viu[0] or String(f.nome) == a.get("noite_ate", ""))
+	for i in int(a.get("noite_passo", "0" if a.has("noite_ate") else "150")):
+		m.passo()
+	while a.has("noite_ate") and not viu[0] and m.em_ataque():
+		m.passo()
+	for i in int(a.get("noite_mais", "0")):
+		m.passo()
+	var t := m.ataque
+	if a.has("noite_junto"):
+		for i in t.pos.size():
+			if Assistir.ROSTO[t.tipo[i]] == a.noite_junto and t.na_fazenda(i):
+				jogo.heroi.levar(t.pos[i] + Vector2(-1, 0.5).normalized() * float(a.get("noite_dist", "1.3")))
+				break
+	if a.has("noite_tonto"):
+		for i in t.pos.size():
+			if t.tipo[i] == Ataque.Tipo.GRANDAO:
+				t.susto[i] = t.passos + 30
+	for i in 60:
+		jogo.assistir._process(0.0)
+		jogo.assistir._enquadrar(0.1) if not jogo.assistir.na_rua else jogo.ambiente.assistir(jogo.heroi.lugar() + jogo.ambiente.adianto, Assistir.RUA, 0.1, 4.0)
+	if a.has("noite_ajuda"):
+		await get_tree().process_frame
+		if a.noite_ajuda == "apito":
+			jogo.assistir.painel.apitou.emit()
+		else:
+			jogo.assistir.painel.apertou.emit()
+			jogo.assistir.painel.soltou.emit()
+	if a.has("noite_manha") or a.has("noite_replay"):
+		var j := Ajudante.new(m, jogo.heroi.lugar())
+		m.rapido = true
+		while m.em_ataque():
+			m.passo()
+			j.passo()
+		jogo.assistir.parar()
+		m.rapido = false
+		m.estrago.venceu = m.estrago.venceu or a.get("noite_manha", "") == "venceu"
+		for id: String in ["tatu", "capivara"].slice(0, int(a.get("noite_vila", "0"))):
+			m.vila.tarefas[id] = Grade.NADA if id == "capivara" else Vector2i(5, 5)
+		m.relogio.dia += 1
+		m._amanhecer()
+		m.relogio.passos = 100
+		if a.has("noite_replay"):
+			jogo._ver_replay()
+			jogo.assistir._ir_para(int(jogo.assistir._total * float(a.noite_replay)))
+			for i in 60:
+				jogo.assistir._enquadrar(0.1)
+		else:
+			jogo.ambiente.noite = 0.0
+			jogo.heroi.show()
+			jogo.manha.abrir(m.estrago, m.ajustes, "Dia 6. 4 plantas cresceram, 2 no ponto de colher.", m)
+			jogo._abriu_painel()
 
 
 func _par(t: String) -> Vector2:
