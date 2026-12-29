@@ -1,6 +1,6 @@
 """Caranguejo-Torre: eremita que mora numa torre em ruínas. Mercador."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import *; from mats import *
+from npcs_comum import *
 @painter
 def shell(c, col='#a8432c', col2='#2c0e0c'): PAINT['skin'](c, col=col, col2=col2, seed=4, wr=1.4); w = c.noise(24, 3, 6); c.H += .02 * sm(.58, .74, w); c.mul(1 + .7 * sm(.64, .78, w)); c.over(rgb('#c9b48a'), sm(.62, .75, c.noise(13, 4, 12)) * .55); c.over(rgb('#d8c79a') * .8, sm(.18, 0, c.n[:, 2] + .85) * .6)
 @painter
@@ -42,13 +42,54 @@ def parts():
         P.append(loft('pinca' + s, [(o - d * .04, .05, .05), (o + d * .07 * big, .13 * big, .105 * big), (o + d * .2 * big, .155 * big, .115 * big), (o + d * .33 * big + V(k * .055, 0, .0) * big, .085 * big, .075 * big), (o + d * .48 * big + V(k * .055, 0, 0) * big, .05 * big, .045 * big), (o + d * .6 * big + V(k * .0, 0, 0), 0, 0)], n=9, bone='hand' + s, paint='shell', front=(0, 0, 1), res=1.15, angle=65))
         q0 = o + d * .24 * big + V(-k * .09, 0, .0) * big; P.append(loft('polegar' + s, [(q0 - d * .05, .05 * big, .05 * big), (q0 + d * .08 * big + V(-k * .035, 0, 0) * big, .05 * big, .052 * big), (q0 + d * .2 * big + V(-k * .03, 0, 0) * big, .034 * big, .035 * big), (q0 + d * .33 * big + V(k * .035, 0, 0) * big, 0, 0)], n=7, bone='dedo' + s, paint='shell', front=(0, 0, 1), angle=65))
         for j, (y, rr) in enumerate(((-.12, .62), (.12, .74), (.36, .72))):
-            a, b, c_, d_ = V(k * .36, y, .52), V(k * (rr - .06), y - .06 + .12 * j, .80 - .05 * j), V(k * (rr + .26), y - .16 + .2 * j, .42), V(k * (rr + .30), y - .24 + .26 * j, .0); P.append(loft(f'perna{j}a' + s, [(a, .06, .07), (b, .062, .075)], n=7, bone=f'perna{j}' + s, paint='shell')); P.append(loft(f'perna{j}b' + s, [(d_, 0, 0), (d_ * .8 + c_ * .2, .022, .026), (c_, .046, .055), (b, .06, .07), (b + V(-k * .03, 0, .03), .02, .02)], n=7, bone=f'perna{j}' + s, paint='shell'))
+            a, b, c_, d_ = V(k * .36, y, .52), V(k * (rr - .06), y - .06 + .12 * j, .80 - .05 * j), V(k * (rr + .26), y - .16 + .2 * j, .42), V(k * (rr + .30), y - .24 + .26 * j, .0); P.append(loft(f'perna{j}a' + s, [(a, .06, .07), (b, .062, .075)], n=7, bone=f'perna{j}' + s, paint='shell')); P.append(loft(f'perna{j}b' + s, [(d_, 0, 0), (d_ * .8 + c_ * .2, .022, .026), (c_, .046, .055), (b, .06, .07), (b + V(-k * .03, 0, .03), .02, .02)], n=7, bone=f'tibia{j}' + s, paint='shell'))
     return P
 bones = [('root', None, (0, 0, 0), (0, 0, .2)), ('corpo', 'root', (0, 0, .55), (0, 0, .8)), ('torre', 'corpo', (0, .3, .7), (0, .3, 1.5))]
 for s, k in (('.R', -1), ('.L', 1)):
     bones += [('olho' + s, 'corpo', (k * .13, -.4, .62), (k * .2, -.5, .95)), ('arm' + s, 'corpo', (k * .36, -.26, .55), (k * .62, -.46, .62)), ('fore' + s, 'arm' + s, (k * .62, -.46, .62), (k * .56, -.78, .6)), ('hand' + s, 'fore' + s, (k * .56, -.78, .6), (k * .5, -1.1, .68)), ('dedo' + s, 'hand' + s, (k * .45, -.98, .68), (k * .4, -1.2, .72))]
-    bones += [(f'perna{j}' + s, 'root', (k * .36, y, .52), (k * .7, y, .6)) for j, y in enumerate((-.12, .12, .36))]
-def idle(t): b = S_(t); return {'corpo': (1.5 * b, 0, 2 * S_(t, 1, .3)), 'torre': (1.6 * S_(t, 1, .1), 1.2 * S_(t, 1, .4), 0), 'olho.R': (8 * S_(t, 1, .2), 8 * S_(t, 2, .1), 14 * S_(t, 1, .5)), 'olho.L': (8 * S_(t, 1, .6), 8 * S_(t, 2, .4), 14 * S_(t, 1, .1)), 'arm.R': (5 * b, 0, 3 * b), 'arm.L': (-5 * S_(t, 1, .2), 0, 0), 'dedo.R': (0, 0, -10 + 10 * max(0, S_(t, 3)) ** 3), 'dedo.L': (0, 0, 10 - 16 * max(0, S_(t, 3, .4)) ** 3)}, (0, 0, .02 * b)
-def talk(t): p, r = idle(t); p.update({'arm.R': (-18 + 12 * S_(t, 2), 0, 10 * S_(t, 1)), 'dedo.R': (0, 0, -20 * max(0, S_(t, 5))), 'dedo.L': (0, 0, 20 * max(0, S_(t, 5, .5))), 'corpo': (4 * S_(t, 2), 0, 4 * S_(t, 1))}); return p, (0, 0, .03 * abs(S_(t, 2)))
-anims = dict(idle=(4., 1, idle), talk=(2.6, 1, talk))
+    for j, (y, rr) in enumerate(((-.12, .62), (.12, .74), (.36, .72))): b_, d_ = (k * (rr - .06), y - .06 + .12 * j, .80 - .05 * j), (k * (rr + .30), y - .24 + .26 * j, .0); bones += [(f'perna{j}' + s, 'corpo', (k * .36, y, .52), b_), (f'tibia{j}' + s, f'perna{j}' + s, b_, d_), (f'pe{j}' + s, f'tibia{j}' + s, d_, tuple(V(*d_) + V(k * .05, 0, 0)))]
+E = Esq(bones); DR, DL = V(.18, -.95, .28), V(-.18, -.95, .28); NR, NL = V(1, .19, 0), V(-1, .19, 0); WR, WL = V(-.56, -.78, .60), V(.56, -.78, .60); M = Maos(E, R=(WR, DR, NR), L=(WL, DL, NL))
+# ------------------------------------------------------------------ animação: uma casa que faz pechincha. Corpo pesado balança, a torre chega atrasada, cada olho cuida de um assunto.
+PERNAS6 = [(f'perna{j}' + s, f'tibia{j}' + s, f'pe{j}' + s, 0, (k * .75, 0, 1.)) for s, k in (('.R', -1), ('.L', 1)) for j in range(3)]
+def fecha(dur, ks): return lambda t: float(np.interp(t, [k[0] for k in ks], [k[1] for k in ks]))
+def clipe(dur, ks, R=None, L=None, laco=1, dR=None, dL=None, pes=None, bal=1., **meta):
+    """dR/dL: abertura do dedo da pinça em graus [(t, g)], + abre"""
+    c0 = chaves(ks, bool(laco)); w = lambda t: 1. if laco else max(0., min(1, t / .5, (dur - t) / .5)); n = max(1, round(dur / 2.2)); fr, fl = fecha(dur, dR or [(0, 0)]), fecha(dur, dL or [(0, 0)])
+    def g(t): b = S(t * n / dur) * w(t) * bal; return {'corpo': (1.2 * b, .8 * S(t / dur, .2) * w(t) * bal, 0), 'olho.R': (2 * S(t * n / dur, .2) * w(t), 0, 0), 'olho.L': (2 * S(t * n / dur, .5) * w(t), 0, 0), 'dedo.R': (0, 0, -fr(t)), 'dedo.L': (0, 0, fl(t))}, (0, 0, .012 * b)
+    def torre(f):
+        def h(t):
+            p, r = f(t); d = .28; u = t - d; q, r2 = f(u % dur if laco else max(0., u)); a = np.array(q.get('corpo', (0, 0, 0)), float); b = np.array(p.get('corpo', (0, 0, 0)), float); e = (a - b) * .9 + a * .55; p = dict(p); p['torre'] = tuple(np.array(p.get('torre', (0, 0, 0)), float) + e + np.array([(r2[1] - r[1]) * 60, (r2[0] - r[0]) * 60, 0])); return p, r
+        return h
+    f = planta(E, torre(mais(c0, g)), pes, pernas=PERNAS6); return (dur, laco, M(f, em='corpo', laco=bool(laco), R=R or (lambda t: GR), L=L or (lambda t: GL)), {'fps': 16, **meta})
+GR = K((-.55, -.70, .50), (.42, -.88, -.10), (.9, .42, .1), None, (-.6, .2, .9)); GL = K((.54, -.68, .52), (-.40, -.88, .05), (-.9, .4, .1), None, (.6, .2, .9)); O0 = {'corpo': (2, 0, 0), 'olho.R': (0, 0, 6), 'olho.L': (0, 0, -6)}
+# repouso: um olho em você, outro na mercadoria; as pinças contam sozinhas
+idle = clipe(4.6, [(0, O0, (-.01, 0, -.02)), (1.1, {'corpo': (1, 2, 3), 'olho.R': (4, 6, 30), 'olho.L': (-4, -4, -4)}, (-.035, 0, -.015)), (1.9, {'corpo': (2, 2, 3), 'olho.R': (14, 10, 34), 'olho.L': (-2, 4, 6)}, (-.035, 0, -.03)), (2.6, {'corpo': (3, -2, -3), 'olho.R': (0, -2, -4), 'olho.L': (10, -6, -34)}, (.03, 0, -.025)), (3.5, {'corpo': (1, -2, -3), 'olho.R': (-6, 2, 4), 'olho.L': (2, -12, -26)}, (.035, 0, -.01)), (4.6, O0, (-.01, 0, -.02))],
+    R=[(0, GR), (1.2, {**GR, 'p': (-.55, -.71, .53)}), (2.6, {**GR, 'p': (-.53, -.72, .47)}), (4.6, GR)], L=[(0, GL), (.6, {**GL, 'p': (.50, -.74, .60)}), (1.6, {**GL, 'p': (.48, -.75, .62)}), (2.6, {**GL, 'p': (.53, -.69, .50)}), (4.6, GL)], dR=[(0, 2), (2.7, 2), (2.95, 20), (3.05, -4), (3.2, 2), (4.6, 2)], dL=[(0, 0), (.6, 18), (.68, -6), (.85, 16), (.93, -6), (1.1, 16), (1.18, -6), (1.5, 0), (4.6, 0)])
+AB = lambda x=0., z=0.: K((-.74 + x, -.62, .86 + z), (-.30, -.75, .60), (.5, .5, .75), None, (-.7, .3, .4)); PQ = lambda x=0., z=0.: K((.46 + x, -.72, .74 + z), (-.45, -.80, .42), (-.8, .5, .2), None, (.7, .2, .5))
+# fala: abre a pinça grande para mostrar a loja, torre inclinada para a conversa
+fala = clipe(3.6, [(0, {'corpo': (3, 0, -4), 'olho.R': (-6, 0, 4), 'olho.L': (-6, 0, 0)}, (0, -.02, 0)), (.8, {'corpo': (-3, 2, -10), 'olho.R': (-10, 8, 18), 'olho.L': (-4, -6, 4)}, (.02, .03, .03)), (1.7, {'corpo': (7, 0, 2), 'olho.R': (-14, -4, 0), 'olho.L': (-14, 4, 0)}, (0, -.06, -.03)), (2.6, {'corpo': (0, -2, -7), 'olho.R': (-6, 0, 12), 'olho.L': (-10, -8, -12)}, (.02, .01, .02)), (3.6, {'corpo': (3, 0, -4), 'olho.R': (-6, 0, 4), 'olho.L': (-6, 0, 0)}, (0, -.02, 0))],
+    R=[(0, AB(.10, -.12)), (.8, AB(-.06, .10)), (1.65, AB(.16, -.10)), (1.85, AB(.15, -.16), 'acel'), (2.6, AB(-.02, .04)), (3.6, AB(.10, -.12))], L=[(0, PQ()), (1.7, PQ(.02, .06)), (3.6, PQ())], dR=[(0, 4), (.7, 26), (1.7, 24), (1.8, -4), (2.0, 20), (2.1, -4), (2.5, 16), (3.6, 4)], dL=[(0, 0), (2.2, 0), (2.4, 16), (2.5, -5), (2.7, 14), (2.8, -5), (3.0, 0), (3.6, 0)])
+# fala2: cochicho. O corpo desce e vem perto, a pinça grande tapa o lado, os olhos conferem a rua
+SEG = K((-.42, -.86, .84), (.30, -.42, .85), (.75, .6, .1), None, (-.8, .2, .3))
+fala2 = clipe(4.0, [(0, {'corpo': (12, 0, 5), 'olho.R': (-18, 0, 4), 'olho.L': (-18, 0, -2)}, (0, -.10, -.09)), (1.0, {'corpo': (13, 0, 6), 'olho.R': (-14, 6, 40), 'olho.L': (-20, 0, 2)}, (.0, -.11, -.10)), (1.9, {'corpo': (11, 2, 4), 'olho.R': (-20, 0, 2), 'olho.L': (-20, 0, 0)}, (.0, -.09, -.08)), (2.8, {'corpo': (13, -1, 5), 'olho.R': (-20, 0, -2), 'olho.L': (-12, -8, -42)}, (0, -.11, -.10)), (4.0, {'corpo': (12, 0, 5), 'olho.R': (-18, 0, 4), 'olho.L': (-18, 0, -2)}, (0, -.10, -.09))], R=lambda t: SEG, L=[(0, PQ(-.10, -.06)), (1.9, PQ(-.12, .02)), (2.1, PQ(-.10, -.04), 'acel'), (4.0, PQ(-.10, -.06))], dL=[(0, 4), (1.8, 18), (2.0, -4), (2.3, 4), (4.0, 4)], bal=.6)
+# fala3: conta nos estalos: as duas pinças batem o compasso do preço
+fala3 = clipe(3.0, [(0, {'corpo': (2, 3, 0), 'olho.R': (-8, 0, 0), 'olho.L': (-8, 0, 0)}, (-.03, 0, .01)), (.75, {'corpo': (4, -3, 0), 'olho.R': (-10, 8, 4), 'olho.L': (-4, 8, 4)}, (.03, 0, -.02)), (1.5, {'corpo': (2, 3, 0), 'olho.R': (-8, -8, -4), 'olho.L': (-12, -8, -4)}, (-.03, 0, .01)), (2.25, {'corpo': (4, -3, 0), 'olho.R': (-14, 0, 0), 'olho.L': (-14, 0, 0)}, (.03, 0, -.02)), (3.0, {'corpo': (2, 3, 0), 'olho.R': (-8, 0, 0), 'olho.L': (-8, 0, 0)}, (-.03, 0, .01))],
+    R=[(0, AB(.14, .06)), (.75, AB(.16, -.16)), (1.5, AB(.14, .06)), (2.25, AB(.16, -.16)), (3.0, AB(.14, .06))], L=[(0, PQ(.04, -.12)), (.75, PQ(.08, .16)), (1.5, PQ(.04, -.12)), (2.25, PQ(.08, .16)), (3.0, PQ(.04, -.12))], dR=[(0, 24), (.12, -5), (.4, 0), (1.35, 24), (1.62, -5), (1.9, 0), (2.85, 24), (3.0, 24)], dL=[(0, 0), (.65, 22), (.85, -5), (1.1, 0), (2.15, 22), (2.35, -5), (2.6, 0), (3.0, 0)])
+# gesto: limpa o olho esquerdo na articulação da pinça pequena, pisca o outro, confere o lustro
+OE = lambda x=0., z=0.: K((.42 + x, -.52, .90 + z), (-.62, -.30, .72), (-.6, .75, 0), None, (.9, .2, .2))
+limpa = clipe(3.8, [(0, O0, (-.01, 0, -.02)), (.6, {'corpo': (3, 2, -4), 'olho.R': (0, 0, -22), 'olho.L': (18, 16, 0)}, (-.02, 0, -.02)), (1.0, {'corpo': (3, 2, -4), 'olho.R': (0, 0, -24), 'olho.L': (26, 24, 14)}, (-.02, 0, -.02)), (1.35, {'corpo': (3, 2, -4), 'olho.R': (4, 0, -24), 'olho.L': (10, 12, -14)}, (-.02, 0, -.02)), (1.7, {'corpo': (3, 2, -4), 'olho.R': (0, 0, -24), 'olho.L': (26, 24, 14)}, (-.02, 0, -.02)), (2.05, {'corpo': (3, 2, -4), 'olho.R': (4, 0, -24), 'olho.L': (10, 12, -14)}, (-.02, 0, -.02)), (2.6, {'corpo': (-1, 0, 0), 'olho.R': (-6, 0, 0), 'olho.L': (-14, 0, 0)}, (0, .01, .02)), (3.0, {'corpo': (-1, 0, 0), 'olho.R': (-6, 0, 10), 'olho.L': (-14, 0, -10)}, (0, .01, .02)), (3.8, O0, (-.01, 0, -.02))],
+    L=[(0, GL), (.6, OE(.05, .0)), (1.0, OE(-.01, .03)), (1.35, OE(.03, -.05)), (1.7, OE(-.01, .03)), (2.05, OE(.03, -.05)), (2.7, PQ(.06, -.02)), (3.7, GL), (3.8, GL)], dL=[(0, 0), (.5, 12), (2.2, 12), (2.6, 0), (3.8, 0)], laco=0, olha=[[0, .8], [.4, .1], [2.3, .1], [2.8, .8]])
+# gesto: esfrega as pinças, mercador feliz
+EM = lambda s, u: K((s * (.40 + .02 * u), -.80 + .05 * u * s, .66 + .03 * u * s), (-s * .62, -.70, .34), (-s * .7, .6, .1), None, (s * .8, .2, .4))
+def _esf(s): return [(0, GR if s < 0 else GL), (.5, EM(s, 1))] + [(.5 + .22 * i, EM(s, (-1) ** i)) for i in range(1, 9)] + [(2.75, EM(s, 0)), (3.4, GR if s < 0 else GL)]
+esfrega = clipe(3.4, [(0, O0, (-.01, 0, -.02)), (.5, {'corpo': (7, 3, 0), 'olho.R': (-12, 0, -8), 'olho.L': (-12, 0, 8)}, (-.02, -.03, -.05)), (1.1, {'corpo': (7, -3, 0), 'olho.R': (-12, 6, -4), 'olho.L': (-12, 6, 10)}, (.02, -.03, -.06)), (1.7, {'corpo': (7, 3, 0), 'olho.R': (-12, -6, -10), 'olho.L': (-12, -6, 4)}, (-.02, -.03, -.05)), (2.3, {'corpo': (7, -3, 0), 'olho.R': (-14, 0, -6), 'olho.L': (-14, 0, 6)}, (.02, -.03, -.06)), (3.4, O0, (-.01, 0, -.02))], R=_esf(-1), L=_esf(1), laco=0, ev=[[.72, 'casca'], [1.16, 'casca'], [1.6, 'casca'], [2.04, 'casca']])
+# vira no lugar: três patas por vez
+def _vp(s, j, k): f = 0 if (j + (s == '.L')) % 2 == 0 else .5; return lambda t, f=f: .10 * max(0, S(t / .8, f)) ** .8
+def vira_(t):
+    u = t / .8; p = {'corpo': (3, 3 * S(u), 3 * S(u, .25)), 'torre': (0, -4 * S(u, -.12), 0), 'olho.R': (4 * S(u, .3), 6 * S(u), 0), 'olho.L': (4 * S(u, .5), 6 * S(u), 0)}; r = (0, 0, .012 + .02 * abs(S(u))); p = dict(p)
+    for s, k in (('.R', -1), ('.L', 1)):
+        for j in range(3): E.ik(p, r, f'perna{j}' + s, f'tibia{j}' + s, f'pe{j}' + s, E.b[f'pe{j}' + s][1] + V(0, 0, _vp(s, j, k)(t)), (k * .75, 0, 1.))
+    return p, r
+vira = (.8, 1, M(vira_, em='corpo', laco=True, R=lambda t: GR, L=lambda t: GL), {'fps': 24})
+anims = dict(idle=idle, fala=fala, fala2=fala2, fala3=fala3, limpa=limpa, esfrega=esfrega, vira=vira)
 if __name__ == '__main__': build('caranguejo', parts(), bones, 512, anims=anims, ao_dist=.5)

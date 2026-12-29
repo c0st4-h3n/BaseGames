@@ -56,7 +56,7 @@ class Esq:
         P, Rr = {}, {}
         for n in s.ordem:
             p, h, _ = s.b[n]; q = rot3(pose.get(n, (0, 0, 0)))
-            if p is None: P[n] = h + V(*raiz); Rr[n] = q
+            if p is None: P[n] = h + (V(*raiz) if n == s.ordem[0] else 0); Rr[n] = q       # só o primeiro osso anda com a raiz, como no jogo
             else: P[n] = P[p] + Rr[p] @ (h - s.b[p][1]); Rr[n] = Rr[p] @ q
         return P, Rr
     def ponto(s, pose, raiz, osso, rep):
@@ -67,7 +67,8 @@ class Esq:
         P, Q = s.fk(pose, raiz); par = s.b[a][0]; Rp = Q[par] if par else np.eye(3); H = P[a]; h0, k0, f0 = s.b[a][1], s.b[b][1], s.b[c][1]; L1, L2 = np.linalg.norm(k0 - h0), np.linalg.norm(f0 - k0)
         D = V(*alvo) - H; d = np.linalg.norm(D) + 1e-9; u = D / d; d = min(max(d, abs(L1 - L2) + .004), (L1 + L2) * .998); pl = V(*polo); pl = pl - u * pl.dot(u); pl /= np.linalg.norm(pl) + 1e-9
         co = min(1, max(-1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))); K = u * L1 * co + pl * L1 * math.sqrt(1 - co * co); F = u * d; q0 = V(*(polo0 or polo))
-        R1 = _quadro(K, pl) @ _quadro(k0 - h0, q0).T; R2 = _quadro(F - K, pl) @ _quadro(f0 - k0, q0).T; pose[a] = Rp.T @ R1; pose[b] = R1.T @ R2
+        N = np.cross(u, pl); R1 = _quadro(K, np.cross(N, K)) @ _quadro(k0 - h0, q0).T; R2 = _quadro(F - K, np.cross(N, F - K)) @ _quadro(f0 - k0, q0).T;      # pela normal do plano da perna: com pl o osso virava 180 graus quando a perna dobrava demais
+        pose[a] = Rp.T @ R1; pose[b] = R1.T @ R2
         if ori is not None: pose[c] = R2.T @ ori
         return pose
 PERNAS = (('thigh.R', 'shin.R', 'foot.R', 0.), ('thigh.L', 'shin.L', 'foot.L', .5))

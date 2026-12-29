@@ -51,19 +51,19 @@ const ARVORE = {
   },
   nos: {
     g1: { ramo: 'guerreiro', custo: 1, nome: 'Dentes de Ferro', desc: 'O garfo vira o Forcado de Guerra: três dentes largos e pesados. O terceiro golpe esmaga e o pesado quebra qualquer guarda.', efeito: 'Forma nova: Guerra', forma: 'guerra' },
-    g2: { ramo: 'guerreiro', custo: 1, nome: 'Aparo', desc: 'Bloqueie no instante do golpe para prender a arma do inimigo. O próximo ataque vira um contragolpe.', efeito: 'Contragolpe ×2,5', pede: 'g1' },
+    g2: { ramo: 'guerreiro', custo: 2, nome: 'Aparo', desc: 'Bloqueie no instante do golpe para prender a arma do inimigo. O próximo ataque vira um contragolpe.', efeito: 'Contragolpe ×2,5', pede: 'g1' },
     g3: { ramo: 'guerreiro', custo: 2, nome: 'Couro Grosso', desc: 'O bloqueio não deixa passar dano nenhum, e ninguém interrompe seu golpe pesado.', efeito: 'Bloqueio total', pede: 'g2' },
-    g4: { ramo: 'guerreiro', custo: 2, nome: 'Colheita', desc: 'Com o Forcado de Guerra, carregue o pesado até o fim para dar um giro completo que derruba os pequenos. Matar devolve fôlego.', efeito: 'Giro e +30 de fôlego por morte', pede: 'g3' },
+    g4: { ramo: 'guerreiro', custo: 3, nome: 'Colheita', desc: 'Com o Forcado de Guerra, carregue o pesado até o fim para dar um giro completo que derruba os pequenos. Matar devolve fôlego.', efeito: 'Giro e +30 de fôlego por morte', pede: 'g3' },
     g5: { ramo: 'guerreiro', custo: 3, nome: 'Fome de Sapo', desc: 'O garfo engole o que acerta. Falta o selo da casa do Sapo.', efeito: 'Trancado: selo do Sapo', pede: 'g4', trancado: 'sapo' },
     a1: { ramo: 'assassino', custo: 1, nome: 'Dente Fino', desc: 'O garfo vira o Ferrão: duas lâminas curvas e leves. Quatro golpes rápidos, e pelas costas o dano é 2,5 vezes maior.', efeito: 'Forma nova: Ferrão', forma: 'ferrao' },
-    a2: { ramo: 'assassino', custo: 1, nome: 'Passo de Raposa', desc: 'A esquiva gasta menos e pode ser repetida no ar. Esquivar no último instante deixa o tempo lento, e o golpe seguinte é crítico.', efeito: 'Esquiva dupla e crítico ×2', pede: 'a1' },
+    a2: { ramo: 'assassino', custo: 2, nome: 'Passo de Raposa', desc: 'A esquiva gasta menos e pode ser repetida no ar. Esquivar no último instante deixa o tempo lento, e o golpe seguinte é crítico.', efeito: 'Esquiva dupla e crítico ×2', pede: 'a1' },
     a3: { ramo: 'assassino', custo: 2, nome: 'Arremesso', desc: 'Com o Ferrão, o botão direito lança um dente no lugar do bloqueio. São três, e cada um interrompe um golpe. Recupere dos corpos.', efeito: '3 dentes de arremesso', pede: 'a2' },
-    a4: { ramo: 'assassino', custo: 2, nome: 'Sombra', desc: 'Agachado, você é visto a um terço da distância. Golpe pelas costas em quem não viu mata um inimigo comum.', efeito: 'Morte silenciosa', pede: 'a3' },
+    a4: { ramo: 'assassino', custo: 3, nome: 'Sombra', desc: 'Agachado, você é visto a um terço da distância. Golpe pelas costas em quem não viu mata um inimigo comum.', efeito: 'Morte silenciosa', pede: 'a3' },
     a5: { ramo: 'assassino', custo: 3, nome: 'Asa Muda', desc: 'Cair sobre a presa sem mexer o ar. Falta o selo da casa da Coruja.', efeito: 'Trancado: selo da Coruja', pede: 'a4', trancado: 'coruja' },
     m1: { ramo: 'mago', custo: 1, nome: 'Dentes Acesos', desc: 'O garfo vira o Candelabro: chamas verdes nas pontas, que alcançam mais longe e queimam. O botão direito lança Brasa.', efeito: 'Forma nova: Candelabro', forma: 'candelabro' },
-    m2: { ramo: 'mago', custo: 1, nome: 'Laço de Luz', desc: 'Com o Candelabro, segure o botão direito e solte: um círculo no chão prende quem pisar por 2 segundos.', efeito: 'Prende por 2 s', pede: 'm1' },
+    m2: { ramo: 'mago', custo: 2, nome: 'Laço de Luz', desc: 'Com o Candelabro, segure o botão direito e solte: um círculo no chão prende quem pisar por 2 segundos.', efeito: 'Prende por 2 s', pede: 'm1' },
     m3: { ramo: 'mago', custo: 2, nome: 'Fogo-fátuo', desc: 'Duas chamas giram ao seu redor enquanto você segura o Candelabro e atacam sozinhas.', efeito: '2 chamas que atacam', pede: 'm2' },
-    m4: { ramo: 'mago', custo: 2, nome: 'Clarão', desc: 'O pesado do Candelabro vira uma explosão em cone que cega o grupo. Gasta óleo.', efeito: 'Cega o grupo por 2 s', pede: 'm3' },
+    m4: { ramo: 'mago', custo: 3, nome: 'Clarão', desc: 'O pesado do Candelabro vira uma explosão em cone que cega o grupo. Gasta óleo.', efeito: 'Cega o grupo por 2 s', pede: 'm3' },
     m5: { ramo: 'mago', custo: 3, nome: 'Maré Acesa', desc: 'Fogo que anda sobre a água. Falta o selo da casa da Lampreia.', efeito: 'Trancado: selo da Lampreia', pede: 'm4', trancado: 'lampreia' }
   }
 };

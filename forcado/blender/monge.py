@@ -1,6 +1,6 @@
 """Monge de Cera: cabeça de vela derretida, hábito de juta, livro de receitas proibidas."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import *; from mats import *
+from npcs_comum import *
 H = 'head'
 @painter
 def wax(c):
@@ -18,6 +18,8 @@ def rope(c): c.col(rgb('#5a4a2c'), rgb('#c0a870'), (np.sin(c.s * 190 + c.t * 150
 def page(c):
     c.col(rgb('#b8a478'), rgb('#e6d8ac'), c.noise(9)); ln = (c.v * 13) % 1; m = (ln > .35) * (ln < .62) * (c.noise((60, 60, 60), 2, 3) > .4) * (c.u > .1) * (c.u < .9) * (c.v > .08) * (c.v < .9); ph = (c.v > .5) * (c.u > .5); c.over(rgb('#2a1408'), m * (1 - ph) * .8)
     r = np.hypot((c.u - .72) * c.w, (c.v - .72) * c.h); c.over(rgb('#7a1a1a'), ph * sm(.012, .004, np.abs(r - .035)) * .9); c.over(rgb('#3a1208'), sm(.6, .78, c.noise(12, 4, 6)) * .7); c.dark(sm(.12, 0, np.minimum(c.u, 1 - c.u)), .4)
+WR, WL = V(-.20, -.40, 1.075), V(.20, -.40, 1.075); ELB = V(.40, -.02, 1.09); DR, NR, DL, NL = V(.35, -1, .05), V(.1, .1, 1), V(-.35, -1, .05), V(-.1, .1, 1)
+MR, BR = mao('R', WR, DR, NR, 'waxhand', 1.3, (6, 12), long=1.25); ML, BL = mao('L', WL, DL, NL, 'waxhand', 1.3, (6, 12), long=1.25); LC = V(0, -.55, 1.2); LT = np.array(eul(34, 0, 0)); LUP = LT @ V(0, 1, 0)          # centro do livro e direção da lombada
 def parts():
     P = []
     def melt(p): a = math.atan2(p[0], -p[1]); t = max(0, (p[2] - 1.9) / .2); p[2] += t * (.03 * math.sin(a * 2 + .7) + .028 * math.sin(a * 3 + 2)); k = 1 + .045 * math.sin(a * 5 + p[2] * 3); p[0] *= k; p[1] *= k; return p
@@ -31,17 +33,54 @@ def parts():
     P.append(weigh(loft('habito', [((0, .04, 0), .42, .38), ((0, .03, .25), .355, .32), ((0, .02, .6), .295, .255), ((0, .01, .95), .245, .20), ((0, 0, 1.18), .275, .215), ((0, .01, 1.35), .285, .2), ((0, .02, 1.46), .2, .16)], n=14, paint='habit'), lambda v: skirt(1., .1)(v) if v[2] < 1. else {'chest': min(1, (v[2] - .95) / .2), 'hips': 1 - min(1, (v[2] - .95) / .2)}))
     P.append(loft('corda', [((0, .01, .945), .262, .215), ((0, .01, .995), .262, .215)], n=14, bone='hips', paint='rope', res=1.1)); P.append(loft('corda_p', [((-.08, -.255, .36), .02, .02), ((-.08, -.262, .40), .03, .03), ((-.085, -.24, .66), .016, .016), ((-.08, -.215, .96), .018, .018)], n=5, bone='hips', paint='rope'))
     wR, wL = V(-.20, -.40, 1.075), V(.20, -.40, 1.075); eR, eL = V(-.40, -.02, 1.09), V(.40, -.02, 1.09)
-    P += hand('R', wR, (.35, -1, .05), (.1, .1, 1), 'hand.R', 'waxhand', 1.3, curl=(6, 12), long=1.25); P += hand('L', wL, (-.35, -1, .05), (-.1, .1, 1), 'hand.L', 'waxhand', 1.3, curl=(6, 12), long=1.25)
+    P += MR + ML
     for s, e, w, k in (('.R', eR, wR, -1), ('.L', eL, wL, 1)): S = V(k * .27, .01, 1.36); d = (w - e) / np.linalg.norm(w - e); P.append(loft('manga' + s, [(S + V(-k * .06, 0, .02), .1, .11), (S * .5 + e * .5, .105, .115), (e, .11, .115), (e * .4 + w * .6, .135, .15), (w - d * .02, .155, .175)], n=9, bone=['arm' + s, 'arm' + s, {'arm' + s: .5, 'fore' + s: .5}, 'fore' + s, 'fore' + s], paint='habit', two=True)); P.append(loft('pulso' + s, [(e, .04, .04), (w, .038, .036)], n=6, bone='fore' + s, paint='waxhand'))
     c = V(0, -.55, 1.2); T = eul(34, 0, 0)
     for s in (-1, 1): P.append(plate('capa_l' + 'RL'[s > 0], [(0, -.165), (s * .255, -.165), (s * .255, .165), (0, .165)], .022, at=tuple(c), R=T @ eul(-90, 0, 0) @ eul(0, s * 14, 0) @ eul(0, 0, 0), bone='livro', paint='leather', col='#6a2230')); P.append(plate('folhas' + 'RL'[s > 0], [(0, -.15), (s * .235, -.15), (s * .235, .15), (0, .15)], .036, at=tuple(c + V(0, -.012, .024)), R=T @ eul(-90, 0, 0) @ eul(0, s * 12, 0), bone='livro', paint='page', res=1.5))
+    pg = LT @ np.array(eul(-90, 0, 0)) @ np.array(eul(0, -5, 0)); P.append(grid('folha', [[tuple(LC + LT @ V(0, 0, .046) + pg @ V(-x, -.004 - .016 * math.sin(math.pi * x / .235), z)) for x in (.0, .06, .12, .18, .235)] for z in (.148, -.148)], bone='folha', paint='page', two=True, res=1.3))
     return P
 @painter
 def waxhand(c): PAINT['skin'](c, col='#dccb9c', col2='#7a5c38', seed=6, wr=.6)
 @painter
 def flame(c): d = np.abs(c.u - .5) * 2; c.col(rgb('#ff5a10'), rgb('#ffe27a'), sm(.95, .2, d + c.v * .55)); c.over(V(1, 1, .92), sm(.62, .1, d + np.abs(c.v - .22) * 1.4)); c.over(rgb('#2a50ff'), sm(.16, .0, c.v) * .6)
-bones = humanoid(hip=.96, chest=1.12, neck=1.48, head=1.5, sh=(.27, .01, 1.36), el=(.40, -.02, 1.09), wr=(.19, -.42, 1.12), legx=.13, knee=.5, extra=[('chama', 'head', (0, 0, 2.1), (0, 0, 2.4)), ('livro', 'chest', (0, -.5, 1.15), (0, -.7, 1.2))])
-def idle(t): b = S_(t); return {'chest': (1.2 * b, 0, 1.5 * S_(t, 1, .2)), 'head': (7 + 2.5 * S_(t, 1, .3), 3 * S_(t, 1, .1), 5 * S_(t, 1, .6)), 'chama': (9 * S_(t, 3, .1), 11 * S_(t, 4), 0), 'livro': (1.5 * b, 0, 0)}, (0, 0, .005 * b)
-def talk(t): b = S_(t); return {'chest': (2 * b, 0, 4 * S_(t, 1, .2)), 'head': (3 + 5 * S_(t, 3, .3), 6 * S_(t, 2, .1), 9 * S_(t, 1, .6)), 'chama': (14 * S_(t, 5, .1), 16 * S_(t, 6), 0), 'arm.R': (-10 - 8 * S_(t, 2), 0, -12), 'fore.R': (-24 - 12 * S_(t, 2, .2), 0, 0), 'livro': (2 * b, 0, 0)}, (0, 0, .006 * b)
-anims = dict(idle=(3., 1, idle), talk=(2.4, 1, talk))
+bones = humanoid(hip=.96, chest=1.12, neck=1.48, head=1.5, sh=(.27, .01, 1.36), el=tuple(ELB), wr=tuple(WL), legx=.13, knee=.5, extra=BR + BL + [('chama', 'head', (0, 0, 2.1), (0, 0, 2.4)), ('chamap', 'chama', (0, 0, 2.42), (0, 0, 2.5)), ('livro', 'chest', (0, -.5, 1.15), (0, -.7, 1.2)), ('folha', 'livro', tuple(LC + LT @ V(0, 0, .046)), tuple(LC + LT @ V(0, .2, .046)))])
+E = Esq(bones); M = Maos(E, R=(WR, DR, NR), L=(WL, DL, NL))
+# ------------------------------------------------------------------ animação: lento, devoto e meio surdo. As mãos moram no livro; a chama tem vida própria.
+PES = {'foot.R': [(0, (0, 0), -8)], 'foot.L': [(0, (0, 0), 8)]}; RR, RL = M.base('R'), M.base('L'); RR['f'] = RL['f'] = (4, 6, 0); LV_ = {'R': 'livro', 'L': 'livro'}
+def fogo(dur, k=1., vento=None):
+    """chama: harmônicos que fecham no laço, mais um vento opcional (graus para o lado, para a frente)"""
+    a, b, c = round(2.3 * dur), round(3.7 * dur), round(6.1 * dur)
+    def g(t): x, y = vento(t) if vento else (0, 0); return {'chama': (k * (5 * S(t * a / dur) + 4 * S(t * b / dur, .3) + 2.5 * S(t * c / dur)) + y, k * (6 * S(t * a / dur, .2) + 4 * S(t * b / dur, .7) + 3 * S(t * c / dur, .4)) + x, 0)}, (0, 0, 0)
+    return g
+A = Ator(E, M, PES, {'R': RR, 'L': RL}, LV_, resp=1.1, ritmo=4.6, atrasos={'livro': .06}); clipe = lambda dur, ks, R=None, L=None, vento=None, k=1., **kw: A.clipe(dur, ks, R, L, extra=fogo(dur, k, vento), **kw)
+B0 = {'hips': (1, 0, 0), 'chest': (4, 0, 0), 'head': (16, 0, 9), 'livro': (0, 0, 0)}
+# lê: a cabeça percorre a linha devagar e volta de um tranco; na terceira linha acha graça e balança
+idle = clipe(4.8, [(0, {**B0, 'head': (15, 0, 10)}), (1.15, {**B0, 'head': (16, 1, -10)}), (1.42, {**B0, 'head': (17, 0, 10)}, None, 'suave'), (2.5, {**B0, 'head': (18, -1, -10), 'chest': (5, 0, -2)}, (.006, 0, -.004)), (2.78, {**B0, 'head': (19, 0, 9)}, None, 'suave'), (3.3, {**B0, 'head': (14, 8, 2), 'chest': (3, 1, 2)}, (-.008, 0, 0)), (3.7, {**B0, 'head': (18, -7, 3), 'chest': (4, -1, 1)}, (-.004, 0, -.002)), (4.1, {**B0, 'head': (14, 5, 6)}), (4.8, {**B0, 'head': (15, 0, 10)})],
+    R=[(0, RR), (3.25, RR), (3.42, {**RR, 'f': (26, 20, 6)}), (3.62, {**RR, 'f': (2, 4, 0)}), (3.82, {**RR, 'f': (24, 18, 6)}), (4.1, RR), (4.8, RR)], olha=.35)
+DEDO = lambda x=0., z=0., i=0.: K((-.30 + x, -.36, 1.50 + z), (.10 + i, -.42, .90), (.95, .15, 0), (14, 18, 4), (-.75, .35, -.6))
+fala = clipe(4.0, [(0, {'hips': (0, 0, 0), 'chest': (1, 0, 5), 'head': (2, 5, -4), 'livro': (-4, 0, 0)}), (1.0, {'hips': (1, 0, 1), 'chest': (5, 0, 7), 'head': (9, -4, -6), 'livro': (-2, 0, 0)}, (0, -.015, -.006)), (2.0, {'hips': (0, 0, -1), 'chest': (-2, 0, 3), 'head': (-5, 8, 0), 'livro': (-5, 0, 0)}, (0, .012, 0)), (3.0, {'hips': (1, 0, 1), 'chest': (5, 0, 7), 'head': (8, 2, -8), 'livro': (-2, 0, 0)}, (0, -.015, -.006)), (4.0, {'hips': (0, 0, 0), 'chest': (1, 0, 5), 'head': (2, 5, -4), 'livro': (-4, 0, 0)})],
+    R=[(0, DEDO()), (.85, DEDO(.02, .07)), (1.05, DEDO(.0, -.02), 'acel'), (1.9, DEDO(-.05, .06, -.2)), (2.85, DEDO(.02, .08)), (3.05, DEDO(.0, -.02), 'acel'), (4.0, DEDO())], em={'R': 'chest'}, k=1.5)
+# sermão: a palma sobe devagar com a frase e desce no ponto final
+PAL = lambda x=0., z=0., f=(4, 8, 0): K((-.36 + x, -.40, 1.28 + z), (-.35, -.75, .45), (.15, .25, 1), f, (-.7, .5, -.6))
+fala2 = clipe(4.4, [(0, {'chest': (3, 0, 4), 'head': (8, -3, -4), 'livro': (-2, 0, 0)}), (1.7, {'hips': (-1, 0, 2), 'chest': (-6, 0, 8), 'head': (-12, 4, -8), 'livro': (-7, 0, 0)}, (0, .02, .006)), (2.3, {'hips': (-1, 0, 2), 'chest': (-7, 0, 8), 'head': (-13, 7, -8), 'livro': (-7, 0, 0)}, (0, .02, .006)), (2.85, {'hips': (2, 0, 1), 'chest': (9, 0, 4), 'head': (12, -2, -4), 'livro': (-1, 0, 0)}, (0, -.02, -.012), 'seco'), (3.4, {'hips': (1, 0, 0), 'chest': (6, 0, 3), 'head': (4, -6, -2), 'livro': (-2, 0, 0)}, (0, -.01, -.006)), (4.4, {'chest': (3, 0, 4), 'head': (8, -3, -4), 'livro': (-2, 0, 0)})],
+    R=[(0, PAL()), (1.7, PAL(-.10, .30, (0, 2, 0))), (2.3, PAL(-.11, .32, (0, 2, 0))), (2.85, PAL(.03, -.02, (30, 34, 10)), 'seco'), (3.4, PAL(.02, .0, (22, 24, 8))), (4.4, PAL())], em={'R': 'chest'}, k=1.7)
+# aponta a linha da receita e olha para você por cima do livro
+LIN = lambda u, h=0.: K((-.115 + u, -.44, 1.445 + h), (.35, -.72, -.62), (.45, .1, -.9), (6, 12, 6), (-.8, .3, -.4))
+fala3 = clipe(3.8, [(0, {'hips': (1, 0, 1), 'chest': (5, 0, 2), 'head': (17, 3, 3), 'livro': (-3, 0, 0)}), (.9, {'hips': (1, 0, 1), 'chest': (6, 0, 2), 'head': (18, 3, -5), 'livro': (-3, 0, 0)}), (1.3, {'hips': (2, 0, 1), 'chest': (8, 0, 2), 'head': (-10, 6, -4), 'livro': (-5, 0, 0)}, (0, -.02, -.01)), (2.3, {'hips': (2, 0, 1), 'chest': (8, 0, 1), 'head': (-9, -7, 2), 'livro': (-5, 0, 0)}, (0, -.02, -.01)), (2.8, {'hips': (1, 0, 1), 'chest': (5, 0, 2), 'head': (17, 0, 5), 'livro': (-3, 0, 0)}), (3.8, {'hips': (1, 0, 1), 'chest': (5, 0, 2), 'head': (17, 3, 3), 'livro': (-3, 0, 0)})],
+    R=[(0, LIN(0)), (.9, LIN(.10)), (1.1, LIN(.10, .05)), (1.25, LIN(.10, .0), 'acel'), (1.45, LIN(.10, .05)), (1.6, LIN(.10, .0), 'acel'), (2.5, LIN(.10, .02)), (2.9, LIN(-.01, .03)), (3.8, LIN(0))], k=1.3, olha=[[0, .1], [.9, .1], [1.3, .9], [2.3, .9], [2.8, .1], [3.8, .1]])
+# vira a página
+PG = lambda x, y, z, f=(30, 34, 20): K((x, y, z), (.30, -.62, -.72), (.45, .3, -.8), f, (-.8, .3, -.4))
+def _folha(t): a = 158 * float(sm(1.0, 1.9, t)) + 202 * float(sm(2.96, 3.0, t)); return {'folha': giro(LUP, a)}, (0, 0, 0)
+_pag = clipe(3.2, [(0, {**B0, 'head': (15, 0, 10)}), (.6, {**B0, 'head': (20, 3, 6)}), (1.0, {**B0, 'head': (20, 3, 6), 'livro': (-3, 0, 0)}), (1.8, {**B0, 'head': (18, -3, -8), 'livro': (2, 0, 0)}), (2.3, {**B0, 'head': (22, 0, -10)}, (0, -.01, -.006)), (3.2, {**B0, 'head': (15, 0, 10)})],
+    R=[(0, RR), (.35, PG(-.30, -.46, 1.36, (10, 12, 0))), (.75, PG(-.255, -.50, 1.335, (8, 10, 0))), (1.0, PG(-.24, -.50, 1.36)), (1.4, PG(-.10, -.47, 1.56)), (1.85, PG(.06, -.46, 1.44, (16, 18, 6))), (2.05, PG(.07, -.46, 1.42, (2, 4, 0))), (2.5, PG(-.22, -.50, 1.40, (4, 6, 0))), (3.0, RR), (3.2, RR)], laco=0, fps=24, olha=[[0, .3], [.4, 0], [2.6, 0], [3.2, .3]])
+def _p2(t): p, r = _pag[2](t); p['folha'] = _folha(t)[0]['folha']; return p, r
+pagina = (_pag[0], 0, _p2, {**_pag[3], 'ev': [[1.2, 'pagina']]})
+# protege a chama: bate o vento, ela deita; ele se encolhe e faz concha com a mão até ela subir
+def _vento(t): k = float(sm(.25, .5, t) * sm(2.5, 1.5, t)); return (-52 * k * (1 + .16 * S(t * 5)), 12 * k)
+CON = lambda s=0.: K((-.355 + s, -.20, 1.93), (.22, -.12, .96), (.95, -.25, .1), (26, 30, 0), (-.9, .2, -.4))
+protege = clipe(3.8, [(0, {**B0, 'head': (15, 0, 10)}), (.45, {'hips': (0, 0, 0), 'chest': (-2, 3, -4), 'head': (-4, 6, -4)}, (.01, .02, 0)), (.95, {'hips': (3, 2, 5), 'chest': (13, 6, 10), 'head': (20, -7, 12)}, (.02, -.01, -.03)), (2.1, {'hips': (3, 2, 5), 'chest': (14, 6, 10), 'head': (21, -8, 13)}, (.02, -.01, -.034)), (2.7, {'hips': (1, 0, 1), 'chest': (4, 1, 3), 'head': (-8, 3, -6)}, (0, .01, -.004)), (3.1, {'hips': (1, 0, 0), 'chest': (3, 0, 0), 'head': (-4, 4, 5)}), (3.8, {**B0, 'head': (15, 0, 10)})],
+    R=[(0, RR), (.30, K((-.33, -.38, 1.30), (.1, -.6, .8), (.8, .3, .3), (4, 6, 0), (-.8, .4, -.5))), (.85, CON()), (1.2, CON(.01)), (2.2, CON(.006)), (2.6, CON(-.09)), (3.1, PAL(.08, -.10)), (3.7, RR), (3.8, RR)], em={'R': 'chest'}, laco=0, vento=_vento, ev=[[.22, 'vento']], olha=[[0, .3], [.3, 0], [2.3, 0], [2.7, .8], [3.8, .35]])
+def vira_(t): u = t / .9; return {'hips': (1, 3 * S(u), 2 * S(u, .2)), 'chest': (4, -2 * S(u), 0), 'head': (8, 0, 0), 'livro': (0, 0, 0)}, (.018 * S(u), 0, .010 * abs(S(u)) - .008)
+_v = lambda t: mais(vira_, fogo(.9, 1.6))(t); vira = (.9, 1, A.maos(_v), {})
+anims = dict(idle=idle, fala=fala, fala2=fala2, fala3=fala3, pagina=pagina, protege=protege, vira=vira)
 if __name__ == '__main__': build('monge', parts(), bones, 512, anims=anims)
