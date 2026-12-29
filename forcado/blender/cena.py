@@ -12,6 +12,7 @@ def tile(name, pid, expo=.30, sat=.6, k=1.25, tint=(1, 1, 1), emb=1.2, size=256,
     h = ndi.gaussian_filter(h, 2, mode='wrap'); gy = np.roll(h, 3, 0) - np.roll(h, -3, 0); gx = np.roll(h, 3, 1) - np.roll(h, -3, 1); s = 1 + np.clip((-gy * 1.0 - gx * .6) * 7 * emb, -.7, .9); cav = 1 + np.clip((h - ndi.gaussian_filter(h, 22, mode='wrap')) * 3.2 * emb, -.8, .5)
     l = lum(a)[..., None]; c = (l + (a - l) * sat) * np.array(tint) * (s * cav)[..., None]
     if over: c = over(c, h)
+    c = np.asarray(Image.fromarray((np.clip(c / max(c.max() * .8, 1e-3), 0, 1) * 255).astype(np.uint8)).resize((size, size), Image.BOX), float) / 255; c = np.clip(tone(c, np.ones(c.shape[:2], bool), expo, k), 0, 1); Image.fromarray((c * 255).astype(np.uint8)).save(os.path.join(OUT, name + '.jpg'), quality=88, subsampling=0)
 # ================================================================== terreno
 CAP, CAMINHO = [], []                              # preenchidos por define()
 CFG = dict(relevo=1.5, parede=4.5, parede2=7., lim=(-46, 46, -54, 52), chao=None, lixo=.95)
@@ -86,7 +87,7 @@ def arch(c, rot, w, h, th=.6, m='pedra', dz=0., N=7, bw=.38, sc=.6, leg=True):
         if i:
             o = (i - 1) * 4; L = math.dist(full[i - 1], (x, z)) * sc; q = s * sc
             for k in range(4): k2 = (k + 1) % 4; f.append([o + k, o + 4 + k, o + 4 + k2, o + k2]); w_ = [bw, th, bw, th][k] * sc; uv.append([(0, q - L), (0, q), (w_, q), (w_, q - L)])
-    v = np.array(vs) @ M.T + V(*c) + V(0, 0, dz); add(m, v, [x[::-1] for x in f], [x[::-1] for x in uv], 40)
+    v = np.array(vs) @ M.T + V(*c) + V(0, 0, dz); add(m, v, f, uv, 40)
 def tower(x, y, r, h, n=12, roof=0., cren=True, lit=3, m='muro', base=None, sc=.3, tilt=0., collide=True):
     z = (Hh(x, y) if base is None else base) - 1.; hs = [0, h * .1, h * .4, h * .72, h * .9, h * .93, h]; rs = [r * 1.16, r * 1.05, r, r * .97, r * .97, r * 1.14, r * 1.15]; p = loft('t', [((0, 0, a), b, b, (0, 0, 1)) for a, b in zip(hs, rs)], n=n); part(m, p, sc, (x, y, z), R.random() * 90, 35)
     if cren:
