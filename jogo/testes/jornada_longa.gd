@@ -763,6 +763,99 @@ func teste_criar() -> void:
 	await _terminar()
 
 
+## Do icone ao fim do segundo dia, sem pular nada: cria a pessoa, segue so o que a tela diz, entra em casa e dorme la dentro.
+## Cada frase nova vira uma linha com segundos e toques, e uma foto. E o ensaio de quem nunca viu o jogo.
+func teste_primeira_vez() -> void:
+	await _abrir_pela_primeira_vez(11)
+	_ouvir_marcos()
+	var m: Mundo = jogo.mundo
+	var t: Painel = jogo.telas[&"criar"]
+	await _passo("abriu o jogo")
+	if _tem_criar():
+		for aba: String in ["rosto", "cabelo", "roupa", "nome"]:
+			await _ler(" ".join(_escrito()).left(60))
+			await _criar_ate(aba, t)
+			await _passo("criar, pagina " + aba)
+		await _ler("E o nome, qual é? Alex Duda Ariel")
+		await _aperte_este(t._campos.nome.get_parent().find_child("Ideias", true, false).get_child(0))
+		await _quadros(20)
+		_certo(m.aparencia.nome != "", "tocar numa ideia dá o nome: %s" % m.aparencia.nome)
+		await _passo("escolheu o nome")
+		await _aperte("Começar!")
+		_certo(await _ate(func() -> bool: return not _com_tela(), 400), "a roda sai e o jogo começa")
+	await _passo("na fazenda, pode andar")
+	await _dia_de_quem_chegou(1)
+	# a noite: a porta tem dois botoes, e a pessoa curiosa entra
+	if _tem_quarto() and _dia() == 1 and await _entrar_em_casa():
+		await _passo("entrou em casa")
+		if await _achar_dentro("Dormir"):
+			await _passo("achou onde dormir")
+			await _aperte("Dormir")
+			await _quadros(10)
+			if jogo.pergunta.visible:
+				await _ler(jogo.pergunta._texto.text)
+				await _passo("a pergunta de dormir")
+				await _calma()
+				await _aperte("Dormir", jogo.pergunta)
+			await _acordar(1)
+			await _passo("acordou")
+			if await _achar_dentro("Sair"):
+				await _aperte("Sair")
+				await _ate(func() -> bool: return not jogo.por_dentro.aberto and not jogo.por_dentro.passando(), 400)
+			await _passo("saiu de casa")
+	_igual(_dia(), 2, "a primeira noite passou")
+	await _dia_de_quem_chegou(2)
+	await _dormir_na_cama()
+	_igual(_dia(), 3, "a segunda noite passou")
+	await _passo("terceiro dia")
+	print("       a dica não disse o que fazer %d vezes" % sem_ordem)
+	await _conferir_guardado("na manhã do dia 3")
+	_certo(sem_ordem == 0, "nos dois primeiros dias a tela sempre disse o que fazer")
+	await _terminar()
+
+
+## Faz o que a frase da tela manda ate ela mandar dormir, ou ate nao haver mais ordem que se consiga cumprir.
+func _dia_de_quem_chegou(dia: int) -> void:
+	var ultima := ""
+	var teima := 0
+	while _dia() == dia and not desistiu and jogo.mundo.relogio.parte() < 0.9:
+		if _com_tela():
+			await _ler(" ".join(_escrito()).left(120))
+			await _passo("uma tela por cima")
+			await _fechar_tela()
+		await _quadros(20)
+		var d := _dica()
+		if _ordem(d) == &"dormir":
+			await _passo("dica: " + d)
+			await _ler(d)
+			return
+		if d != ultima:
+			ultima = d
+			teima = 0
+			await _passo("dica: " + d if d != "" else "sem dica nenhuma")
+			await _ler(d)
+		teima += 1
+		if teima > 3:
+			await _passo("fiz e a frase não mudou: " + d)
+			sem_ordem += 1
+			return
+		if not await _obedecer(d):
+			await _passo("não consegui: " + d if d != "" else "fiquei sem saber")
+			sem_ordem += 1
+			await _colher_tudo()
+			if teima > 1:
+				return
+
+
+var _passo_antes := [0.0, 0]
+
+
+func _passo(nome: String) -> void:
+	print("       %5.0f s (+%3.0f)  %3d toques (+%2d)  dia %d %2.0f%%  %3d moedas   %s" % [_agora(), _agora() - _passo_antes[0], toques, toques - _passo_antes[1], _dia(), jogo.mundo.relogio.parte() * 100.0, jogo.mundo.economia.moedas, nome])
+	_passo_antes = [_agora(), toques]
+	await _foto(nome.left(48))
+
+
 ## Toque nervoso no botao verde nao pula o rosto, o cabelo e a roupa.
 func teste_criar_com_pressa() -> void:
 	await _abrir_pela_primeira_vez(11)
