@@ -176,9 +176,9 @@ func _ready() -> void:
 		c.fov = float(q[2]); c.position += Vector3(float(q[0]), 0, float(q[1]))
 	for k in fotos:
 		# sem desenhar enquanto espera, que aqui e lento. Precisa de --fixed-fps: quadro sem desenho passa voando
-		RenderingServer.render_loop_enabled = n < 8
+		RenderingServer.render_loop_enabled = n < 11
 		for i in n:
-			if i == n - 5:
+			if i == n - 8:                      # com menos, o balao de maquina ainda sai cinza (docs/pesquisa/acabamento.md)
 				RenderingServer.render_loop_enabled = true
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

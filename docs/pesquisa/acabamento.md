@@ -22,7 +22,8 @@
 ## Tropeços
 - Quina dura na malha abre fresta na beirada engordada (a sola do sapato). Engordar menos perto do chão resolve.
 - Branco sem luz sai cinza, porque a exposição (AgX) baixa tudo. As cores do dia passam de 1.
-- **Peça desenhada pela primeira vez sai escura, sem o sol** (já estava em `casa_dentro.md`). A Godot compila um programa por material, feitio de malha e quantidade de luzes em volta (nenhuma, uma, várias), só na hora de desenhar. O balão tem um feitio só dele e nascia cinza por 2 quadros; o material novo aumentou para 3. `visual/esquenta.gd` desenha um grão de cada caso ao abrir, e agora ele nasce claro (medido com o jogo aberto há 90 quadros). Aquecer só o feitio, sem as luzes, não adiantou.
+- **Peça desenhada pela primeira vez sai escura, sem o sol** (já estava em `casa_dentro.md`). A Godot compila um programa por material, feitio de malha e quantidade de luzes em volta (nenhuma, uma, várias), só na hora de desenhar. O balão tem um feitio só dele: com o material novo, o primeiro de todos sai cinza por 3 quadros (antes, 2), num computador sem placa de vídeo.
+- **Aquecer o balão antes não vale o risco.** Desenhar escondido um grão de cada feitio, com cada quantidade de luzes, fez o balão nascer claro, mas o jogo passou a travar ao fechar (4 em 4 vezes, a thread principal esperando para sempre). Sem as luzes não trava, e também não adianta. Foi retirado.
   https://raw.githubusercontent.com/godotengine/godot/4.8-stable/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp (`pipeline_specialization`)
 
 ## Não confirmado
