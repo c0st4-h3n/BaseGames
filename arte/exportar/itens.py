@@ -8,16 +8,16 @@ import numpy as np
 from massa import *
 import massa
 from fazenda import soltar, almofada
-from plantas import CORES as CORES_PLANTAS, UMIDA, M_, cor, misto, polar, pedaco, degrade, folha, haste, conta, estrela, florzinha, espiga, OVAL, LAMINA, CORACAO, principal
+from plantas import CORES as CORES_PLANTAS, UMIDA, M_, cor, misto, polar, pedaco, degrade, folha, haste, conta, estrela, florzinha, espiga, OVAL, LAMINA, principal
 
 VIDRO = .56         # vidro com coisa dentro: brilha quase como polido
-CORES = dict(CORES_PLANTAS, rachadura='#3A2420', casca_ovo='#F6D3AE', casca_ovo2='#FFF0DC', palha1='#F0C860', palha2='#C98F35', leite='#FFFDF6', leite2='#E3E6EC', azul_leite='#3E86C8', la='#F3E2C6', la2='#D9BB8C', agulha='#4A8CC9',
-             linho='#F7ECD8', linho2='#D8C3A0', corda2='#B9804A', oleo='#F4AE12', oleo2='#FFD34A', tampa_verde='#3F9550', queijinho='#F5CB72', queijinho2='#C9731F', pano='#76B2E3',
-             massa_bolo='#E9B257', creme2='#FFF6E4', cereja='#C8102A', cereja2='#F0453A', massa_cenoura='#EE7F1F', chocolate='#4A2113', chocolate2='#7A3E22', crosta='#D98F38', crosta2='#F0B860', mussarela='#FFD565', manjericao='#3F9B45',
-             queijo='#FFCB45', queijo2='#E8951F', furo='#D98E1C', tecido='#E25A92', tecido2='#FFE3EC', papelao='#B98B52', molho='#C4170F', molho2='#E8402A', geleia='#A80E3E', geleia2='#D62E5C', dourado='#E9B030', suco='#4F2387', suco2='#7440B0', rolha='#D9A66C',
-             melancia_suco='#E43A46', melancia_suco2='#FF7F7A', copo='#D3EEF3', compota='#F7B21C', compota2='#FFD85C', roxo_doce='#7A3796', roxo_doce2='#A25BC0', papel_forma='#FFF1D8', pacote='#23A096', pacote2='#157F78', chip='#F08B2E', chip2='#8A2F62',
+CORES = dict(CORES_PLANTAS, rachadura='#3A2420', casca_ovo='#F6D3AE', casca_ovo2='#FFF0DC', palha1='#F0C860', palha2='#C98F35', leite='#FFFDF6', azul_leite='#3E86C8', la='#F3E2C6', la2='#D9BB8C', agulha='#4A8CC9',
+             linho='#F7ECD8', corda2='#B9804A', oleo='#F4AE12', tampa_verde='#3F9550', queijinho='#F5CB72', queijinho2='#C9731F', pano='#76B2E3',
+             massa_bolo='#E9B257', creme2='#FFF6E4', cereja='#C8102A', cereja2='#F0453A', massa_cenoura='#EE7F1F', chocolate='#4A2113', crosta='#D98F38', crosta2='#F0B860', mussarela='#FFD565', manjericao='#3F9B45',
+             queijo='#FFCB45', queijo2='#E8951F', furo='#D98E1C', tecido='#E25A92', tecido2='#FFE3EC', papelao='#B98B52', molho='#C4170F', molho2='#E8402A', geleia='#A80E3E', dourado='#E9B030', suco='#4F2387', rolha='#D9A66C',
+             melancia_suco='#E43A46', melancia_suco2='#FF7F7A', copo='#D3EEF3', compota='#F7B21C', roxo_doce='#7A3796', roxo_doce2='#A25BC0', papel_forma='#FFF1D8', pacote='#23A096', chip='#F08B2E', chip2='#8A2F62',
              pao='#D98A35', pao2='#F2B75E', miolo_pao='#FBE3B0', ferro='#6E8CA6', ferro2='#B4BFC9', papel_selo='#FFF6E2', ceu_selo='#5FB6DE', angola='#454B5E', barro='#CC7646', barro2='#E0936A', cupom='#FFC428', cupom2='#F29A1C', fio='#DB3A34', fio2='#F2695C',
-             lata='#AAB5C0', lata2='#CFD8DF', t1='#F0694F', t2='#FFC93C', t3='#3FA9D6', nota='#7C55C8', nota2='#A583E6', trana='#F2CD6A', trana2='#C99437', apito='#F5A623', apito2='#FFD15C', capa='#2F8F6B', capa2='#46B386', pagina='#FFF6E0', pergaminho='#F2DBA6', pergaminho2='#CDA567', tinta_x='#D9342B', mato='#7DBB62', rio='#5CBBD9')
+             lata='#AAB5C0', t1='#F0694F', t2='#FFC93C', t3='#3FA9D6', nota='#7C55C8', nota2='#A583E6', trana='#F2CD6A', trana2='#C99437', apito='#F5A623', capa='#2F8F6B', capa2='#46B386', pagina='#FFF6E0', pergaminho='#F2DBA6', pergaminho2='#CDA567', tinta_x='#D9342B', mato='#7DBB62', rio='#5CBBD9')
 
 
 def frente(p, sobe=0, gira=0):
@@ -73,9 +73,6 @@ def onda_solta(pts, n=9):
     p = [V(x) for x in pts]; p = [p[0] * 2 - p[1]] + p + [p[-1] * 2 - p[-2]]; r = []
     for u in np.linspace(0, len(pts) - 1 - 1e-6, n): k = int(u); t = u - k; a, b, c, d = p[k:k + 4]; r.append((b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) * .5)
     return r
-
-
-def rotulo(p, w, h, c='creme', i=0): return caixa((w, .022, h), Matrix.Translation(p), c, .010, nome='rotulo', i=i)
 
 
 # ------------------------------------------------------------------ da criacao
