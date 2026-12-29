@@ -189,7 +189,7 @@ const UI = (() => {
     },
     /* ---------------------------------------------------------- viagem entre altares já acesos */
     viagem() {
-      const s = S(), l = Object.entries(s.altares ?? {}).filter(([id]) => id !== s.altar?.id), el = janela('media', 'Seguir a cera', `<p class="fala">A cera escorre de um altar para o outro. Você também cabe.</p><div class="lista">${l.map(([id, a]) => `<button class="it" data-id="${id}">${lim(a.nome)}<small>${lim(J.zonas[a.zona]?.nome ?? '')}</small></button>`).join('')}<button class="it" data-id="volta">Ficar aqui</button></div>`, atalhos([[['↑', '↓'], 'escolher'], [['Enter'], 'ir'], [['Esc'], 'voltar']]));
+      const s = S(), l = Object.entries(s.altares ?? {}).filter(([id]) => id !== s.altar?.id), el = janela('media', 'Seguir a cera', `<p class="fala">A cera escorre de um altar para o outro. Você também cabe.</p><div class="lista">${l.map(([id, a]) => `<button class="it" data-id="${id}">${lim(a.nome)}<small style="margin-left:.8em;opacity:.7">${lim(J.zonas[a.zona]?.nome ?? '')}</small></button>`).join('')}<button class="it" data-id="volta">Ficar aqui</button></div>`, atalhos([[['↑', '↓'], 'escolher'], [['Enter'], 'ir'], [['Esc'], 'voltar']]));
       liga(el, '.it', e => { const a = s.altares[e.dataset.id]; if (!a) return volta(); fecha(); s.altar = { zona: a.zona, x: a.x, z: a.z, yaw: a.yaw, id: a.id }; J.salva(); J.vaiPara(a.zona, { x: a.x, z: a.z, yaw: a.yaw }); }); return pronta(el);
     },
     /* ---------------------------------------------------------- árvore: o garfo inteiro, um dente por caminho */
