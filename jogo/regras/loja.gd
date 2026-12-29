@@ -15,7 +15,7 @@ static func sortear(ajustes: Ajustes, armario: Dictionary, com_roupa: bool, nive
 	var liberadas: Array[Construcao] = []
 	var raras: Array[Construcao] = []
 	for c in ajustes.construcoes:
-		if c.tipo in ["enfeite", "chao", "movel"] and c.festa == "" and not c.unica:
+		if c.tipo in ["enfeite", "chao", "movel"] and c.festa == "" and not c.unica and (c.estacao < 0 or c.estacao == Calendario.estacao(dia)):
 			(raras if niveis.get(c.morador, 0) < c.nivel else liberadas).append(c)
 	for c: Construcao in _tirar(liberadas, 3 if feira else 2, sorte):
 		r.append({tipo = "construcao", id = c.id, moedas = maxi(5, roundi(c.preco * METADE)), cupons = ceili(c.preco * (0.8 - METADE) / VALE) + ceili(_soma(c.custa) / 2.0), resta = 2})

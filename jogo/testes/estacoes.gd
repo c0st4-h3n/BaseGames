@@ -45,6 +45,46 @@ func teste_cada_estacao_tem_o_que_plantar() -> void:
 			_igual(m.na_estacao(c.id), c.id in nomes, "%s na estacao %d" % [c.id, e])
 
 
+## De 2 a 3 enfeites so vendem numa estacao. Fora dela nao se compra, e quem ja tem usa o ano todo.
+func teste_enfeite_de_cada_estacao() -> void:
+	var todos: Array[Construcao] = ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.estacao >= 0)
+	_certo(todos.size() in range(8, 13), "de 8 a 12: %d" % todos.size())
+	for c in todos:
+		_certo(c.tipo == "enfeite" and c.festa == "" and c.morador == "" and c.pesquisa == "" and not c.unica and not ajustes.pecas.has(c.id), "%s ja depende de outra coisa" % c.id)
+	for e in 4:
+		var m := _mundo(3 + e * Calendario.ESTACAO)
+		_certo(m.enfeites_da_estacao(e).size() in [2, 3], "%d enfeites na estacao %d" % [m.enfeites_da_estacao(e).size(), e])
+		m.economia.moedas = 99999
+		for id in ajustes.itens():
+			m.economia.mochila[id] = 99
+		for c in todos:
+			var antes := [m.economia.moedas, m.economia.mochila.duplicate()]
+			if c.estacao == e:
+				_certo(m.falta_para(c.id) == "" and m.comprar_peca(c.id) and m.economia.moedas == antes[0] - c.preco, "%s vende na estacao %d: %s" % [c.id, e, m.falta_para(c.id)])
+				continue
+			_igual(m.falta_para(c.id), "Volta " + ["na primavera.", "no verão.", "no outono.", "no inverno."][c.estacao], c.id)
+			_certo(not m.comprar_peca(c.id) and [m.economia.moedas, m.economia.mochila] == antes and m.economia.pecas[c.id] == 0, "%s fora da estacao nao vende nem cobra" % c.id)
+			m.economia.pecas[c.id] = 1
+			var q := Vector2i(12, 12)
+			_certo(m.construir(c.id, q) and m.mover(q, Vector2i(16, 12)) and m.retirar(Vector2i(16, 12)) and m.economia.pecas[c.id] == 1, "%s que ja e da pessoa se usa o ano todo" % c.id)
+
+
+## Na banca do Quati tambem.
+func teste_loja_na_estacao() -> void:
+	var veio := {}
+	for dia in range(1, 4 * Calendario.ANO):
+		for s in 4:
+			var sorte := RandomNumberGenerator.new()
+			sorte.seed = hash([dia, s])
+			for o in Loja.sortear(ajustes, {}, true, {}, dia, sorte):
+				var c := ajustes.construcao(o.id) if o.tipo == "construcao" else null
+				if c != null and c.estacao >= 0:
+					veio[c.id] = true
+					if c.estacao != Calendario.estacao(dia):
+						_certo(false, "%s na banca no dia %d" % [c.id, dia])
+	_igual(veio.size(), ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.estacao >= 0).size(), "todos passam pela banca na epoca deles")
+
+
 ## Semente so se compra e so se planta na estacao. O que ja esta na terra termina, e a semente que sobrou espera o ano que vem.
 func teste_troca_de_estacao() -> void:
 	var m := _mundo(Calendario.ESTACAO - 1)

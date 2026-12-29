@@ -74,7 +74,7 @@ func montar(de: Mundo) -> void:
 	_fazer_cores()
 	set_process(false)
 	var fotos: Array[String] = []
-	fotos.assign(mundo.ajustes.itens().keys() + mundo.ajustes.construcoes.map(func(c: Construcao) -> String: return c.id))
+	fotos.assign(mundo.ajustes.itens().keys() + mundo.ajustes.construcoes.map(func(c: Construcao) -> String: return c.id) + mundo.ajustes.roupas.map(func(r: Roupa) -> String: return r.id))
 	add_child(FazendaAquece.new(fotos))
 	mundo.mudou_bolsa.connect(func() -> void: if visible: atualizar())
 
@@ -94,13 +94,13 @@ func abrir(qual := "") -> void:
 	VilaPecas.entrar(_faixa, 0.0, 0.94)
 
 
-## Presa e a que nem com dinheiro da: falta descobrir, falta amizade, e premio ou o dono ainda nao veio.
+## Presa e a que nem com dinheiro da: falta descobrir, falta amizade, e de outra estacao, e premio ou o dono ainda nao veio.
 func preso(c: Construcao) -> bool:
 	if mundo.economia.pecas.get(c.id, 0) > 0:
 		return false
 	if c.festa != "" or c.tipo == "vila":
 		return mundo.falta_para(c.id) != ""
-	return mundo.economia.falta_saber(c) != "" or (c.morador != "" and mundo.vila.nivel(c.morador) < c.nivel)
+	return not mundo.da_epoca(c) or mundo.economia.falta_saber(c) != "" or (c.morador != "" and mundo.vila.nivel(c.morador) < c.nivel)
 
 
 ## Em que aba esta uma construcao.
@@ -297,6 +297,7 @@ func _cartao(id: String) -> void:
 	nome.offset_bottom = 134
 	if _duas_linhas(nome, CARTAO.x - 14):       # a foto cede o lugar da outra linha
 		foto.position = Vector2((CARTAO.x - 78) * 0.5, 4)
+		foto.custom_minimum_size = Vector2(78, 78)
 		foto.size = Vector2(78, 78)
 		nome.offset_top = 86
 		nome.offset_bottom = 132
@@ -386,6 +387,9 @@ func _por_que_presa(l: HBoxContainer, c: Construcao) -> void:
 		l.add_child(Estilo.rotulo("prêmio", 22, Estilo.CLARO))
 	elif c.tipo == "vila":
 		l.add_child(Estilo.rotulo("no lugar" if (mundo.vila.chegou(c.mora) if c.mora != "" else mundo.tem_peca(c.id)) else "ainda vem", 22, Estilo.CLARO))
+	elif not mundo.da_epoca(c):
+		VilaPecas.esvaziar(l)                   # a frase ja ocupa a linha inteira
+		l.add_child(Estilo.rotulo("volta " + Calendario.quando(c.estacao), 20, Estilo.CLARO))
 	elif mundo.economia.falta_saber(c) != "":
 		l.add_child(Estilo.icone("pesquisa", 34))
 		l.add_child(Estilo.rotulo("pesquise", 21, Estilo.CLARO))
@@ -418,6 +422,11 @@ func _solta(c: Construcao) -> bool:
 	return not preso(c)
 
 
+## O nome na lista das vistas. O que e de uma estacao volta a ser novidade todo ano.
+func _visto(c: Construcao) -> String:
+	return c.id if c.estacao < 0 else "%s %d" % [c.id, Calendario.ano(mundo.relogio.dia)]
+
+
 ## O que se soltou desde a ultima vez que a pessoa abriu esta aba. A primeira vez de todas nao conta: seria tudo.
 func _ler_novos() -> void:
 	var quem := str(mundo.semente)
@@ -427,11 +436,11 @@ func _ler_novos() -> void:
 		var ja: Variant = f.get_value("vistos", quem) if f.has_section_key("vistos", quem) else null
 		_vistos = {de = quem}
 		for c in mundo.ajustes.construcoes:
-			if (ja is Array and c.id in ja) or (not ja is Array and _solta(c)):
-				_vistos[c.id] = true
+			if (ja is Array and _visto(c) in ja) or (not ja is Array and _solta(c)):
+				_vistos[_visto(c)] = true
 	_novos.clear()
 	for c in mundo.ajustes.construcoes:
-		if not _vistos.has(c.id) and _solta(c):
+		if not _vistos.has(_visto(c)) and _solta(c) and mundo.da_epoca(c):
 			_novos[c.id] = true
 
 
@@ -443,7 +452,7 @@ func _guardar_vistos() -> void:
 	for id: String in _casas:
 		if _novos.has(id):
 			_novos.erase(id)
-			_vistos[id] = true
+			_vistos[_visto(mundo.ajustes.construcao(id))] = true
 			mudou = true
 	if mudou and not Amostra.aberta():
 		var f := ConfigFile.new()               # so a fazenda de agora: as velhas saem do arquivo

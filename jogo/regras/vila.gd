@@ -29,7 +29,7 @@ const CIDADE: Array[int] = [1, 3, 6, 10]        ## em quais encomendas entregues
 const HISTORIAS := 12                           ## para completar o album
 const POR_SEGREDO := 3
 const SOBRA := 12                               ## o Quati so vende de quem tem mais que isto na mochila
-const CAMPOS := ["plantas", "receitas", "vizinhos", "festas"]
+const CAMPOS := ["plantas", "receitas", "roupas", "enfeites", "vizinhos", "festas"] ## as paginas do album em que cada figurinha e um id
 
 ## id -> {chegou: dia, pontos, falou, deu, comeu, visto: [numero da fala], amou, jejum: dias sem jantar, vezes: conversas hoje,
 ## conheceu, disse: ultima fala, carta: nivel da ultima carta, provou: {item: true}, pediu: dia}
@@ -43,7 +43,7 @@ var encomendas: Array[Dictionary] = []          ## {item, n, moedas, selos, ate,
 var cartas: Array[Dictionary] = []              ## {de, qual: String, dia, lida, brinde}
 var loja: Array[Dictionary] = []                ## {tipo, id, moedas, cupons, resta}
 var festa: Dictionary = {}                      ## {id, porcoes, meta, venceu} no dia da festa
-var album: Dictionary = {}                      ## {plantas, receitas, vizinhos, festas: {id: dia ou vezes}, historias, segredos: int}
+var album: Dictionary = {}                      ## {plantas, receitas, roupas, enfeites, vizinhos, festas: {id: dia ou vezes}, historias, segredos: int}
 var visita: Dictionary = {}                     ## quem veio ver a pessoa hoje: {de, item, n, dada}. item "" = so veio conversar
 var tarefas: Dictionary[String, Vector2i] = {}  ## na manha depois do ataque: quem esta ajudando, e em qual obra (ou Grade.NADA)
 var ataque_em := -1                             ## dias ate o ataque que ja se sabe. 0 = hoje a noite, -1 = nada. Quem conta e o Mundo
@@ -57,6 +57,7 @@ var aparencia: Aparencia:                       ## para a loja vender roupa e as
 			x.niveis = niveis
 
 var _ajustes: Ajustes
+var _enfeites: Array[Construcao] = []           ## os do album, na ordem da tabela
 var _economia: Economia
 var _relogio: Relogio
 var _obras: Obras
@@ -78,6 +79,7 @@ var _hora_da_rotina := []
 
 func _init(ajustes: Ajustes, economia: Economia, relogio: Relogio, obras: Obras, terras: Terras) -> void:
 	_ajustes = ajustes
+	_enfeites = ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.tipo == "enfeite")
 	_economia = economia
 	_relogio = relogio
 	_obras = obras
@@ -92,7 +94,7 @@ func _zerar() -> void:
 	esperando = ""
 	festa = {}
 	visita = {}
-	album = {plantas = {}, receitas = {}, vizinhos = {}, festas = {}, historias = 0, segredos = 0}
+	album = {plantas = {}, receitas = {}, roupas = {}, enfeites = {}, vizinhos = {}, festas = {}, historias = 0, segredos = 0}
 	ataque_em = -1
 	quati_vende = true
 	ultima_fala = {}
@@ -263,6 +265,7 @@ func proxima_festa() -> Dictionary:
 func progresso() -> Dictionary:
 	var receitas := _ajustes.derivados.filter(func(i: Item) -> bool: return i.grupo in ["criacao", "feito"]).size()
 	return {plantas = [album.plantas.size(), _ajustes.cultivos.size()], receitas = [album.receitas.size(), receitas],
+		roupas = [album.roupas.size(), _ajustes.roupas.size()], enfeites = [album.enfeites.size(), _enfeites.size()],
 		vizinhos = [album.vizinhos.size(), _ajustes.moradores.size()], festas = [album.festas.size(), Ajustes.calendario().festas.size()],
 		historias = [mini(album.historias, HISTORIAS), HISTORIAS], segredos = [album.segredos, HISTORIAS / POR_SEGREDO]}
 
@@ -337,6 +340,29 @@ func _colecionar(item: String) -> void:
 	var pagina := "plantas" if i.grupo == "roca" else ("receitas" if i.grupo in ["criacao", "feito"] else "")
 	if pagina != "" and not album[pagina].has(item):
 		album[pagina][item] = dia()
+		_pagina(pagina)
+
+
+## Cola no album a roupa do armario e o enfeite que esta na mao. Quem ja teve uma vez nao perde a figurinha.
+## O Mundo chama sempre que a bolsa ou o armario muda: tudo que se ganha passa por um dos dois. `no_chao` olha tambem o que
+## esta posto na fazenda: so precisa ao abrir uma partida.
+func reparar(no_chao := false) -> void:
+	var postas := {}
+	if no_chao:
+		for q in _obras.feitas:
+			postas[_obras.feitas[q].id] = true
+	if aparencia != null and album.roupas.size() < _ajustes.roupas.size():
+		_colar("roupas", _ajustes.roupas.filter(func(r: Roupa) -> bool: return aparencia.tem(r.id)))
+	if album.enfeites.size() < _enfeites.size():
+		_colar("enfeites", _enfeites.filter(func(c: Construcao) -> bool: return _economia.pecas.get(c.id, 0) > 0 or postas.has(c.id)))
+
+
+func _colar(pagina: String, quais: Array) -> void:
+	var antes: int = album[pagina].size()
+	for x: Resource in quais:
+		if not album[pagina].has(x.id):
+			album[pagina][x.id] = dia()
+	if album[pagina].size() > antes:
 		_pagina(pagina)
 
 
@@ -1303,6 +1329,8 @@ func _cabe_no_album(pagina: String, id: String) -> bool:
 	match pagina:
 		"plantas": return _ajustes.cultivo(id) != null
 		"receitas": return _ajustes.itens().has(id) and _ajustes.itens()[id].grupo in ["criacao", "feito"]
+		"roupas": return _ajustes.roupa(id) != null
+		"enfeites": return _enfeites.any(func(c: Construcao) -> bool: return c.id == id)
 		"vizinhos": return _ajustes.morador(id) != null
 	return not _da_tabela(id).is_empty()
 

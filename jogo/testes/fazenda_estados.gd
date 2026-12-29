@@ -35,7 +35,13 @@ static func nada(m: Mundo) -> void:
 static func cena(jogo: Node, nome: String) -> void:
 	var m: Mundo = jogo.mundo
 	var x := nome.split("-")
-	match x[0]:
+	match x[0].rstrip("0123456789"):
+		"virada":                                   # virada15: a manha do dia 15
+			m.relogio.dia = int(x[0].trim_prefix("virada")) - 1
+			Vila_.dar(m, {milho = 12}, 246)
+			m.economia.sementes.milho = 7 if x.size() > 1 else 0
+			m.dormir()
+			jogo.hud.recado(jogo._resumo[0], 60.0)
 		"hud":
 			m.relogio.dia = 5
 			if x.size() == 1:
@@ -101,9 +107,9 @@ static func cena(jogo: Node, nome: String) -> void:
 				for i in 30:
 					await jogo.get_tree().process_frame
 				jogo.caixote._vender_um(1, x[3])
-		"construir":                                # construir-aba-como-peca-cor
+		"construir":                                # construir-aba-como-peca-cor; construir20-aba: no dia 20
 			var como := x[2] if x.size() > 2 else "cheio"
-			Vila_.morar(m, ["capivara", "tamandua", "tucano", "sapo"], 2, 10)
+			Vila_.morar(m, ["capivara", "tamandua", "tucano", "sapo"], 2, 10 if x[0] == "construir" else int(x[0].trim_prefix("construir")))
 			if como == "cheio":
 				rica(m)
 			elif como == "pouco":

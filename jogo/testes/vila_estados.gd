@@ -189,6 +189,16 @@ static func cena(jogo: Node, nome: String) -> void:
 						mesa._levar_na_festa(id, 99)
 			if p.size() > 1 and p[1] == "serve":
 				mesa._para_que(p[2])
+		"album":                                 # album-<pagina>-<vazia|meio|cheia>[-<quanto rolou>]
+			if p[2] != "vazia":
+				cheia(m, 2)
+				ter(m, 2 if p[2] == "meio" else 1)
+			jogo._abrir_tela(&"caderno", {aba = &"album", id = p[1]})
+			(cad.paginas[&"album"] as VilaPagAlbum)._montar()
+			if p.size() > 3:
+				await t.process_frame
+				await t.process_frame
+				(cad.paginas[&"album"].get_child(0) as ScrollContainer).scroll_vertical = int(p[3])
 		"caderno":                               # caderno-<aba>[-inicio|-<id>]
 			if p.size() > 2 and p[2] == "inicio":
 				pass
@@ -200,7 +210,9 @@ static func cena(jogo: Node, nome: String) -> void:
 			if p.size() > 2 and p[2] not in ["inicio", "abre", "revive"]:
 				d.id = p[2]
 			jogo._abrir_tela(&"caderno", d)
-			if p.size() > 2 and p[2] == "abre":
+			for i in int(p[3]) if p.size() > 3 and p[1] == "ano" else 0: # caderno-ano-abre-<estacoes para a frente>
+				(cad.paginas[&"ano"] as VilaPagAno)._andar(1)
+			if p.size() > 2 and p[1] == "cartas" and p[2] == "abre":
 				(cad.paginas[&"cartas"] as VilaPagCartas).abrir_carta(1)
 			if p.size() > 2 and p[2] == "revive":   # precisa das regras de reviver; caderno-terras-revive-<quadros depois>
 				dar(m, {"muda": 99, "ferragem": 99, "palha": 99, "mapinha": 99}, 99999)
@@ -209,6 +221,16 @@ static func cena(jogo: Node, nome: String) -> void:
 				g._reviver("oeste")
 				for i in int(p[3]) if p.size() > 3 else 0:
 					await t.process_frame
+
+
+## De cada `salto` roupas e enfeites, um.
+static func ter(m: Mundo, salto: int) -> void:
+	for i in range(0, m.ajustes.roupas.size(), salto):
+		m.aparencia.armario[m.ajustes.roupas[i].id] = true
+	var enfeites := m.ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.tipo == "enfeite")
+	for i in range(0, enfeites.size(), salto):
+		m.economia.pecas[enfeites[i].id] = 1
+	m.mudou_bolsa.emit()
 
 
 ## Passa todos os baloes ate as escolhas.

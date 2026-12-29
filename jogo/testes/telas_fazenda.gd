@@ -477,6 +477,69 @@ func teste_peca_presa_e_nova() -> void:
 	_fechar()
 
 
+## Enfeite de outra estacao: diz quando volta, nao vem para a mao nem com o dedo nervoso, e quem ja tem usa.
+func teste_enfeite_fora_da_estacao() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	E.rica(m, 5000)
+	m.economia.pecas.pipa = 0
+	m.relogio.dia = 20
+	var c := await _construir("brincar")
+	c.painel.montar_tudo()
+	await _quadros(3)
+	var casa: Dictionary = c.painel._casas["pipa"]
+	var diz := func() -> String: return (casa.linha as Control).get_children().map(func(x: Node) -> String: return x.text if x is Label else "").reduce(func(a: String, b: String) -> String: return a + b, "")
+	_igual(diz.call(), "volta no outono", "o cartao diz quando volta")
+	for id: String in ["pipa", "carrinho_mao", "pilha_lenha"]:
+		var l: Label = c.painel._casas[id].linha.get_child(0)
+		_certo(l.get_combined_minimum_size().x <= PainelConstruir.CARTAO.x - 12.0, "%s: a frase cabe no cartao" % l.text)
+	c.painel._rola.ensure_control_visible(casa.botao)
+	await _quadros(3)
+	await _apertar(casa.botao)
+	_igual([c.id, c.painel._dita], ["", "Volta no outono."], "nao vem para a mao")
+	await _nervoso(casa.botao, 8)
+	_igual([c.id, m.economia.moedas, m.economia.pecas.pipa], ["", 5000, 0], "nem com o dedo nervoso")
+	m.economia.pecas.pipa = 1
+	m.mudou_bolsa.emit()
+	await _quadros(2)
+	await _apertar(casa.botao)
+	_igual(c.id, "pipa", "a que ja e da pessoa vem")
+	await _quadros(20)
+	var q := c._q
+	await _apertar(c.painel._botoes.confirmar)
+	_igual([m.obras.id_em(q), m.economia.pecas.pipa, m.economia.moedas], ["pipa", 0, 5000], "e vai para o chao, de graca")
+	_fechar()
+
+
+## A estacao virou: o cartao do alto mostra os enfeites novos, e na tela de construir eles tem o selo "novo", de novo a cada ano.
+func teste_enfeite_que_chegou() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	E.rica(m, 5000)
+	m.relogio.dia = Calendario.ESTACAO
+	var c := await _construir("sentar")
+	_certo(not c.painel._novos.has("guarda_sol"), "na primavera ainda nao")
+	await _apertar(c.painel._botoes.pronto)
+	jogo.hud.mostrar_controles(true)
+	m.dormir()
+	await _quadros(40)
+	_certo(jogo.hud._chegou.visible, "o cartao da estacao")
+	var fotos: Array = jogo.hud._chegou.find_children("*", "TextureRect", true, false).map(func(x: Node) -> Texture2D: return (x as TextureRect).texture)
+	for x in m.enfeites_da_estacao(Calendario.VERAO):
+		_certo(Acervo.figura(x.id) in fotos, "%s aparece no cartao" % x.id)
+	_na_area(jogo.hud._chegou, "o cartao da estacao")
+	for ano in 2:
+		m.relogio.dia = Calendario.ESTACAO + 1 + ano * Calendario.ANO
+		c = await _construir("sentar")
+		_certo(c.painel._novos.has("guarda_sol") and c.painel._novos.has("mesa_piquenique"), "ano %d: o guarda-sol e novo: %s" % [ano + 1, c.painel._novos.keys()])
+		await _apertar(c.painel._abas["luz"])
+		await _apertar(c.painel._abas["sentar"])
+		_certo(not c.painel._novos.has("guarda_sol"), "viu, deixa de ser")
+		await _apertar(c.painel._botoes.pronto)
+		await _quadros(3)
+	_fechar()
+
+
 ## Tudo que existe passa pela mao sem quebrar, e a previa sempre tem forma.
 func teste_todas_as_pecas() -> void:
 	await _abrir()

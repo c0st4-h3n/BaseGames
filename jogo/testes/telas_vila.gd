@@ -691,11 +691,19 @@ func teste_caderno_ano_e_album() -> void:
 	await _apertar(c._cabeca.get_node(^"Antes"))
 	_igual(p.dias[0].get_meta(&"dia"), 1, "e a que passou")
 	_certo((c._cabeca.get_node(^"Antes") as Button).disabled, "antes do primeiro dia nao ha nada")
+	for e in 4:                                 # embaixo, o enfeite que so vende na estacao a mostra
+		_igual(p.enfeites.map(func(b: Button) -> String: return b.get_meta(&"id")), jogo.mundo.enfeites_da_estacao(e).map(func(x: Construcao) -> String: return x.id), "enfeites da estacao %d" % e)
+		await _apertar(p.enfeites[-1])
+		_certo("só %s, por " % Calendario.quando(e) in recados[-1], "e quanto custa: %s" % recados[-1])
+		_igual(_saiu_da_folha(c), "", "a folhinha da estacao %d" % e)
+		if e < 3:
+			await _apertar(c._cabeca.get_node(^"Depois"))
 	await _apertar(c.abas[&"album"])
 	var a: VilaPagAlbum = c.paginas[&"album"]
 	var anda: Dictionary = jogo.mundo.vila.progresso()
 	for k: StringName in a.medalhas.keys():
 		await _apertar(a.medalhas[k])
+		await _quadros(12)                      # a pagina grande chega aos poucos
 		_igual(a.figurinhas.size(), int(anda[String(k)][1]), "%s: uma vaga para cada" % k)
 	await _apertar(a.medalhas[&"historias"])
 	await _apertar(a.figurinhas[0])
@@ -706,6 +714,102 @@ func teste_caderno_ano_e_album() -> void:
 	await _apertar(a.figurinhas[11])
 	_igual(recados.size(), 1, "vaga em branco diz como se consegue")
 	_fechar()
+
+
+## As paginas de roupa e de enfeite: colada, ou a sombra com o que falta. Com quarenta roupas, que e quantas vai haver.
+func teste_album_de_roupa_e_enfeite() -> void:
+	await _abrir()
+	_ouvir_recados()
+	var m: Mundo = jogo.mundo
+	var guardadas := m.ajustes.roupas.duplicate()
+	for i in 40 - guardadas.size():
+		var x: Roupa = guardadas[i].duplicate()
+		x.id = "outra_%d" % i
+		x.comeca = false
+		Acervo._figuras[x.id] = Acervo.figura(guardadas[i].id)
+		m.ajustes.roupas.append(x)
+		m.ajustes._onde["roupa:" + x.id] = x
+	var c := _caderno()
+	var a: VilaPagAlbum = c.paginas[&"album"]
+	for como: String in ["vazia", "meio", "cheia"]:
+		if como != "vazia":
+			E.cheia(m, 1)
+			E.ter(m, 2 if como == "meio" else 1)
+		jogo._abrir_tela(&"caderno", {aba = &"album"})
+		E.recorte(jogo, 100)
+		await _esperar(0.3)
+		var anda := m.vila.progresso()
+		for k: StringName in a.medalhas.keys():
+			await _apertar(a.medalhas[k])
+			_igual([a.pagina, _saiu_da_folha(c), _saiu(c._cabeca, c._cabeca.get_global_rect().grow(4))], [k, "", ""], "%s, %s" % [k, como])
+			for l: Label in c._cabeca.find_children("*", "Label", true, false):
+				_certo(l.get_combined_minimum_size().x <= (a.medalhas[k] as Control).size.x - 4.0, "medalha apertada: %s" % l.text)
+		_certo(c.fecha.get_global_rect().end.x <= 1600.0 - 100.0 - VilaTela.FOLGA - PainelCaderno.LARGURA + 8.0, "o botao de fechar no lugar")
+		for k: StringName in [&"roupas", &"enfeites"]:
+			await _apertar(a.medalhas[k])
+			await _quadros(15)
+			var linhas: Array = m.ajustes.roupas if k == &"roupas" else m.ajustes.construcoes.filter(func(x: Construcao) -> bool: return x.tipo == "enfeite")
+			_igual([a.figurinhas.size(), a.figurinhas.filter(func(f: Control) -> bool: return f._tem).size()], [int(anda[String(k)][1]), int(anda[String(k)][0])], "%s, %s" % [k, como])
+			_igual(a.figurinhas.size(), linhas.size(), "uma para cada linha da tabela")
+			for f: Control in a.figurinhas:     # nada passa da borda da figurinha, e o nome inteiro aparece
+				for l: Label in f.find_children("*", "Label", true, false):
+					_certo(f.get_global_rect().grow(-6.0).encloses(l.get_global_rect()) and (l.text_overrun_behavior == 0 or l.get_theme_font(&"font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size(&"font_size")).x <= l.size.x + 1.0), "nao cabe: %s em %s" % [l.text, f.size])
+			# rolar com o dedo por cima das figurinhas nao toca em nenhuma, e a ultima se alcanca
+			recados.clear()
+			var rola: ScrollContainer = a.get_child(0)
+			for i in 12:
+				await _dedo([Vector2(700, 600), Vector2(700, 480), Vector2(700, 360), Vector2(700, 200)])
+			_igual(recados, [], "rolar nao e tocar")
+			await _quadros(40)
+			var ultima: Control = a.figurinhas[-1]
+			_certo(rola.get_global_rect().grow(6).encloses(ultima.get_global_rect()), "a ultima aparece inteira: %s em %s" % [ultima.get_global_rect(), rola.get_global_rect()])
+			await _apertar(ultima)
+			_igual(recados.size(), 1, "e responde ao toque")
+			var hora := Time.get_ticks_usec()
+			c.reencher()
+			print("       %s, %s: %.1f ms no primeiro quadro" % [k, como, (Time.get_ticks_usec() - hora) / 1000.0])
+			await _quadros(3)
+			await _nervoso(a.medalhas[k], 7)    # tocar sem parar na medalha nao junta figurinha
+			await _quadros(15)
+			_igual([a.get_child_count(), a.figurinhas.size(), a.get_child(0).get_child(0).get_child_count()], [1, linhas.size(), linhas.size()], "%s: uma folha so" % k)
+		jogo._fechar_paineis()
+		await _quadros(3)
+	m.ajustes.roupas.resize(guardadas.size())
+	for i in 40 - guardadas.size():
+		m.ajustes._onde.erase("roupa:outra_%d" % i)
+		Acervo._figuras.erase("outra_%d" % i)
+	_fechar()
+
+
+## O que falta diz de onde vem: quem libera e com quanta amizade, quanto custa, a festa ou a estacao.
+func teste_de_onde_vem() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	var linhas: Array = m.ajustes.roupas.filter(func(r: Roupa) -> bool: return not r.comeca) + m.ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.tipo == "enfeite")
+	for x: Resource in linhas:
+		var frase := VilaPecas.de_onde(m, x)
+		_certo(frase.begins_with(x.nome + ": ") and frase.ends_with(".") and frase.length() < 125, "%d letras: %s" % [frase.length(), frase])
+		if x is Construcao and x.festa != "":
+			_certo("Grandão" in frase if x.festa == "grandao" else "dia 14" in frase, frase)
+			continue
+		_certo(FazendaFolha.milhar(x.preco) + " moedas" in frase, "quanto custa: " + frase)
+		for id: String in x.custa:
+			_certo(m.quantia(id, int(x.custa[id])) in frase, "e do que: " + frase)
+		_igual("amizade %d com" % x.nivel in frase, x.morador != "", "quem libera: " + frase)
+		_igual("só n" in frase, x is Construcao and x.estacao >= 0, "a estacao: " + frase)
+		if x.morador != "":
+			m.vila.niveis[x.morador] = x.nivel
+			_certo(not "amizade" in VilaPecas.de_onde(m, x), "ja e amigo: so o preco")
+			m.vila.niveis.erase(x.morador)
+	_igual(VilaPecas.de_onde(m, m.ajustes.construcao("guarda_sol")), "Guarda-sol: só no verão, por 200 moedas e 5 carretéis de linha.", "a frase inteira")
+	_fechar()
+
+
+## Toda roupa tem a sua foto: sem ela, o album, a banca do Quati e a carta mostrariam uma mao.
+func teste_foto_de_toda_roupa() -> void:
+	var a: Ajustes = load("res://dados/ajustes.tres")
+	for r in a.roupas:
+		_certo(ResourceLoader.exists("res://interface/fotos/%s.png" % r.id), "falta a foto de %s: ferramentas/fotografar.gd com so=%s" % [r.id, r.id])
 
 
 # ------------------------------------------------------------------ cabe, e nao sobra

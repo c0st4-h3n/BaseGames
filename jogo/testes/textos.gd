@@ -217,7 +217,7 @@ func teste_cartas() -> void:
 	for de: String in [_ordem[0], "sapo"]:      # quem convida: o Sapo, ou o primeiro que chegou
 		for f: String in _festas:
 			_certo(tem.has("%s festa_%s" % [de, f]), "falta o convite %s de %s" % [f, de])
-	for pagina: String in ["plantas", "receitas", "vizinhos", "festas", "historias", "segredos"]:
+	for pagina: String in Vila.CAMPOS + ["historias", "segredos"]:
 		_certo(tem.has("jabuti album_" + pagina), "falta a carta do album: " + pagina)
 	for i in 4:
 		_certo(tem.has("cidade cidade_%d" % (i + 1)), "falta a carta %d da cidade" % (i + 1))

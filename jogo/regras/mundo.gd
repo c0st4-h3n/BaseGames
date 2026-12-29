@@ -62,6 +62,9 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	vila.mudou.connect(_mudou_vila)
 	vila.fato.connect(_fato_da_vila)
 	fato.connect(vila.ouvir)                    # o album dela: o que ja se colheu e fez, e a casa que puseram
+	mudou_bolsa.connect(vila.reparar)           # e a roupa e o enfeite que a pessoa ja teve
+	aparencia.mudou.connect(vila.reparar)
+	vila.reparar()
 	_aprender()
 
 
@@ -719,6 +722,16 @@ func tem_peca(id: String) -> bool:
 	return economia.pecas.get(id, 0) > 0 or not obras.todas(id).is_empty()
 
 
+## Vende hoje? Uns enfeites so chegam na estacao deles. Quem ja tem usa o ano todo.
+func da_epoca(c: Construcao) -> bool:
+	return c.estacao < 0 or c.estacao == Calendario.estacao(relogio.dia)
+
+
+## Os enfeites que so se compram nesta estacao.
+func enfeites_da_estacao(qual: int) -> Array[Construcao]:
+	return ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.estacao == qual)
+
+
 ## O que falta para conseguir uma peca, em uma frase. Vazio quando da para comprar agora.
 func falta_para(id: String) -> String:
 	var c := ajustes.construcao(id)
@@ -728,6 +741,8 @@ func falta_para(id: String) -> String:
 		return "Você já tem."
 	if c.festa != "":
 		return "É prêmio de festa: não se compra."
+	if not da_epoca(c):
+		return "Volta %s." % Calendario.quando(c.estacao)
 	if c.tipo == "vila":
 		if c.mora != "":
 			return "" if vila.esperando == c.mora else "Ninguém está esperando por esta casa."
@@ -1182,6 +1197,7 @@ func de_dados(d: Dictionary) -> bool:
 		for x: Variant in d.obras:
 			if x is Dictionary:
 				_obra_de_dados(x)
+	vila.reparar(true)                          # partida de antes dessas paginas: conta o que ja tem no armario, na mao e no chao
 	_aprender()
 	producao.ligar()
 	restos.clear()

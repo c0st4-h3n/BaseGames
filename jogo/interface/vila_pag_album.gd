@@ -1,13 +1,17 @@
 class_name VilaPagAlbum
 extends VilaPagina
-## O album de figurinhas: seis paginas, cada uma com a vaga em branco do que ainda falta.
+## O album de figurinhas: oito paginas, cada uma com a vaga em branco do que ainda falta.
 
-const PAGINAS := [[&"plantas", "Plantas", "abobora"], [&"receitas", "Receitas", "forno"], [&"vizinhos", "Vizinhos", "vila_vizinhos"],
-	[&"festas", "Festas", "vila_festa"], [&"historias", "Casos", "livro"], [&"segredos", "Segredos", "estrela"]]
+const NA_HORA := 18                             ## figurinhas no primeiro quadro: a tela cheia
+const POR_QUADRO := 4
+const LARGURA := 1096.0                         ## a folha no celular de recorte dos dois lados: os nomes tem de caber nela
+const PAGINAS := [[&"plantas", "Plantas", "abobora"], [&"receitas", "Receitas", "forno"], [&"roupas", "Roupas", "vestir"], [&"enfeites", "Enfeites", "vaso_girassol"],
+	[&"vizinhos", "Vizinhos", "vila_vizinhos"], [&"festas", "Festas", "vila_festa"], [&"historias", "Casos", "livro"], [&"segredos", "Segredos", "estrela"]]
 
 var pagina := &"plantas"
 var medalhas: Dictionary[StringName, Button] = {}
 var figurinhas: Array[Control] = []
+var _fila: Array[Callable] = []                 ## as figurinhas que faltam montar: pagina grande chega aos poucos, sem engasgo
 
 
 func abrir_em(id: String) -> void:
@@ -16,6 +20,7 @@ func abrir_em(id: String) -> void:
 
 func limpar() -> void:
 	super()
+	_fila.clear()
 	medalhas.clear()
 	figurinhas.clear()
 
@@ -23,25 +28,29 @@ func limpar() -> void:
 func encher() -> void:
 	figurinhas.clear()
 	medalhas.clear()
+	_fila.clear()
 	var anda := mundo.vila.progresso()
+	var fita := VilaPecas.linha(8)
+	fita.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cabeca.add_child(fita)
 	for x: Array in PAGINAS:
 		var p: Array = anda[String(x[0])]
 		var ligada: bool = x[0] == pagina
-		var b := VilaPecas.cartao(Vector2(150, 96), VilaPecas.MEL if ligada else VilaPecas.TRIGO, 26)
+		var b := VilaPecas.cartao(Vector2(110, 96), VilaPecas.MEL if ligada else VilaPecas.TRIGO, 26)
 		if ligada:
 			VilaPecas.pintar_cartao(b, VilaPecas.MEL, 26, Estilo.CORAL)
-		var l := VilaPecas.linha(4, BoxContainer.ALIGNMENT_CENTER)
-		b.add_child(VilaPecas.cheio(l, Vector4(8, 4, 8, 10)))
-		l.add_child(Estilo.icone("confirmar" if p[0] >= p[1] else x[2], 46))
-		var v := VilaPecas.coluna(-10, BoxContainer.ALIGNMENT_CENTER)
-		l.add_child(v)
-		v.add_child(Estilo.rotulo(x[1], 22))
-		v.add_child(Estilo.rotulo("%d/%d" % [p[0], p[1]], 23, Estilo.CLARO))
+		var v := VilaPecas.coluna(-8, BoxContainer.ALIGNMENT_CENTER)
+		b.add_child(VilaPecas.cheio(v, Vector4(2, 4, 2, 10)))
+		var l := VilaPecas.linha(3, BoxContainer.ALIGNMENT_CENTER)
+		v.add_child(l)
+		l.add_child(Estilo.icone("confirmar" if p[0] >= p[1] else x[2], 42))
+		l.add_child(Estilo.rotulo("%d/%d" % [p[0], p[1]], 23, Estilo.CLARO))
+		v.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[1], 22)))
 		b.pressed.connect(func() -> void:
 			pagina = x[0]
 			caderno.reencher())
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cabeca.add_child(b)
+		fita.add_child(b)
 		medalhas[x[0]] = b
 	var g := VilaPecas.grade(6, 12)
 	add_child(VilaPecas.cheio(VilaPecas.rolagem(g)))
@@ -49,11 +58,20 @@ func encher() -> void:
 	match pagina:
 		&"plantas":
 			for c in mundo.ajustes.cultivos:
-				_cola(g, c.id, mundo.ajustes.itens()[c.id].nome, a.plantas.has(c.id), "Nasce %s." % _na(c.estacao))
+				_cola(g, c.id, mundo.ajustes.itens()[c.id].nome, a.plantas.has(c.id), "Nasce %s." % Calendario.quando(c.estacao))
 		&"receitas":
 			for i in mundo.ajustes.derivados:
 				if i.grupo in ["criacao", "feito"]:
 					_cola(g, i.id, i.nome, a.receitas.has(i.id), "Ainda falta provar: %s." % i.nome)
+		&"roupas":
+			for parte in Aparencia.PARTES:      # chapeu com chapeu, bota com bota
+				for x in mundo.ajustes.roupas:
+					if x.parte == parte:
+						_fila.append(_cola.bind(g, x.id, x.nome, a.roupas.has(x.id), VilaPecas.de_onde(mundo, x), null, Callable(), x))
+		&"enfeites":
+			for x in mundo.ajustes.construcoes:
+				if x.tipo == "enfeite":
+					_fila.append(_cola.bind(g, x.id, x.nome, a.enfeites.has(x.id), VilaPecas.de_onde(mundo, x), null, Callable(), x))
 		&"vizinhos":
 			for m in mundo.ajustes.moradores:
 				var tem: bool = a.vizinhos.has(m.id)
@@ -62,7 +80,7 @@ func encher() -> void:
 			g.columns = 4
 			for f: Dictionary in Ajustes.calendario().festas:
 				var n := int(a.festas.get(f.id, 0))
-				_cola(g, f.premio.construcao if VilaPecas.tem_figura(f.premio.construcao) else "vila_festa", f.nome + (" × %d" % n if n > 1 else ""), n > 0, "%s: dia %d, %s." % [f.nome, int(f.dia), _na(int(f.estacao))])
+				_cola(g, f.premio.construcao if VilaPecas.tem_figura(f.premio.construcao) else "vila_festa", f.nome + (" × %d" % n if n > 1 else ""), n > 0, "%s: dia %d, %s." % [f.nome, int(f.dia), Calendario.quando(int(f.estacao))])
 		&"historias":
 			for i in Vila.HISTORIAS:
 				_caso(g, "historias", i, a.historias > i, "livro", "O Vô Tomé conta outro caso com o livro que ele faz.")
@@ -70,14 +88,43 @@ func encher() -> void:
 			g.columns = 4
 			for i in Vila.HISTORIAS / Vila.POR_SEGREDO:
 				_caso(g, "segredos", i, a.segredos > i, "estrela", "A cada %d casos, um segredo." % Vila.POR_SEGREDO)
+	_montar(NA_HORA)
 
 
-static func _na(estacao: int) -> String:
-	return ["na primavera", "no verão", "no outono", "no inverno"][clampi(estacao, 0, 3)]
+func _process(_delta: float) -> void:
+	_montar(POR_QUADRO)
+
+
+## Cola mais algumas da fila. Sem numero, todas.
+func _montar(n := 9999) -> void:
+	for i in mini(n, _fila.size()):
+		_fila.pop_front().call()
+	set_process(not _fila.is_empty())
+
+
+## O mesmo num relance, embaixo da sombra: o que segura primeiro.
+func _origem(x: Resource) -> Control:
+	var l := VilaPecas.linha(3, BoxContainer.ALIGNMENT_CENTER)
+	l.custom_minimum_size.y = 36
+	if x is Construcao and x.festa != "":
+		var grandao: bool = x.festa == "grandao"
+		l.add_child(Estilo.icone("grandao" if grandao else "vila_festa", 34))
+		l.add_child(Estilo.rotulo("vencer" if grandao else "festa", 22, Estilo.CLARO))
+	elif x is Construcao and not mundo.da_epoca(x):
+		l.add_child(Estilo.icone("vila_ano", 32))
+		l.add_child(Estilo.rotulo(Calendario.quando(x.estacao), 22, Estilo.CLARO))
+	elif VilaPecas.falta_amizade(mundo, x):
+		l.add_child(VilaPecas.retrato(mundo.ajustes.morador(x.morador), 36, not mundo.vila.chegou(x.morador)))
+		l.add_child(Estilo.icone("amado", 26))
+		l.add_child(Estilo.rotulo(str(x.nivel), 24, Estilo.CLARO))
+	else:
+		l.add_child(Estilo.icone("moeda", 28))
+		l.add_child(Estilo.rotulo(FazendaFolha.milhar(x.preco), 23, Estilo.CLARO))
+	return l
 
 
 ## Uma figurinha colada, ou a vaga pontilhada com a sombra do que falta.
-func _cola(g: Control, figura: String, nome: String, tem: bool, dica: String, pronta: Control = null, faz := Callable()) -> void:
+func _cola(g: Control, figura: String, nome: String, tem: bool, dica: String, pronta: Control = null, faz := Callable(), de: Resource = null) -> void:
 	var b := Figurinha.new()
 	b.montar(tem)
 	var v := VilaPecas.coluna(0, BoxContainer.ALIGNMENT_CENTER)
@@ -87,9 +134,14 @@ func _cola(g: Control, figura: String, nome: String, tem: bool, dica: String, pr
 	if not tem and pronta == null:
 		i.modulate = Color(0.45, 0.33, 0.24, 0.22)  # so a sombra
 	v.add_child(i)
-	var t := VilaPecas.ao_meio(Estilo.rotulo(nome if tem else "?", 23, Estilo.TINTA if tem else Estilo.CLARO))
-	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	v.add_child(t)
+	if de != null and not tem:
+		v.add_child(_origem(de))
+	else:
+		var t := VilaPecas.ao_meio(Estilo.rotulo(nome if tem else "?", 23, Estilo.TINTA if tem else Estilo.CLARO))
+		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(t)
+		if tem and pronta == null and PainelConstruir._duas_linhas(t, LARGURA / (g as GridContainer).columns - 30.0): # a figura cede o lugar das outras linhas
+			i.custom_minimum_size = Vector2.ONE * (94.0 if t.text.count("\n") == 1 else 72.0)
 	b.pressed.connect(faz if tem and faz.is_valid() else recado.bind(nome + "." if tem else dica))
 	g.add_child(b)
 	figurinhas.append(b)

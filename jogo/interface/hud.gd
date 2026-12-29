@@ -326,7 +326,7 @@ func mostrar_controles(sim: bool) -> void:
 			_mostrar_estacao()
 
 
-## A estacao nova: um cartao com o nome e as plantas que passam a dar. Some sozinho, e nao pega toque.
+## A estacao nova: um cartao com o nome, as plantas que passam a dar e os enfeites que so vendem agora. Some sozinho, e nao pega toque.
 func _mostrar_estacao() -> void:
 	if not _virou or mundo == null:
 		return
@@ -342,18 +342,23 @@ func _mostrar_estacao() -> void:
 	v.add_child(l)
 	for c in mundo.da_estacao():
 		var x := VilaPecas.coluna(-8)
-		var foto := Estilo.icone(c.id, 92)
+		var foto := Estilo.icone(c.id, 80)
 		foto.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		x.add_child(foto)
 		x.add_child(VilaPecas.ao_meio(Estilo.rotulo(c.nome, 25)))
 		l.add_child(x)
 	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("sementes novas no caixote", 23, Estilo.CLARO)))
+	var enfeites := VilaPecas.linha(16, BoxContainer.ALIGNMENT_CENTER)
+	v.add_child(enfeites)
+	for c in mundo.enfeites_da_estacao(e):
+		enfeites.add_child(Estilo.icone(c.id, 72))
+	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("e enfeites novos para construir", 23, Estilo.CLARO)))
 	_chegou.reset_size()
 	_avisos.modulate.a = 0.0                    # um de cada vez no mesmo lugar
 	_aviso.modulate.a = 0.0
 	VilaPecas.entrar(_chegou, 0.6, 0.7)
 	var some := _chegou.create_tween()
-	some.tween_interval(5.0)
+	some.tween_interval(6.5)
 	some.tween_property(_chegou, "modulate:a", 0.0, 0.3)
 	some.tween_callback(_chegou.hide)
 	some.tween_property(_avisos, "modulate:a", 1.0, 0.2)

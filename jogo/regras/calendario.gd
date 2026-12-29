@@ -49,5 +49,10 @@ static func da_estacao(dia: int) -> Dictionary:
 	return Ajustes.calendario().estacoes[estacao(dia)]
 
 
+## "na primavera", "no verão"
+static func quando(qual: int) -> String:
+	return ("na " if qual == PRIMAVERA else "no ") + (Ajustes.calendario().estacoes[qual].nome as String).to_lower()
+
+
 static func nome_do_dia(dia: int) -> String:
 	return Ajustes.calendario().dias_da_semana[dia_da_semana(dia)]

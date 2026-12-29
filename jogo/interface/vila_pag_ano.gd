@@ -1,8 +1,9 @@
 class_name VilaPagAno
 extends VilaPagina
-## A folhinha da estacao: duas semanas, com a feira, a festa, o ataque ja avisado e o que se planta agora.
+## A folhinha da estacao: duas semanas, com a feira, a festa, o ataque ja avisado, o que se planta e o enfeite que so vende agora.
 
 var dias: Array[Button] = []
+var enfeites: Array[Button] = []                ## os que so vendem na estacao a mostra
 var _pulou := 0                                 ## estacoes para a frente ou para tras de hoje
 
 
@@ -43,20 +44,40 @@ func encher() -> void:
 	var ataques := _ataques(hoje)
 	for i in Calendario.ESTACAO:
 		g.add_child(_casa(primeiro + i, hoje, ataques))
-	# o que se planta
-	var p := VilaPecas.mancha(VilaPecas.TRIGO, 28, 10)
-	v.add_child(p)
-	var l := VilaPecas.linha(20)
-	p.add_child(l)
-	l.add_child(Estilo.icone("semente_repolho", 62))
-	l.add_child(Estilo.rotulo("Hora de plantar" if _pulou == 0 else "Vai dar para plantar", 28, Estilo.CLARO))
+	# embaixo: o que se planta, e o enfeite que so vende agora
+	var embaixo := VilaPecas.linha(12)
+	v.add_child(embaixo)
+	var estacao := Calendario.estacao(primeiro)
+	var l := _faixa(embaixo, "Hora de\nplantar" if _pulou == 0 else "Para\nplantar")
+	(l.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for c in mundo.ajustes.cultivos:
-		if c.estacao == Calendario.estacao(primeiro):
-			var h := VilaPecas.linha(8)
-			h.add_child(Estilo.icone(c.id, 78))
+		if c.estacao == estacao:
+			var h := VilaPecas.linha(4)
+			h.add_child(Estilo.icone(c.id, 72))
 			var i: Item = mundo.ajustes.itens()[c.id]
-			h.add_child(Estilo.rotulo(i.nome, 29))
+			h.add_child(Estilo.rotulo(i.nome, 27))
 			l.add_child(h)
+	l = _faixa(embaixo, "Só " + Calendario.quando(estacao).replace(" ", "\n"))
+	enfeites.clear()
+	for c in mundo.enfeites_da_estacao(estacao):
+		var b := VilaPecas.cartao(Vector2(96, 96), VilaPecas.PAPEL, 24)
+		b.add_child(VilaPecas.cheio(Estilo.icone(c.id, 78), Vector4(8, 5, 8, 13)))
+		b.pressed.connect(recado.bind(VilaPecas.de_onde(mundo, c)))
+		b.set_meta(&"id", c.id)
+		l.add_child(b)
+		enfeites.append(b)
+
+
+func _faixa(onde: Control, nome: String) -> HBoxContainer:
+	var p := VilaPecas.mancha(VilaPecas.TRIGO, 28, 8)
+	p.custom_minimum_size.y = 112
+	onde.add_child(p)
+	var l := VilaPecas.linha(10)
+	p.add_child(l)
+	var t := VilaPecas.ao_meio(Estilo.rotulo(nome, 25, Estilo.CLARO))
+	t.add_theme_constant_override(&"line_spacing", -8)
+	l.add_child(t)
+	return l
 
 
 func _andar(para: int) -> void:

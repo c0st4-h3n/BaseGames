@@ -1003,7 +1003,7 @@ func teste_dados_estragados() -> void:
 	for d: Variant in [null, 3, "oi", [], {}, {estado = 4}, {estado = {"capivara": 1, "jaca": {}}}, {pedidos = "x", cartas = {}, loja = [1, "a", {}], festa = [], album = 3, visita = {de = "tatu"}, tarefas = [2]}]:
 		v.de_dados(d)
 		_certo(v.estado.is_empty() and v.pedidos.is_empty() and v.loja.is_empty() and v.festa.is_empty(), "sobrou lixo de %s" % [d])
-		_igual(v.album.keys().map(func(k: Variant) -> String: return str(k)), ["plantas", "receitas", "vizinhos", "festas", "historias", "segredos"], "album inteiro")
+		_igual(v.album.keys().map(func(k: Variant) -> String: return str(k)), Vila.CAMPOS + ["historias", "segredos"], "album inteiro")
 	v.de_dados({semente = 1.0, estado = {"tatu": {pontos = -30, chegou = 9000, visto = [1, "a", null, 3.0], provou = {"jaca": true, "milho": true}, carta = 99}, "onca": {pontos = 1e12}}, esperando = "tatu",
 		mesa = {"queijo": -3, "pizza": 2, "la": 5}, abertas = {"pizza": 99}, banca = {"pao": 2, "jaca": 4}, album = {plantas = {"milho": 3, "jaca": 1}, historias = 7, segredos = 99},
 		pedidos = [{de = "tatu", item = "milho", n = 2, ate = 41, moedas = -5}, {de = "tatu", item = "milho", n = 2, ate = 41}, {de = "lobo", item = "milho", n = 2, ate = 41}, {de = "onca", item = "jaca", n = 1, ate = 41}, {de = "onca", item = "ovo", n = 0, ate = 41}],
@@ -1026,6 +1026,77 @@ func teste_partida_antiga() -> void:
 	m.dormir()
 	_igual(m.vila.esperando, "capivara", "e ela vem")
 	_certo(m.economia.pecas.casa_capivara == 1 and m.economia.pecas.mesa == 1, "com a casa")
+
+
+## Roupa e enfeite entram no album na hora em que a pessoa ganha, de qualquer jeito, e nunca mais saem.
+func teste_album_de_roupa_e_enfeite() -> void:
+	var m := _mundo()
+	var v := m.vila
+	var comeca := ajustes.roupas.filter(func(r: Roupa) -> bool: return r.comeca).map(func(r: Roupa) -> String: return r.id)
+	_igual([v.album.roupas.keys(), v.album.enfeites], [comeca, {}], "comeca com a roupa do corpo")
+	var enfeites := ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.tipo == "enfeite")
+	_igual([v.progresso().roupas, v.progresso().enfeites], [[comeca.size(), ajustes.roupas.size()], [0, enfeites.size()]], "quantas faltam")
+	m.economia.moedas = 500
+	_certo(m.comprar_peca("vaso") and v.album.enfeites == {"vaso": 1}, "comprou: ja esta colado")
+	_certo(m.construir("vaso", Vector2i(4, 4)) and v.album.enfeites == {"vaso": 1}, "posto no chao continua")
+	m.comprar_peca("caminho_pedra")
+	_igual(v.album.enfeites.size(), 1, "caminho e movel nao sao figurinha")
+	m.relogio.dia = 5
+	m.comprar_peca("vaso")
+	_igual(v.album.enfeites.vaso, 1, "vale o primeiro dia")
+	m.aparencia.ganhar("gorro")
+	_igual(v.album.roupas.get("gorro"), 5, "roupa ganha")
+	v.loja.assign([{tipo = "construcao", id = "anao", moedas = 5, cupons = 0, resta = 1}, {tipo = "roupa", id = "saia", moedas = 5, cupons = 0, resta = 1}])
+	_certo(v.comprar(0) and v.comprar(1) and v.album.enfeites.has("anao") and v.album.roupas.has("saia"), "na banca do Quati")
+	m.obras.feitas.clear()
+	m.economia.pecas.vaso = 0
+	m.mudou_bolsa.emit()
+	_certo(v.album.enfeites.has("vaso"), "nao tem mais nenhum: a figurinha fica")
+	_igual(_copia(m).vila.album, v.album, "guarda e volta")
+	# a pagina cheia manda uma carta, uma vez so
+	var cartas := func(de: Mundo, qual: String) -> Array: return de.vila.cartas.filter(func(c: Dictionary) -> bool: return c.qual == qual)
+	for c: Construcao in enfeites:
+		m.economia.pecas[c.id] = 1
+	for r in ajustes.roupas:
+		m.aparencia.ganhar(r.id)
+	for i in 5:
+		m.mudou_bolsa.emit()
+	for qual: String in ["album_enfeites", "album_roupas"]:
+		_igual(cartas.call(m, qual).map(func(c: Dictionary) -> Dictionary: return c.brinde), [{"cupom": 5}], qual)
+		_igual(cartas.call(_copia(_copia(m)), qual).size(), 1, "%s de novo ao abrir" % qual)
+	# arquivo estragado
+	v.de_dados({album = {roupas = {"jaca": 1, "gorro": -3}, enfeites = [1, "vaso"]}})
+	_igual([v.album.roupas, v.album.enfeites], [{"gorro": 1}, {}], "so o que existe")
+	v.de_dados({album = {enfeites = {"vaso": 3, "cama": 1, "moinho": 1}}})
+	_igual(v.album.enfeites, {"vaso": 3}, "so enfeite")
+
+
+## Partida de antes dessas paginas: abre contando o armario, a mao e o chao, e so manda a carta uma vez.
+func teste_album_de_partida_antiga() -> void:
+	var m := _mundo()
+	m.relogio.dia = 9
+	m.economia.moedas = 500
+	m.comprar_peca("vaso")
+	m.construir("vaso", Vector2i(4, 4))
+	m.economia.pecas.anao = 2
+	m.aparencia.ganhar("saia")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(m.para_dados()))
+	for k: String in ["roupas", "enfeites"]:
+		d.vila.album.erase(k)
+	d.dia = 30
+	var o := _mundo()
+	_certo(o.de_dados(d), "abre")
+	_igual(o.vila.album.enfeites, {"vaso": 30, "anao": 30}, "o do chao e o da mao")
+	_certo(o.vila.album.roupas.has("saia") and o.vila.album.roupas.has("camiseta"), "o armario")
+	_certo(not o.vila.cartas.any(func(c: Dictionary) -> bool: return str(c.qual).begins_with("album_")), "pagina pela metade nao manda carta")
+	d.aparencia.armario = ajustes.roupas.map(func(r: Roupa) -> String: return r.id)
+	o = _mundo()
+	o.de_dados(d)
+	o = _copia(_copia(o))
+	_igual(o.vila.cartas.filter(func(c: Dictionary) -> bool: return c.qual == "album_roupas").size(), 1, "ja tinha tudo: a carta chega uma vez")
+	d.erase("vila")
+	o = _mundo()
+	_certo(o.de_dados(d) and o.vila.album.enfeites.size() == 2, "e a de antes da vila tambem")
 
 
 ## O Mundo inteiro some da memoria quando ninguem mais usa: a vila nao pode segurar ele.

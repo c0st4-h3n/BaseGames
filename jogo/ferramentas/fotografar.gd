@@ -33,6 +33,8 @@ const GIRO := {"esteira": 40.0, "besta": -38.0, "esguicho": -40.0, "virote": 62.
 	"curral": 14.0, "ovelheiro": 14.0, "enxada": 60.0, "regador": -62.0, "moeda": 0.0, "rede": -14.0, "caminho_pedra": 0.0, "caminho_terra": 0.0, "caminho_tijolo": 0.0, "caminho_madeira": 0.0, "caminho_flor": 0.0}
 const DE_CIMA := {"caminho_pedra": 50.0, "caminho_terra": 50.0, "caminho_tijolo": 50.0, "caminho_madeira": 50.0, "caminho_flor": 50.0, "amarelinha": 52.0, "tapete_redondo": 45.0, "tapete_listrado": 45.0, "terra": 45.0, "pizza": 42.0, "mapinha": 55.0, "cupom": 40.0,
 	"moeda": 10.0} ## os que sao baixos demais para 30 graus
+const ROUPA := {"cabeca": 16.0, "tronco": 8.0, "pernas": 10.0, "pes": 24.0, "extra": 10.0} ## a roupa se ve quase de frente
+const LASCA := {"camisa_xadrez": 14, "camiseta_listrada": 14} ## a gola delas so tem uns triangulos soltos, que a cabeca esconde: na foto vazia, pedaco ate este tamanho sai
 const DE_LADO := {"moeda": -14.0, "enxada": 24.0}  ## tombado, para caber melhor no quadrado
 
 const SEM_CURVA := ["caminho_terra", "caminho_pedra", "caminho_tijolo", "caminho_madeira", "caminho_flor", "amarelinha", "tapete_redondo", "tapete_listrado", "mapinha", "quadro_fazenda"] ## desenho fininho em cima de uma chapa: curvar engoliria o desenho
@@ -68,6 +70,7 @@ func _ready() -> void:
 	_ambiente._mundo.background_mode = Environment.BG_CLEAR_COLOR
 	_ambiente._mundo.tonemap_exposure = 1.12     # no papel creme, a mesma massa parece mais escura do que na grama
 	Materiais.acender(0.5)                      # janela e lampiao com um pouco de luz, mesmo de dia
+	_ambiente.ceu.hide()                        # petala nenhuma na foto
 	_vp.add_child(_cam)
 	_vp.add_child(_palco)
 	_cam.near = 0.5
@@ -109,9 +112,11 @@ func _tudo() -> void:
 	await _foto("regador", [["personagem:Regador", Transform3D.IDENTITY]])
 	for x: Array in [["farelo", "andar_0"], ["torrao", "andar_0"], ["casca", "andar_0"], ["poeira", "voar_0"], ["grandao", "andar_0"]]:
 		await _foto(x[0], [["%s:%s" % x, Transform3D.IDENTITY]], Color.WHITE, Materiais.seca())
-	if ResourceLoader.exists("res://arte/roupas.glb"):
-		for r in a.roupas:
-			await _foto(r.id, [["roupas:Roupa_" + r.id, Transform3D.IDENTITY]], Color(Ajustes.aparencias().cores[hash(r.id) % 6]))
+	var avesso := Materiais.fresca().duplicate() as ShaderMaterial # sem ninguem dentro se ve o avesso, que no jogo nao se desenha
+	avesso.shader = Shader.new()
+	avesso.shader.code = Materiais.fresca().shader.code.replace("cull_back", "cull_disabled")
+	for r in a.roupas:                          # na cor de fabrica, sem ninguem dentro
+		await _foto(r.id, [["roupas:Roupa_" + r.id, Transform3D.IDENTITY]], Color(Boneco.dados().roupas[r.id].natural), avesso, ROUPA[r.parte])
 	for m in a.moradores:
 		if ResourceLoader.exists("res://arte/moradores/%s.glb" % m.id):
 			await _retrato(m.id)
@@ -223,7 +228,36 @@ static func _arredondar(m: Mesh) -> Mesh:
 	return saida
 
 
-func _foto(id: String, partes: Array, cor := Color.WHITE, material: Material = Materiais.fresca()) -> void:
+## Tira os pedacos soltos de ate `maximo` triangulos.
+static func _sem_lasca(m: Mesh, maximo: int) -> Mesh:
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var tri: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var de := {}                                # ponto -> pedaco
+	var pedacos := {}                           # pedaco -> triangulos
+	for t in range(0, tri.size(), 3):
+		var meus := [t]
+		var pontos := [v[tri[t]].snappedf(0.001), v[tri[t + 1]].snappedf(0.001), v[tri[t + 2]].snappedf(0.001)]
+		for p: Vector3 in pontos:
+			if de.has(p) and pedacos.has(de[p]):
+				meus += pedacos[de[p]]
+				pedacos.erase(de[p])
+		pedacos[t] = meus
+		for u: int in meus:
+			for k in 3:
+				de[v[tri[u + k]].snappedf(0.001)] = t
+	var fica := PackedInt32Array()
+	for p: Array in pedacos.values():
+		if p.size() > maximo:
+			for t: int in p:
+				fica.append_array(tri.slice(t, t + 3))
+	a[Mesh.ARRAY_INDEX] = fica
+	var r := ArrayMesh.new()
+	r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return r
+
+
+func _foto(id: String, partes: Array, cor := Color.WHITE, material: Material = Materiais.fresca(), de_cima := rad_to_deg(CAMERA)) -> void:
 	if not _quero(id):
 		return
 	for f in _palco.get_children():
@@ -234,6 +268,8 @@ func _foto(id: String, partes: Array, cor := Color.WHITE, material: Material = M
 		if m == null:
 			print("falta a malha %s (%s)" % [x[0], id])
 			return
+		if LASCA.has(id):
+			m = _sem_lasca(m, LASCA[id])
 		var no := MeshInstance3D.new()
 		no.mesh = m if str(x[0]).begins_with("Casa_") or id in SEM_CURVA else _arredondar(m)
 		no.transform = x[1]
@@ -244,7 +280,7 @@ func _foto(id: String, partes: Array, cor := Color.WHITE, material: Material = M
 		caixa = c if caixa.size == Vector3.ZERO else caixa.merge(c)
 	var giro: float = GIRO.get(id, -9.0 if id in DE_FRENTE else VIRADO)
 	_palco.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(DE_LADO.get(id, 0.0))) * Basis(Vector3.UP, deg_to_rad(giro)), Vector3.ZERO)
-	await _clicar(id, _palco.transform * caixa.get_center(), caixa.size.length() * 0.5, deg_to_rad(DE_CIMA.get(id, rad_to_deg(CAMERA))), LADO)
+	await _clicar(id, _palco.transform * caixa.get_center(), caixa.size.length() * 0.5, deg_to_rad(DE_CIMA.get(id, de_cima)), LADO)
 
 
 ## Busto do vizinho: a cabeca e os ombros, sorrindo, um pouco de lado.

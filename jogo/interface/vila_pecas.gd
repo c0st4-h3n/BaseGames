@@ -353,6 +353,30 @@ static func usos(ajustes: Ajustes, item_id: String, maximo := 5) -> Array[Dictio
 	return saida
 
 
+## De onde vem uma roupa ou um enfeite, numa frase: a festa que da, a estacao em que se vende, quem libera e quanto custa.
+static func de_onde(mundo: Mundo, x: Resource) -> String:
+	var so := ""
+	if x is Construcao:
+		if x.festa != "":
+			var f := Vila._da_tabela(x.festa)
+			return "%s: fica com quem derruba o Grandão." % x.nome if f.is_empty() else "%s: prêmio de festa. %s, dia %d, %s." % [x.nome, f.nome, int(f.dia), Calendario.quando(int(f.estacao))]
+		if x.estacao >= 0:
+			so = "só %s, " % Calendario.quando(x.estacao)
+	var precisa: Array[String] = []
+	if falta_amizade(mundo, x):
+		var m := mundo.ajustes.morador(x.morador)
+		precisa.append("amizade %d com %s %s" % [x.nivel, m.de.right(1), m.nome])
+	if x.preco > 0:
+		precisa.append("%s %s" % [FazendaFolha.milhar(x.preco), "moeda" if x.preco == 1 else "moedas"])
+	for id: String in x.custa:
+		precisa.append(mundo.quantia(id, int(x.custa[id])))
+	return "%s: %s%s." % [x.nome, so, ("por " if so != "" else "precisa de ") + Mundo._e_mais(precisa) if not precisa.is_empty() else "de graça"]
+
+
+static func falta_amizade(mundo: Mundo, x: Resource) -> bool:
+	return x.morador != "" and mundo.vila.nivel(x.morador) < x.nivel
+
+
 static func prazo(ate: int, hoje: int) -> String:
 	match ate - hoje:
 		0: return "só até hoje"
