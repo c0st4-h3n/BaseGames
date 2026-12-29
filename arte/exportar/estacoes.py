@@ -171,29 +171,41 @@ def rochedo():
     pedras_soltas([(.25, -.78, .08, .17), (-.18, -.86, .05, .11), (1.12, -.42, .07, .15), (1.02, .42, .06, .13)])
 
 
+BARRANCO = 4.35                     # metade do comprimento
+
+
+def ponta(x):
+    """1 no meio do barranco, descendo redondo ate quase 0 nas pontas."""
+    k = max(0., (abs(x) - (BARRANCO - 1.25)) / 1.25); return max(.06, math.sqrt(max(0., 1 - k * k)))
+
+
+def curva(x): return .13 * math.sin(x * .95 + .4) + .05 * math.sin(x * 2.3)
+
+
 def barranco():
-    """Degrau de terra de 3 m, em camadas; a grama de cima e a peca Barranco_capa, que muda com a estacao."""
+    """Degrau de terra de 8,7 m, em camadas, com as pontas morrendo no chao; a grama de cima e a peca Barranco_capa, que muda com a estacao."""
     for c, z0, z1, d0, d1, s in (('barro2', -.03, .30, .62, .56, 1), ('barro3', .26, .54, .57, .50, 2), ('barro1', .50, .80, .51, .46, 3)):
-        n = 12; v, t = [], []; rn = random.Random(s); w = [rn.uniform(-.05, .05) for _ in range(n + 1)]; w[-1] = w[0] = 0
+        n = 30; v, t = [], []; rn = random.Random(s); w = [rn.uniform(-.05, .05) for _ in range(n + 1)]
         for i in range(n + 1):
-            x = -1.5 + 3 * i / n; f = .10 * math.sin(i * 1.3 + s) * (0 < i < n) + w[i]
-            for y, z in ((-d0 - f, z0), (-(d0 + d1) / 2 - .05 - f, (z0 + z1) / 2), (-d1 - f, z1), (.62, z1), (.72, z0)): v.append((x, y, z))
+            x = -BARRANCO + 2 * BARRANCO * i / n; e = ponta(x); f = .09 * math.sin(i * 1.3 + s) + w[i]; m = curva(x)
+            for y, z in ((-d0 - f, z0), (-(d0 + d1) / 2 - .05 - f, (z0 + z1) / 2), (-d1 - f, z1), (.24, z1 - .02), (.40, z0)): v.append((x, y * (.35 + .65 * e) + m, z * e if z > 0 else z))
         for i in range(n):
             for j in range(4): a = i * 5 + j; t += [(a, a + 5, a + 6), (a, a + 6, a + 1)]
-        for k, inv in ((0, 0), (n * 5, 1)): f = [(k, k + j, k + j + 1) for j in (1, 2, 3)]; t += [q[::-1] for q in f] if inv else f
-        A = np.array(v); f = np.cross(A[t[0][1]] - A[t[0][0]], A[t[0][2]] - A[t[0][0]]); soltar([por_malha(v, t if f[1] < 0 else [q[::-1] for q in t], c, 'camada', s, 50)], 'camada')
-    pedras_soltas([(-.95, -.62, .20, .13), (.42, -.60, .42, .10), (1.05, -.64, .16, .15), (-.25, -.60, .62, .08)]); r = lambda x, z: tubo([(x, -.50, z), (x + .05, -.62, z - .14), (x - .02, -.63, z - .32)], [.03, .024, .01], 'galho', 4, 'raiz', True); r(-.45, .78); r(.75, .76)
+        A = np.array(v); a = n // 2 * 8; f = np.cross(A[t[a][1]] - A[t[a][0]], A[t[a][2]] - A[t[a][0]]); soltar([por_malha(v, t if f[1] < 0 else [q[::-1] for q in t], c, 'camada', s, 50)], 'camada')
+    pedras_soltas([(x, -y * (.35 + .65 * ponta(x)) + curva(x), z * ponta(x), r) for x, y, z, r in ((-3.1, .60, .16, .12), (-2.2, .62, .44, .14), (-1.0, .62, .18, .11), (.1, .60, .52, .09), (1.1, .64, .20, .16), (2.3, .60, .46, .11), (3.2, .60, .18, .13))])
+    r = lambda x, z: tubo([(x, -.50 + curva(x), z), (x + .05, -.64 + curva(x), z - .14), (x - .02, -.65 + curva(x), z - .32)], [.03, .024, .01], 'galho', 4, 'raiz', True); r(-1.6, .78); r(.6, .76); r(2.7, .74)
 
 
 def barranco_capa():
-    """Tampa de grama do barranco, quase branca: o jogo pinta com a cor da estacao."""
-    n = 18; v, t = [], []
+    """Tampa de grama do barranco, quase branca: o jogo pinta com a cor da estacao. Atras ela desce redonda ate o chao."""
+    n = 46; v, t = [], []
     for i in range(n + 1):
-        x = -1.5 + 3 * i / n; s = .5 + .5 * math.cos(i * 2 * math.pi / 3) if i % 18 else .8; b = .56 + .10 * s
-        for y, z in ((-b, .70 - .10 * s), (-b - .05, .80 - .03 * s), (-b + .06, .885), (.10, .90), (.62, .86), (.80, .40), (.95, .0)): v.append((x, y, z))
+        x = -BARRANCO - .06 + 2 * (BARRANCO + .06) * i / n; e = ponta(x); m = curva(x); g = abs(math.sin(x * 1.9 + .5 * math.sin(x * .8))) ** .5; b = .50 + .15 * g; o = .03 * math.sin(x * 1.7)
+        for y, z in ((-b, .76 - .15 * g), (-b - .05, .82 - .06 * g), (-b + .07, .885), (-.05, .93 + o), (.28, .88 + o), (.56, .70), (.78, .42), (.95, .14), (1.08, -.05)): v.append((x, y * (.35 + .65 * e) + m, z * e if z > 0 else z))
+    m = 9
     for i in range(n):
-        for j in range(6): a = i * 7 + j; t += [(a, a + 7, a + 8), (a, a + 8, a + 1)]
-    A = np.array(v); f = np.cross(A[t[6][1]] - A[t[6][0]], A[t[6][2]] - A[t[6][0]]); soltar([por_malha(v, t if f[2] > 0 else [q[::-1] for q in t], 'capa', 'capa', 0, 80)], 'capa')
+        for j in range(m - 1): a = i * m + j; t += [(a, a + m, a + m + 1), (a, a + m + 1, a + 1)]
+    A = np.array(v); a = n // 2 * 2 * (m - 1) + 6; f = np.cross(A[t[a][1]] - A[t[a][0]], A[t[a][2]] - A[t[a][0]]); soltar([por_malha(v, t if f[2] > 0 else [q[::-1] for q in t], 'capa', 'capa', 0, 80)], 'capa')
 
 
 def taboa():
@@ -343,7 +355,7 @@ _a = dict(torto=.012)
 ESTACOES = {f'{n}_{e}': ((lambda f=f, e=e: f(e)), lim, dict(aj), alc) for n, f, lim, aj, alc in (('Arvore', arvore, 2000, _a, 1.), ('Mangueira', mangueira, 2100, _a, 1.), ('Ipe', ipe, 2000, _a, 1.), ('Arbusto', arbusto, 600, dict(minimo=5), .6), ('Tufo', tufo, 100, dict(minimo=5), .2)) for e in E4}
 ESTACOES |= {
     'Petala': (lambda: fina('ipe_rosa2', [(.055, 0), (.02, .038), (-.035, .030), (-.050, 0), (-.035, -.030), (.02, -.038)], .5), 40, dict(minimo=5), .05, 'solta'), 'Folha_cai': (lambda: fina('copa_outono', [(.085, 0), (.030, .042), (-.040, .034), (-.075, 0), (-.040, -.034), (.030, -.042)], .45), 40, dict(minimo=5), .05, 'solta'),
-    'Lago_grande': (lago_grande, 1200, dict(minimo=5), .3), 'Ponte': (ponte, 1050, dict(minimo=5, torto=.0, aresta=1.), .4), 'Nascente': (nascente, 1400, dict(minimo=5), .5), 'Rochedo': (rochedo, 700, dict(minimo=5), .7), 'Barranco': (barranco, 600, dict(minimo=5), .5), 'Barranco_capa': (barranco_capa, 300, dict(minimo=5), .3),
+    'Lago_grande': (lago_grande, 1200, dict(minimo=5), .3), 'Ponte': (ponte, 1050, dict(minimo=5, torto=.0, aresta=1.), .4), 'Nascente': (nascente, 1400, dict(minimo=5), .5), 'Rochedo': (rochedo, 700, dict(minimo=5), .7), 'Barranco': (barranco, 1100, dict(minimo=5), .5), 'Barranco_capa': (barranco_capa, 800, dict(minimo=5), .3),
     'Taboa': (taboa, 500, dict(minimo=5), .3), 'Poca': (poca, 400, dict(minimo=5), .3), 'Fardo_redondo': (fardo_redondo, 700, dict(minimo=5), .5), 'Cocho': (cocho, 500, dict(minimo=5, torto=.0), .4), 'Tronco_caido': (tronco_caido, 500, dict(minimo=5), .4), 'Largo': (largo, 700, dict(minimo=5), .2)}
 SECA = {'Seco_chao': (seco_chao, 200, dict(minimo=5), .06), **{f'Seco_tronco_{k}': ((lambda k=k: seco_tronco(k)), 700, dict(minimo=5), .7) for k in range(4)}, **{f'Seco_pedra_{k}': ((lambda k=k: seco_pedra(k)), 700, dict(minimo=5), .35) for k in range(3)}, 'Seco_moita': (seco_moita, 500, dict(minimo=5), .3), 'Seco_rachado': (seco_rachado, 700, dict(minimo=5), .08)}
 ARQUIVOS = {'estacoes': ESTACOES, 'terra_seca': SECA}

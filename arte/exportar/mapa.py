@@ -191,8 +191,8 @@ A.b..A.......bA..........b....AA
 ..............bA
 .....t.........A
 b..............M
-.A..b.A...A.bAAA
-AMbAA.MbAA.AMbAM""",
+.b..b.b...b.bbAA
+AMbbb.bbAb.bMbAM""",
     # dois degraus de terra
     sudoeste="""
 Ab.............b
@@ -205,8 +205,8 @@ M..............b
 Ab..............
 A...............
 M.b.............
-AAb.A..b.A...bA.
-AMAbAMA.AAbMA.bA""",
+AAb.b..b.b...bb.
+AMbbAbb.bMbbb.bA""",
     # pedreira: rochedo e pedra solta
     nordeste="""
 A.pAb.A.p..AbpAA
@@ -243,7 +243,7 @@ MARCOS = dict(
     oeste=[('Fardo_redondo', -25.5, 5.5, 0, 1), ('Fardo_redondo', -21.5, 8.5, 90, 1), ('Fardo_redondo', -20.5, 4.5, 6, .92), ('Cocho', -25, 9.5, 0, 1), ('Fardo_redondo', -27.5, -6.5, 4, .95)],
     norte=[('Tronco_caido', -10.5, -17.5, 4, 1), ('Tronco_caido', 9.5, -18.5, 176, .95), ('Tronco_caido', -1.5, -21.5, -4, .9), ('Rochedo', -13.5, -13.5, 0, .75)],
     sudeste=[('Poca', 19, 16.5, 0, 1.1), ('Poca', 27, 15.5, 4, 1.2), ('Poca', 23, 21.0, 176, 1.05), ('Taboa', 28.5, 14.5, 30, 1.1), ('Taboa', 20.5, 17.5, 60, 1), ('Tronco_caido', 24.5, 12.5, 4, .85)],
-    sudoeste=[(p, x, z, 0, 1) for x, z in ((-28.5, 15.5), (-25.5, 15.5), (-22.5, 15.5), (-24.5, 19.5), (-21.5, 19.5), (-18.5, 19.5)) for p in ('Barranco', 'Barranco_capa')] + [('Pedra', -20.5, 16.5, 0, 1.1), ('Pedra', -26.5, 20.5, 90, .9)],
+    sudoeste=[(p, x, z, 0, 1) for x, z in ((-25.5, 15.5), (-21.5, 19.5)) for p in ('Barranco', 'Barranco_capa')] + [('Pedra', -20.5, 16.5, 0, 1.1), ('Pedra', -26.5, 20.5, 90, .9)],
     nordeste=[('Rochedo', 19.5, -21.5, 0, 1.08), ('Rochedo', 25.5, -17.5, 180, 1.12), ('Rochedo', 29.5, -21.5, 0, 1), ('Rochedo', 29.5, -13.5, 0, .95)],
     noroeste=[('Nascente', -25.5, -17.6, 0, 1), ('Taboa', -20.6, -15.8, 20, .9), ('Pedra', -28.5, -16.5, 0, 1), ('Tronco_caido', -20.5, -20.5, 5, .9)])
 # cerca do campo: (x, z, para baixo?, quantas); no meio do quadrado, para fechar uma fila so
@@ -251,7 +251,7 @@ CERCAS = [(-29.5, 2.5, 0, 4), (-22.3, 2.5, 0, 4), (-29.5, 2.5, 1, 7), (-29.5, -8
 MOLDURA = (11., 11., 8.5)           # metros de mata em volta: em cima, dos lados e embaixo
 # o que cada peca vira na terra seca
 SECA = {ARV: 'Seco_tronco_', MANGA: 'Seco_tronco_', IPE: 'Seco_tronco_', 'Arbusto': 'Seco_moita', 'Pedra': 'Seco_pedra_', 'Rochedo': 'Seco_pedra_', 'Fardo_redondo': 'Seco_moita', 'Tronco_caido': 'Seco_tronco_3', 'Largo': 'Largo', 'Ponte': 'Ponte', 'Cerca': 'Cerca', 'Barranco': 'Barranco', 'Barranco_capa': 'Barranco_capa'}
-SEM_CHAO = {'Lago_grande': [(-2.75, 0, 2.3), (2.45, 0, 2.6), (-.4, 0, 1.5)], 'Largo': [(0, 0, 3.3), (2.3, 4.3, 1.2), (3.3, 6.2, 1.1), (3.8, 8, 1.1)], 'Nascente': [(-.1, -.4, 1.9), (1.9, 1.1, .9), (3.3, 2.0, .9)], 'Poca': [(0, 0, 1.25)], 'Barranco': [(-1, 0, .85), (0, 0, .85), (1, 0, .85)], 'Rochedo': [(0, 0, 1.0)], 'Fardo_redondo': [(0, 0, .7)], 'Cocho': [(0, 0, .8)], 'Tronco_caido': [(-.6, 0, .5), (.6, 0, .5)], 'Ponte': [], 'Barranco_capa': []}
+SEM_CHAO = {'Lago_grande': [(-2.75, 0, 2.3), (2.45, 0, 2.6), (-.4, 0, 1.5)], 'Largo': [(0, 0, 3.3), (2.3, 4.3, 1.2), (3.3, 6.2, 1.1), (3.8, 8, 1.1)], 'Nascente': [(-.1, -.4, 1.9), (1.9, 1.1, .9), (3.3, 2.0, .9)], 'Poca': [(0, 0, 1.25)], 'Barranco': [(a, 0, .95) for a in range(-4, 5)], 'Rochedo': [(0, 0, 1.0)], 'Fardo_redondo': [(0, 0, .7)], 'Cocho': [(0, 0, .8)], 'Tronco_caido': [(-.6, 0, .5), (.6, 0, .5)], 'Ponte': [], 'Barranco_capa': []}
 
 
 def terras(L, beira):
@@ -284,6 +284,9 @@ def terras(L, beira):
                 if any(abs(x - b['x']) < 1.3 and abs(z - b['z']) < 1.3 for b in beira): continue
                 por(p, x, z, g, e); seco(p, x, z, g, e); cheio.append((x, z, .45 if arv else .55))
         # mato rasteiro da terra viva, em manchas; e o capim seco, moita e chao rachado de antes
+        for p, x, z, g, e in MARCOS[nome]:                       # capim e flor em cima do barranco
+            if p == 'Barranco_capa':
+                for a, q in ((-2.9, 'Tufo'), (-1.7, 'Flor_leve_branca'), (-1.5, 'Tufo'), (-.3, 'Tufo'), (.9, 'Flor_leve_amarela'), (1.15, 'Flor_leve_amarela'), (1.8, 'Tufo'), (2.9, 'Tufo')): L.append(dict(peca=q, x=round(x + a, 3), y=.89, z=round(z - .05 - .13 * math.sin(a * .95 + .4), 3), giro=round(s.uniform(0, 6.28), 4), escala=round(s.uniform(.9, 1.3), 3), terra=nome, quando='viva'))
         ondas = [(s.uniform(.25, .7), s.uniform(.25, .7), s.uniform(0, 6.28)) for _ in range(4)]; cor = [(s.uniform(x0, x0 + larg), s.uniform(z0, z0 + alt), c) for c in ('branca', 'rosa', 'amarela') * 3]; ralo = dict(oeste=1.15, norte=1.1, nordeste=.6, sul=.85).get(nome, .95); vazio = lambda x, z, m: all(math.hypot(x - a, z - b) > c + m for a, b, c in cheio)
         for j in range(alt):
             for i in range(larg):
