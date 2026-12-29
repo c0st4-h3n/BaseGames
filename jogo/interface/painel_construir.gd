@@ -445,7 +445,7 @@ func _guardar_vistos() -> void:
 			_novos.erase(id)
 			_vistos[id] = true
 			mudou = true
-	if mudou:
+	if mudou and not Amostra.aberta():
 		var f := ConfigFile.new()               # so a fazenda de agora: as velhas saem do arquivo
 		f.set_value("vistos", _vistos.de, _vistos.keys())
 		f.save(Salvamento.pasta + VISTOS)

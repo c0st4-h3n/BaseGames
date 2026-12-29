@@ -68,7 +68,7 @@ var _avisou_noite := false
 var vila_viva := VilaViva.new()
 var por_dentro := PorDentro.new()
 var telas: Dictionary[StringName, Painel] = {   ## as telas da V1: todas iguais por fora (interface/painel.gd)
-	&"conversa": PainelConversa.new(), &"mesa": PainelMesa.new(), &"caderno": PainelCaderno.new(), &"criar": PainelCriar.new(), &"maquina": PainelMaquina.new()}
+	&"conversa": PainelConversa.new(), &"mesa": PainelMesa.new(), &"caderno": PainelCaderno.new(), &"criar": PainelCriar.new(), &"maquina": PainelMaquina.new(), &"amostra": PainelAmostra.new()}
 var _camera_da_tela := false                    ## uma tela pediu a camera (conversa, personagem): ela nao segue o heroi
 var _por_festejar: Array[String] = []           ## terras que reviveram com uma tela aberta: a camera vai ver quando ela fechar
 var _segunda := &""                             ## o que o botao pequeno faz agora
@@ -104,7 +104,18 @@ func _ready() -> void:
 	var p: Array = cenario.dados.personagem
 	var onde := Vector2(p[0], p[1])
 	var guardado := salvamento.ler()
-	if guardado.get("mundo") is Dictionary and mundo.de_dados(guardado.mundo):
+	if Amostra.aberta():                        # vila pronta para conhecer: da partida salva so vem a cara da pessoa, e nada daqui e gravado
+		Amostra.montar(mundo, Amostra.visitando)
+		if guardado.get("mundo") is Dictionary:
+			mundo.aparencia.de_dados(guardado.mundo.get("aparencia"))
+		mundo.aparencia.feito = true
+		guardado = {}
+		onde = Amostra.CHEGADA
+		for x: Array in Guia.PASSOS:
+			guia.feitos[x[0]] = x[1]
+		guia.feitos[&"construiu_besta"] = 1
+		guia.feitos[&"colheu_de_novo"] = 1
+	elif guardado.get("mundo") is Dictionary and mundo.de_dados(guardado.mundo):
 		var l: Variant = guardado.get("lugar")
 		if l is Array and l.size() == 2 and l[0] is float and l[1] is float:
 			onde = Vector2(l[0], l[1])
@@ -177,6 +188,11 @@ func _ready() -> void:
 	pausa.pediu_relatorio.connect(func() -> void: DisplayServer.clipboard_set(relatorio.texto(mundo)))
 	pausa.pediu_teste.connect(_ir_para_teste)
 	pausa.pediu_recomeco.connect(_pensar_em_recomecar)
+	pausa.pediu_amostra.connect(func() -> void:
+		if Amostra.aberta():
+			_visitar(-1)
+		else:
+			_abrir_tela(&"amostra"))
 	pergunta.fechou.connect(_fechar_paineis)
 	laboratorio.fechou.connect(_fechar_paineis)
 	construir.fechou.connect(_fechar_paineis)
@@ -210,6 +226,8 @@ func _ready() -> void:
 		if r is Array and r.size() == 2 and r[1] is Dictionary and r[1].has_all(["cairam", "vieram", "plantas", "maquinas", "itens", "cercas"]):
 			_resumo = [str(r[0]), Mundo._inteiros(r[1])]
 		_depois_de_acordar()
+	if Amostra.aberta():
+		hud.recado(Amostra.boas_vindas(), 7.0)
 
 
 # ------------------------------------------------------------------ cada quadro
@@ -430,6 +448,7 @@ func _pediu(o_que: StringName, d: Dictionary) -> void:
 	match o_que:
 		&"tela": _abrir_tela(d.qual, d)
 		&"recado": hud.recado(d.frase)
+		&"visitar": _visitar(d.estacao)
 		&"gesto": vila_viva.reagir(d.id, d.gesto, d.get("item", ""))
 		&"heroi": heroi.agir(d.gesto, d.get("alvo", heroi.lugar() + heroi.frente()), d.get("mao", ""), Callable())
 		&"camera":
@@ -636,7 +655,8 @@ func _dormir(na_cama: bool) -> void:
 	_segurando = false
 	_pedido = false
 	await hud.escurecer("Boa noite…" if na_cama else "O sono bateu…", func() -> void:
-		salvamento.guardar_dia(mundo.relogio.dia)
+		if not Amostra.aberta():
+			salvamento.guardar_dia(mundo.relogio.dia)
 		heroi.show()
 		hud.mostrar_controles(true)
 		mundo.dormir(na_cama)
@@ -877,19 +897,35 @@ func _pensar_em_recomecar() -> void:
 	pergunta.abrir("Começar uma fazenda nova, do dia 1?\nEsta aqui sai do jogo.", "Ficar com esta", "Começar de novo", _recomecar, _abrir_pausa)
 
 
+## Vai para a vila pronta desta estacao, ou volta para casa com -1. A fazenda da pessoa e gravada antes de sair; se nao der, ninguem sai.
+func _visitar(estacao: int) -> void:
+	if _dormindo or not gravar():
+		return
+	_dormindo = true
+	await hud.escurecer("Indo visitar…" if estacao >= 0 else "Voltando para casa…", func() -> void:
+		_apagou = true
+		Amostra.visitando = estacao
+		_reabrir())
+
+
 func _recomecar() -> void:
 	salvamento.separar("anterior")
 	_ja_abriu = false
 	_gravar_em = -1.0
 	_apagou = true
-	get_tree().reload_current_scene()
+	_reabrir()
+
+
+func _reabrir() -> void:
+	if get_tree().current_scene == self:        # nos testes a cena de fora e outra, e quem reabre e o teste
+		get_tree().reload_current_scene()
 
 
 # ------------------------------------------------------------------ guardar
 ## Falso quando nao conseguiu. Nesse caso avisa e tenta de novo sozinho.
 func gravar() -> bool:
 	_gravar_em = -1.0
-	if _apagou or mundo == null or not heroi.is_inside_tree():
+	if _apagou or Amostra.aberta() or mundo == null or not heroi.is_inside_tree():
 		return true
 	var antes := Time.get_ticks_usec()
 	var l := heroi.lugar()
