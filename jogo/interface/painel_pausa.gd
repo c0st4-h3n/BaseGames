@@ -10,7 +10,7 @@ signal pediu_replay
 signal pediu_recomeco
 
 const LARGURA := 1190.0
-const FIGURAS := {&"som": "som", &"musica": "musica", &"grafico": "estrela", &"passos": "mover", &"poses": "relogio"}
+const FIGURAS := {&"som": "som", &"musica": "musica", &"grafico": "estrela", &"passos": "mover", &"poses": "relogio", &"tremor": "tremor"}
 
 var _grupos: Dictionary[StringName, Array] = {}
 var _copiar: Button

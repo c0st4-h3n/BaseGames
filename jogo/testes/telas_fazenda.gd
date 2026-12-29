@@ -596,3 +596,29 @@ func teste_abrir_e_fechar_trinta_vezes() -> void:
 		_certo(jogo.hud._area.visible, "%s: os controles voltam" % nome)
 		print("       %-12s abre em %.1f ms no pior quadro, ja aberta uma vez" % [nome, pior])
 	_fechar()
+
+
+## A opcao mora em servicos/opcoes.gd e quem a liga na camera e a principal: enquanto as duas linhas nao chegam, so avisa.
+func teste_tremor_desliga() -> void:
+	if not Opcoes.LISTA.any(func(o: Array) -> bool: return o[0] == &"tremor"):
+		print("       a opcao do tremor ainda nao esta em Opcoes.LISTA")
+		_certo(FileAccess.file_exists("res://interface/icones/tremor.svg.import"), "a figura dela ja esta pronta")
+		return
+	await _abrir()
+	jogo._abrir_pausa()
+	await _quadros(20)
+	var p: PainelPausa = jogo.pausa
+	_na_area(p, "a pausa com o tremor")
+	for sim: bool in [false, true]:
+		await _apertar(p._grupos[&"tremor"][0 if sim else 1])
+		_igual(Opcoes.new().valores[&"tremor"], sim, "guardou")
+		_igual(jogo.assistir.tremor, sim, "chegou na camera")
+		var mexeu := 0.0
+		for i in 10:
+			jogo.assistir._abalo = 1.0
+			jogo.assistir._tremer(0.03)
+			mexeu = maxf(mexeu, absf(jogo.ambiente.camera.h_offset))
+		_certo((mexeu > 0.001) == sim, "a tela %s: %f" % ["treme" if sim else "fica parada", mexeu])
+	jogo.assistir._abalo = 0.0
+	jogo.assistir._tremer(0.0)
+	_fechar()
