@@ -310,6 +310,8 @@ func escurecer(frase: String, no_escuro: Callable) -> Signal:
 
 ## Esconde os controles quando um painel abre, para nada ficar tocavel embaixo dele.
 func mostrar_controles(sim: bool) -> void:
+	if _area.visible and not sim:
+		_recado.hide()                          # falava de outra coisa, e cairia em cima do que a tela nova diz no alto
 	_area.visible = sim
 	_por_recado()
 	if sim:

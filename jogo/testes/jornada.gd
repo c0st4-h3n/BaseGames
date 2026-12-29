@@ -55,3 +55,17 @@ func teste_encher_a_roca_diz_o_que_cobra() -> void:
 	await _encher_de("abobora")
 	await _fechar_tela()
 	await _terminar()
+
+
+## Descobriu o forno e foi construir na mesma hora: o "Descoberto" nao fica por baixo da frase do forno. O conferidor olha.
+func teste_da_pesquisa_para_a_obra() -> void:
+	await _comecar(11)
+	jogo.mundo.economia.mochila.fuba = 2        # encurta o caminho: chegar aqui jogando leva cinco dias (jornada_longa)
+	jogo.mundo.economia.moedas = 200
+	caderneta = 200
+	await _pesquisar("forno")
+	await _construir("forno", _vaga("forno", Vector2i(21, 9)))
+	await _quadros(40)
+	_igual(jogo.mundo.economia.moedas, caderneta, "o forno custou o que o cartão dizia")
+	await _fechar_tela()
+	await _terminar()

@@ -44,12 +44,18 @@ func _ready() -> void:
 		if x.begins_with("so=") and ":" in x:
 			parte = x.get_slice(":", 1)
 	if fotos != "" and DisplayServer.get_name() != "headless":
-		RenderingServer.render_loop_enabled = false     # so desenha na hora da foto: o resto do tempo joga
+		_desenhar(false)
 
 
 func _exit_tree() -> void:
 	OS.remove_logger(_escuta)
-	RenderingServer.render_loop_enabled = true
+	_desenhar(true)
+
+
+## So desenha na hora da foto: o resto do tempo joga. Sem placa de video cada quadro custaria 0,2 s.
+func _desenhar(sim: bool) -> void:
+	RenderingServer.render_loop_enabled = sim
+	RenderingServer.viewport_set_update_mode(get_tree().root.get_viewport_rid(), RenderingServer.VIEWPORT_UPDATE_ALWAYS if sim else RenderingServer.VIEWPORT_UPDATE_DISABLED)
 
 
 # ------------------------------------------------------------------ abrir, fechar, esperar
@@ -679,13 +685,13 @@ func _cuidar(quero: Array[StringName] = [Mira.COLHER, Mira.REGAR, Mira.PLANTAR],
 	return fez
 
 
-## Abre canteiros com a enxada em cada quadrado pedido.
+## Abre canteiros com a enxada em cada quadrado pedido (ou no vizinho dele em que a mira cair: tanto faz para quem cava).
 func _cavar(onde: Array[Vector2i]) -> int:
 	var fez := 0
 	await _escolher(Mira.ENXADA)
 	for q in onde:
 		var c := Grade.centro(q)
-		var mira := func() -> bool: return jogo._mira.q == q and jogo._mira.acao == Mira.ABRIR
+		var mira := func() -> bool: return jogo._mira.acao == Mira.ABRIR and Grade.centro(jogo._mira.q).distance_to(c) < 1.1
 		if not mira.call():
 			await _ir_ate(c + Vector2(0, 0.8), 0.15, mira)
 		if not mira.call():
@@ -693,8 +699,9 @@ func _cavar(onde: Array[Vector2i]) -> int:
 		if not mira.call():
 			_falhou("com a enxada na frente de %s, a mira ficou em %s (%s)" % [q, jogo._mira.q, _botao_grande()])
 			continue
+		var antes: int = jogo.mundo.cultivos.canteiros.size()
 		await _agir()
-		fez += 1 if jogo.mundo.cultivos.vazio(q) else 0
+		fez += jogo.mundo.cultivos.canteiros.size() - antes
 	return fez
 
 
@@ -1178,15 +1185,35 @@ func _rotina(planta := "", dorme := true) -> void:
 		await _dormir_na_cama()
 
 
-## Passa em cada maquina que tem o que pegar ou que aceita o que ele carrega.
-func _girar_maquinas() -> void:
+## Passa em cada maquina que tem o que pegar ou que aceita o que ele carrega. Rachada, conserta antes.
+## `fome`: maquinas que hoje ficam sem comer, porque o que elas gastariam tem outro destino.
+func _girar_maquinas(espera := 0, fome: Array[String] = []) -> void:
 	var m: Mundo = jogo.mundo
-	for vez in 2:
+	var fim := relogio + espera
+	while not desistiu and _direcional() != null:
 		for q: Vector2i in m.obras.feitas.keys():
 			var o := m.obras.em(q)
-			var acao := m.acao_na_obra(o)
-			if m.producao.e_maquina(o) and acao in [&"pegar", &"abastecer"]:
-				await _na_obra(o, "Pegar|Abastecer")
+			for vez in 2:
+				var acao := m.acao_na_obra(o)
+				if acao == &"consertar":
+					await _consertar(o)
+				elif m.producao.e_maquina(o) and (acao == &"pegar" or (acao == &"abastecer" and o.id not in fome)):
+					await _na_obra(o, "Pegar|Abastecer")
+		var trabalha := m.producao.maquinas().any(func(o: Dictionary) -> bool: return o.receita >= 0 or not o.saida.is_empty())
+		if relogio >= fim or not trabalha or m.relogio.parte() > 0.7:
+			break
+		await _quadros(60)
+
+
+func _consertar(o: Dictionary) -> bool:
+	var m: Mundo = jogo.mundo
+	var com_raspa: bool = m.economia.total("raspa") >= int(m.ajustes.conserto.raspa)
+	if not com_raspa and m.economia.moedas < int(m.ajustes.conserto.moedas):
+		return false
+	var antes := m.economia.moedas
+	await _na_obra(o, "Consertar")
+	_pagou(antes, 0 if com_raspa else -int(m.ajustes.conserto.moedas), "consertar %s" % o.id)
+	return not o.rachada or _falhou("consertei %s e ela segue rachada" % o.id)
 
 
 ## Risca uma volta de esteiras: caixote, moinho, forno e de volta ao caixote. Devolve se as tres ligacoes ficaram no chao.
@@ -1381,11 +1408,11 @@ func _foto(nome: String) -> String:
 		return ""
 	_n_foto += 1
 	var caminho := fotos.path_join("%s_%02d_%s.png" % [parte if parte != "" else "j", _n_foto, nome.validate_filename().replace(" ", "_").replace("\"", "")])
-	RenderingServer.render_loop_enabled = true
+	_desenhar(true)
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(caminho)
-	RenderingServer.render_loop_enabled = false
+	_desenhar(false)
 	print("       foto: ", caminho)
 	return caminho
 
@@ -1498,7 +1525,8 @@ static func _area_escrita(l: Label) -> Rect2:
 	t = t.min(r.size)
 	var x := [0.0, 0.5, 1.0, 0.0][l.horizontal_alignment] as float
 	var y := [0.0, 0.5, 1.0, 0.0][l.vertical_alignment] as float
-	return Rect2(r.position + (r.size - t) * Vector2(x, y), t)
+	var linha := t.y / maxi(1, l.get_line_count())      # a letra tem ar em cima e embaixo: so o miolo conta
+	return Rect2(r.position + (r.size - t) * Vector2(x, y), t).grow_individual(0, -linha * 0.22, 0, -linha * 0.22)
 
 
 ## Moeda e item nunca negativos, ninguem dentro de parede, camera nunca dentro de obra.
