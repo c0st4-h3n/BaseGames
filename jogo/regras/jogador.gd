@@ -22,6 +22,8 @@ var reage := true                               ## reforca a defesa depois de ca
 var vira := true                                ## leva as bestas para o lado de onde eles vem
 var defende := true                             ## poe a besta que ja vem
 var enfeita := true                             ## gasta com enfeite, movel e pintura o que sobra
+var cru := false                                ## para comparar: nunca usa maquina, vende tudo como colheu
+var vendas: Dictionary[String, int] = {}        ## quanto cada item ja rendeu
 var _tempo := 0.0
 var _centro := Vector2i(18, 13)
 var noites: Array[Dictionary] = []              ## o estrago de cada ataque
@@ -45,6 +47,7 @@ func _ouvir(nome: StringName, d: Dictionary) -> void:
 		&"reviveu": o = "viva_" + d.terra
 		&"produziu": o = "fez_" + d.item
 		&"colheu": o = "colheu_" + d.cultivo
+		&"vendeu": vendas[d.cultivo] = vendas.get(d.cultivo, 0) + d.ganho
 		&"defendeu":
 			noites.append(d.duplicate())
 			_apanhou = true
@@ -67,6 +70,7 @@ func _gastar(segundos: float) -> bool:
 func viver_o_dia() -> void:
 	_tempo = m.ajustes.dia * foco
 	_colher()
+	_pesquisar()                                # antes de as maquinas levarem o que a pesquisa pede
 	_cuidar_das_maquinas()
 	_gastar(PARADA)
 	m.arrumar()
@@ -89,15 +93,19 @@ func _vender() -> void:
 				m.vender(id, m.economia.total(id) - m.reserva(id))
 	else:
 		m.vender_tudo()
-	var quero := _para_semear()                 # sem dinheiro para semear ou para a maquina que ja sabe fazer, vende ate o que guardava
-	for id in CEDO:
-		var c := m.ajustes.construcao(id)
-		if c.pesquisa != "" and m.economia.falta_saber(c) == "" and m.obras.todas(id).is_empty() and m.economia.pecas[id] == 0:
-			quero += c.preco
-			break
+	var quero := _para_semear() + _falta_cedo() # sem dinheiro para isso, vende ate o que guardava
 	for id in m.economia.mochila:
 		if id != "doce" and m.ajustes.itens()[id].grupo != "vila" and m.economia.moedas < quero:
 			m.vender(id, m.economia.total(id))
+
+
+## O preco da primeira maquina do comeco que ja sabe fazer e ainda nao tem.
+func _falta_cedo() -> int:
+	for id in CEDO:
+		var c := m.ajustes.construcao(id)
+		if c.pesquisa != "" and m.economia.falta_saber(c) == "" and m.obras.todas(id).is_empty() and m.economia.pecas[id] == 0:
+			return c.preco
+	return 0
 
 
 ## Quanto custa encher a roca de alguma coisa barata, mais o que nao se gasta.
@@ -212,7 +220,7 @@ func _melhor_cultivo(tempo: Dictionary, tem: Dictionary, cada: float) -> Cultivo
 		var r := _destino(c.id, tempo)
 		var n: float = ((r[0] if r[1] != null else float(c.venda)) - c.semente) / c.dias
 		n -= (8.0 if corrido else 2.0) / c.dias # planta rapida da mais trabalho, e falta tempo para tudo
-		n *= 1.0 - 0.3 * tem.get(c.id, 0) / m.cultivos.canteiros.size() # e ninguem gosta de uma roca de uma coisa so
+		n *= 1.0 - (0.7 if m.relogio.dia > 10 else 0.3) * tem.get(c.id, 0) / m.cultivos.canteiros.size() # e ninguem gosta de uma roca de uma coisa so
 		if n > nota:
 			nota = n
 			melhor = c
@@ -246,21 +254,18 @@ func _destino(id: String, tempo: Dictionary, fundo := 0) -> Array:
 	return melhor
 
 
-## Os outros ingredientes sao da estacao, feitos em casa ou ja estao guardados?
-func _alcanca(r: Receita, tempo: Dictionary) -> bool:
-	for id in r.entra:
-		if m.economia.total(id) >= r.entra[id] or m.na_estacao(id):
-			continue
-		if not tempo.keys().any(func(maquina: String) -> bool: return m.producao.receitas_de(maquina).any(func(x: Receita) -> bool: return x.sai == id and m.producao.sabe(x))):
-			return false
-	return true
+## Os outros ingredientes sao da estacao, ja estao guardados ou sai um deles das maquinas de casa?
+func _alcanca(r: Receita, tempo: Dictionary, fundo := 0) -> bool:
+	return r.entra.keys().all(func(id: String) -> bool:
+		return m.economia.total(id) >= r.entra[id] or m.na_estacao(id) or (fundo < 4 and tempo.keys().any(func(maquina: String) -> bool:
+			return m.producao.receitas_de(maquina).any(func(x: Receita) -> bool: return x.sai == id and m.producao.sabe(x) and _alcanca(x, tempo, fundo + 1)))))
 
 
 # ------------------------------------------------------------------ as maquinas
 ## Falso quando nao havia nada para levar nem buscar: espera um pouco.
 func _cuidar_das_maquinas() -> bool:
 	var fez := false
-	for id: String in ["galinheiro", "curral", "ovelheiro", "moinho", "tacho", "queijeira", "tear", "forno"]:
+	for id: String in ["galinheiro", "ovelheiro", "curral", "moinho", "tacho", "queijeira", "tear", "forno"]:
 		for o in m.obras.todas(id):
 			if m.pode_carinho(o.q) and _gastar(PARADA * 0.5):
 				m.carinho(o.q)
@@ -285,15 +290,22 @@ func _consertar() -> void:
 
 
 # ------------------------------------------------------------------ o que comprar
-func _progredir() -> void:
+func _pesquisar() -> void:
 	for p in m.ajustes.pesquisas:
 		if m.pode_pesquisar(p.id) and _quer_pesquisar(p) and _gastar(PARADA):
 			m.pesquisar(p.id)
+
+
+func _progredir() -> void:
+	_pesquisar()
 	_defender()
+	# a roca do comeco e a melhor compra que existe: 20 moedas por seis canteiros, com troco para semear
+	while m.economia.terra < m.ajustes.maximo and not m.obras.todas("forno").is_empty() and m.economia.moedas >= m.preco_da_terra() + _para_semear() + _falta_cedo() + 90 and m.comprar_terra():
+		pass
 	var esperando := _comprar_maquinas()
 	if esperando:
 		return
-	while m.obras.todas("forno").size() > 0 and m.pode_comprar_terra() and m.economia.moedas > m.preco_da_terra() + 60 + 4 * m.economia.terra:
+	while (cru or m.obras.todas("forno").size() > 0) and m.pode_comprar_terra() and m.economia.moedas > m.preco_da_terra() + 60 + 4 * m.economia.terra:
 		m.comprar_terra()
 	if m.lote() == 0:
 		for id in m.terras.todas():
@@ -311,11 +323,12 @@ func _quer_pesquisar(p: Pesquisa) -> bool:
 
 ## Verdadeiro se esta juntando dinheiro para alguma.
 func _comprar_maquinas() -> bool:
-	for id in CEDO + DEPOIS + _de_novo():
+	if cru:
+		return false
+	var lista := (CEDO + DEPOIS).filter(func(id: String) -> bool: return m.obras.todas(id).is_empty() or _quer_outra(id))
+	for id: String in lista + _de_novo():
 		var c := m.ajustes.construcao(id)
 		if m.economia.falta_saber(c) != "" or not m.economia.tem_itens(c.custa) or (m.economia.pecas[id] > 0 and id != "esteira"):
-			continue
-		if not m.obras.todas(id).is_empty() and id in CEDO + DEPOIS and not _quer_outra(id):
 			continue
 		if m.economia.moedas - c.preco < maxi(24, _para_semear()):
 			return true                         # guarda para esta, nao gasta em outra
@@ -332,13 +345,17 @@ func _quer_outra(id: String) -> bool:
 	return id == "irrigador" and m.cultivos.canteiros.size() - m.cobertos.size() >= 12
 
 
-## A segunda de cada maquina, quando a roca ja passou do tamanho da fazenda do comeco.
+## Mais uma das maquinas que nao dao conta do que esta plantado.
 func _de_novo() -> Array[String]:
 	var r: Array[String] = []
-	var quantas := 1 + maxi(0, m.economia.terra - 24) / 24
-	for id: String in ["forno", "tacho", "galinheiro", "curral"]:
-		var n := m.obras.todas(id).size()
-		if n > 0 and n < quantas:
+	if m.economia.terra <= 24:
+		return r
+	var tempo := _tempo_das_maquinas()
+	for q in m.cultivos.canteiros:
+		if not m.cultivos.vazio(q):
+			_ocupar(m.ajustes.cultivo(m.cultivos.canteiros[q].cultivo), tempo)
+	for id: String in tempo:
+		if tempo[id] < 30.0 and m.obras.todas(id).size() < 4:
 			r.append(id)
 	return r
 

@@ -586,8 +586,6 @@ func impede(id: String, q: Vector2i) -> String:
 		return "Isso não se põe no chão."
 	if c.tipo == "movel":
 		return "Isso é para dentro de casa."
-	if c.unica and not obras.todas(id).is_empty():
-		return "Já tem uma destas na fazenda."
 	var rasteiro := c.tipo == "chao" or id == "esteira"
 	for s in Obras.quadrados(q, Vector2i.ONE * c.lado):
 		if cultivos.tem(s):
@@ -690,6 +688,8 @@ func construir(id: String, q: Vector2i, giro := 0) -> bool:
 	if not livre() or impede(id, q) != "":
 		return false
 	var c := ajustes.construcao(id)
+	if c.unica and not obras.todas(id).is_empty():
+		return false
 	if economia.pecas.get(id, 0) > 0:
 		economia.pecas[id] -= 1
 	elif c.tipo != "vila" or falta_para(id) != "":

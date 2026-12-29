@@ -542,13 +542,18 @@ func para_por(o: Dictionary, mochila: Dictionary) -> Dictionary[String, int]:
 
 
 ## Quanto deste item a maquina gastaria nestes segundos, se so fizesse a receita que mais usa.
+## Receita de varios ingredientes so conta ate onde os outros chegam: ninguem guarda geleia para uma torta sem farinha.
 func gasta(o: Dictionary, id: String, segundos: float) -> int:
 	var n := 0
 	if e_maquina(o):
 		for i in _valem.get(o.q, PackedInt32Array()):
 			var r: Receita = _receitas[o.id][i]
 			if r.entra.has(id):
-				n = maxi(n, ceili(segundos / r.segundos) * r.entra[id])
+				var vezes := ceili(segundos / r.segundos)
+				for x in r.entra:
+					if x != id:
+						vezes = mini(vezes, (_economia.total(x) + o.entrada.get(x, 0)) / r.entra[x])
+				n = maxi(n, vezes * r.entra[id])
 	return n
 
 

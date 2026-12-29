@@ -97,6 +97,7 @@ func teste_o_que_falta() -> void:
 			vila.set(&"fixo", {} as Dictionary[String, int])
 			_certo("amizade %d" % c.nivel in m.falta_para(c.id) and not m.comprar_peca(c.id), "%s pede amizade: %s" % [c.id, m.falta_para(c.id)])
 			vila.call(&"ensinar", c.morador, c.nivel)
+			m.economia.moedas = 9999
 			for id: String in c.custa:
 				m.economia.mochila[id] = int(c.custa[id])
 			_igual(m.falta_para(c.id), "", "com amizade e material da: %s" % c.id)
