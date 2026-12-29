@@ -22,6 +22,8 @@ func ouvir(nome: StringName, dados := {}) -> void:
 		feitos[StringName("%s_%s" % [nome, dados.get("peca", dados.get("pesquisa", ""))])] = 1
 	if nome == &"plantou" and feitos.has(&"abriu"):
 		feitos[&"plantou_no_novo"] = 1
+	if nome == &"colheu" and feitos.has(&"dormiu"):
+		feitos[&"colheu_de_novo"] = 1
 	if nome == &"dormiu" and _dizendo != &"":
 		feitos[_dizendo] = feitos.get(_dizendo, 0) + 1
 		_dizendo = &""
@@ -56,6 +58,8 @@ func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
 		var lado: String = Mapa.NOMES[mundo.sinal().lados[0]]
 		return _fala("Vem ataque %s! Você já tem uma besta: toque no martelo e ponha perto da roça, desse lado." % lado, &"", "construir")
 	if basico():
+		if not feitos.has(&"colheu_de_novo") and _tem(mundo, &"pronto"): # a primeira manha: dormir valeu a pena, e isso vem antes dos recados
+			return _fala("As plantas cresceram! Colha o que está no ponto.", &"pronto")
 		var v := _vizinhos(mundo)
 		if v.frase != "":
 			return v
@@ -88,10 +92,10 @@ func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
 			return _plantar(mundo, na_mao, "Plante nos canteiros novos.")
 		&"dormiu":
 			return _fala("Regou tudo? Durma em casa para as plantas crescerem.", &"porta")
-	return _maquinas(mundo)
+	return _maquinas(mundo, na_mao)
 
 
-func _maquinas(mundo: Mundo) -> Dictionary:
+func _maquinas(mundo: Mundo, na_mao: String) -> Dictionary:
 	match atual():
 		&"construiu_moinho": return _obra(mundo, "moinho", "Próximo passo: um moinho.", "Toque no martelo e construa o moinho.")
 		&"construiu_forno": return _obra(mundo, "forno", "Agora um forno: broa vale %d." % mundo.ajustes.itens().broa.venda, "Toque no martelo e construa o forno.")
@@ -99,6 +103,8 @@ func _maquinas(mundo: Mundo) -> Dictionary:
 			if mundo.obras.todas("moinho").is_empty():
 				return _fala("Ponha o moinho no chão: toque no martelo.", &"", "construir")
 			var f := _alimentar(mundo, "moinho")
+			if f.has("cresce"):
+				return _enquanto_cresce(mundo, na_mao, f)
 			return f if f.frase != "" else _desejos(mundo)
 		&"pegou":
 			for o in mundo.obras.todas("moinho") + mundo.obras.todas("forno"):
@@ -125,13 +131,30 @@ func _alimentar(mundo: Mundo, maquina: String) -> Dictionary:
 	for c: Cultivo in serve:
 		for q in mundo.cultivos.canteiros:
 			if mundo.cultivos.canteiros[q].cultivo == c.id:
-				return _fala("Quando der para colher %s, leve ao %s." % [c.nome.to_lower(), onde])
+				var f := _fala("Quando der para colher %s, leve ao %s." % [c.nome.to_lower(), onde])
+				f.cresce = true
+				return f
 	for c: Cultivo in serve:
 		if mundo.economia.sementes[c.id] > 0:
 			return _fala("O %s usa %s. Plante a semente que você tem." % [onde, c.nome.to_lower()])
 	if serve.is_empty():
 		return _fala("")
 	return _fala("O %s usa %s. Compre semente no caixote." % [onde, serve[0].nome.to_lower()], &"caixote")
+
+
+## A frase so fala do que ainda esta crescendo: diz antes o que resta fazer hoje na roca, e se nao resta nada, que pode dormir.
+func _enquanto_cresce(mundo: Mundo, na_mao: String, f: Dictionary) -> Dictionary:
+	if _tem(mundo, &"pronto"):
+		return _fala("Tem planta no ponto. Colha!", &"pronto")
+	if _tem(mundo, &"vazio") and com_semente(mundo, na_mao) != "":
+		return _plantar(mundo, na_mao, "Sobrou semente. Plante nos canteiros vazios.")
+	if _tem(mundo, &"sede"):
+		return _fala("Falta regar. Planta sem água não cresce.", &"sede")
+	if mundo.sobra() > 0:
+		return _fala("Venda a colheita que sobrou no caixote.", &"caixote")
+	if _tem(mundo, &"vazio") and mundo.economia.moedas >= mundo.da_estacao()[0].semente:
+		return _fala("Tem canteiro vazio. Compre semente no caixote.", &"caixote")
+	return _fala(f.frase + " Por hoje, pode dormir.", &"porta")
 
 
 ## A vila: quem chegou, a mesa, a banca e o primeiro pedido.
@@ -143,12 +166,13 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 			return _fala("Tem gente no portão! Toque no martelo e escolha o lugar da casa %s %s." % [m.de, m.nome], &"", "construir")
 	if pecas.get("mesa", 0) > 0 and mundo.obras.todas("mesa").is_empty() and not _cansou(&"dica_mesa"):
 		return _dica(&"dica_mesa", "Falta a mesa da vila, onde todos jantam. Ela está no martelo.", &"", "construir")
-	if pecas.get("banca", 0) > 0 and mundo.obras.todas("banca").is_empty() and not _cansou(&"dica_banca"):
-		return _dica(&"dica_banca", "Ponha a banca: ali os vizinhos deixam o que fazem.", &"", "construir")
 	if not mundo.obras.todas("mesa").is_empty() and not feitos.has(&"pos_na_mesa") and not _cansou(&"dica_comida"):
 		for id in mundo.ajustes.itens():
 			if mundo.ajustes.itens()[id].porcoes > 0 and mundo.economia.total(id) > 0:
 				return _dica(&"dica_comida", "Ponha comida na mesa da vila. Quem janta produz de manhã.", &"mesa")
+	# a banca so depois da comida: casa, mesa, banca e moinho de enfiada sao quatro obras sem nada para ver
+	if pecas.get("banca", 0) > 0 and mundo.obras.todas("banca").is_empty() and (feitos.has(&"pos_na_mesa") or _cansou(&"dica_comida") or _cansou(&"dica_mesa")) and not _cansou(&"dica_banca"):
+		return _dica(&"dica_banca", "Ponha a banca: ali os vizinhos deixam o que fazem.", &"", "construir")
 	if not mundo.vila.banca.is_empty() and not mundo.obras.todas("banca").is_empty() and not feitos.has(&"pegou_da_banca") and not _cansou(&"dica_pegar"):
 		return _dica(&"dica_pegar", "Tem coisa nova na banca. É presente dos vizinhos: pegue!", &"banca")
 	if not feitos.has(&"pedido_feito") and not _cansou(&"dica_pedido"):
