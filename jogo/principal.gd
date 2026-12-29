@@ -492,7 +492,7 @@ func _explicar() -> void:
 	if na_mao == Mira.ENXADA:
 		if tem_vazio and Guia.com_semente(mundo, "") != "":
 			frase = "Para plantar, toque numa semente na barra."
-		elif cheio and e.terra >= ajustes.maximo:
+		elif cheio and e.terra >= mundo.maximo():
 			frase = "Você já abriu os %d canteiros, que é o máximo." % e.terra
 		elif cheio:
 			frase = "Você já abriu os %d canteiros. Dá para comprar mais terra no caixote." % e.terra
