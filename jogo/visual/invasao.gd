@@ -8,9 +8,10 @@ signal tremeu(quanto: float, onde: Vector2)     ## passo do Grandao, maquina rac
 const PEGADA: Array[float] = [0.75, 1.35, 0.9, 0.5, 2.2] ## por Ataque.Tipo
 const LEVE := [Ataque.Tipo.FARELO, Ataque.Tipo.CASCA, Ataque.Tipo.POEIRA]
 const CLARAO := [0.35, 0.75, 1.0, 1.04, 1.0]    ## tamanho do anel de luz em cada pose
-const JATO := [1.0, 1.12, 0.94]
+const GOTAS := 6                                ## em cada fio de agua do esguicho
 const GELO := Color("bfe6f5")
-const LUZ := Color("ffdf8a")
+const LUZ := Color(0.36, 0.33, 0.16)
+const OURO := Color(0.42, 0.44, 0.18)         ## brilha: a luz da massa acesa ja puxa para o amarelo
 
 var mundo: Mundo
 var ressecados := Ressecados.new()
@@ -35,7 +36,7 @@ func montar(oficina: Oficina, efeitos: Efeitos) -> void:
 	_efeitos = efeitos
 	ressecados.pisou.connect(_pisou)
 	add_child(ressecados)
-	ressecados.montar(0, [0, 1, 2, 3, 4])
+	ressecados.montar(0, [Ataque.Tipo.FARELO, Ataque.Tipo.TORRAO, Ataque.Tipo.CASCA, Ataque.Tipo.POEIRA, Ataque.Tipo.GRANDAO])
 	var m := Acervo.malhas()
 	for l: Lotes in [_coisas, _brilho, _chao]:
 		l.malhas = m
@@ -43,11 +44,11 @@ func montar(oficina: Oficina, efeitos: Efeitos) -> void:
 		add_child(l)
 	_brilho.malhas = m.duplicate()
 	_brilho.malhas["Gelo"] = _gelo()
-	_brilho.malhas["Clarao"] = _anel(0.045, LUZ)
-	_brilho.malhas["Som_do_apito"] = _anel(0.02, Color("fff4e2"))
+	_brilho.malhas["Estrela_tonta"] = _estrela()
+	_brilho.malhas["Clarao"] = _anel(0.045, LUZ, 0.0)
+	_brilho.malhas["Som_do_apito"] = _anel(0.02, Color("fff4e2"), 0.5)
 	_agua = m.has("Esguicho_topo") and m.has("Jato") and m.has("Esguicho_base")
-	if _agua:
-		_defesa = Ressecados._ler("defesas")
+	_defesa = Ressecados._ler("defesas")
 	Compasso.bateu.connect(func(n: int) -> void: _n = n)
 
 
@@ -63,6 +64,7 @@ func ligar(de: Mundo) -> void:
 		mundo.na_noite.connect(_fato)
 		desenhar(0.0, 0.0)
 	else:
+		_oficina._paradas.trocar("Esguicho", "Esguicho") # de dia ele fica inteiro e quieto
 		gente = Vector2.INF
 		for l: Lotes in [_coisas, _brilho, _chao]:
 			l.comecar()
@@ -117,12 +119,13 @@ func _levar(i: int) -> void:
 	_coisas.por(peca, Transform3D(Basis(Vector3.UP, _n * 0.1).scaled(Vector3.ONE * 1.5), ressecados.carga_em(i) + Vector3(0, 0.12, 0)))
 
 
-## Pedacinhos girando em volta da cabeca: o Grandao ouviu o apito.
+## Estrelinhas girando em volta da cabeca: o Grandao ouviu o apito.
 func _tontear(i: int) -> void:
-	var onde := ressecados.vivos[i].lugar.origin
-	for k in 4:
-		var a := _n * 0.5 + TAU * k / 4.0
-		_coisas.por("Bolinha", Transform3D(Basis.from_scale(Vector3.ONE * 1.6), onde + Vector3(cos(a) * 0.75, 2.95 + 0.12 * sin(a * 2.0), sin(a) * 0.75)))
+	var v := ressecados.vivos[i]
+	var cabeca := v.lugar * ressecados._encaixe(v.pose).origin
+	for k in 5:
+		var g := _n * 0.42 + TAU * k / 5.0
+		_brilho.por("Estrela_tonta", Transform3D(Basis(Vector3.RIGHT, -0.8) * Basis(Vector3.BACK, _n * 0.5 + k), cabeca + Vector3(cos(g) * 0.95, 0.75 + 0.1 * sin(g * 2.0), sin(g) * 0.7)))
 
 
 func _voar(a: Ataque, f: float) -> void:
@@ -137,23 +140,35 @@ func _voar(a: Ataque, f: float) -> void:
 			_coisas.por(peca, Transform3D(Basis.looking_at(de - ate), de.lerp(ate, t)))
 
 
-## O esguicho: gira devagar e o jato troca de forma a cada pose.
+## O esguicho: gira devagar, e cada fio de agua e uma fila de gotas compridas que anda um pouco a cada pose.
 func _molhar(a: Ataque) -> void:
-	if not _agua or a.esguichos.is_empty():
+	if not _agua or a.esguichos.is_empty() or Oficina.partes({id = "esguicho", giro = 0})[0][0] != "Esguicho":
 		return
 	var topo := _em(_defesa.get("Esguicho", {}).get("topo"), Vector3(0, 0.5, 0))
 	var bico := _em(_defesa.get("Esguicho_topo", {}).get("bico"), Vector3(0, 0.4, 0.56))
 	_oficina._paradas.trocar("Esguicho", "Esguicho_base")
+	var pingou := _n != _molhou
+	_molhou = _n
 	for k in a.esguichos.size():
 		var e := a.esguichos[k]
-		var t := Transform3D(Basis(Vector3.UP, _n * 0.21 + k), Vector3(e.x, topo.y, e.y))
-		_brilho.por("Esguicho_topo", t)
-		if not a.acabou:
-			var s: float = JATO[_n % JATO.size()]
-			_brilho.por("Jato", t * Transform3D(Basis.from_scale(Vector3(2.0 - s, 2.0 - s, s)), bico))
-			if _n % 9 == k % 9 and _n != _molhou:
-				_efeitos.soltar("Gota", t * (bico + Vector3(0, -0.3, 1.6)), 3, 0.7)
-	_molhou = _n
+		var giro := _n * 0.21 + k
+		_coisas.por("Esguicho_topo", Transform3D(Basis(Vector3.UP, giro), Vector3(e.x, topo.y, e.y)))
+		if a.acabou:
+			continue
+		for fio in 3:
+			var t := Transform3D(Basis(Vector3.UP, giro + (fio - 1) * 0.2), Vector3(e.x, topo.y, e.y))
+			var ate := Ataque.RAIO_ESGUICHO - bico.z - 0.3 * absf(fio - 1)
+			for g in GOTAS:
+				var x := (g + (_n % 3) / 3.0) / GOTAS
+				# sai para cima e cai no chao na beirada do alcance
+				var p := Vector3(bico.x, bico.y + 1.5 * x - (1.5 + bico.y + topo.y) * x * x, bico.z + ate * x)
+				var cai := atan2(-(1.5 - 2.0 * (1.5 + bico.y + topo.y) * x), ate)
+				_brilho.por("Jato", t * Transform3D(Basis(Vector3.RIGHT, cai) * Basis.from_scale(Vector3.ONE * (0.75 + 0.5 * x)), p))
+			if pingou and (_n + fio) % 3 == 0:
+				var c := t * Vector3(0, 0, Ataque.RAIO_ESGUICHO - 0.1)
+				_efeitos.soltar("Gota", Vector3(c.x, 0.1, c.z), 2, 0.5)
+		if pingou:
+			Som.tocar("esguicho", -14.0)
 
 
 static func _em(x: Variant, senao: Vector3) -> Vector3:
@@ -315,8 +330,29 @@ static func _gelo() -> ArrayMesh:
 	return s.commit()
 
 
-## Um anel gordinho no chao, de raio 1. Quem o acende e a luz da lanterna.
-static func _anel(grosso: float, cor: Color) -> ArrayMesh:
+## Estrela gordinha de cinco pontas, com 40 cm.
+static func _estrela() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var borda: Array[Vector3] = []
+	for k in 10:
+		var a := PI / 2 + TAU * k / 10.0
+		borda.append(Vector3(cos(a), sin(a), 0) * (0.21 if k % 2 == 0 else 0.1))
+	for k in 10:
+		for lado: float in [1.0, -1.0]:
+			var x := borda[k]
+			var y := borda[(k + 1) % 10]
+			for v: Vector3 in ([y, x, Vector3(0, 0, 0.09)] if lado > 0.0 else [x, y, Vector3(0, 0, -0.09)]):
+				s.set_color(Color(OURO, 0.0))
+				s.set_uv(Vector2(v.x, v.y) * 2.0)
+				s.add_vertex(v)
+	s.generate_normals()
+	s.generate_tangents()
+	return s.commit()
+
+
+## Um anel gordinho no chao, de raio 1. `tipo` como no massa.gdshader: 0 brilha, 0.5 e so polido.
+static func _anel(grosso: float, cor: Color, tipo: float) -> ArrayMesh:
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const LADOS := 40
@@ -330,7 +366,7 @@ static func _anel(grosso: float, cor: Color) -> ArrayMesh:
 		var meio := [da * (1.0 - grosso) + alto, db * (1.0 - grosso) + alto]
 		var fora := [da, db]
 		for v: Vector3 in [dentro[0], meio[0], dentro[1], dentro[1], meio[0], meio[1], meio[0], fora[0], meio[1], meio[1], fora[0], fora[1]]:
-			s.set_color(Color(cor, 0.5))
+			s.set_color(Color(cor, tipo))
 			s.set_uv(Vector2(v.x, v.z))
 			s.add_vertex(v)
 	s.generate_normals()

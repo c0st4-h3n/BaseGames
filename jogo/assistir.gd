@@ -20,6 +20,7 @@ const GRANDAO := {"primavera": "da Primavera", "verao": "do Verão", "outono": "
 const MANHA := {"primavera": "Se cair, solta três Farelos.", "verao": "É o mais ligeiro de todos.", "outono": "Gosta de derrubar enfeite.", "inverno": "Congela as bestas. Recarregue para soltar."}
 const DE_ONDE := {"caixote": "do caixote", "mesa": "da mesa", "banca": "da banca"}
 const RUA := 18.0                               ## metros de um lado ao outro da tela, seguindo a pessoa
+const RUA_LARGA := 22.0                         ## o mesmo, com o Grandao por perto
 const ESPERA_DO_TOQUE := 0.5                    ## segundos em que um toque adiantado ainda vale
 const TREME := 0.075                            ## metros que a camera sai do lugar no maior tremor
 const JUNTA := deg_to_rad(40.0)                 ## dois bichos no mesmo rumo viram uma seta so
@@ -160,6 +161,9 @@ func ver_de_novo(foto: Dictionary) -> void:
 	_antes_do_replay = _heroi.lugar()
 	# passa a noite uma vez, sem mostrar, para saber quanto dura e onde por os sinais na linha
 	_refazer()
+	if mundo.ataque == null:                    # foto de uma versao antiga, que as regras de hoje nao reconhecem
+		fechar.call_deferred()
+		return
 	var marcas: Array[Dictionary] = []
 	mundo.rapido = true
 	for i in mundo.relogio.duracao_noite:       # nunca um laco sem fim
@@ -309,10 +313,10 @@ func _process(delta: float) -> void:
 	painel.andar(mundo.ataque.passos, _total, _parado or mundo.ataque.acabou, _velocidade)
 	if _no_compasso:
 		_no_compasso = false
-		painel.setas.mostrar(_confusao() if not replay else [] as Array[Dictionary], Time.get_ticks_msec() / 400 % 2 == 0)
+		if not replay:
+			painel.setas.mostrar(_confusao(), Time.get_ticks_msec() / 400 % 2 == 0)
 	if na_rua:
-		var ate := _ate_onde(6.0)
-		_ambiente.assistir((_heroi.lugar() + _ambiente.adianto).clamp(ate.position, ate.end), RUA, delta, 4.0)
+		_acompanhar(delta)
 	else:
 		_enquadrar(delta)
 	_tremer(delta)
@@ -418,7 +422,7 @@ func _confusao() -> Array[Dictionary]:
 	var cam := _ambiente.camera
 	var area := painel.setas.get_global_rect()
 	var meio := area.get_center()
-	var tela := area.grow_individual(-10, -10, -10, -10)
+	var tela := area.grow_individual(-10, -118, -10, -10) # atras das fichas de cima tambem nao se ve
 	for i in a.pos.size():
 		if not a.na_fazenda(i) or (a.estado[i] == Ataque.Estado.FUGINDO and a.carga[i] == 0):
 			continue
@@ -465,6 +469,22 @@ func _na_beirada(rumo: Vector2, tam: Vector2) -> Vector2:
 
 
 # ------------------------------------------------------------------ a camera
+## Na rua: segue a pessoa. Com o Grandao perto, abre e chega um pouco para o lado dele, para ele caber inteiro.
+func _acompanhar(delta: float) -> void:
+	var onde := _heroi.lugar() + _ambiente.adianto
+	var largura := RUA
+	var a := mundo.ataque
+	for i in a.pos.size():
+		if a.tipo[i] == Ataque.Tipo.GRANDAO and a.na_fazenda(i):
+			var d := a.pos[i] + Vector2(0, -1.4) - onde # os 3 metros dele sobem na tela
+			var perto := smoothstep(13.0, 8.0, d.length())
+			onde += (d * 0.45).limit_length(3.6) * perto
+			largura = lerpf(RUA, RUA_LARGA, perto)
+			break
+	var ate := _ambiente.limite
+	_ambiente.assistir(onde.clamp(ate.position, ate.end), largura, delta, 4.0 if largura == RUA else 2.5)
+
+
 ## Abre a camera so o quanto precisa para caber quem esta na fazenda.
 func _enquadrar(delta: float) -> void:
 	if _segue:
@@ -482,6 +502,8 @@ func _enquadrar(delta: float) -> void:
 			var ate := _ate_onde(7.0)
 			_camera = caixa.get_center().clamp(ate.position, ate.end)
 			_largura = clampf(maxf(caixa.size.x + 7.0, (caixa.size.y + 5.0) * 2.0), 16.0, 28.0)
+			if replay:                          # a linha do tempo cobre a parte de baixo
+				_camera.y += _largura * 0.07
 	_ambiente.assistir(_camera, _largura, delta, 1.6 if _segue else 12.0)
 
 

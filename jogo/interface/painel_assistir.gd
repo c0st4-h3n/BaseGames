@@ -365,7 +365,7 @@ func solta(sim: bool) -> void:
 func _pular(c: Control) -> void:
 	if _pulos.has(c) and _pulos[c]:
 		_pulos[c].kill()
-	c.pivot_offset = c.size * 0.5
+	c.pivot_offset = c.size.max(c.get_combined_minimum_size()) * 0.5
 	c.scale = Vector2.ONE * 0.8
 	_pulos[c] = create_tween()
 	_pulos[c].tween_property(c, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

@@ -8,7 +8,7 @@ signal pisou(onde: Vector2)                     ## o Grandao pos o pe no chao
 const NOMES := ["farelo", "torrao", "casca", "poeira", "grandao"] ## por Ataque.Tipo
 const DUBLE: Array[int] = [0, 1, 0, 0, 1]       ## quem faz o papel se a arte do bicho nao estiver no jogo
 const TAMANHO: Array[float] = [1.0, 1.0, 1.2, 0.75, 1.9] ## do duble
-const PASSADA: Array[float] = [0.092, 0.092, 0.271, 1.0, 0.13] ## metros em cada pose: assim o pe nao escorrega, na agua ou correndo
+const PASSADA: Array[float] = [0.092, 0.092, 0.275, 1.0, 0.1375] ## metros em cada pose: assim o pe nao escorrega, na agua ou correndo
 const ANDAR := 6                                ## poses do Farelo e do Torrao, os dois do teste de velocidade
 const CAIR := 4
 const QUEDA: Array[int] = [CAIR, CAIR, 5, 5, 8] ## poses caindo

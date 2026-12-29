@@ -25,6 +25,9 @@ func montar() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	hide()
+	# a altura de uma frase quebrada so se sabe depois de medir a largura: encolhe de volta quando souber
+	minimum_size_changed.connect(func() -> void: reset_size.call_deferred())
+	resized.connect(func() -> void: pivot_offset = size * 0.5)
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 14)
 	c.custom_minimum_size.x = LARGURA
@@ -79,6 +82,11 @@ func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null) -
 	_ajudou(e, mundo)
 	_vizinhos(ajustes, mundo)
 	_gente.visible = _gente.get_child_count() > 0
+	for f in _gente.get_children():             # a frase quebra na largura que sobra ao lado dos rostos
+		var h := f.get_child(0)
+		var rostos := h.get_child(0)
+		var livre := (LARGURA - 12.0 * (_gente.get_child_count() - 1)) / _gente.get_child_count() - 44.0
+		(h.get_child(1).get_child(1) as Label).custom_minimum_size.x = livre - 78.0 - 56.0 * (rostos.get_child_count() - 1)
 	_roca.text = roca
 	_roca.visible = roca != ""
 	_ver.text = "Ver o replay" if perdeu > 0 else "Rever a noite"
@@ -88,7 +96,7 @@ func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null) -
 
 
 static func _quantas(n: int, uma: String, varias: String) -> String:
-	return "%d %s" % [n, uma if n == 1 else varias]
+	return "%d\u00a0%s" % [n, uma if n == 1 else varias] # o numero nunca fica sozinho no fim da linha
 
 
 # ------------------------------------------------------------------ as partes
@@ -99,7 +107,6 @@ func _cartao(icone: String, texto: String, detalhe: String, cor := AREIA) -> voi
 	p.pivot_offset = CARTAO * 0.5
 	_linhas.add_child(p)
 	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override(&"separation", -4)
 	p.add_child(v)
 	v.add_child(Estilo.icone(icone, 70))
@@ -184,7 +191,6 @@ func _faixa(rostos: Array, titulo: String, frase: String, cor: Color) -> void:
 func _entrar() -> void:
 	if _pulo:
 		_pulo.kill()
-	pivot_offset = size * 0.5
 	scale = Vector2.ONE * 0.85
 	_pulo = create_tween()
 	_pulo.tween_property(self, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

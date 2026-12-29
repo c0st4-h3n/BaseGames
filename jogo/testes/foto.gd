@@ -105,6 +105,11 @@ func _ready() -> void:
 			if jogo.assistir.aberto:
 				for i in 60:
 					jogo.assistir._enquadrar(0.1)
+	if a.has("noite_recorte"):                   # finge o furo da camera e a curva: noite_recorte=100 dos dois lados
+		for r: Recorte in jogo.find_children("*", "Recorte", true, false):
+			(r.get_children().filter(func(n: Node) -> bool: return n is Timer)[0] as Timer).stop()
+			for lado: String in ["left", "right"]:
+				r.add_theme_constant_override("margin_" + lado, int(a.noite_recorte))
 	if a.has("noite_quem"):
 		await _noite_de(jogo, a)
 	if a.has("pesar"):
@@ -204,8 +209,14 @@ func _noite_de(jogo: Node, a: Dictionary) -> void:
 	m.relogio.passos = m.relogio.duracao_dia
 	if a.has("noite_em"):
 		jogo.heroi.levar(_par(a.noite_em))
-	m._vir({dia = m.relogio.dia, semente = 11, qual = int(a.get("noite_qual", "3")), lados = Array((a.get("noite_lados", "1") as String).split(",")).map(func(l: String) -> int: return int(l)),
-		farelos = int(q[0]), torroes = int(q[1]), cascas = int(q[2]), poeiras = int(q[3]), grandao = g, vida_grandao = int(a.get("noite_vida", "40")) if g != "" else 0})
+	if a.has("noite_replay"):                   # o replay so refaz noite do calendario: noite_qual diz qual
+		m.semente = 7
+		m.relogio.dia = Ataque.dia_do(7, int(a.get("noite_qual", "3")))
+		m.relogio.passos = m.relogio.duracao_dia - 1
+		m.passo()
+	else:
+		m._vir({dia = m.relogio.dia, semente = 11, qual = int(a.get("noite_qual", "3")), lados = Array((a.get("noite_lados", "1") as String).split(",")).map(func(l: String) -> int: return int(l)),
+			farelos = int(q[0]), torroes = int(q[1]), cascas = int(q[2]), poeiras = int(q[3]), grandao = g, vida_grandao = int(a.get("noite_vida", "40")) if g != "" else 0})
 	if a.has("noite_janela"):
 		jogo.assistir.ver_da_janela()
 	jogo.ambiente.noite = 1.0
@@ -229,7 +240,7 @@ func _noite_de(jogo: Node, a: Dictionary) -> void:
 				t.susto[i] = t.passos + 30
 	for i in 60:
 		jogo.assistir._process(0.0)
-		jogo.assistir._enquadrar(0.1) if not jogo.assistir.na_rua else jogo.ambiente.assistir(jogo.heroi.lugar() + jogo.ambiente.adianto, Assistir.RUA, 0.1, 4.0)
+		jogo.assistir._acompanhar(0.1) if jogo.assistir.na_rua else jogo.assistir._enquadrar(0.1)
 	if a.has("noite_ajuda"):
 		await get_tree().process_frame
 		if a.noite_ajuda == "apito":
