@@ -86,6 +86,57 @@ func teste_cadeia() -> void:
 	await _terminar()
 
 
+## O ano inteiro: a primavera monta as maquinas, o verao e o outono passam com uma visita por semana, e no inverno o trigo vira farinha e ovo.
+func teste_ano_ate_o_trigo() -> void:
+	await _comecar(8)
+	_ouvir_marcos()
+	var m: Mundo = jogo.mundo
+	var onde := {"moinho": Vector2i(20, 9), "forno": Vector2i(23, 9), "galinheiro": Vector2i(24, 13)}
+	while _dia() < 14 and m.obras.todas("galinheiro").is_empty() and not desistiu:
+		await _dia_de_fabrica("milho", ["forno", "esteira", "criacao"], ["moinho", "forno", "galinheiro"], onde)
+	_certo(not m.obras.todas("galinheiro").is_empty(), "o galinheiro saiu ainda na primavera [dia %d]" % _dia())
+	var visto := {}
+	while _dia() < 43 and not desistiu:
+		if _com_tela():
+			await _fechar_tela()
+		var estacao: String = m.da_estacao()[0].id
+		if not visto.has(estacao) or _dia() % 7 == 0:
+			visto[estacao] = _dia()
+			for o in m.obras.feitas.values():
+				if m.acao_na_obra(o) == &"consertar":
+					await _consertar(o)
+			await _rotina(estacao, false)
+			await _conferir_guardado("no dia %d" % _dia())
+		var hoje := _dia()
+		if not await _dormir_na_cama() and jogo.assistir.aberto:
+			await _ate(func() -> bool: return not jogo.assistir.aberto, 9000)
+		if _dia() == hoje:
+			break
+	_igual(_dia(), 43, "chegou ao inverno")
+	_igual(visto.keys(), ["repolho", "tomate", "girassol"], "uma planta de cada estação passou pela roça")
+	if _com_tela():
+		await _fechar_tela()
+	await _foto("inverno")
+	for nova: String in ["trigo", "cenoura", "morango"]:
+		_certo(_na_barra(nova), "%s está na barra" % nova)
+	m.fato.connect(func(nome: StringName, d: Dictionary) -> void: # a galinha pode estar acabando o girassol do outono: so vale o ovo do trigo
+		if nome == &"produziu" and d.maquina == "galinheiro":
+			var o: Dictionary = m.obras.todas("galinheiro")[0]
+			if (m.producao.receitas_de("galinheiro")[o.ultima] as Receita).entra.has("trigo") and not marcos.has("ovo do trigo"):
+				_marco("ovo do trigo"))
+	while _dia() < 47 and not (marcos.has("vendeu farinha") and marcos.has("ovo do trigo")) and not desistiu:
+		await _colher_tudo()
+		await _girar_maquinas(3600)
+		await _replantar("trigo")
+		if not await _dormir_na_cama() and jogo.assistir.aberto:
+			await _ate(func() -> bool: return not jogo.assistir.aberto, 9000)
+	_tabela(["construiu galinheiro", "plantou tomate", "plantou girassol", "plantou trigo", "colheu trigo", "vendeu farinha", "ovo do trigo"])
+	_certo(marcos.has("vendeu farinha"), "o trigo virou farinha e foi vendido")
+	_certo(marcos.has("ovo do trigo"), "as galinhas comeram trigo e deram ovo")
+	_igual(m.economia.moedas, caderneta, "as moedas de um ano inteiro são a conta feita com os preços da tela")
+	await _terminar()
+
+
 # ------------------------------------------------------------------ a vila
 ## A Capivara chega, ganha casa, conversa, ganha presente, janta e deixa pao na banca. O Tatu vem depois, e a ferragem dele vira barril.
 func teste_vila() -> void:
