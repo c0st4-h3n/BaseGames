@@ -10,6 +10,7 @@ extends RefCounted
 const CALCADA := 0.5                            ## quanto custa cada metro, em relacao a grama
 const ESTRADA := 0.7
 const BEIRADA := 1.35                           ## encostado em parede, arvore ou agua
+const APERTO := 4.5                             ## ha um poste ou tronco bem na passagem para o vizinho: so se nao houver outro jeito
 const CANTEIRO := 5.0
 const ESTEIRA := 4.0
 const CERCA := 16.0
@@ -103,6 +104,9 @@ func _quanto_custa(q: Vector2i) -> float:
 	if mundo.cultivos.tem(q):
 		return CANTEIRO
 	if _cenario.dentro(c, 0.5):
+		for x: Vector2 in [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5)]:
+			if _cenario.dentro(c + x, 0.05):
+				return APERTO
 		return BEIRADA
 	return ESTRADA if _estrada[Grade.indice(q)] == 1 else 1.0
 
@@ -237,7 +241,7 @@ func _reto(a: Vector2, b: Vector2, teto: float) -> bool:
 		var c := custo(p)
 		if c <= 0.0 or c >= CERCA or custo(p + lado) <= 0.0 or custo(p - lado) <= 0.0:
 			return false
-		if c == BEIRADA and _cenario.dentro(p, 0.14):
+		if c in [BEIRADA, APERTO] and _cenario.dentro(p, 0.14):
 			return false                        # a parede ou o tronco pega so um canto deste quadrado
 		soma += c
 		if soma * d / n > teto:

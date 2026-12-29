@@ -975,6 +975,20 @@ func _no_portao(id: String, o_que: StringName) -> Array[Dictionary]:
 	return r
 
 
+## Uma terra reviveu ali perto: para o que fazia, vira para ver e comemora.
+func festejar(id: String, para: Vector2) -> void:
+	var v := vv.gente[id]
+	var d := para - v.lugar()
+	var antes := v.giro
+	var faz: StringName = v.fila[0].faz if not v.fila.is_empty() else &"ficar"
+	v.gesto(&"comemorar", 3)
+	if not v.sentado and v.fazendo() != &"trabalhar" and faz in [&"ficar", &"ir", &"virar", &"clipe"]:
+		v.fila.push_front({faz = &"virar", giro = atan2(d.x, d.y)})
+		if faz == &"ficar":
+			v.fila.insert(2, {faz = &"virar", giro = antes})
+	vv.balao(id, &"brilho", 30)
+
+
 ## A casa ficou pronta: comemora, corre ate la e festeja na porta.
 func correr_para_casa(id: String) -> void:
 	var v := vv.gente[id]
@@ -983,7 +997,7 @@ func correr_para_casa(id: String) -> void:
 	var r: Array[Dictionary] = [{faz = &"clipe", nome = &"comemorar"}, {faz = &"chamar", f = func() -> void: v.pressa = true; v.segurar(vv.malha("Malinha"), &"mala")}]
 	r.append_array(_ir(id, _calcada(id, _da_ficha(id, "porta").x, 2.0)))
 	r.append({faz = &"virar", giro = 0.0})
-	r.append({faz = &"chamar", f = func() -> void: v.pressa = false; v.segurar(null); vv.soltar("Coracao", id, 7); vv.balao(id, &"coracao", 50)})
+	r.append({faz = &"chamar", f = func() -> void: v.pressa = false; v.segurar(null); vv.soltar("Coracao", id, 7); vv.confete(id); vv.balao(id, &"coracao", 50)})
 	r.append({faz = &"clipe", nome = &"comemorar", vezes = 3})
 	r.append({faz = &"ficar", nome = &"parado", poses = 40})
 	vv.balao(id, &"exclama", 20)
@@ -1194,6 +1208,7 @@ func _um_gesto(id: String, g: Array) -> void:
 			v.rodopiar()
 			vv.balao(id, &"coracao", 90)
 			vv.soltar("Coracao", id, 14, 1.4)
+			vv.confete(id)
 			for outro in vv.gente:              # quem esta por perto festeja junto
 				if outro != id and not vv.sei[outro].dentro and vv.gente[outro].lugar().distance_to(v.lugar()) < 7.0:
 					vv.gente[outro].gesto(&"palma", 4)

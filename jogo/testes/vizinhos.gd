@@ -503,6 +503,60 @@ func teste_ataque() -> void:
 	_fechar()
 
 
+## A terra vizinha revive: quem esta por perto vira para ver e comemora.
+func teste_terra_revive() -> void:
+	var vv := await _vila(TODOS, 0.55, 22)
+	Fotos.camera(jogo, Vector2(0, 17), 60.0)
+	_batidas(200)
+	var area := Rect2(-16, 24, 32, 8)
+	jogo.cenario.comecou_festa.emit("teste", area)
+	var esperados := vv._festejam.keys()
+	_certo(esperados.size() >= 6, "quem esta perto vai ver: %s" % [esperados])
+	var viram := {}
+	for n in 70:
+		_batidas(1)
+		for id: String in esperados:
+			if _gesto(vv.gente[id]) == &"comemorar":
+				viram[id] = true
+	_igual(viram.size(), esperados.size(), "todos comemoram: %s de %s" % [viram.keys(), esperados])
+	_certo(vv._festejam.is_empty(), "e acabou")
+	_fechar()
+
+
+## Quem senta no balanco, na rede ou na cadeira vai junto com a peca, que quem mexe e a oficina.
+func teste_balanco_leva_junto() -> void:
+	var vv := await _vila(["quati", "sapo"], 0.55, 22)
+	Fotos.camera(jogo, Vector2(0, 17), 60.0)
+	var vistos := 0
+	for a: Dictionary in vv.roteiro._assentos:
+		if not a.tipo in ["balanco", "rede", "cadeira_balanco"]:
+			continue
+		var v := vv.gente["quati"]
+		vv.sei["quati"].conversa = true         # ninguem pensa por ele
+		vv.roteiro._ocupa.clear()
+		vv.roteiro._ocupa[a.nome] = "quati"
+		v.mandar([{faz = &"ficar", nome = &"sentar"}] as Array[Dictionary])
+		v.assentar(&"sentar")
+		v.levar(a.p, a.giro, a.alto)
+		var o: Dictionary = jogo.mundo.obras.em(a.q)
+		var mexe: Dictionary = Oficina._o_que_mexe(Acervo.peca_de(o.id))
+		var longe := 0.0
+		for n in 30:
+			_batidas(1)
+			var meio := Obras.meio(o)
+			var parada := Transform3D(Basis(Vector3.UP, -int(o.giro) * PI / 2), Vector3(meio.x, 0, meio.y)) * Transform3D(Basis.IDENTITY, Vector3(mexe.ponto[0], mexe.ponto[1], mexe.ponto[2]))
+			var agora := INF
+			for c: Array in jogo.oficina._vivas.copias(mexe.peca):
+				var t: Transform3D = c[0]
+				if t.origin.distance_to(parada.origin) < 0.6:
+					agora = minf(agora, (v.embalo * parada.origin).distance_to(t.origin) + ((v.embalo * parada).basis.y - t.basis.y).length())
+			longe = maxf(longe, agora)
+		_certo(longe < 0.03, "%s: a peca e quem senta se separam %.3f" % [a.tipo, longe])
+		vistos += 1
+	_igual(vistos, 3, "balanco, rede e cadeira")
+	_fechar()
+
+
 ## Salvar no meio do caminho e abrir de novo: cada um aparece num lugar que vale.
 func teste_salvar_no_meio() -> void:
 	var vv := await _vila(TODOS, 0.69, 22)

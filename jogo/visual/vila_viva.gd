@@ -15,6 +15,7 @@ const ESQUECE := 5.0                            ## afastou isto, o proximo encon
 const EM_CIMA_DO_BALAO := Vector2(0.36, 0)      ## a camera da conversa mira um pouco ao lado dele: o bico do balao aponta para a cabeca
 const PASSO_FIXO := 12.0
 const MAX_BALOES := 4
+const VE_A_TERRA := 14.0                        ## metros em que uma terra revivendo faz o vizinho parar para ver
 
 var mundo: Mundo
 var chovendo := false: set = _por_chuva
@@ -23,6 +24,7 @@ var roteiro := VizinhoRoteiro.new()
 var vista := VizinhoVista.new()
 var gente: Dictionary[String, Vizinho] = {}
 var sei: Dictionary[String, Dictionary] = {}    ## o que a tela lembra de cada um: ver `_novo`
+var _festejam: Dictionary[String, Array] = {}   ## quem vai comemorar a terra nova -> [batida, para onde olha]
 var heroi := Vector2.INF                        ## a ultima vez que perguntaram quem esta perto
 var ambiente: Ambiente
 var _efeitos: Efeitos
@@ -47,16 +49,14 @@ func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos
 	_pecas.malhas = _malhas
 	_pecas.sombra = false
 	add_child(_pecas)
-	for peca: String in Materiais.malhas("res://arte/vizinhos.glb"):
-		if not peca.begins_with("Martelo"):     # o martelo vai na mao, nao no lote
-			_pecas.por(peca, Transform3D.IDENTITY)
-	_terminar_pecas()                           # os lotes nascem agora, e nao no meio da conversa
+	_pecas.preparar(Materiais.malhas("res://arte/vizinhos.glb").keys().filter(func(p: String) -> bool: return p != "Martelo") + ["Seta"])      # nada nasce no meio da conversa
 	roteiro.montar(self, cenario)
 	vista.montar(de, cenario)
 	mundo.mudou_obra.connect(_mudou_obra)
 	mundo.mudou_canteiro.connect(caminhos.sujar)
 	mundo.fato.connect(_fato)
 	mundo.vila.fato.connect(_fato)
+	cenario.comecou_festa.connect(_ver_a_terra)
 	Compasso.bateu.connect(_bateu)
 	refazer()
 
@@ -146,6 +146,7 @@ func refazer() -> void:
 	if mundo == null:
 		return
 	_recolhidos = false
+	_festejam.clear()
 	caminhos.sujar()
 	caminhos.atualizar()                        # ja: agora a tela esta escura ou abrindo
 	_chamar_gente()
@@ -244,6 +245,9 @@ func _bateu(n: int) -> void:
 			continue
 		if n % 3 == 0 or s.conversa:
 			_ver(id)
+		if _festejam.has(id) and n >= int(_festejam[id][0]) and not s.conversa:
+			roteiro.festejar(id, _festejam[id][1])
+			_festejam.erase(id)
 		_notar(id, v, s)
 		v.fala = s.conversa and Som.falando()
 		if v.sentado and not s.longe:
@@ -379,6 +383,15 @@ func _por_chuva(sim: bool) -> void:
 	chovendo = sim
 
 
+## Uma terra revive, com a camera la: quem esta por perto vira para ver e comemora, um depois do outro.
+func _ver_a_terra(_terra: String, area: Rect2) -> void:
+	for id in gente:
+		var p := gente[id].lugar()
+		var ate := p.clamp(area.position, area.end)
+		if p.distance_to(ate) < VE_A_TERRA and not sei[id].dentro:
+			_festejam[id] = [_n + Cenario.VIAGEM + int(p.distance_to(ate) * 1.5) + absi(hash(id)) % 8, ate]
+
+
 func _fato(nome: StringName, d: Dictionary) -> void:
 	match nome:
 		&"reviveu":
@@ -434,6 +447,10 @@ func soltar(peca: String, id: String, quantos: int, forca := 1.0) -> void:
 	_efeitos.soltar(peca, gente[id].topo() + Vector3(0, 0.0, -0.3), quantos, forca)
 
 
+func confete(id: String) -> void:
+	_efeitos.confete(gente[id].topo() + Vector3(0, 0.0, -0.3), 20)
+
+
 ## So refaz a lista quando ha balao no ar ou alguma peca mudou de lugar.
 func _desenhar_pecas() -> void:
 	var tem := false
@@ -461,11 +478,4 @@ func _desenhar_pecas() -> void:
 		var lado := -0.75 if s.conversa and heroi.x > gente[id].lugar().x else 0.75      # do lado de fora da conversa, sem tampar o rosto
 		_pecas.por("Balao_" + String(s.balao), Transform3D(Basis(Vector3.BACK, torto).scaled(Vector3.ONE * e * 0.92), gente[id].topo() + (Vector3(lado * gente[id].raio(), 0.1, 0.0) if not s.janela else Vector3(lado * 0.6, 0.3, 0.1))))
 	roteiro.desenhar(_pecas, _n)
-	_terminar_pecas()
-
-
-## Lote vazio tambem conta como desenho: fica escondido.
-func _terminar_pecas() -> void:
 	_pecas.terminar()
-	for no: MultiMeshInstance3D in _pecas.get_children():
-		no.visible = no.multimesh.visible_instance_count > 0
