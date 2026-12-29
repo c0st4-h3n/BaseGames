@@ -18,7 +18,7 @@ const BARRA := {
 	"Pedra": Vector2(0.3, 0.3), "Cerca": Vector2(0.65, 0.12), "Lampiao": Vector2(0.12, 0.12), "Lago": Vector2(1.9, 1.05),
 	"Caixote": Vector2(0.95, 0.42), "Laboratorio": Vector2(0.88, 0.8),
 	"Rochedo": Vector2(0.95, 0.75), "Barranco": Vector2(4.35, 0.57), "Poca": Vector2(1.1, 0.7), "Taboa": Vector2(0.28, 0.22),
-	"Fardo_redondo": Vector2(0.52, 0.5), "Cocho": Vector2(0.72, 0.3), "Tronco_caido": Vector2(1.0, 0.24),
+	"Fardo_redondo": Vector2(0.52, 0.5), "Carroca": Vector2(0.72, 0.3), "Tronco_caido": Vector2(1.0, 0.24),
 }
 ## O mesmo para o que so existe na terra seca: vale enquanto ela esta em obra.
 const BARRA_SECA := {
@@ -58,10 +58,10 @@ func _init(arquivo := "res://arte/fazenda.json") -> void:
 		elif i.get("quando") == "seca":
 			for b in barras_secas(i):
 				seco.fechar_area(b.centro, b.meia * PISO, b.giro, FOLGA)
-	var c: Array = dados.get("catavento", dados.get("vaca", [])) # o que avisa do ataque
+	var c: Array = dados.get("catavento", [])    # o que avisa do ataque
 	if c.size() >= 3:
-		grade.fechar_area(Vector2(c[0], c[1]), Vector2(0.5, 0.95), c[2])
-		chao.fechar_area(Vector2(c[0], c[1]), Vector2(0.4, 0.8), c[2], FOLGA)
+		grade.fechar_area(Vector2(c[0], c[1]), Vector2(0.45, 0.45), c[2])
+		chao.fechar_area(Vector2(c[0], c[1]), Vector2(0.45, 0.45), c[2], FOLGA)
 	var livres := Obras.quadrados(canto_caixote() + Vector2i(0, 1), Vector2i(2, 1)) + Obras.quadrados(canto_laboratorio() + Vector2i(0, 2), Vector2i(2, 1))
 	if dados.get("lugares", {}).has("portao"):  # embaixo do arco passa a vila inteira
 		livres += Obras.quadrados(Grade.quadrado(Vector2(dados.lugares.portao[0], dados.lugares.portao[1])) - Vector2i(1, 2), Vector2i(3, 4))

@@ -821,6 +821,7 @@ def gerar_glb(arquivo, pecas, so=None, saida=None, cores=None, ajuste=None):
 
 
 def principal(a):
+    import casas_familia as F; CASAS.update(F.CASAS); PAREDE.update(F.PAREDE)      # so aqui: ela usa as ferramentas deste arquivo
     val = lambda n: a[a.index(n) + 1] if n in a else None; so = val('--so'); so = so and so.split(','); saida = val('--saida'); quais = [x for x in a if x in ARQUIVOS] or list(ARQUIVOS)
     for q in quais: gerar_glb(q, ARQUIVOS[q], so, saida)
     if not so:
@@ -829,4 +830,4 @@ def principal(a):
 
 PRACA = {n: (f, 2000, dict(minimo=5, aresta=1.3, torto=t, variar=.04), .5) for n, f, t in (('Mesa_vila', mesa_vila, .006), ('Banca_vila', banca_vila, .008), ('Portao', portao, .014), ('Festa_flores', festa_flores, 0.), ('Festa_luau', festa_luau, 0.), ('Festa_colheita', festa_colheita, .01), ('Festa_junina', festa_junina, 0.))}
 ARQUIVOS = {'casas': CASAS, 'praca': PRACA, 'interior': {'Quarto': (quarto, 2500, dict(minimo=5, aresta=1.6, torto=0., variar=.0), .9)}}
-if __name__ == '__main__': principal(sys.argv[1:])
+if __name__ == '__main__': import casas; casas.principal(sys.argv[1:])       # pelo nome, para existir um arquivo so na memoria

@@ -38,7 +38,7 @@ const ROUPA := {"cabeca": 16.0, "tronco": 8.0, "pernas": 10.0, "pes": 24.0, "ext
 const LASCA := {"camisa_xadrez": 14, "camiseta_listrada": 14} ## a gola delas so tem uns triangulos soltos, que a cabeca esconde: na foto vazia, pedaco ate este tamanho sai
 const DE_LADO := {"moeda": -14.0, "enxada": 24.0}  ## tombado, para caber melhor no quadrado
 
-const SEM_CURVA := ["caminho_terra", "caminho_pedra", "caminho_tijolo", "caminho_madeira", "caminho_flor", "amarelinha", "tapete_redondo", "tapete_listrado", "mapinha", "quadro_fazenda"] ## desenho fininho em cima de uma chapa: curvar engoliria o desenho
+const SEM_CURVA := ["caminho_terra", "caminho_pedra", "caminho_tijolo", "caminho_madeira", "caminho_flor", "amarelinha", "tapete_redondo", "tapete_listrado", "mapinha", "quadro_fazenda", "tijolo"] ## desenho fininho em cima de uma chapa: curvar engoliria o desenho
 const BUSTOS := {"angola": [0.79, 0.41], "arara": [0.86, 0.44], "capivara": [0.84, 0.50], "jabuti": [0.68, 0.40], "lobo": [1.14, 0.53], "onca": [1.02, 0.50], "preguica": [0.76, 0.42],
 	"quati": [0.79, 0.45], "sapo": [0.64, 0.45], "tamandua": [1.05, 0.50], "tatu": [0.74, 0.46], "tucano": [0.80, 0.43]} ## altura do meio e metade do lado, em metros
 
@@ -102,8 +102,7 @@ func _tudo() -> void:
 			await _foto(c.id, duas, cor, Materiais.fresca(), rad_to_deg(CAMERA), DE_COMPRAR)
 			continue
 		await _foto(c.id, PecaInteira.partes(c.id, 0, c.lado), cor, Materiais.fresca(), rad_to_deg(CAMERA), DE_COMPRAR)
-	for x: Array in [["caixote", "Caixote"], ["laboratorio", "Laboratorio"],
-			["galinha", "Galinha_0"], ["vaca", "Vaquinha_0"], ["ovelha", "Ovelha_0"]]:
+	for x: Array in [["caixote", "Caixote"], ["laboratorio", "Laboratorio"]]:
 		await _foto(x[0], [[x[1], Transform3D.IDENTITY]])
 	# a moeda de perto pede um desenho no meio: um brotinho, como a do caixote
 	var broto := _bolota(Color("b5720f").srgb_to_linear())

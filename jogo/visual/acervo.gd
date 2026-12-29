@@ -4,7 +4,7 @@ extends RefCounted
 ## `caixa` e `caber` dizem o tamanho dela.
 ## Peca que ainda nao existe vira um cubo de massa cor-de-rosa: o jogo abre e o teste `acervo` acusa.
 
-const ARQUIVOS: Array[String] = ["cenario", "fazenda", "maquinas", "plantas", "itens", "criacao", "defesas", "casas", "praca", "enfeites", "moveis", "estacoes", "terra_seca", "interior"]
+const ARQUIVOS: Array[String] = ["cenario", "fazenda", "maquinas", "plantas", "itens", "criacao", "trabalho", "defesas", "casas", "praca", "enfeites", "moveis", "estacoes", "terra_seca", "interior"]
 
 static var _malhas: Dictionary[String, Mesh] = {}
 static var _pecas: Dictionary[String, String] = {}

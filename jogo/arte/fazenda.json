@@ -1324,7 +1324,7 @@
 {"peca":"Seco_moita","x":-21.5,"y":0,"z":8.5,"giro":1.5708,"escala":1,"terra":"oeste","quando":"seca"},
 {"peca":"Fardo_redondo","x":-20.5,"y":0,"z":4.5,"giro":0.1047,"escala":0.92,"terra":"oeste","quando":"viva"},
 {"peca":"Seco_moita","x":-20.5,"y":0,"z":4.5,"giro":0.1047,"escala":0.92,"terra":"oeste","quando":"seca"},
-{"peca":"Cocho","x":-25,"y":0,"z":9.5,"giro":0.0,"escala":1,"terra":"oeste","quando":"viva"},
+{"peca":"Carroca","x":-25,"y":0,"z":9.5,"giro":0.0,"escala":1,"terra":"oeste","quando":"viva"},
 {"peca":"Fardo_redondo","x":-27.5,"y":0,"z":-6.5,"giro":0.0698,"escala":0.95,"terra":"oeste","quando":"viva"},
 {"peca":"Seco_moita","x":-27.5,"y":0,"z":-6.5,"giro":0.0698,"escala":0.95,"terra":"oeste","quando":"seca"},
 {"peca":"Cerca","x":-29.5,"y":0,"z":2.5,"giro":0.0,"escala":1.0,"terra":"oeste","quando":"viva"},
@@ -3367,4 +3367,5 @@
 ],
 "personagem": [-1, -1],
 "vaca": [-10, 2.0, 0.75],
+"catavento": [-10, 2.0, 0.0],
 "lugares": {"praca": [0, 18], "portao": [0, 11]}}

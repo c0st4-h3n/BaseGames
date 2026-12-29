@@ -10,6 +10,7 @@ DADOS = os.path.join(DO_JOGO, '..', 'dados', 'conteudo')
 VELHAS = ('cenario', 'fazenda', 'maquinas')         # o que ja existia continua valendo de la
 PRONTA, MENOR, COLHIDO, ITEM = 900, 500, 400, 400   # triangulos
 RAIO = .52          # girada de qualquer jeito, a planta so encosta na vizinha (a abobora que ja existia tem 0,51)
+DA_OBRA = {'Item_madeira', 'Item_pedra', 'Item_tijolo'}      # da 0.4: a malha veio antes da linha em itens.json
 ERROS = []
 
 
@@ -77,7 +78,7 @@ def principal():
         p, _, t = P[n]; usadas.add(n); meio(n, p, .62)
         if t > COLHIDO: erro(n, t, 'triangulos, passa de', COLHIDO)
         print(f'  {c["id"]:13s} {n:20s} {t:4d}/{COLHIDO} tri   tamanho', *('%.2f' % x for x in np.ptp(p, axis=0)))
-    sobra = set(P) - usadas - {'Seco_planta'}; sobra and erro('plantas.glb com peca que ninguem usa', sorted(sobra)); quer = {'Item_' + i['id'] for i in itens if 'peca' not in i}; print()
+    sobra = set(P) - usadas - {'Seco_planta'}; sobra and erro('plantas.glb com peca que ninguem usa', sorted(sobra)); quer = {'Item_' + i['id'] for i in itens if 'peca' not in i} | DA_OBRA; print()
     for n in sorted(quer - set(I) - velhas): erro('sem o item', n)
     for n in sorted(set(I) - quer): erro('itens.glb com item que nao existe', n)
     for n, (p, _, t) in I.items():

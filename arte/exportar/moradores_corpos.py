@@ -1,4 +1,4 @@
-"""A forma dos 12 moradores, em massa. Metros; o bicho olha para -Y; cada parte no espaco do osso dela:
+"""A forma dos 16 moradores, em massa. Metros; o bicho olha para -Y; cada parte no espaco do osso dela:
 tronco: origem no quadril. cabeca: origem no pescoco. braco, antebraco e perna: ao longo de Z, do comeco ao fim do osso. pe: origem no chao.
 mao_E: onde a mao segura (a ferramenta). bancada e obra: no chao, na frente do bicho; so aparecem em `trabalhar`.
 """
@@ -23,12 +23,13 @@ def corpo(b, c, perfil, manchas=(), centro=0, **k):
     q = np.array([(max(0., r * b.C), z * b.T) for r, z in liso(perfil, 4)]); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; n = max(8, round(Q.dens * .72)); x = np.linspace(0, d[-1], n); p = list(zip(np.interp(x, d, q[:, 0]), np.interp(x, d, q[:, 1]))); g = G(c); g.torno(p, esc=(1, b.fundo, 1)); return g.fim(manchas=manchas, bevel=.0)
 
 
-def membros(b, pele_, r1=.075, r2=.066, mao=.082, manga=None, luva=None, perna=None, rp=.088, pe=None, pe_r=(.10, .15, .07), dedos=0, dedo_cor=None, dedo_pe=0, garra=1.):
+def membros(b, pele_, r1=.075, r2=.066, mao=.082, manga=None, luva=None, perna=None, rp=.088, pe=None, pe_r=(.10, .15, .07), dedos=0, dedo_cor=None, dedo_pe=0, garra=1., casco=None):
     l1, l2 = b.braco; lp = b.canela()
     for s, l in ((1, 'E'), (-1, 'D')):
         with no('braco_' + l): g = G(manga or pele_); g.membro((0, 0, 0), (0, 0, l1), r1 * (1.1 if manga else 1), r1 * .96 * (1.08 if manga else 1)); g.fim()
         with no('antebraco_' + l):
-            g = G(pele_); g.membro((0, 0, 0), (0, 0, l2), r1 * (.82 if manga else .95), r2); g.fim(); g = G(luva or pele_); g.bola(mao, (0, 0, l2 + mao * .15), (1, 1, 1.05)); g.fim()
+            if casco: loft([(0, 0, 0), (0, 0, l2 * .60), (0, 0, l2 + mao * .30)], [r1 * .95, r2, mao], pele_, n=8, faixas=(casco, lambda u: u > .55))      # a cor muda num anel so, sem serrilhado
+            else: g = G(pele_); g.membro((0, 0, 0), (0, 0, l2), r1 * (.82 if manga else .95), r2); g.fim(); g = G(luva or pele_); g.bola(mao, (0, 0, l2 + mao * .15), (1, 1, 1.05)); g.fim()
             if dedos:
                 g = G(dedo_cor or luva or pele_)
                 for i in range(dedos): a = R((i - (dedos - 1) / 2) * 52); g.membro((math.sin(a) * mao * .55, 0, l2 + mao * (.25 + .5 * math.cos(a))), (math.sin(a) * mao * 1.02, 0, l2 + mao * (.35 + .95 * math.cos(a) * garra)), mao * .27, mao * .17)
@@ -126,14 +127,14 @@ def cinta(pele, pts, r, c, centro, n=3, osso='tronco', malha_='Corpo'):
     with no(osso, malha_): g = G(c); g.fio([p + m * r * .45 for p, m in (pele.polar(a, e, centro) for a, e in q + [pts[-1]])], r); g.fim()
 
 
-def laco(b, pele, c, z, r=.045):
+def laco(b, pele, c, z, r=.045, ini=62):
     """No do avental nas costas, com a tira em volta."""
-    cinta(pele, [(62, 0), (180, 0), (298, 0)], .014, c, (0, 0, z * b.T), 4); p, m = pele.polar(180, 0, (0, 0, z * b.T))
+    cinta(pele, [(ini, 0), (180, 0), (360 - ini, 0)], .014, c, (0, 0, z * b.T), 4); p, m = pele.polar(180, 0, (0, 0, z * b.T))
     with no('tronco'):
         g = G(c); M = base_em(p, m); [g.bola(r, (s * r * 1.05, r * .15, r * .3), (1.15, .75, .45), (0, 0, s * 18), M=M, irr=0) for s in (-1, 1)]; g.bola(r * .45, (0, 0, r * .4), M=M, irr=0); g.fim()
 
 
-# ------------------------------------------------------------------ os doze
+# ------------------------------------------------------------------ os doze da 0.3
 @bicho(altura=1.25, L=.13, T=.37, C=.275, fundo=.92, braco=(.155, .150), pe_x=.140, tornozelo=.075, jeito=dict(vivo=.75, peso=1.1, tempo=1.15, passo=.30, poses_passo=8, ginga=5., bracos=.34, peito=2., ar=1.2, danca='molinho', orelha_tique=((9, 0, 45), (17, 1, 40)), pisca_em=(4, 5, 14, 19, 20),
        olhada=[(0, 0, 0, 0), (4, 0, 1, 0), (7, 18, -3, 4), (13, 20, -2, 5), (16, 0, 3, 0), (19, -8, -3, -5), (22, -8, -3, -5), (24, 0, 0, 0)], solta=(.50, .26, -.78)))
 def capivara(b):
@@ -207,23 +208,27 @@ def tatu(b):
 
 
 # ------------------------------------------------------------------ aves e outras partes repetidas
-def asas(b, c, ponta, larg=.085, mao_c=None):
+def asas(b, c, ponta, larg=.085, manga=None):
     """Braco chato de ave: duas pas e tres penas na ponta. No osso, Z vai ao longo e Y aponta para tras."""
     l1, l2 = b.braco
     for l in 'ED':
-        with no('braco_' + l): loft([(0, 0, -.01), (0, .008, l1 * .5), (0, .012, l1)], [(.052, larg * .72), (.050, larg * .92), (.046, larg)], c, cima=(0, 1, 0))
+        with no('braco_' + l):
+            if manga: loft([(0, 0, -.01), (0, .008, l1 * .45), (0, .014, l1 * .92)], [(.066, larg * .82), (.080, larg * 1.16), (.072, larg * 1.22)], manga, cima=(0, 1, 0))
+            else: loft([(0, 0, -.01), (0, .008, l1 * .5), (0, .012, l1)], [(.052, larg * .72), (.050, larg * .92), (.046, larg)], c, cima=(0, 1, 0))
         with no('antebraco_' + l):
             loft([(0, .012, 0), (0, .012, l2 * .45), (0, 0, l2 * .95)], [(.046, larg), (.042, larg * .98), (.034, larg * .62)], c, cima=(0, 1, 0)); g = G(ponta)
             for y, z, a, r in ((.075, l2 * .62, 52, .9), (.040, l2 * .92, 26, 1.), (-.006, l2 * 1.05, 0, 1.05)): g.bola(.062 * r, (0, y, z + .01), (.46, .52, 1.12), (-a, 0, 0), irr=0)
             g.fim()
 
 
-def pes_ave(b, c, r=.032, dedo=.095):
+def pes_ave(b, c, r=.032, dedo=.095, coxa=None):
     """Canela fina e tres dedos."""
     b.rp = r
     lp = b.canela()
     for l in 'ED':
-        with no('perna_' + l): g = G(c); g.membro((0, 0, 0), (0, 0, lp), r); g.fim()
+        with no('perna_' + l):
+            g = G(c); g.membro((0, 0, 0), (0, 0, lp), r); g.fim()
+            if coxa: g = G(coxa[0]); g.bola(coxa[1], (0, 0, .012), (1, 1, .85), irr=0); g.fim()      # tapa o vao entre a canela e a barriga
         with no('pe_' + l):
             g = G(c); g.membro((0, 0, b.tornozelo), (0, 0, .034), r)
             for a in (-34, 0, 34): g.membro((0, .012, .030), (math.sin(R(a)) * dedo, -math.cos(R(a)) * dedo, .026), r * .95, r * .80)
@@ -603,3 +608,208 @@ def lobo(b):
     with no('bancada', 'Oficio', piv=(0, -.50, 0)):      # pedrinhas marcando o caminho
         g = G('pedra'); [g.bola(r, (x, y, r * .5), (1.15, 1, .75), irr=.05) for x, y, r in ((-.24, -.46, .095), (.04, -.60, .062))]; g.bola(.066, (-.24, -.46, .108), (1.1, 1, .75), irr=.05); g.bola(.044, (-.232, -.46, .176), (1.1, 1, .75), irr=.05); g.fim()
     with no('obra', 'Oficio', piv=(0, -.50, 0)): g = G('verde_folha'); g.membro((.05, -.66, 0), (.055, -.66, .07), .010); g.bola(.034, (.082, -.66, .080), (1.1, .6, .35), (0, -24, 0), irr=0); g.fim()
+
+
+# ------------------------------------------------------------------ 0.4: joao, galinha, vaca, ovelha
+# A roupa das tres familias e modelada em 'tinge': sai branca e o jogo multiplica pela cor de cada parente (UV2.x = 1).
+def anel(M, linhas, c, n=12, onda=0., gomos=1, raio_y=1., fecha=True):
+    """Argola de secao qualquer, com o numero de lados na mao. linhas = (raio, z) da secao; `onda` franze os pontos de fora para dentro da lista."""
+    M = np.array(M); q = len(linhas); v = []
+    for i in range(n):
+        a = i * 2 * math.pi / n
+        for k, (r, z) in enumerate(linhas): rr = r + onda * math.sin(gomos * a) * (k in (1, 2)); v.append((math.sin(a) * rr, -math.cos(a) * rr * raio_y, z))
+    t_ = [x for i in range(n) for k in range(q if fecha else q - 1) for x in ((i * q + k, (i + 1) % n * q + k, (i + 1) % n * q + (k + 1) % q), (i * q + k, (i + 1) % n * q + (k + 1) % q, i * q + (k + 1) % q))]
+    return malha(np.array(v) @ M[:3, :3].T + M[:3, 3], t_, c)
+
+
+def babado(b, z, r, c, gomos=8, cai=.030, larg=.055):
+    """Barra franzida em volta da saia."""
+    with no('tronco'): anel(np.eye(4), [(r * .95, z + cai), (r + larg * .55, z), (r + larg, z - cai), (r * .92, z - cai * .5)], c, gomos * 3, larg * .22, gomos, b.fundo)
+
+
+@contextlib.contextmanager
+def denso(k):
+    """Mais triangulos so aqui: a borda do avental segue os lados do tronco."""
+    v = Q.dens; Q.dens = v * k; yield; Q.dens = v
+
+
+def saia(b, perfil, manchas):
+    with denso(1.45): return corpo(b, 'tinge', perfil, manchas=manchas)
+
+
+def cilios(pele, x, z, dx, hs, r=.0100, c=PRETO):
+    """Dois tracinhos no canto de fora de cada olho aberto."""
+    with no('cabeca', 'Olhos_abertos'): [loft([p + m * .010 for p, m in (pele.frente(s * (x + dx), z + h), pele.frente(s * (x + dx + .034), z + h * 1.2 + .004))], [r, r * .55], c, n=4) for s in (-1, 1) for h in hs]
+
+
+@bicho(altura=1.05, L=.17, T=.36, C=.235, fundo=.98, braco=(.140, .135), pe_x=.100, quadril_x=.095, abre=12, tornozelo=.07, pe_y=(.09, .05), asa=True, quadril_z=.11, ombro=(.215, -.02, .285), nariz_alto=8, ferr=(20, 0, 0),
+       jeito=dict(vivo=1.1, peso=.9, tempo=.9, passo=.24, poses_passo=6, alto_pe=.10, ginga=5., bracos=.34, peito=-5., cabeceio=5., danca='bate', abana=7, abana_vezes=3, rabo_mole=1.1, ar=1.25, pisca_em=(7, 17), solta=(.44, .06, -.76),
+       olhada=[(0, 0, -4, 0), (2, 0, -8, 0), (4, 26, -8, 12), (9, 28, -8, 14), (10, 24, -2, -8), (13, 24, -2, -10), (15, -22, -10, -10), (19, -24, -10, -12), (21, 0, 10, 0), (22, 0, -6, 0), (24, 0, -4, 0)]))
+def joao(b):
+    """Construtor: passarinho ruivo de peito estufado, jardineira azul e o capacete que e um forno de barro, com a porta de lado."""
+    ruivo, asa_, creme, bico_, azul_ = '#B25A2B', '#8C4120', '#FBE9CC', '#574239', '#4A8CC9'; b.boca = (0, -.36, .150); C, T = b.C, b.T; b.alto_mesa = .24
+    with no('tronco'):
+        cos = lambda z1, k=0.: lambda v: (z1 * T - v[:, 2]) + .13 * T * np.exp(-((np.degrees(np.arctan2(v[:, 0], -v[:, 1])) / 60) ** 4)) * 1.6 + k
+        ps = corpo(b, ruivo, [(0, -.18), (.62, -.14), (.96, .02), (1.04, .28), (1.02, .54), (.90, .80), (.64, 1.0), (0, 1.08)], manchas=[(placa(C, .1 * T, 1.15 * T, 62, 70, .08), creme, .006), (cos(.42), azul_, .009)]); p0 = Pele(ps)
+        for s in (-1, 1): cinta(p0, [(s * 34, 6), (s * 38, 38), (s * 80, 62), (s * 150, 40), (s * 160, 6)], .017, azul_, (0, 0, .50 * T), 2)
+        g = G('ouro'); [grudar(g, .020, p0.polar(s * 34, 0, (0, 0, .56 * T)), (1, 1, .5)) for s in (-1, 1)]; g.fim()
+        g = G('#2F6596'); g.caixa((.150, .100, .024), (0, 0, .010), M=base_em(*p0.polar(0, 0, (0, 0, .36 * T)))); g.fim(bevel=.012)
+        M = base_em(*p0.polar(-6, 0, (0, 0, .50 * T))); g = G('#F2C14B'); [g.caixa((.026, .120, .016), (x, .010, .020), (0, 0, a), M=M) for x, a in ((-.030, 8), (.004, -10))]; g.fim(bevel=.004)      # o metro dobravel no bolso
+    with no('rabo', piv=(0, .19, .08)):
+        for x, y, c_ in ((-.045, .40, asa_), (.045, .40, asa_), (0, .45, '#C4642F')): loft([(x * .5, .16, .09), (x, .30, .125), (x * 1.5, y, .20)], [(.056, .032), (.056, .026), (.034, .016)], c_)
+    asas(b, ruivo, asa_, .084); pes_ave(b, '#C98F6E', .029, .090, (azul_, .080))
+    with no('cabeca'):
+        g = G(ruivo); g.bola(.232, (0, -.005, .200), (1.03, 1.0, .96)); g.membro((0, 0, -.06), (0, 0, .1), .150, .175)
+        rosto_ = lambda v: .150 - np.hypot(v[:, 0] * .82, (v[:, 2] - .085) * 1.0) - np.maximum(0, v[:, 1] + .07) * 1.5
+        cab = g.fim(alvo=400, voxel=.025, manchas=[(rosto_, creme, .006)]); pele = Pele(cab, 16, (0, 0, .20)); cen = (0, 0, .20)
+        loft([(0, -.19, .190), (0, -.285, .190), (0, -.362, .168), (0, -.392, .146)], [(.050, .036), (.036, .027), (.019, .016), (.009, .008)], bico_, n=8, alfa=.72)
+        for s in (-1, 1): loft([p + m * .006 for p, m in (pele.frente(s * x, z) for x, z in ((.050, .096), (.108, .122), (.165, .096), (.205, .040)))], [.015, .023, .021, .010], creme, n=6)      # a sobrancelha clara de todo joao-de-barro
+    olhos(pele, .112, .030, .047, esc=(.88, 1.14, .5)); bochechas(pele, .152, -.052, .030, '#EE9A72')
+    bico_baixo(b, [(0, -.19, .150), (0, -.27, .142), (0, -.335, .126)], [(.034, .018), (.026, .014), (.010, .008)], '#8A6A58', 28, (0, -.16, .15), LINGUA)
+    with no('chapeu', piv=(0, .02, .375)):
+        M = Matrix.Translation((0, .040, .372)) @ Matrix.Rotation(R(-15), 4, 'X'); Mi = np.linalg.inv(np.array(M)); barro, barro2 = '#E0A25E', '#C98744'
+        with redondo(14):
+            g = G(barro); g.torno([(.205, -.030), (.226, -.004), (.220, .060), (.182, .130), (.110, .178), (0, .194)], M=M); ps = g.fim(bevel=0)
+            g = G(barro2); g.torno([(.200, -.036), (.258, -.032), (.258, -.010), (.214, .010)], M=M, esc=(1, 1.04, 1)); g.fim(bevel=0)
+        # a boca do forno, em arco e um pouco de lado, com o labio de barro
+        P_ = base_em(*Pele(ps, 0, M @ V((0, 0, .02))).polar(16, 19)); arco = [(-.056, -.050), (-.060, -.004), (-.036, .040), (.004, .054), (.042, .036), (.060, -.008), (.052, -.050)]
+        with redondo(10): g = G('#5E3319'); g.bola(.056, (0, -.004, -.004), (1., 1., .30), M=P_, irr=0); g.fim()
+        loft([P_ @ V((x, y, .004 - 1.6 * y * y)) for x, y in arco], [.018] * 7, barro2, n=6)
+        cp = np.array(M); no_ = lambda az, h, r: (cp @ np.array([math.sin(R(az)) * r, -math.cos(R(az)) * r, h, 1]))[:3]
+        loft([no_(66, .012, .250), no_(112, .056, .246)], [.016, .016], '#F2C14B', n=6); loft([no_(112, .056, .246), no_(120, .064, .246)], [.017, .016], '#E8857F', n=6)      # lapis na orelha
+    with no('mao_E', 'Oficio'):      # martelo de madeira: bate o tijolo no lugar (e a arvore seca)
+        loft([(0, 0, -.06), (0, 0, .20)], [.019, .019], 'madeira', n=6); g = G('madeira2'); g.cone(.054, .054, .13, (0, .066, .215), (90, 0, 0), segs=9); g.fim(bevel=0); g = G('metal2'); [g.cone(.062, .062, .036, (0, y, .215), (90, 0, 0), segs=9) for y in (-.062, .098)]; g.fim(bevel=.006)
+    with no('mao_D', 'Oficio'):      # colher de pedreiro com um punhado de barro
+        g = G('madeira2'); g.membro((0, .055, .0), (0, -.035, .0), .021); g.fim(); g = G('metal2'); g.membro((0, -.035, 0), (0, -.075, .028), .009); g.caixa((.110, .150, .014), (0, -.150, .024), topo=(1, 1)); g.fim(bevel=.006); g = G('#B9763C'); g.bola(.050, (0, -.150, .040), (1., 1.25, .6), irr=.04); g.fim()
+    z = b.alto_mesa
+    with no('bancada', 'Oficio', piv=(0, -.58, 0)):      # o murinho que ele nunca termina
+        tj, tj2, ba = G('#D9824A'), G('#C56D38'), G('#E6C39A')
+        for i, x in enumerate((-.16, 0, .16)): (tj if i % 2 else tj2).caixa((.146, .115, .070), (x, -.58, .037))
+        for i, x in enumerate((-.08, .08)): (tj2 if i % 2 else tj).caixa((.146, .115, .070), (x, -.58, .117))
+        ba.caixa((.46, .095, .150), (0, -.58, .078)); tj.fim(bevel=.012); tj2.fim(bevel=.012); ba.fim(bevel=.006); g = G('#B9763C'); g.bola(.085, (-.27, -.42, .015), (1.2, 1., .62), irr=.05); g.fim()
+    with no('obra', 'Oficio', piv=(0, -.58, .153)): g = G('#E08D52'); g.caixa((.146, .115, .070), (0, -.58, .190)); g.fim(bevel=.012)
+
+
+@bicho(altura=1.10, L=.17, T=.38, C=.265, fundo=1.0, braco=(.130, .125), pe_x=.115, quadril_x=.110, abre=12, tornozelo=.07, pe_y=(.09, .05), asa=True, quadril_z=.11, ombro=(.232, -.02, .285), nariz_alto=6, roupa='#2E9E94',
+       jeito=dict(perna_sentado=.14, vivo=1.1, peso=1.2, tempo=.95, passo=.22, poses_passo=6, alto_pe=.08, ginga=9., bracos=.24, peito=2., cabeceio=8., danca='roda', abana=7, rabo_mole=1.1, folegos=2, pisca_em=(3, 12, 20), solta=(.42, .04, -.78),
+       olhada=[(0, 0, 0, 0), (2, 24, 2, 4), (3, 24, 10, 4), (4, 24, 0, 4), (6, 8, 2, 0), (7, 8, 10, 0), (8, 8, 0, 0), (10, -10, 2, -3), (11, -10, 10, -3), (12, -10, 0, -3), (14, -26, 2, -5), (15, -26, 10, -5), (16, -26, 0, -5), (19, 0, -10, 0), (22, 0, -6, 8), (24, 0, 0, 0)]))
+def galinha(b):
+    """Granjeira maezona: branca, crista vermelha alta, rabo de leque e um vestido rodado com avental. Nada da Pintadinha: nem bola, nem pinta, nem bolsa."""
+    pena, ponta, crista, bico_ = '#FFF3DD', '#F1CF94', '#D9372C', '#F2A33A'; b.boca = (0, -.335, .165); C, T = b.C, b.T; b.alto_mesa = .20
+    with no('tronco'):
+        ps = saia(b, [(0, -.22), (.90, -.20), (1.20, -.13), (1.14, .02), (1.0, .24), (.88, .48), (.77, .74), (.60, .98), (0, 1.08)], [(placa(C, -.02 * T, .72 * T, 54, 32, .07), 'cal', .012), (lambda v: v[:, 2] - .86 * T + .03 * np.cos(np.arctan2(v[:, 0], -v[:, 1]) * 9), pena, .014)]); p0 = Pele(ps); laco(b, p0, 'cal', .46, .052, 36)
+        g = G('tinge2'); g.caixa((.170, .090, .022), (0, 0, .010), M=base_em(*p0.polar(0, 0, (0, 0, .26 * T)))); g.fim(bevel=.012)
+        M = base_em(*p0.polar(0, 0, (0, 0, .26 * T))); g = G('#F6D9B4'); g.bola(.040, (-.030, .050, .016), (.86, 1.1, .7), M=M, irr=0); g.fim(); g = G('#FFFBF0'); g.bola(.038, (.035, .046, .016), (.86, 1.1, .7), M=M, irr=0); g.fim()
+    babado(b, -.13 * T, C * 1.16, 'cal', 8, .024, .032)
+    with no('rabo', piv=(0, .20, .15)):
+        for x, y, z, c_ in ((-.165, .345, .35, ponta), (.165, .345, .35, ponta), (-.088, .40, .46, pena), (.088, .40, .46, pena), (0, .42, .52, ponta)): loft([(x * .35, .20, .14), (x * .8, .33, (z + .14) * .5 + .01), (x, y, z)], [(.062, .046), (.082, .040), (.058, .030)], c_, n=7)
+    asas(b, pena, ponta, .092, manga='tinge')
+    pes_ave(b, '#EDA13B', .031, .094, ('cal', .100))
+    with no('cabeca'):
+        g = G(pena); g.bola(.208, (0, -.020, .185), (1.0, 1.0, .98)); g.membro((0, -.01, -.06), (0, -.02, .10), .150, .158); cab = g.fim(alvo=300, voxel=.026); pele = Pele(cab, 16, (0, 0, .19))
+        loft([(0, -.19, .190), (0, -.275, .184), (0, -.340, .150)], [(.060, .044), (.043, .034), (.014, .012)], bico_, k=2, alfa=.75)
+        g = G(crista)      # serra de cinco pontas, do bico ate a nuca
+        g.membro((0, -.115, .345), (0, .115, .345), .040); [g.bola(.058 * k, (0, y, z), (.60, .82, 1.35), (a, 0, 0), irr=0) for y, z, k, a in ((-.135, .375, .80, 24), (-.065, .420, 1.05, 12), (.015, .435, 1.15, 0), (.090, .410, 1.0, -16), (.150, .350, .75, -38))]
+        for s in (-1, 1): g.bola(.046, (s * .040, -.218, .070), (.72, .62, 1.35), (0, s * -8, 0), irr=0)
+        g.fim()
+    olhos(pele, .112, .040, .050, esc=(.88, 1.14, .5)); bochechas(pele, .148, -.050, .034, '#F3A08C')
+    cilios(pele, .112, .040, .034, (-.006, .022))
+    bico_baixo(b, [(0, -.19, .152), (0, -.26, .142), (0, -.305, .134)], [(.044, .022), (.032, .017), (.012, .010)], '#DB8428', 30, (0, -.16, .15), LINGUA)
+    with no('mao_E', 'Oficio'):      # cesta de ovos
+        g = G('palha'); g.torno([(0, -.270), (.095, -.270), (.142, -.195), (.150, -.155), (0, -.155)], segs=10, esc=(1.1, .9, 1)); g.fim(bevel=0); g = G('madeira2'); g.torno([(.128, -.172), (.162, -.172), (.162, -.142), (.128, -.142)], segs=10, esc=(1.1, .9, 1)); g.fim(bevel=0); loft([(math.cos(R(a)) * .155, 0, -.155 + math.sin(R(a)) * .155) for a in range(0, 181, 36)], [.014] * 6, 'madeira2', n=5, cima=(0, 1, 0))
+        for c_, q in (('#FFFBF0', ((-.055, -.030, .0), (.055, .025, .0))), ('#F0C79A', ((.040, -.045, .004), (-.040, .042, .004), (0, 0, .030)))): g = G(c_); [g.bola(.046, (x, y, -.140 + h), (.86, .86, 1.12), irr=0) for x, y, h in q]; g.fim()
+    z = b.alto_mesa
+    with no('bancada', 'Oficio', piv=(0, -.60, 0)):      # caixote de ninho
+        g = G('madeira2'); g.caixa((.42, .30, .055), (0, -.60, .030)); g.caixa((.42, .30, .030), (0, -.60, .105)); [g.caixa((.035, .035, .150), (x, -.60 + y, .078)) for x in (-.195, .195) for y in (-.135, .135)]; g.fim(bevel=.0)
+        g = G('palha'); g.torno([(.06, .10), (.150, .125), (.185, .165), (.150, .180), (.085, .140), (0, .128)], pos=(0, -.60, 0), esc=(1.05, .76, 1), segs=10); g.fim(bevel=0); g = G('#FFFBF0'); g.bola(.050, (-.058, -.585, .165), (.86, .86, 1.0), irr=0); g.fim(); g = G('#F0C79A'); g.bola(.050, (.012, -.640, .165), (.86, .86, 1.0), irr=0); g.fim()
+    with no('obra', 'Oficio', piv=(.045, -.575, .165)): g = G('#FFFBF0'); g.bola(.052, (.045, -.575, .170), (.86, .86, 1.15), irr=0); g.fim()
+
+
+@bicho(altura=1.45, L=.18, T=.45, C=.265, fundo=.92, braco=(.170, .165), pe_x=.125, tornozelo=.080, nariz_alto=11, roupa='#6C7FD8',
+       jeito=dict(perna_sentado=.19, vivo=.7, peso=1.2, tempo=1.25, passo=.34, poses_passo=8, alto_pe=.08, ginga=7., bracos=.30, peito=2., danca='forro', abana=16, abana_vezes=1, rabo_mole=1.2, orelha_mole=1.3, orelha_tique=((7, 0, 42), (18, 1, 42)), pisca_em=(4, 5, 13, 14), solta=(.50, .22, -.78), ar=1.1,
+       olhada=[(0, 0, 2, 0), (5, 0, 5, 0), (9, 16, 2, 5), (14, 18, 3, 6), (18, -14, 0, -4), (22, -14, 2, -4), (24, 0, 2, 0)]))
+def vaca(b):
+    """Leiteira mansa: lenco na cabeca com o chifre e o topete de fora, vestido de manga bufante e avental. A cara e de vaca; o resto e de gente."""
+    pelo, choc, rosa, casco = '#FFF4E4', '#6E4735', '#F4B3A6', '#5A4138'; b.boca = (0, -.42, .13); C, T = b.C, b.T; b.alto_mesa = .24
+    with no('tronco'):
+        ps = saia(b, [(0, -.24), (.92, -.22), (1.22, -.16), (1.18, -.04), (1.04, .18), (.92, .42), (.82, .70), (.64, .96), (0, 1.07)], [(placa(C, -.06 * T, .74 * T, 52, 34, .08), 'cal', .012)]); p0 = Pele(ps); laco(b, p0, 'cal', .44, .058, 38); [cinta(p0, [(s * 30, 0), (s * 34, 26)], .016, 'cal', (0, 0, T * .70), 1) for s in (-1, 1)]
+        g = G('tinge2'); g.caixa((.170, .085, .022), (0, 0, .010), M=base_em(*p0.polar(0, 0, (0, 0, .20 * T)))); g.fim(bevel=.012)
+    babado(b, -.17 * T, C * 1.18, 'tinge2', 7, .026, .034)
+    membros(b, pelo, .078, .068, .080, perna=pelo, rp=.088, casco=casco, pe=casco, pe_r=(.090, .130, .066))
+    for s, l in ((1, 'E'), (-1, 'D')):
+        with no('braco_' + l): g = G('tinge'); g.bola(.118, (0, 0, .055), (1, 1, .95), irr=0); g.fim(); g = G('tinge2'); g.torno([(.080, .122), (.106, .128), (.102, .162), (.078, .165)], segs=9); g.fim(bevel=0)
+    with no('antebraco_E'): pinta([(V((.066, .0, .055)), V((1, 0, 0))), (V((.02, -.068, .095)), V((.2, -1, 0)))], .040, choc, 7, .3)
+    with no('rabo', piv=(0, .24, .04)): loft([(0, .20, .05), (0, .34, .065), (0, .41, .02), (0, .44, -.03)], [.030, .026, .025, .024], pelo, n=6)
+    with no('rabo2', piv=(0, .44, -.03)): loft([(0, .44, -.03), (0, .47, -.08)], [.024, .023], pelo, n=6); loft([(0, .47, -.07), (0, .485, -.13), (0, .47, -.20)], [.034, .056, .020], choc, k=2, n=7)
+    with no('cabeca'):
+        g = G(pelo); g.bola(.262, (0, .02, .250), (1.02, .94, .98)); g.bola(.200, (0, -.205, .150), (1.16, .92, .80), quad=.90)
+        foc_ = lambda v: .205 - np.hypot(v[:, 0] * .80, (v[:, 2] - .130) * 1.18) - np.maximum(0, v[:, 1] + .20) * 2.2; olho_ = bolha(((.165, -.17, .325), .135), ((.225, -.03, .36), .11))
+        lenco_ = lambda v: (v[:, 2] - .372) * .9 + (v[:, 1] - .005) * .92
+        cab = g.fim(alvo=400, voxel=.026, manchas=[(olho_, choc, .006), (foc_, rosa, .008), (lenco_, 'tinge', .012)]); pele = Pele(cab, 20, (0, 0, .25)); foc = Pele(cab, 6, (0, 0, .16)); cen = (0, .0, .25)
+        g = G('#C9756B'); [grudar(g, .026, foc.frente(s * .078, .070), (1.15, .80, .4), gira=s * 24) for s in (-1, 1)]; g.fim()
+        g = G(choc); [g.bola(.058 * k, (x, y, z), (.72, .85, 1.1), (34, x * 330, 0), irr=0) for x, y, z, k in ((-.060, -.185, .455, .9), (.060, -.185, .455, .9), (0, -.205, .470, 1.05))]; g.fim()      # topete
+        for s in (-1, 1): loft([(s * .145, .010, .440), (s * .192, .004, .500), (s * .212, -.004, .555), (s * .206, -.015, .610)], [.044, .037, .028, .014], '#EBCF9C', n=7, faixas=('#B98A5E', lambda u: u > .7))
+        q, m = pele.polar(180, -6, cen); M = base_em(q, m); g = G('tinge2'); g.bola(.044, (0, 0, .020), M=M, irr=0); [g.bola(.070, (s * .052, -.075, .018), (.52, 1.15, .32), (0, 0, s * 24), M=M, irr=0) for s in (-1, 1)]; g.fim()      # no do lenco na nuca
+    olhos(pele, .128, .055, .058, esc=(.84, 1.14, .5), palpebra='#D99A8E', corte=.60, cai=-20, n=10); bocas(foc, -.072, .092, .013, .42, (1., .8)); bochechas(pele, .205, -.050, .036, '#F08F86')
+    cilios(pele, .128, .055, .044, (-.004, .026))
+    orelhas(b, choc, (rosa, lambda g, s: g.bola(.070, (s * .335, -.024, .305), (1.10, .34, .50), (0, s * 22, 0), irr=0)), (.225, .02, .335), lambda g, s: g.bola(.100, (s * .325, .010, .310), (1.20, .42, .64), (0, s * 22, 0), irr=0))
+    with no('mao_E', 'Oficio'):      # latao de leite, pendurado pela alca
+        a = G('metal2'); a.torno([(0, -.370), (.100, -.370), (.106, -.215), (.062, -.150), (.062, -.115), (0, -.110)], segs=10); a.fim(bevel=0); a = G('metal'); a.torno([(0, -.128), (.082, -.125), (.078, -.098), (0, -.078)], segs=10); a.torno([(.098, -.302), (.114, -.300), (.114, -.274), (.098, -.272)], segs=10); a.fim(bevel=0); loft([(math.cos(R(q)) * .085, 0, -.120 + math.sin(R(q)) * .125) for q in range(0, 181, 36)], [.013] * 6, 'metal', n=5, cima=(0, 1, 0))
+    with no('bancada', 'Oficio', piv=(-.07, -.53, 0)):      # batedeira de manteiga
+        P_ = (-.07, -.53, 0); g = G('madeira2'); g.torno([(0, 0), (.128, 0), (.106, .310), (.122, .325), (.112, .350), (.030, .362), (0, .362)], pos=P_, segs=11); g.fim(bevel=0); anel(Matrix.Translation(P_), [(.113, .150), (.127, .154), (.124, .184), (.110, .188)], 'metal', 11, fecha=False)
+        g = G('#FFFDF6'); g.bola(.034, (-.015, -.480, .358), (1, 1, .55), irr=0); g.fim()      # respingo de leite na tampa
+    with no('obra', 'Oficio', piv=(-.07, -.53, .36)): loft([(-.07, -.53, .24), (-.07, -.53, .66)], [.019, .019], 'madeira', n=6); g = G('madeira2'); g.bola(.040, (-.07, -.53, .675), (1, 1, .8), irr=0); g.fim()
+
+
+@bicho(altura=1.20, L=.15, T=.38, C=.255, fundo=.95, braco=(.145, .140), pe_x=.120, tornozelo=.070, nariz_alto=9, roupa='#B8537F',
+       jeito=dict(perna_sentado=.13, vivo=.7, peso=.9, tempo=1.1, passo=.24, poses_passo=8, alto_pe=.07, ginga=5., bracos=.18, peito=5., danca='molinho', orelha_mole=1.5, orelha_tique=((8, 0, -26), (19, 1, -26)), pisca_em=(5, 12, 13), solta=(.34, .34, -.60), ar=.8,
+       olhada=[(0, 0, 6, 0), (4, 0, 10, 0), (7, 16, 2, 6), (10, 18, 0, 6), (11, 4, 12, 0), (15, 0, 12, 0), (18, -14, 0, -6), (20, -16, 0, -6), (21, 0, 10, 0), (24, 0, 6, 0)]))
+def ovelha(b):
+    """Fiandeira friorenta: nuvem de la na cabeca com duas agulhas espetadas, sueter comprido de punho largo e um cachecol que da volta e meia."""
+    la, la2, cara, mel = '#FBF3E4', '#EFE2CC', '#6B5560', '#F0B440'; b.boca = (0, -.345, .12); C, T = b.C, b.T; b.alto_mesa = .10
+    faixa = lambda z0, z1: lambda v: (z1 - z0) / 2 * T - np.abs(v[:, 2] - (z0 + z1) / 2 * T)
+    with no('tronco'):
+        ps = corpo(b, 'tinge', [(0, -.16), (.78, -.14), (1.04, -.04), (1.08, .12), (1.03, .36), (.94, .60), (.78, .84), (.54, 1.02), (0, 1.09)], manchas=[(faixa(-.08, .06), 'tinge2', .012), (faixa(.30, .37), 'cal', .008), (faixa(.44, .51), 'cal', .008)]); p0 = Pele(ps)
+        g = G(la2); [g.bola(.090, (math.sin(R(a)) * C * .80, -math.cos(R(a)) * C * .76, -.13 * T), (1, 1, .72), irr=0) for a in range(0, 360, 40)]; g.fim()      # a la dela escapa por baixo do sueter
+    membros(b, cara, .074, .066, .064, manga='tinge', perna=cara, rp=.074, pe='#4E3E48', pe_r=(.078, .112, .056))
+    for l in 'ED':
+        with no('antebraco_' + l): g = G('tinge'); g.membro((0, 0, 0), (0, 0, .085), .078, .080); g.fim(); g = G('tinge2'); g.torno([(.060, .070), (.094, .074), (.096, .125), (.062, .130)], segs=10); g.fim(bevel=.006)
+    with no('rabo', piv=(0, .24, .02)): g = G(la); g.bola(.075, (0, .285, .03), (1, .9, 1)); g.fim()
+    with no('cabeca'):
+        g = G(cara); g.bola(.215, (0, .0, .205), (1.0, .96, 1.0)); g.bola(.130, (0, -.170, .140), (1.02, 1.0, .84)); cab = g.fim(alvo=430, voxel=.023); pele = Pele(cab, 16, (0, 0, .21)); foc = Pele(cab, 0, (0, 0, .19)); cen = (0, 0, .21)
+        g = G(la)
+        for a, h, r in [(x, .195, .108) for x in (105, 150, 210, 255)]: g.bola(r, (math.sin(R(a)) * .165, -math.cos(R(a)) * .150 + .03, h))
+        g.bola(.205, (0, .045, .315), (1.05, 1, .85)); g.fim(alvo=330, voxel=.026)
+        with redondo(8):      # cachos soltos: e o vao entre eles que diz que e la
+            for a, h, r in ((-74, .300, .078), (-38, .345, .086), (0, .365, .090), (38, .345, .086), (74, .300, .078)): g = G(la); g.bola(r, (math.sin(R(a)) * .185, -math.cos(R(a)) * .165 + .03, h), irr=0); g.fim()
+            for x, y, z, r in ((0, .075, .480, .118), (.085, .020, .505, .066), (-.080, .110, .520, .068), (-.055, -.010, .470, .070)): g = G(la if r > .1 else la2); g.bola(r, (x, y, z), irr=0); g.fim()
+        n = G('#3E2F38', POLIDA); grudar(n, .030, foc.frente(0, .012), (1.3, .75, .5)); n.fim()
+    olhos(pele, .102, .010, .050, esc=(.90, 1.10, .5), iris=('#FFF4DC', 1.30), cai=-8, cor_fecha='#F5E3D0'); bochechas(pele, .140, -.066, .034, '#D97F86')
+    with no('cabeca', 'Boca_sorriso'): g = G('#F5E3D0'); g.fio([foc.frente(.052 * a, -.066 + .022 * (a * a - .4))[0] for a in (-1, -.5, 0, .5, 1)], .0095); g.fim()
+    with no('cabeca', 'Boca_aberta'): g = G('#3A1F26'); pm = foc.frente(0, -.066); grudar(g, .040, pm, (1., .8, .3)); g.fim(); g = G(LINGUA); M = base_em(*pm); g.bola(.024, M @ V((0, -.012, .008)), (1.1, .7, .5), irr=0); g.fim()
+    orelhas(b, cara, ('#E3A2A0', lambda g, s: g.bola(.056, (s * .285, -.034, .190), (1.15, .36, .52), (0, s * 40, 0), irr=0)), (.185, .0, .250), lambda g, s: g.bola(.080, (s * .278, -.005, .196), (1.25, .44, .66), (0, s * 40, 0), irr=0))
+    with no('chapeu', piv=(0, .085, .40)):      # as agulhas moram no coque
+        for s, c_ in ((1, '#4FA3C9'), (-1, '#E8564A')): g = G('madeira2'); g.membro((s * -.135, .070, .395), (s * .165, .100, .585), .0105); g.fim(); g = G(c_); g.bola(.027, (s * .172, .101, .590), irr=0); g.fim()
+    cachecol(b, p0, mel, '#FFF6E6')
+    with no('mao_E', 'Oficio'):      # fuso com a linha enrolada
+        g = G('madeira2'); g.membro((0, 0, -.150), (0, 0, .150), .012, .008); g.cone(.052, .052, .020, (0, 0, -.115), segs=10); g.fim(bevel=.004); g = G('tinge'); g.bola(.046, (0, 0, -.035), (1, 1, 1.45), irr=0); g.fim()
+    with no('mao_D', 'Oficio'): novelo('tinge', 'tinge2', (0, -.045, .015), .088)
+    with no('bancada', 'Oficio', piv=(0, -.60, 0)):      # pe da dobadoura
+        g = G('madeira'); [g.membro((math.cos(R(a)) * .17, -.60 + math.sin(R(a)) * .17, .0), (0, -.60, .070), .021) for a in (30, 150, 270)]; g.membro((0, -.60, .06), (0, -.60, .22), .024); g.fim(); g = G('#E8564A'); g.bola(.034, (0, -.60, .350), irr=0); g.fim()
+    with no('obra', 'Oficio', piv=(0, -.60, .23)):      # a meada gira em cima dele
+        g = G('madeira2'); [g.cone(.015, .015, .42, (math.cos(R(a)) * -.21, -.60 + math.sin(R(a)) * -.21, .235), (0, 90, a), segs=5) for a in (0, 90)]; [g.cone(.016, .013, .115, (math.cos(R(a)) * .200, -.60 + math.sin(R(a)) * .200, .222), segs=5) for a in (0, 90, 180, 270)]; g.cone(.020, .016, .110, (0, -.60, .230), segs=6); g.fim(bevel=0)
+        anel(Matrix.Translation((0, -.60, .275)), [(.176, .022), (.205, .034), (.232, .014), (.226, -.018), (.180, -.020)], 'tinge', 16)
+
+
+def novelo(c, c2, pos, r):
+    """Bola de linha: tres voltas de fio por cima, cada uma para um lado."""
+    with redondo(10): g = G(c); g.bola(r, pos, irr=0); g.fim()
+    for rx, ry in ((20, 30), (-50, 10), (80, 40)): anel(Matrix.Translation(pos) @ Matrix.Rotation(R(rx), 4, 'X') @ Matrix.Rotation(R(ry), 4, 'Y'), [(r * .97, -.012), (r * 1.09, 0), (r * .97, .012)], c2, 11, fecha=False)
+
+
+def cachecol(b, ps, c, c2):
+    """Volta e meia no pescoco, com a ponta caida na frente e franja."""
+    T = b.T; cen = (0, 0, .93 * T); cinta(ps, [(180, 0), (0, 0), (-180, 0)], .050, c, cen, 5); p, m = ps.polar(20, 0, (0, 0, .82 * T)); M = base_em(p + m * .040, m)
+    with no('tronco'):
+        g = G(c); g.bola(.056, (0, .030, .004), (1, .9, .7), M=M, irr=0); g.fim(); q = [ps.polar(a, 0, (0, 0, h * T)) for a, h in ((22, .80), (24, .56), (25, .30))]; loft([p_ + m_ * .022 for p_, m_ in q], [(.050, .022), (.052, .020), (.054, .020)], c, n=7, cima=(0, 1, 0), faixas=(c2, lambda u: .52 < u < .86))
+        p, m = ps.polar(25, 0, (0, 0, .235 * T)); M = base_em(p + m * .022, m); g = G(c2); [g.membro((x, .012, 0), (x * 1.25, -.040, 0), .011, .008, M=M) for x in (-.032, 0, .032)]; g.fim()

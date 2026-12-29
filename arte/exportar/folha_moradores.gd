@@ -5,10 +5,13 @@ extends SceneTree
 ##   anim=a,b,c (uma linha por animacao)  poses=0,3,6  passo=2 (de quantas em quantas)  quantas=7 (espalhadas)  colunas=8  giro=-25  incl=43  largura=12  celula=1.5  oficio=1  noite=1
 ##   avesso=1                            buraco na malha aparece em rosa
 ##   grupo=1 [so=capivara,tatu]           todos lado a lado, com o personagem no fim
+##   familia=vaca                         a vizinha e tres parentes: o mesmo modelo menor, com outra cor de roupa
+##     tamanhos=0.8,0.65,0.65  cabeca=1.2 (escala do osso da cabeca nos parentes)  roupas=e08a4e,5dae5b,d65c8f  [anims=parado,acenar,...]
 
 const GRAMA := Color("8cc465")
 var a := {}
-var ambiente: Ambiente
+var ambiente: Node3D                            ## as classes do jogo so abrem depois dos autoloads, por isso `load` e nao o nome
+var materiais: GDScript
 var fichas := {}
 
 
@@ -21,7 +24,8 @@ func _initialize() -> void:
 
 func _montar() -> void:
 	fichas = JSON.parse_string(FileAccess.get_file_as_string("res://arte/moradores/moradores.json"))
-	ambiente = Ambiente.new()
+	ambiente = (load("res://visual/ambiente.gd") as GDScript).new()
+	materiais = load("res://visual/materiais.gd")
 	root.add_child(ambiente)
 	ambiente.montar(PackedVector3Array())
 	ambiente.desfoque(false)
@@ -38,7 +42,9 @@ func _montar() -> void:
 	var incl := deg_to_rad(float(a.get("incl", "43")))
 	var cel := float(a.get("celula", "1.55"))
 	var meio := Vector2.ZERO
-	if a.has("vistas"):
+	if a.has("familia"):
+		meio = _familia(cel, incl)
+	elif a.has("vistas"):
 		meio = _vistas(cel, incl)
 	elif a.has("grupo"):
 		meio = _grupo(cel)
@@ -66,7 +72,7 @@ func _abrir(caminho: String) -> Node3D:
 	var n: Node3D = doc.generate_scene(est, 12.0, false, false)
 	root.add_child(n)
 	for x: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		x.material_override = _avesso() if a.has("avesso") else Materiais.fresca()
+		x.material_override = _avesso() if a.has("avesso") else materiais.fresca()
 	return n
 
 
@@ -98,7 +104,38 @@ func _por(id: String, anim: String, pose: int, onde: Vector3, giro: float) -> No
 	for x: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		if ve.has(String(x.name)):
 			x.visible = ve[String(x.name)]
+		if fichas.has(id) and fichas[id].has("roupa") and not a.has("avesso"):          # no avesso so o buraco pode ser rosa
+			x.set_instance_shader_parameter(&"tom", Color(fichas[id].roupa as String))
 	return n
+
+
+## O parente e o mesmo modelo, menor, de roupa de outra cor e com a cabeca maior: quem manda no tamanho da cabeca e o osso, depois da pose.
+func _parente(n: Node3D, tamanho: float, cabeca: float, cor: String) -> void:
+	n.scale = Vector3.ONE * tamanho
+	var e: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
+	var o := e.find_bone("cabeca")
+	e.set_bone_pose_scale(o, e.get_bone_pose_scale(o) * cabeca)
+	for x: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		x.set_instance_shader_parameter(&"tom", Color(cor))
+
+
+func _familia(cel: float, incl: float) -> Vector2:
+	var quem := String(a.familia).split(",")
+	var tam := String(a.get("tamanhos", "0.8,0.65,0.65")).split(",")
+	var roupas := String(a.get("roupas", "e39a3c,5dae5b,d65c8f")).split(",")
+	var cab := String(a.get("cabeca", "1.2")).split(",")
+	var anims := String(a.get("anims", a.get("anim", "parado"))).split(",")
+	var alto := cel * 1.05 / sin(incl) if incl > 0.6 else cel * 1.9
+	var lin := 0
+	for id in quem:
+		for c in cab:
+			for i in tam.size() + 1:
+				var n := _por(id, anims[i % anims.size()], int(a.get("pose", "0")), Vector3(i * cel, 0, lin * alto), float(a.get("giro", "-20")))
+				if i > 0:
+					var cs := c.split(":")                  # 1.25 para todos, ou 1:1.1:1.25, uma para cada parente
+					_parente(n, float(tam[i - 1]), float(cs[(i - 1) % cs.size()]), roupas[(i - 1) % roupas.size()])
+			lin += 1
+	return Vector2(tam.size() * cel / 2.0, (lin - 1) * alto / 2.0 - 0.1)
 
 
 func _letra(t: String, onde: Vector3) -> void:

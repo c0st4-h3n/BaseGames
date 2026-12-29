@@ -10,8 +10,8 @@ from mathutils.bvhtree import BVHTree
 AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.normpath(os.path.join(AQUI, '..', '..', 'jogo')); ARTE = os.path.join(RAIZ, 'arte')
 RAPIDO = '--rapido' in sys.argv; ERROS = []; LIMITE, POR_ROUPA = 5000, 900
 T = json.load(open(os.path.join(RAIZ, 'dados', 'conteudo', 'roupas.json'))); J = json.load(open(os.path.join(ARTE, 'roupas.json'))); FICHA = J['roupas']; PARTE = {r['id']: r for r in T['roupas']}
-CORPO = ['Corpo_cabeca', 'Corpo_maos', 'Corpo_bracos', 'Corpo_tronco', 'Corpo_quadril', 'Corpo_pernas', 'Corpo_pes']; FERRAMENTAS = ['Enxada', 'Regador', 'Saquinho', 'Lanterna', 'Martelo', 'Cesta']
-GESTOS = ['parado', 'andar', 'cavar', 'plantar', 'regar', 'colher', 'comemorar', 'acenar', 'conversar', 'presente', 'entregar', 'trabalhar', 'comer', 'dancar', 'sentar', 'assustar', 'carinho', 'consertar', 'lanterna']
+CORPO = ['Corpo_cabeca', 'Corpo_maos', 'Corpo_bracos', 'Corpo_tronco', 'Corpo_quadril', 'Corpo_pernas', 'Corpo_pes']; FERRAMENTAS = ['Enxada', 'Regador', 'Saquinho', 'Lanterna', 'Martelo', 'Cesta', 'Machado', 'Picareta']
+GESTOS = ['parado', 'andar', 'cavar', 'plantar', 'regar', 'colher', 'comemorar', 'acenar', 'conversar', 'presente', 'entregar', 'trabalhar', 'comer', 'dancar', 'sentar', 'assustar', 'carinho', 'consertar', 'lanterna', 'cortar']
 
 
 def ruim(ok, *a): ok or ERROS.append(' '.join(map(str, a))); return ok
@@ -217,7 +217,7 @@ def contato():
     def ponta(nome, M, corpo='normal'):
         v = vestir(nome, M); return v[v[:, 1] < v[:, 1].min() + .05].mean(0)
     for c in T['corpo']:
-        O = {g: ossos(g, c) for g in ('cavar', 'plantar', 'regar', 'colher', 'trabalhar', 'consertar', 'carinho', 'entregar', 'comer', 'lanterna', 'acenar')}; k = J['corpos'][c].get('corpo', (1, 1, 1))[2]
+        O = {g: ossos(g, c) for g in ('cavar', 'plantar', 'regar', 'colher', 'trabalhar', 'consertar', 'carinho', 'entregar', 'comer', 'lanterna', 'acenar', 'cortar')}; k = J['corpos'][c].get('corpo', (1, 1, 1))[2]
         b = ponta('Enxada', O['cavar'][2]); ruim(abs(b[2] - .7 * k) < .1 and abs(b[0]) < .1 and -.08 < b[1] < .06, c, 'cavar: a enxada nao bate no alvo', f(b)); alt = [float(vestir('Enxada', M)[:, 1].min()) for M in O['cavar']]; ruim(min(a for i, a in enumerate(alt) if i not in (2, 3)) > .1, c, 'cavar: enxada encosta fora da hora', alt)
         p = O['plantar'][2]; v = PECA['Corpo_maos']; w = vestir('Corpo_maos', p)[v['j'] == OSSO['antebraco_D']]; m = w[w[:, 1] < w[:, 1].min() + .04].mean(0); ruim(abs(m[2] - .7 * k) < .12 and abs(m[0]) < .12 and -.05 < m[1] < .12, c, 'plantar: a mao nao chega no chao', f(m))
         crivo = PECA['Regador']['cor'][:, 3] < .75; r = [vestir('Regador', M)[crivo].mean(0) for M in O['regar']]; ruim(all(abs(x[2] - .55) < .17 and .72 < x[1] < 1.16 and abs(x[0]) < .22 for x in r[2:5]), c, 'regar: bico fora do lugar', *map(f, r[2:5]))
@@ -225,8 +225,13 @@ def contato():
         t = [ponta('Martelo', M) for M in O['trabalhar']]; ruim(t[2][1] < t[1][1] - .45 and t[6][1] < t[5][1] - .35, c, 'trabalhar: martelo nao bate', *map(f, t)); s = [ponta('Martelo', M) for M in O['consertar']]; ruim(s[2][1] < s[1][1] - .45 and s[5][1] < s[4][1] - .25, c, 'consertar: martelo nao bate', *map(f, s))
         a = mao(O['carinho'][2], 'D'); ruim(.5 < a[2] < .8 and abs(a[0]) < .15 and .35 < a[1] < .6, c, 'carinho: mao longe do bicho', f(a)); e = vestir('Cesta', O['entregar'][2]).mean(0); ruim(e[2] > .55, c, 'entregar: nao estica', f(e))
         q = O['comer'][2]; boca = (q[OSSO['cabeca']] @ [0, .42 * .86 - .42 * .4, .42 * .88, 1])[:3]; dist = np.linalg.norm(mao(q, 'E') - boca); ruim(dist < .21, c, 'comer: a mao nao chega na boca', round(float(dist), 2)); l = O['lanterna'][2]; ruim(l[OSSO['mao_E']][1, 3] > 1.15, c, 'lanterna baixa')
+        # cortar: para armado la em cima (0 e 1), bate na 2, a lamina fica presa na 3 e na 4, e a mao D esta no cabo
+        for nome in ('Machado', 'Picareta'):
+            x = [ponta(nome, M) for M in O['cortar']]; z = x[2]; ruim(abs(z[2] - .7 * k) < .1 and abs(z[0]) < .12 and .24 < z[1] < .48, c, 'cortar: a lamina do', nome, 'nao bate no alvo', f(z)); ruim(max(np.linalg.norm(x[i] - z) for i in (3, 4)) < .06, c, 'cortar: a lamina do', nome, 'nao fica presa', *map(f, x[2:5]))
+            topo = [float(vestir(nome, M)[:, 1].max()) for M in O['cortar']]; ruim(min(topo[:2]) > 1.35 * k and topo[1] > topo[0] and topo[1] - topo[0] < .25, c, 'cortar:', nome, 'nao para no alto', topo)
+        longe = lambda M: (lambda d: float(np.linalg.norm(d[[0, 2]])))(np.linalg.inv(M[OSSO['mao_E']] ) @ np.r_[mao(M, 'D'), 1]); g2 = max(longe(M) for M in O['cortar'][2:5]); ruim(g2 < .10, c, 'cortar: a outra mao solta do cabo', g2)
         solta = max(float(np.linalg.norm(M[OSSO['mao_E']][:3, 3] - mao(M, 'E'))) for g in GESTOS for M in ossos(g, c)); ruim(solta < .03, c, 'ferramenta sai da mao', solta)
-        alt = max(float(vestir('Corpo_cabeca', ossos('parado', c)[0])[:, 1].max()), 0); print(f'  {c:9s} altura da cabeca {alt:.2f} m | enxada {f(b)} | mao que planta {f(m)} | bico {f(r[2])} | martelo {f(t[2])} | carinho {f(a)} | cesta {f(e)} | mao ate a boca {dist:.2f} | ferramenta ate a mao {solta:.3f} m')
+        alt = max(float(vestir('Corpo_cabeca', ossos('parado', c)[0])[:, 1].max()), 0); print(f'  {c:9s} altura da cabeca {alt:.2f} m | enxada {f(b)} | mao que planta {f(m)} | bico {f(r[2])} | martelo {f(t[2])} | lamina {f(z)}, mao no cabo {g2:.2f} | carinho {f(a)} | cesta {f(e)} | mao ate a boca {dist:.2f} | ferramenta ate a mao {solta:.3f} m')
 
 
 def principal():

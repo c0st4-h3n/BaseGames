@@ -27,9 +27,10 @@ def entre(p, q, comp):
     return np.array(Matrix.LocRotScale(p, V((0, 0, 1)).rotation_difference(d), V((w, w, e))))
 
 
-def pose(quadril=0, sx=0, pulo=0, sz=1., incl=0, giro=0, tomba=0, cab=(0, 0, 0), chapeu=0, mao_e=(.6, .12, .5), mao_d=(-.47, .1, .44), alfa=102, guin=62, pes=((0, 0, 0), (0, 0, 0)), ferr=None, elastico=False):
+def pose(quadril=0, sx=0, pulo=0, sz=1., incl=0, giro=0, tomba=0, cab=(0, 0, 0), chapeu=0, mao_e=(.6, .12, .5), mao_d=(-.47, .1, .44), alfa=102, guin=62, pes=((0, 0, 0), (0, 0, 0)), ferr=None, rola=0, elastico=False):
     """Matriz local de cada osso. Mao = (lado, frente, altura); pe = (frente, altura, bico): bico > 0 aponta para baixo.
     `ferr` = (tombo para a frente, tombo de lado, giro) da ferramenta pendurada na mao E, no lugar de alfa e guin.
+    `rola` gira a ferramenta em volta do proprio cabo: e o que deixa o golpe na diagonal.
     `elastico`: braco esticado demais puxa so a parte de cima, para a mao nao virar ovo nem o cotovelo furar a manga."""
     k = 1 / math.sqrt(sz); M = {'raiz': np.eye(4), 'corpo': mtr(0, 0, pulo) @ np.diag([k, k, sz, 1])}
     hip = V((sx, 0, L + quadril)); M['tronco'] = mtr(*hip) @ mrot(incl, tomba, giro); Mt = Matrix(M['tronco'].tolist())
@@ -38,7 +39,7 @@ def pose(quadril=0, sx=0, pulo=0, sz=1., incl=0, giro=0, tomba=0, cab=(0, 0, 0),
         o = Mt @ V((s * CC * .84, 0, T_ * .84)); m = V((mao[0], -mao[1], mao[2])); c = An.braco(o, m, .26, .27, V((s * .7, .45, -.6)))
         if elastico and (m - o).length > .51: c = m - (m - o).normalized() * .27
         M['braco_' + l], M['antebraco_' + l] = entre(o, c, .26), entre(c, m, .27)
-        if s > 0: M['mao_E'] = np.array(Matrix.Translation(m) @ Euler((0, 0, R(guin))).to_matrix().to_4x4() @ Euler((R(90 - alfa), 0, 0)).to_matrix().to_4x4()) if ferr is None else mtr(*m) @ mrot(0, 0, ferr[2]) @ mrot(ferr[0], ferr[1]) @ SOLTA
+        if s > 0: M['mao_E'] = np.array(Matrix.Translation(m) @ Euler((0, 0, R(guin))).to_matrix().to_4x4() @ Euler((R(90 - alfa), 0, 0)).to_matrix().to_4x4() @ Matrix.Rotation(R(rola), 4, 'Z')) if ferr is None else mtr(*m) @ mrot(0, 0, ferr[2]) @ mrot(ferr[0], ferr[1]) @ SOLTA
         F = mtr(s * .16, -pe[0], pe[1]) @ mrot(0, 0, s * 10) @ em((0, -.20 if pe[2] > 0 else .10, 0), mrot(pe[2])); M['pe_' + l] = F
         t = F @ np.array([0, 0, a_ * 1.7, 1]); M['perna_' + l] = entre(Mt @ V((s * .14, 0, .02)), V(t[:3]), .24)
     return M
@@ -81,6 +82,22 @@ def cavar():
             acao(quadril=-.10, sx=-.01, sz=.90, incl=30, giro=-18, cab=(-8, 0, 10), chapeu=.028, mao_e=(.205, .38, .665), mao_d=(-.015, .245, .81), alfa=-36, guin=-34, pes=((.10, 0, 0), (-.12, 0, 0))),
             acao(quadril=-.03, sz=1.0, incl=12, giro=-4, cab=(2, 0, 4), chapeu=.02, mao_e=(.46, .36, .66), mao_d=(-.40, .22, .60), alfa=40, guin=10),
             acao(quadril=.0, sz=1.03, incl=2, giro=2, cab=(2, 0, 0), mao_e=(.60, .16, .54), mao_d=(-.47, .12, .47), alfa=92, guin=52)]
+
+
+def cortar():
+    """Machado e picareta: sobe ja armado, PARA la em cima com a outra mao apontando o alvo, BATE seco com as duas (pose 2), a lamina fica
+    presa enquanto o corpo leva o tranco e puxa (3 e 4), e volta. Cai na diagonal, a um palmo e meio do chao: serve ao tronco em pe, ao caido e a pedra."""
+    pes = ((.14, 0, 0), (-.14, 0, 0)); fio = V((0, -.29, .430))      # o fio do machado e a ponta da picareta ficam quase no mesmo lugar do osso
+    def presa(sz, alfa, guin, **k):      # acha as maos que deixam o fio no alvo, por mais que o corpo amasse
+        g = Euler((0, 0, R(guin))).to_matrix() @ Euler((R(90 - alfa), 0, 0)).to_matrix(); m = V((0, -ALVO * math.sqrt(sz), .345 / sz)) - g @ (Matrix.Rotation(R(-24), 3, 'Z') @ fio); d = m + g @ V((0, 0, -.17))
+        return acao(sz=sz, alfa=alfa, guin=guin, rola=-24, pes=pes, mao_e=(m.x, -m.y, m.z), mao_d=(d.x, -d.y, d.z), **k)
+    return [acao(quadril=-.02, sx=.03, sz=1.0, incl=-10, giro=24, tomba=-3, cab=(4, 0, -18), mao_e=(.56, -.06, 1.24), mao_d=(-.30, .44, .74), alfa=136, guin=30, rola=50, pes=pes),
+            acao(quadril=.04, sx=.045, sz=1.12, incl=-17, giro=32, tomba=-5, cab=(3, 0, -24), chapeu=.015, mao_e=(.55, -.14, 1.28), mao_d=(-.24, .54, .90), alfa=150, guin=26, rola=50, pes=((.14, 0, 0), (-.12, 0, 10))),
+            presa(.82, 2, -22, quadril=-.14, sx=-.02, incl=30, giro=-24, tomba=3, cab=(-14, 0, 16)),
+            presa(.95, 0, -22, quadril=-.09, sx=-.01, incl=20, giro=-20, cab=(6, 0, 12), chapeu=.028),
+            presa(.90, 4, -20, quadril=-.12, sx=.02, incl=6, giro=-14, cab=(8, 0, 8), chapeu=.008),
+            acao(quadril=-.02, sz=1.05, incl=0, giro=8, cab=(2, 0, -4), chapeu=.012, mao_e=(.48, .28, .82), mao_d=(-.30, .32, .60), alfa=66, guin=24, rola=10, pes=((.08, 0, 0), (-.08, 0, 0))),
+            acao(quadril=-.01, sz=.98, incl=1, giro=2, cab=(2, 0, 0), mao_e=(.60, .16, .54), mao_d=(-.47, .12, .47), alfa=94, guin=52)]
 
 
 def plantar():
@@ -225,9 +242,9 @@ def lanterna():
 
 
 LACOS = ('parado', 'andar', 'conversar', 'trabalhar', 'comer', 'dancar', 'sentar')
-NA_MAO = dict(cavar='Enxada', plantar='Saquinho', regar='Regador', presente='Cesta', entregar='Cesta', trabalhar='Martelo', consertar='Martelo', lanterna='Lanterna')      # o que cada gesto espera ver na mao
+NA_MAO = dict(cavar='Enxada', plantar='Saquinho', regar='Regador', presente='Cesta', entregar='Cesta', trabalhar='Martelo', consertar='Martelo', lanterna='Lanterna', cortar='Machado')      # o que cada gesto espera ver na mao
 BOCA_ABERTA = ('comemorar', 'acenar', 'presente', 'dancar', 'assustar', 'carinho', 'conversar')
-GESTOS = (parado, andar, cavar, plantar, regar, colher, comemorar, acenar, conversar, presente, entregar, trabalhar, comer, dancar, sentar, assustar, carinho, consertar, lanterna)
+GESTOS = (parado, andar, cavar, plantar, regar, colher, comemorar, acenar, conversar, presente, entregar, trabalhar, comer, dancar, sentar, assustar, carinho, consertar, lanterna, cortar)
 
 
 def globais(M):
@@ -274,6 +291,20 @@ def martelo():
     c, f = G('madeira', 'cabo'), G('metal', 'cabeca'); c.membro((0, 0, -.14), (0, 0, .33), .034, .030); f.caixa((.105, .19, .105), (0, 0, .31)); f.cone(.070, .062, .055, (0, -.085, .31), (90, 0, 0), segs=10); f.caixa((.085, .10, .05), (0, .125, .31), (8, 0, 0), (.9, .6)); c.fim(); f.fim(bevel=.018)
 
 
+def machado():
+    """Cabo em Z com a ponta mais grossa, cunha gorda de fio claro para -Y e a costa curta. Uma fita vermelha para achar de longe."""
+    c, f, l, v = G('madeira', 'cabo'), G('metal2', 'cabeca'), G('metal', 'fio'), G('vermelho', 'fita'); c.membro((0, 0, -.27), (0, 0, .56), a_ * .40, a_ * .34); f.caixa((.092, .175, .145), (0, .030, .475))
+    M = Matrix.Translation((0, -.050, .475)) @ Matrix.Rotation(R(90), 4, 'X'); f.caixa((.082, .155, .150), (0, 0, .065), topo=(.55, 1.85), M=M); l.caixa((.046, .320, .070), (0, 0, .165), topo=(.35, .92), M=M); v.cone(a_ * .49, a_ * .48, .070, (0, 0, .300), segs=8)
+    c.fim(); f.fim(bevel=.018); l.fim(bevel=.012); v.fim(bevel=.008)
+
+
+def picareta():
+    """Mesmo cabo; o ferro e um arco comprido, de um lado ponta e do outro pa. O arco e a silhueta."""
+    c, f, l, v = G('madeira', 'cabo'), G('metal2', 'cabeca'), G('metal', 'ponta'), G('azul', 'fita'); c.membro((0, 0, -.27), (0, 0, .54), a_ * .40, a_ * .34); f.caixa((.105, .130, .120), (0, 0, .500))
+    f.membro((0, -.04, .510), (0, -.200, .478), .056, .048, segs=6); l.membro((0, -.190, .481), (0, -.330, .395), .048, .014, segs=6); f.membro((0, .04, .510), (0, .180, .482), .056, .046, segs=6); l.caixa((.125, .130, .042), (0, .235, .448), (-28, 0, 0)); v.cone(a_ * .49, a_ * .48, .070, (0, 0, .310), segs=8)
+    c.fim(); f.fim(bevel=.014); l.fim(bevel=.008); v.fim(bevel=.008)
+
+
 def cesta():
     """Cesta de palha pendurada pela alca, com pano e duas frutas."""
     p, q, n, f = G('palha', 'cesta'), G('madeira2', 'aro'), G('branco_pano', 'pano'), G('laranja', 'fruta'); p.torno([(0, -.375), (.115, -.375), (.158, -.30), (.170, -.215), (0, -.215)], segs=12, esc=(1, .86, 1)); q.torno([(.150, -.235), (.186, -.235), (.186, -.200), (.150, -.200)], segs=12, esc=(1, .86, 1))
@@ -282,8 +313,9 @@ def cesta():
     n.bola(.142, (0, 0, -.205), (1, .84, .36), irr=0); f.bola(.062, (-.055, -.035, -.155), irr=0); f.bola(.060, (.060, .020, -.155), irr=0); p.fim(bevel=.02); q.fim(bevel=.01); n.fim(); f.fim()
 
 
-FERRAMENTAS = dict(Enxada=(enxada, 200, {}), Regador=(regador, 270, dict(minimo=5)), Saquinho=(saquinho, 200, dict(minimo=5)), Lanterna=(lanterna_mao, 265, dict(minimo=5)), Martelo=(martelo, 260, dict(minimo=5)), Cesta=(cesta, 270, dict(minimo=5)))
-DE_CABO = ('Enxada', 'Martelo')           # seguram como um cabo, direto no osso; as outras sao modeladas penduradas
+FERRAMENTAS = dict(Enxada=(enxada, 200, {}), Regador=(regador, 270, dict(minimo=5)), Saquinho=(saquinho, 200, dict(minimo=5)), Lanterna=(lanterna_mao, 265, dict(minimo=5)), Martelo=(martelo, 260, dict(minimo=5)), Cesta=(cesta, 270, dict(minimo=5)),
+                   Machado=(machado, 260, dict(minimo=5)), Picareta=(picareta, 260, dict(minimo=5)))
+DE_CABO = ('Enxada', 'Martelo', 'Machado', 'Picareta')           # seguram como um cabo, direto no osso; as outras sao modeladas penduradas
 
 
 def ferramenta(nome):

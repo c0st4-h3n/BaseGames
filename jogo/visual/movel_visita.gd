@@ -17,9 +17,11 @@ func montar(quem: String) -> bool:
 		return false
 	var cena: Node3D = (load(c) as PackedScene).instantiate()
 	add_child(cena)
+	var roupa := Color(Vizinho.ficha_de(quem).get("roupa", "#ffffff") as String)
 	for m: MeshInstance3D in cena.find_children("*", "MeshInstance3D", true, false):
 		m.material_override = Materiais.fresca()
 		m.set_instance_shader_parameter(&"vivo", 1.0)
+		m.set_instance_shader_parameter(&"tom", roupa)
 		if String(m.name) in ["Olhos_fechados", "Boca_aberta"]:
 			m.hide()
 	_player = cena.find_children("*", "AnimationPlayer", true, false)[0]
