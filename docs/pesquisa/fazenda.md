@@ -19,7 +19,7 @@
 - Medido, três anos, cinco partidas com ataque: o bolso ficou entre 16 e 7.302 moedas nos dias medidos; de cada material sobraram até 52 dos que fazem peça.
 
 ## Esteira com vários ingredientes
-- Factorio: o braço que abastece para em cerca de duas receitas (forums.factorio.com, tópico 598592). Não achei fonte boa sobre esteira misturada que entope.
+- Factorio: o braço que abastece para em cerca de duas receitas (forums.factorio.com, mensagem 598592). Não achei fonte boa sobre esteira misturada que entope.
 - Aqui: cada máquina aceita duas receitas de cada item, o caixote só manda o que fecha uma receita, e o que sobra passa adiante.
 
 ## Arquivo guardado
