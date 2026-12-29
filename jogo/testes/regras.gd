@@ -256,6 +256,8 @@ func teste_guia() -> void:
 	_igual(Guia.mais_perto(m, d.alvo, Vector2.ZERO).get("onde"), Grade.centro(A), "a seta aponta a planta mais perto")
 	m.dormir()                                 # fora de ordem tambem vale
 	m.colher(A); m.colher(B)
+	_igual([m.vila.esperando, g.dizer(m, "repolho").alvo], ["capivara", &"visita"], "a Capivara chegou: receber vem antes da roca")
+	m.vila.esperando = ""                      # sem visita, a dica volta para a roca
 	_certo("plante" in g.dizer(m, "repolho").frase, "depois plantar")
 	d = g.dizer(m, Mira.ENXADA)
 	_certo(d.barra == "repolho" and "toque na semente de repolho" in d.frase, "com a enxada na mao, manda trocar: %s" % d)
@@ -265,7 +267,7 @@ func teste_guia() -> void:
 	m.abrir(Vector2i(19, 12))
 	_igual(g.dizer(m, Mira.ENXADA).barra, "repolho", "e ensina a voltar para a semente")
 	m.plantar(B, "milho")
-	_certo(g.basico() and "Capivara" in g.dizer(m, "milho").frase, "acabou a roca: a Capivara esta no portao desde a manha")
+	_certo(g.basico(), "acabou a roca")
 	for id: String in ["casa_capivara", "mesa", "banca"]:
 		_certo(m.construir(id, Vector2i(2 + 4 * m.obras.feitas.size(), 18)), "%s: %s" % [id, m.impede(id, Vector2i(2 + 4 * m.obras.feitas.size(), 18))])
 	_certo("moinho" in g.dizer(m, "milho").frase, "acabou a roca, vem o moinho")

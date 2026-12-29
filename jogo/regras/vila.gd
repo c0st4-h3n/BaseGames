@@ -526,13 +526,6 @@ func _trocas_do_pedido(p: Dictionary) -> Dictionary:
 	return {item = nome, n = p.n, moedas = p.moedas}
 
 
-## Os baloes do pedido, para o bilhete da tela.
-func texto_do_pedido(i: int) -> Array:
-	if i < 0 or i >= pedidos.size():
-		return []
-	return _embrulhar(pedidos[i].de, "pede", Falas.linha(pedidos[i].de, pedidos[i].texto, "pede"), _trocas_do_pedido(pedidos[i])).texto
-
-
 func pode_entregar(i: int) -> bool:
 	return i >= 0 and i < pedidos.size() and estado.has(pedidos[i].de) and _economia.total(pedidos[i].item) >= pedidos[i].n
 
@@ -618,28 +611,6 @@ func pegar_da_banca() -> Dictionary:
 	return r
 
 
-## A Poeira leva uma coisa: {de: "banca" | "mesa", item}, ou vazio. `qual` e um sorteio dela.
-func levar_um(qual: int) -> Dictionary:
-	for de: String in ["banca", "mesa"]:
-		var lista: Dictionary[String, int] = banca if de == "banca" else mesa
-		var ids := lista.keys().filter(func(id: String) -> bool: return lista[id] > (1 if de == "mesa" and abertas.has(id) else 0))
-		if ids.is_empty():
-			continue
-		var item: String = ids[posmod(qual, ids.size())]
-		lista[item] -= 1
-		if lista[item] <= 0:
-			lista.erase(item)
-		return {de = de, item = item}
-	return {}
-
-
-## Espantaram a Poeira: ela solta o que levava.
-func devolver(o: Dictionary) -> void:
-	if o.has("item"):
-		var lista: Dictionary[String, int] = banca if o.get("de") == "banca" else mesa
-		lista[o.item] = lista.get(o.item, 0) + 1
-
-
 # ------------------------------------------------------------------ loja, feira, festa, cartas e o que se usa
 func _oferta(i: int) -> Dictionary:
 	return loja[i] if i >= 0 and i < loja.size() else {}
@@ -692,7 +663,8 @@ func serve_na_festa(item: String, qual := "") -> int:
 	var f := _da_tabela(qual if qual != "" else str(festa.get("id", "")))
 	if f.is_empty() or i == null:
 		return 0
-	return maxi(1, i.porcoes) if i.grupo == f.pede.get("grupo", "-") or (f.pede.get("itens", []) as Array).has(item) else 0
+	var come := i.porcoes > 0 or i.grupo != "feito" # tecido, oleo e farinha nao sao prato; so valem quando a festa chama pelo nome
+	return maxi(1, i.porcoes) if (come and i.grupo == f.pede.get("grupo", "-")) or (f.pede.get("itens", []) as Array).has(item) else 0
 
 
 ## Leva so o que falta para a meta.
@@ -961,7 +933,7 @@ func _guardado(id: String) -> int:
 
 
 ## O que cada um faz alem do produto. `feito` = a Vila ja aplicou, e so contar; sem ele, quem aplica e o Mundo:
-## consertar {q} · regar {n} · avisar {dias} · cancao · vendeu {item, n, moedas} · trouxe {sementes, terra}
+## consertar {q} · regar {n} (o Mundo troca pelo que regou mesmo) · avisar {dias, cercas} · cancao · vendeu {item, n, moedas} · trouxe {sementes, terra}
 func _oficios() -> Array[Dictionary]:
 	var r: Array[Dictionary] = []
 	var sorte := _sorte(["oficio"])
@@ -973,7 +945,7 @@ func _oficios() -> Array[Dictionary]:
 	if nivel("tamandua") >= 1:
 		r.append({de = "tamandua", tipo = &"regar", n = 3})
 	if estado.has("onca"):
-		r.append({de = "onca", tipo = &"avisar", dias = antecedencia()})
+		r.append({de = "onca", tipo = &"avisar", dias = antecedencia(), cercas = _ajustes.construcao("cerca").lote * ceili(nivel("onca") / 2.0)}) # as cercas so vem no dia em que ela ve a poeira
 	if estado.has("sapo") and not Calendario.festa(dia()).is_empty():
 		_cancao = dia()                         # em dia de festa ele toca de graca
 		r.append({de = "sapo", tipo = &"cancao", feito = true})

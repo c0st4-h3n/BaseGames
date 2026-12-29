@@ -287,7 +287,8 @@ static func soltar_dedos() -> void:
 
 ## Recado curto que some sozinho.
 func recado(frase: String, segundos := 2.6) -> void:
-	_caber(_recado_texto, frase)
+	var folhas := _em_folhas(frase)
+	_recado_texto.text = folhas[0]
 	_por_recado()
 	_recado.show()
 	_recado.modulate.a = 1.0
@@ -295,9 +296,29 @@ func recado(frase: String, segundos := 2.6) -> void:
 	if _some:
 		_some.kill()
 	_some = create_tween()
-	_some.tween_interval(segundos)
+	for i in folhas.size():
+		if i > 0:
+			_some.tween_callback(func() -> void:
+				_recado_texto.text = folhas[i]
+				_por_recado()
+				pular(_recado, 1.05))
+		_some.tween_interval(maxf(segundos * folhas[i].length() / "".join(folhas).length(), 2.6))
 	_some.tween_property(_recado, "modulate:a", 0.0, 0.3)
 	_some.tween_callback(_recado.hide)
+
+
+## Manha cheia de novidade nao cabe num balao so: a frase vira folhas de ate 4 linhas, sem partir um assunto no meio.
+func _em_folhas(frase: String) -> Array[String]:
+	var folhas: Array[String] = [""]
+	for assunto in frase.split("\n"):
+		_caber(_recado_texto, assunto)
+		if folhas[-1] == "":
+			folhas[-1] = _recado_texto.text
+		elif folhas[-1].count("\n") + _recado_texto.text.count("\n") + 2 > 4:
+			folhas.append(_recado_texto.text)
+		else:
+			folhas[-1] += "\n" + _recado_texto.text
+	return folhas
 
 
 ## Fecha a cortina, chama `no_escuro` e abre de novo.
