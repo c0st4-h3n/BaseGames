@@ -372,7 +372,7 @@ func roupas() -> Array[Roupa]:
 	var r := mundo.ajustes.roupas.filter(func(x: Roupa) -> bool: return x.parte == vaga and (a.tem(x.id) or not primeira))
 	var peso := func(x: Roupa) -> int: return 0 if a.tem(x.id) else (1 + x.nivel)
 	var s: Array[Roupa] = []
-	for p in 6:
+	for p in Vila.PONTOS.size() + 1:            # dela, sem amizade e do nivel 1 ao 5
 		s.append_array(r.filter(func(x: Roupa) -> bool: return peso.call(x) == p))
 	return s
 
@@ -394,8 +394,13 @@ func _fazer_roupa() -> void:
 	_titulo = _secao("")
 	v.add_child(_titulo)
 	var g := VilaPecas.grade(5 if loja else 4, 8)
-	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(g)
+	var lista := VilaPecas.rolagem(g)
+	lista.name = "Lista"
+	var beira := StyleBoxEmpty.new()            # a borda do escolhido nao pode encostar no corte da lista
+	beira.set_content_margin_all(3)
+	lista.add_theme_stylebox_override(&"panel", beira)
+	lista.custom_minimum_size.y = CELA.y * 2 + 34      # duas filas e a pontinha da terceira, para se ver que rola
+	v.add_child(lista)
 	for r in roupas():
 		var b := _cela(_tocar_roupa.bind(r.id))
 		b.name = r.id
@@ -418,6 +423,7 @@ func _fazer_roupa() -> void:
 		(b.get_node(^"F") as TextureRect).modulate.a = 0.8
 		VilaPecas.cheio(b.get_node(^"F") as Control, Vector4(26, 24, 26, 30))
 		g.add_child(b)
+		g.move_child(b, 0)                     # tirar e coisa de todo dia: nao pode ficar no fim da lista que rola
 	var fila := VilaPecas.linha(2)
 	for i in range(-1, Ajustes.aparencias().cores.size()):
 		var b := CriarBolota.new(Color.WHITE, i, 98)
@@ -469,8 +475,8 @@ func _mostrar() -> void:
 			_mostrar_roupa()
 
 
-func _fotografar(fichas: Array, parte: String) -> void:
-	var fotos := _vitrine.tirar(fichas, parte)
+func _fotografar(fichas: Array, parte: String, cada: Array = []) -> void:
+	var fotos := _vitrine.tirar(fichas, parte, cada)
 	for i in fotos.size():
 		(_celas[i].get_node(^"F") as TextureRect).texture = fotos[i]
 
@@ -495,15 +501,14 @@ func _mostrar_roupa() -> void:
 	var lista := roupas()
 	var f: Array = []
 	for r in lista:
-		var x := _com(vaga, r.id)
-		if r.parte == "pernas" and mundo.ajustes.roupa(a.veste.tronco) != null and mundo.ajustes.roupa(a.veste.tronco).sem_pernas:
-			x.veste.tronco = "camiseta"         # de vestido a peca de baixo nao aparece
-		f.append(x)
-	_fotografar(f, vaga)
+		f.append(CriarRetrato.vestida(_ficha(), mundo.ajustes, r.id))
+	_fotografar(f, vaga, lista.map(func(r: Roupa) -> String: return CriarRetrato.de_onde(r.id, vaga)))
 	var esta := _vestida()
 	for i in _celas.size():
 		var id: String = lista[i].id if i < lista.size() else ""
 		_pintar_cela(_celas[i], id == esta)
+		if id == esta:
+			_ate_ela(_celas[i])
 		if id != "":
 			_celas[i].get_node(^"F").modulate.a = 1.0 if a.tem(id) or loja else 0.72
 	var r := mundo.ajustes.roupa(esta)
@@ -517,11 +522,15 @@ func _mostrar_roupa() -> void:
 				b.pintar(Color(Ajustes.aparencias().cores[b.indice]))
 			b.escolher(b.indice == int(prova.get("cor", a.cores.get(r.id, -1))))
 			if b.indice == int(prova.get("cor", a.cores.get(r.id, -1))):
-				_ate_ela.call_deferred(b)
+				_ate_ela(b)
 
 
-## A cor escolhida pode estar fora da fila que se ve.
+## A cor ou a roupa escolhida pode estar fora do pedaco que se ve.
+## A lista acabou de nascer: o ScrollContainer so sabe rolar ate um filho no quadro seguinte.
 func _ate_ela(b: Control) -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
 	if is_instance_valid(b) and b.is_inside_tree():
 		(b.get_parent().get_parent() as ScrollContainer).ensure_control_visible(b)
 
@@ -531,7 +540,7 @@ func _mostrar_cartao() -> void:
 	_cartao.visible = not prova.is_empty()
 	VilaPecas.esvaziar(_cartao)
 	if aba == &"roupa":
-		palco.focar(vaga, not prova.is_empty())
+		palco.focar(CriarRetrato.de_onde(_vestida(), vaga), not prova.is_empty())
 	if prova.is_empty():
 		return
 	var l := VilaPecas.linha(16)
@@ -592,6 +601,8 @@ func _trocou(parte: String) -> void:
 
 func _tocar_roupa(id: String) -> void:
 	_sorteio = []
+	if CriarRetrato.de_onde(id, vaga) == "costas" or palco.de_costas():
+		palco.de_frente(CriarRetrato.de_onde(id, vaga) == "costas")
 	var a := mundo.aparencia
 	if id == "" or a.tem(id):
 		prova = {}

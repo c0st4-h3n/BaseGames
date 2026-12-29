@@ -55,17 +55,28 @@ def ossos(nome, corpo='normal', chapeu=1.):
 def vestir(nome, M): p = PECA[nome]; return np.einsum('nij,nj->ni', (M @ IBM)[p['j']], np.c_[p['v'], np.ones(len(p['v']))])[:, :3]
 
 
+def folgada(nome, k):
+    """O extra do tronco mais largo por cima do casaco, como o Boneco faz: cresce para os lados e para a frente no espaco do osso."""
+    if k == 1: return nome
+    novo = f'{nome}@{k}'
+    if novo not in PECA:
+        p = PECA[nome]; o = OSSO['tronco']; X = np.linalg.inv(IBM[o]) @ np.diag([k, 1, k, 1]) @ IBM[o]; v = p['v'].copy(); m = p['j'] == o; v[m] = (np.c_[v[m], np.ones(m.sum())] @ X.T)[:, :3]; PECA[novo] = dict(p, v=v)
+    return novo
+
+
 def visivel(veste, cabelo='curto', ferramenta=None, rosto=('Olhos_redondo', 'Boca_sorriso'), gesto='parado'):
     """Os nomes das malhas que o Boneco mostra."""
     veste = [i for i in veste if i]; esconde = {e for i in veste for e in FICHA[i]['esconde']}; cobre = any(PARTE[i].get('cobre_cabelo') for i in veste); sem = any(PARTE[i].get('sem_pernas') for i in veste); veste = [i for i in veste if not (sem and PARTE[i]['parte'] == 'pernas')]
     if sem: esconde = {e for i in veste for e in FICHA[i]['esconde']}
-    return [c for c in CORPO if c not in esconde] + [f'Roupa_{i}_sentada' if J['animacoes'][gesto]['sentada'] and f'Roupa_{i}_sentada' in PECA else 'Roupa_' + i for i in veste] + ['Cabelo_' + cabelo + ('_chapeu' if cobre else '')] + list(rosto) + ([ferramenta] if ferramenta else [])
+    cinto = any(FICHA[i].get('cintura') for i in veste); k = max([FICHA[i].get('folga', 1) for i in veste if cinto or PARTE[i]['parte'] == 'tronco'] or [1]); nome = lambda i: f'Roupa_{i}_sentada' if J['animacoes'][gesto]['sentada'] and f'Roupa_{i}_sentada' in PECA else 'Roupa_' + i
+    larga = any(PARTE[i]['parte'] == 'tronco' and FICHA[i].get('folga', 1) > 1 for i in veste); quanto = lambda i: k if PARTE[i]['parte'] == 'extra' else FICHA[i].get('por_baixo', 1) if larga else 1
+    return [c for c in CORPO if c not in esconde] + [folgada(nome(i), quanto(i)) for i in veste] + ['Cabelo_' + cabelo + ('_chapeu' if cobre else '')] + list(rosto) + ([ferramenta] if ferramenta else [])
 
 
 # ------------------------------------------------------------------ nomes, contas e amarracao
 def crus():
-    print('== malhas'); quero = CORPO + FERRAMENTAS + ['Olhos_' + o for o in T['olhos']] + ['Olhos_fechados', 'Boca_sorriso', 'Boca_aberta'] + ['Marca_' + m for m in T['marca'] if m != 'nada'] + ['Cabelo_' + c + s for c in T['cabelo'] for s in ('', '_chapeu')] + ['Roupa_' + r for r in PARTE] + ['Roupa_saia_sentada', 'Roupa_vestido_sentada']
-    ruim(set(quero) == set(PECA), 'nomes: faltam', set(quero) - set(PECA), 'sobram', set(PECA) - set(quero)); ruim(set(FICHA) == set(PARTE) and all(FICHA[i]['parte'] == PARTE[i]['parte'] for i in FICHA), 'roupas.json nao bate com a tabela'); ruim(set(J['corpos']) == set(T['corpo']), 'corpos'); ruim(set(J['chapeu_no_cabelo']) == set(T['cabelo']), 'chapeu_no_cabelo')
+    print('== malhas'); quero = CORPO + FERRAMENTAS + ['Olhos_' + o for o in T['olhos']] + ['Olhos_fechados', 'Boca_sorriso', 'Boca_aberta'] + ['Marca_' + m for m in T['marca'] if m != 'nada'] + ['Cabelo_' + c + s for c in T['cabelo'] for s in ('', '_chapeu')] + ['Roupa_' + r for r in PARTE] + [f'Roupa_{i}_sentada' for i in ('saia', 'vestido', 'saia_petala', 'avental')]
+    ruim(set(quero) == {n for n in PECA if '@' not in n}, 'nomes: faltam', set(quero) - set(PECA), 'sobram', set(PECA) - set(quero)); ruim(set(FICHA) == set(PARTE) and all(FICHA[i]['parte'] == PARTE[i]['parte'] for i in FICHA), 'roupas.json nao bate com a tabela'); ruim(set(J['corpos']) == set(T['corpo']), 'corpos'); ruim(set(J['chapeu_no_cabelo']) == set(T['cabelo']), 'chapeu_no_cabelo')
     for n in quero:
         p = PECA[n]; t = tri(n); tg = sorted({round(float(x), 2) for x in p['tinge']}); print(f'  {n:26s} {t:5d} tri {len(p["v"]):5d} vert  cor trocavel {(p["tinge"] > .4).mean():4.0%}'); ruim(t <= (POR_ROUPA if n.startswith('Roupa_') else 1050), n, t, 'triangulos')
         ruim(abs(np.linalg.norm(p['n'], axis=1) - 1).max() < .01, n, 'normal torta')
@@ -73,9 +84,9 @@ def crus():
     sk = DR['skins'][0]; ruim([DR['nodes'][j]['name'] for j in sk['joints']] == list(OSSO), 'ossos em ordem diferente nos dois arquivos'); ruim(abs(ACR(sk['inverseBindMatrices']) - AC(D['skins'][0]['inverseBindMatrices'])).max() < 1e-6, 'amarracao diferente nos dois arquivos')
     ruim(all(s['interpolation'] == 'STEP' for a in D['animations'] for s in a['samplers']), 'animacao sem degrau'); ruim(list(ANIM) == GESTOS, 'gestos', list(ANIM))
     por = {p: [i for i in PARTE if PARTE[i]['parte'] == p] for p in T['parte']}; pior = (0,)
-    base = max(tri('Olhos_' + o) for o in T['olhos']) + max(tri(b) for b in ('Boca_sorriso', 'Boca_aberta')) + max(tri('Marca_' + m) for m in T['marca'] if m != 'nada') + max(map(tri, FERRAMENTAS)); extra = max(por['extra'], key=lambda i: tri('Roupa_' + i))
+    base = max(tri('Olhos_' + o) for o in T['olhos']) + max(tri(b) for b in ('Boca_sorriso', 'Boca_aberta')) + max(tri('Marca_' + m) for m in T['marca'] if m != 'nada') + max(map(tri, FERRAMENTAS)); extra = {g: max(por['extra'], key=lambda i: tri(visivel([i], gesto=g)[len(CORPO)])) for g in ('parado', 'sentar')}
     for ca, tr, pe, ps, cab in itertools.product(por['cabeca'] + [''], por['tronco'] + [''], por['pernas'] + [''], por['pes'] + [''], T['cabelo']):
-        for g in ('parado', 'sentar'): n = sum(tri(x) for x in visivel([ca, tr, pe, ps, extra], cab, rosto=(), gesto=g)) + base; pior = max(pior, (n, ca, tr, pe, ps, extra, cab, g))
+        for g in ('parado', 'sentar'): n = sum(tri(x) for x in visivel([ca, tr, pe, ps, extra[g]], cab, rosto=(), gesto=g)) + base; pior = max(pior, (n, ca, tr, pe, ps, extra[g], cab, g))
     ini = sum(tri(x) for x in visivel(['chapeu_palha', 'camiseta', 'jardineira', 'botina'], 'curto', 'Enxada')) + tri('Marca_bochecha'); print(f'  vestido mais pesado de todos: {pior} de {LIMITE}; conjunto do comeco com a enxada: {ini}'); ruim(pior[0] <= LIMITE, 'vestido pesado', pior)
 
 
@@ -117,7 +128,7 @@ def _furos(veste, cabelo, corpo, gestos):
     Canela abaixo da barra tambem nao: por baixo da saia ou da bermuda ela aparece mesmo."""
     Dv = [V(d) for d in direcoes(40)]; pior = {}; nome_osso = [n for n, _ in sorted(OSSO.items(), key=lambda x: x[1])]; M0 = ossos('parado', corpo)[0]; prontos = {}
     def so(x, quero): return np.array([quero(nome_osso[j]) for j in PECA[x]['j'][PECA[x]['t'][:, 0]]])
-    def da(x, *partes): i = x[6:].replace('_sentada', ''); return x.startswith('Roupa_') and PARTE[i]['parte'] in partes
+    def da(x, *partes): i = x[6:].split('@')[0].replace('_sentada', ''); return x.startswith('Roupa_') and PARTE[i]['parte'] in partes
     def faces(x, m, M): a = vestir(x, M)[PECA[x]['t'][m]]; fn = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); area = np.linalg.norm(fn, axis=1) / 2; return a.mean(1), fn / np.maximum(area * 2, 1e-9)[:, None], area
     def arvore(ns, M):
         v, t, n = [], [], 0
@@ -192,13 +203,13 @@ def buracos(veste, cabelo, gestos, corpo='normal'):
 # ------------------------------------------------------------------ chao, contato e corpos
 def chao():
     print('== pe no chao'); 
-    for n in ('Corpo_pes', 'Roupa_botina', 'Roupa_galocha'):
+    for n in ['Corpo_pes'] + ['Roupa_' + i for i in PARTE if PARTE[i]['parte'] == 'pes']:
         baixo, alto = (9, ''), (-9, '')
         for g in GESTOS:
             for k, M in enumerate(ossos(g)):
                 z = vestir(n, M)[:, 1].min(); baixo = min(baixo, (round(float(z), 3), f'{g} {k}'))
                 if M[OSSO['corpo']][1, 3] < .005: alto = max(alto, (round(float(z), 3), f'{g} {k}'))
-        print(f'  {n:14s} mais fundo {baixo}, pe mais longe do chao fora de pulo {alto}'); ruim(baixo[0] > -.012, n, 'enterrado', baixo); ruim(alto[0] < .03, n, 'flutua', alto)
+        print(f'  {n:20s} mais fundo {baixo}, pe mais longe do chao fora de pulo {alto}'); ruim(baixo[0] > -.012, n, 'enterrado', baixo); ruim(alto[0] < .03, n, 'flutua', alto)
 
 
 def contato():
@@ -222,10 +233,11 @@ def principal():
     crus(); chao(); contato(); fora = fio_no_chapeu(); print('== cabelo por fora da copa (cantos)', fora or 'nenhum'); ruim(not fora, 'cabelo fura o chapeu', fora)
     tr = [i for i in PARTE if PARTE[i]['parte'] == 'tronco']; pe = [i for i in PARTE if PARTE[i]['parte'] == 'pernas']; g = GESTOS if not RAPIDO else ['parado', 'andar', 'cavar', 'sentar']
     print('== pele que atravessa o pano, pior pose (cm2)')
-    for v in [('', t, 'jardineira', 'botina', '') for t in tr] + [('', 'camiseta', p, 'botina', '') for p in pe] + [('', '', p, 'galocha', '') for p in pe]:
+    for v in [('', t, 'jardineira', 'botina', '') for t in tr] + [('', 'camiseta', p, 'botina', '') for p in pe] + [('', '', p, 'galocha', '') for p in pe] + [('', '', 'bermuda', p, '') for p in ('bota_biqueira', 'chinelo', 'tenis_asinha', 'pantufa')]:
         for c in (['normal'] if RAPIDO else T['corpo']): f = furos(v, corpo=c, gestos=g); print(f'  {c:9s} {" + ".join(x for x in v if x):40s} {f or 'nada'}'); [ruim(q[0] <= 8, 'fura o pano', c, v, x, q) for x, q in f.items()]
     print('== buraco: parte da silhueta que deixa ver atraves, pior pose')
-    for v, cab in ((('chapeu_palha', 'camiseta', 'jardineira', 'botina', ''), 'curto'), (('bone', 'capa_chuva', 'bermuda', 'galocha', 'cachecol'), 'raspado'), (('chapeu_cangaceiro', 'camisa_xadrez', 'saia', 'botina', ''), 'trancas'), (('gorro', 'sueter', 'jardineira', 'galocha', ''), 'comprido'), (('', 'vestido', '', 'botina', ''), 'cacheado'), (('', 'camiseta_listrada', 'saia', 'botina', 'oculos'), 'black'), (('', '', '', '', ''), 'coque'), (('', 'camiseta', 'bermuda', '', ''), 'rabo')):
+    for v, cab in ((('chapeu_palha', 'camiseta', 'jardineira', 'botina', ''), 'curto'), (('bone', 'capa_chuva', 'bermuda', 'galocha', 'cachecol'), 'raspado'), (('chapeu_cangaceiro', 'camisa_xadrez', 'saia', 'botina', ''), 'trancas'), (('gorro', 'sueter', 'jardineira', 'galocha', ''), 'comprido'), (('', 'vestido', '', 'botina', ''), 'cacheado'), (('', 'camiseta_listrada', 'saia', 'botina', 'oculos'), 'black'), (('', '', '', '', ''), 'coque'), (('', 'camiseta', 'bermuda', '', ''), 'rabo'),
+                   (('chapeu_feira', 'camisa_florida', 'saia_petala', 'chinelo', 'colar_semente'), 'curto'), (('capacete_tatu', 'colete_croche', 'calca_oficina', 'bota_biqueira', 'casco_jabuti'), 'trancas'), (('boina', 'casaco_bolsos', 'calca_sino', 'botina', 'capa_guara'), 'comprido'), (('', 'fantasia_onca', '', 'pantufa', 'avental'), 'black'), (('', 'sueter', 'calca_brejo', 'tenis_asinha', 'asas_arara'), 'cacheado'), (('bone', 'capa_chuva', 'saia_petala', 'galocha', 'avental'), 'coque')):
         b = buracos(v, cab, ['parado', 'andar', 'cavar', 'comemorar', 'sentar'] if not RAPIDO else ['parado']); print(f'  {" + ".join(x for x in v if x) or "nada":52s} {cab:9s} {b}'); ruim(b[0] <= .006, 'buraco', v, cab, b)
     print('\nRESULTADO:', 'tudo certo' if not ERROS else f'{len(ERROS)} problema(s)'); [print('  -', e) for e in ERROS]; return len(ERROS)
 

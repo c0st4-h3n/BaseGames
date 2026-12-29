@@ -24,18 +24,3 @@ func abrir(_dados := {}) -> void:
 ## O botao de voltar do celular. Verdadeiro se a tela resolveu sozinha (fechou uma aba de dentro, por exemplo).
 func voltar() -> bool:
 	return false
-
-
-## BASE: a tela que ainda nao existe mostra o nome e um botao de fechar.
-func provisoria(nome: String) -> void:
-	var p := Estilo.painel(40)
-	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	p.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var l := VBoxContainer.new()
-	l.add_child(Estilo.rotulo(nome, 40))
-	var b := Estilo.botao("Fechar", Estilo.VERDE)
-	b.pressed.connect(fechou.emit)
-	l.add_child(b)
-	p.add_child(l)
-	add_child(p)

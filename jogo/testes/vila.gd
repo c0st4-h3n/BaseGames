@@ -264,8 +264,8 @@ func teste_entregar() -> void:
 	var fala := v.conversar(p.de)
 	if fala.evento != "pede":
 		fala = v.conversar(p.de)
-	_certo(fala.evento == "pede" and str(p.n) in " ".join(fala.texto + v.texto_do_pedido(0)) + str(p.n), "conta o pedido na conversa: %s" % fala)
-	_certo(not "{" in " ".join(v.texto_do_pedido(0)), "sem marcador sobrando")
+	var dito := " ".join(fala.texto)
+	_certo(fala.evento == "pede" and m.quantia(p.item, p.n) in dito and not "{" in dito, "conta o pedido na conversa: %s, %s" % [p, fala])
 	_certo(not v.entregar(0) and not v.entregar(-1) and not v.entregar(9), "sem o item")
 	m.economia.mochila[p.item] = p.n + 1
 	var pontos: int = v.estado[p.de].pontos
@@ -497,7 +497,7 @@ func teste_festas() -> void:
 			for id in v.presentes():
 				_igual(v.onde(id).lugar, &"praca", "%s na festa, de %s" % [id, p])
 		_igual(v.conversar("tatu").evento, "festa", "so se fala nisso")
-		var itens: Array = f.pede.get("itens", []) if f.pede.has("itens") else ajustes.itens().keys().filter(func(x: String) -> bool: return ajustes.itens()[x].grupo == f.pede.grupo)
+		var itens: Array = f.pede.get("itens", []) if f.pede.has("itens") else ajustes.itens().keys().filter(func(x: String) -> bool: return ajustes.itens()[x].grupo == f.pede.grupo and (ajustes.itens()[x].porcoes > 0 or f.pede.grupo != "feito"))
 		_certo(not v.entregar_na_festa("raspa", 1) and not v.entregar_na_festa("banana", 1), "nao serve")
 		var pontos: int = v.estado.capivara.pontos
 		var k := 0
@@ -518,6 +518,32 @@ func teste_festas() -> void:
 		_certo(v.festa.is_empty(), "acabou")
 
 
+func teste_a_mesa_da_festa_e_de_comer() -> void:
+	var m := _mundo()
+	_igual(["tecido", "oleo", "farinha", "fuba", "broa", "queijo", "chips"].map(func(x: String) -> bool: return m.vila.serve_na_festa(x, "colheita") > 0), [false, false, false, false, true, true, true], "na Festa da Colheita so entra prato")
+	_certo(m.vila.serve_na_festa("fuba", "junina") > 0 and m.vila.serve_na_festa("tomate", "flores") > 0, "o que a festa pede pelo nome vale")
+
+
+## A Onca ve a poeira dois dias antes e deixa cerca, uma vez por ataque. O Tamandua conta so o que regou.
+func teste_a_vespera_da_onca() -> void:
+	var m := _vila(["onca", "tamandua"], 3, 36)
+	m.com_ataques = true
+	m.cultivos.abrir(Vector2i(16, 12))
+	m.cultivos.plantar(Vector2i(16, 12), "milho")
+	m.cultivos.abrir(Vector2i(17, 12))
+	m.cultivos.plantar(Vector2i(17, 12), "milho")
+	var veio := []
+	for i in 14:
+		var antes: int = m.economia.pecas.cerca
+		m.dormir()
+		m.cultivos.canteiros.values().map(func(c: Variant) -> void: c.idade = 0)
+		if m.economia.pecas.cerca != antes:
+			_igual([m.sinal().quando, m.economia.pecas.cerca - antes], ["depois", 12], "no dia em que ela ve")
+			veio.append(m.relogio.dia)
+	_igual(veio, [1, 2].map(func(x: int) -> int: return Ataque.dia_do(m.semente, 5 + x) - 2).filter(func(d: int) -> bool: return d in range(37, 51)), "uma vez por ataque")
+	_certo(veio.size() >= 1, "veio")
+
+
 # ------------------------------------------------------------------ o que cada um faz
 func teste_oficios() -> void:
 	var m := _vila(TODOS, 1, 13)                # vira para o dia 14, domingo de festa
@@ -531,6 +557,7 @@ func teste_oficios() -> void:
 		ajuda[a.de] = a
 	_certo(ajuda.tatu.tipo == &"consertar" and ajuda.tatu.q == Vector2i(0, 16), "o Tatu escolhe uma: %s" % ajuda.tatu)
 	_igual([ajuda.tamandua.n, ajuda.onca.dias, v.antecedencia()], [3, 2, 2], "regar tres, avisar dois dias antes")
+	_igual([1, 2, 3, 4, 5].map(func(n: int) -> int: return _vila(["onca"], n).vila._oficios()[0].cercas), [6, 6, 12, 12, 18], "quanto mais amiga, mais cerca a Onca traz")
 	_certo(ajuda.sapo.tipo == &"cancao" and v.dia_de_cancao(), "na festa o Sapo toca")
 	_certo(ajuda.quati.item == "repolho" and ajuda.quati.n == 3 and ajuda.quati.moedas == 36 and m.economia.mochila.repolho == 25, "o Quati vende o que sobra: %s" % ajuda.quati)
 	var terra := m.economia.terra
@@ -601,21 +628,6 @@ func teste_depois_do_ataque() -> void:
 	_certo(_mundo().vila.depois_do_ataque({plantas = 3}).ajudas.is_empty() and _vila(["onca"]).vila.depois_do_ataque({}).agradece == "", "sem vizinho ou sem ataque")
 	r = _vila(["onca", "tatu"]).vila.depois_do_ataque({plantas = 0, maquinas = 0})
 	_certo(r.ajudas.is_empty() and r.agradece != "", "nada estragou: so agradecem")
-
-
-func teste_poeira_leva() -> void:
-	var m := _vila(["capivara"], 1)
-	var v := m.vila
-	_certo(v.levar_um(3).is_empty(), "nada para levar")
-	v.banca = {"pao": 2}
-	v.mesa = {"queijo": 1}
-	v.abertas = {"queijo": 1}
-	var a := v.levar_um(5)
-	_certo(a == {de = "banca", item = "pao"} and v.banca.pao == 1, "leva da banca")
-	v.devolver(a)
-	_igual(v.banca, {"pao": 2}, "e solta")
-	v.banca.clear()
-	_certo(v.levar_um(1).is_empty(), "prato comecado ela nao carrega")
 
 
 # ------------------------------------------------------------------ rotina
@@ -700,6 +712,47 @@ func teste_sempre_ha_novidade() -> void:
 			_virar(m)
 		_igual(sem, 0, "jeito %d: dias sem nada de novo" % jeito)
 		print("       jeito %d: %s, %d vizinhos" % [jeito, tipos, m.vila.estado.size()])
+
+
+# ------------------------------------------------------------------ o que a amizade libera
+## Cada um dos doze libera ao menos duas coisas ao longo dos niveis, e a sua roupa no nivel 5.
+func teste_todo_vizinho_libera() -> void:
+	var m := _mundo(1)
+	var donos := {}
+	for mo in ajustes.moradores:
+		var tudo: Array = []
+		for n in range(1, Vila.PONTOS.size()):
+			for x: Dictionary in m.vila.libera(mo.id, n):
+				_certo(x.nome != "" and x.id != "", "%s nivel %d: coisa sem nome" % [mo.id, n])
+				tudo.append(x)
+		_certo(tudo.size() >= 2, "%s libera so %d" % [mo.id, tudo.size()])
+		var no_5 := m.vila.libera(mo.id, 5).filter(func(x: Dictionary) -> bool: return x.tipo == "roupa")
+		_igual(no_5.size(), 1, "%s: roupa do nivel 5" % mo.id)
+		if not no_5.is_empty():
+			donos[no_5[0].id] = mo.id
+	_igual(donos.size(), 12, "uma roupa diferente para cada um")
+
+
+## Nenhuma roupa pede coisa que nao existe, nem o que so um vizinho que ainda nem chegou sabe fazer.
+func teste_roupa_possivel() -> void:
+	var chega := {}
+	var faz := {}
+	for mo in ajustes.moradores:
+		chega[mo.id] = ajustes.moradores.find(mo)
+		faz[mo.produz] = mo.id
+	for r in ajustes.roupas:
+		if r.comeca:
+			continue
+		_certo(r.preco > 0 and not r.custa.is_empty(), "%s de graca" % r.id)
+		# quem costura e a Aurora: ate la, e ate o dono da roupa chegar, quem mais ja mora aqui
+		var ate: int = maxi(chega.arara, chega.get(r.morador, 0))
+		for i: String in r.custa:
+			_certo(ajustes.itens().has(i), "%s pede %s, que nao existe" % [r.id, i])
+			_certo(int(r.custa[i]) > 0 and int(r.custa[i]) <= 12, "%s pede %d de %s" % [r.id, r.custa[i], i])
+			if faz.has(i):
+				_certo(chega[faz[i]] <= ate, "%s pede %s antes de %s chegar" % [r.id, i, faz[i]])
+			else:
+				_certo(ajustes.cultivo(i) != null or ajustes.receitas.any(func(x: Receita) -> bool: return x.sai == i), "%s pede %s, que ninguem faz" % [r.id, i])
 
 
 # ------------------------------------------------------------------ equilibrio
@@ -956,7 +1009,7 @@ func teste_bagunca() -> void:
 				11: v.abrir_carta(n)
 				12: v.usar(["historia", "cancao", "mapinha", item][sorte.randi() % 4])
 				13: v.entregar_na_festa(item, n)
-				14: v.devolver(v.levar_um(n))
+				14: v.onde(item)
 				15: v.onde(id)
 				16: m.relogio.passos = sorte.randi_range(0, m.relogio.duracao_dia + m.relogio.duracao_noite - 1)
 				17:
