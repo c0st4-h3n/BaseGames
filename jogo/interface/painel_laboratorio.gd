@@ -3,6 +3,7 @@ extends FazendaFolha
 ## O caminho das descobertas. Tres trilhas de massa: a cozinha e os bichos, a agua, e a defesa. Cada parada e uma pesquisa;
 ## tocar nela mostra, no papel do lado, o que ela libera e o que falta levar.
 
+const CALMA := 0.5                              ## segundos em que o botao recem-trocado ignora o toque que era para o de antes
 const PAPEL := 372.0                            ## a coluna da direita
 const NO := 138.0
 ## Onde fica cada parada: coluna (0 a 4), fileira (0 ou 1) e um empurraozinho em y, para nao parecer tabela.
@@ -21,12 +22,15 @@ var _custo := VilaPecas.linha(14, BoxContainer.ALIGNMENT_CENTER)
 var _dica: Label
 var _pesquisar: Button
 var _pisca: Tween
+var _calma := Timer.new()
 
 
 func montar(de: Mundo) -> void:
 	super(de)
 	fazer("Laboratório", "pesquisa")
 	moedas.hide()
+	_calma.one_shot = true
+	add_child(_calma)
 	var l := VilaPecas.linha(18)
 	corpo.add_child(VilaPecas.cheio(l))
 	_mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -70,6 +74,7 @@ func abrir(d := {}) -> void:
 		if melhor == "" and not _feita(p.id) and _aberta(p):
 			melhor = p.id
 	_escolhida = melhor if melhor != "" else mundo.ajustes.pesquisas[-1].id
+	_calma.start(CALMA)                         # ele nasce embaixo do dedo que apertou o botao grande
 	atualizar()
 
 
@@ -256,6 +261,8 @@ func _de_onde(id: String) -> String:
 
 # ------------------------------------------------------------------ descobrir
 func _ao_pesquisar() -> void:
+	if not _calma.is_stopped():
+		return
 	var p := mundo.ajustes.pesquisa(_escolhida)
 	if _feita(p.id):
 		ir(&"construir", {aba = PainelConstruir.aba_de(mundo.ajustes.construcao(p.icone)), id = p.icone})
@@ -267,6 +274,7 @@ func _ao_pesquisar() -> void:
 	var custo := mundo.custo(p.id).duplicate()
 	var de := _custo.get_global_rect().get_center()
 	mundo.pesquisar(p.id)                       # o som e o recado sao da principal
+	_calma.start(CALMA)
 	atualizar()
 	var no: Control = _nos[p.id].botao
 	for id: String in custo:
@@ -294,6 +302,7 @@ func _seguir_para(de: String) -> void:
 	for p in mundo.ajustes.pesquisas:
 		if mundo.pode_pesquisar(p.id):
 			_escolher(p.id)
+			_calma.start(CALMA)
 			return
 
 

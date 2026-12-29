@@ -162,3 +162,43 @@ func teste_escorregar_na_semente() -> void:
 	await _toque(p)
 	_igual(jogo.na_mao, "repolho", "e o primeiro toque no repolho, depois de escorregar nele, escolhe o repolho")
 	await _terminar()
+
+
+## Toque duplo no botao grande da bancada: a tela abre com o "Pesquisar" embaixo do dedo, e o segundo toque nao gasta nada. E o
+## toque duplo no "Pesquisar" descobre uma coisa so, sem pular a festa dela nem pagar a que vem depois.
+func teste_toque_duplo_no_laboratorio() -> void:
+	await _comecar(11)
+	var m: Mundo = jogo.mundo
+	var tem := {}
+	for id: String in ["virote", "irrigador", "forno"]:
+		var custo := m.custo(id)
+		for x: String in custo:
+			tem[x] = tem.get(x, 0) + custo[x]
+	E.dar(m, tem)
+	await _na_obra(m.obras.todas(Obras.LABORATORIO)[0], "Pesquisar", false)
+	var era := _bens()
+	await _martelar(_visto(jogo.hud._acao).get_center(), 4)
+	await _quadros(40)
+	_certo(jogo.laboratorio.visible, "o laboratório abriu")
+	_igual(_diferenca(era, _bens(), ""), "", "o toque a mais no botão grande não pesquisa nada")
+	var p := _visto(jogo.laboratorio._pesquisar).get_center()
+	await _martelar(p, 4)
+	await _quadros(30)
+	_igual(_sabidas(), 1, "quatro toques no Pesquisar descobrem uma coisa só")
+	_certo(jogo.laboratorio.visible, "e a tela fica para mostrar o que foi")
+	# a pessoa vai tocar em "Construir" bem na hora em que o papel troca para a proxima
+	await _ate(func() -> bool: return _tem_botao("Pesquisar", jogo.laboratorio), 240)
+	await _quadros(4)
+	await _toque(p)
+	await _quadros(10)
+	_igual(_sabidas(), 1, "e o papel que troca sozinho debaixo do dedo não cobra a próxima")
+	await _quadros(40)
+	await _toque(p)
+	await _quadros(10)
+	_igual(_sabidas(), 2, "mas o toque seguinte vale")
+	await _fechar_tela()
+	await _terminar()
+
+
+func _sabidas() -> int:
+	return jogo.mundo.economia.sabe.values().count(true)

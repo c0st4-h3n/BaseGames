@@ -1632,12 +1632,30 @@ func _girar(tamanho: Vector2i) -> void:
 
 
 ## Dedo nervoso: toca `vezes` no mesmo lugar, sem esperar a tela responder. Se outra coisa aparecer embaixo do dedo, leva o toque.
+## No tempo do relogio de verdade, porque ha telas que contam milissegundos para nao aceitar o toque seguinte.
 func _martelar(p: Vector2, vezes := 8, folga := 3) -> void:
 	for i in vezes:
+		var de := Time.get_ticks_msec()
 		_desce(p)
 		await _quadros(3)
 		_sobe(p)
 		await _quadros(folga)
+		var falta := (3 + folga) * 1000 / 60 - (Time.get_ticks_msec() - de)
+		if falta > 0:
+			OS.delay_msec(falta)
+
+
+## O que a pessoa tem: o que o dedo nervoso nao pode duplicar nem gastar sem querer.
+func _bens() -> Dictionary:
+	var m: Mundo = jogo.mundo
+	var cheios := func(d: Dictionary) -> Dictionary:
+		var r := {}
+		for id: String in d:
+			if d[id]:
+				r[id] = d[id]
+		return r
+	return {moedas = m.economia.moedas, mochila = cheios.call(m.economia.mochila), sementes = cheios.call(m.economia.sementes), sabe = cheios.call(m.economia.sabe),
+		pecas = cheios.call(m.economia.pecas), obras = m.obras.feitas.size(), mesa = cheios.call(m.vila.mesa), banca = cheios.call(m.vila.banca), dia = m.relogio.dia}
 
 
 func _voltar_do_celular() -> void:
