@@ -225,8 +225,7 @@ func _esconder_fora() -> void:
 	var hud: Hud = _jogo.hud
 	hud.quis_construir.disconnect(_jogo._abrir_construir)
 	hud.quis_construir.connect(arrumar)
-	var enxada: Control = hud._casas.get("enxada")
-	_barra = enxada.get_parent() as Control if enxada != null else null
+	_barra = hud._rola
 
 
 func _mostrar_fora() -> void:
