@@ -8,9 +8,10 @@ signal pronto
 func montar(mundo: Mundo, item: String) -> void:
 	var i: Item = mundo.ajustes.itens()[item]
 	var m := mundo.ajustes.morador(i.de)
-	custom_minimum_size = Vector2(880, 470)
+	custom_minimum_size = Vector2(940, 0)
 	var p := VilaPecas.painel(Estilo.CREME, 34, 46, 11)
 	add_child(VilaPecas.cheio(p))
+	p.minimum_size_changed.connect(func() -> void: custom_minimum_size.y = p.get_combined_minimum_size().y)
 	var v := VilaPecas.coluna(16, BoxContainer.ALIGNMENT_CENTER)
 	p.add_child(v)
 	var l := VilaPecas.linha(26)
@@ -43,9 +44,20 @@ func montar(mundo: Mundo, item: String) -> void:
 		var x := Estilo.icone(u.id if VilaPecas.tem_figura(u.id) else {"roupa": "linha", "terra": "vila_terras"}.get(u.get("tipo", ""), "construir"), 82)
 		x.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		k.add_child(x)
-		var t := VilaPecas.ao_meio(Estilo.rotulo(u.nome, 21))
-		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var t := VilaPecas.ao_meio(VilaPecas.texto(u.nome, 21, Estilo.TINTA, 136))
+		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t.custom_minimum_size.y = 54
+		t.max_lines_visible = 2
 		k.add_child(t)
+	# e quais vizinhos vivem pedindo: a vila tambem e freguesa dela mesma
+	var pedem := mundo.vila.presentes().filter(func(x: String) -> bool: return (Pedidos.PRECISA.get(x, []) as Array).has(item))
+	if not pedem.is_empty():
+		var q := VilaPecas.linha(12, BoxContainer.ALIGNMENT_CENTER)
+		v.add_child(q)
+		q.add_child(Estilo.rotulo("Também precisa" if pedem.size() == 1 else "Também precisam", 27, Estilo.CLARO))
+		for x: String in pedem:
+			q.add_child(VilaPecas.retrato(mundo.ajustes.morador(x), 74))
+	custom_minimum_size.y = p.get_combined_minimum_size().y
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var ok := VilaPecas.redondo("vila_fechar", Estilo.CORAL, 96, 0.46)
 	ok.name = "Pronto"

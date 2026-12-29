@@ -10,7 +10,7 @@ func encher() -> void:
 	var vila := mundo.vila
 	var dia := vila.dia()
 	titulo("Hoje", vila.narrar("manha"))
-	var l := VilaPecas.linha(26)
+	var l := VilaPecas.linha(20)
 	add_child(VilaPecas.cheio(l))
 	l.add_child(_folhinha(dia))
 	var g := VilaPecas.grade(2, 12)
@@ -68,30 +68,36 @@ func _quem_escreveu(novas: Array) -> String:
 func _pedido(g: Control, p: Dictionary) -> void:
 	var m := mundo.ajustes.morador(p.de)
 	var tem: int = mini(mundo.economia.total(p.item), p.n)
-	var b := _bilhete(g, "pedido_" + p.de, VilaPecas.retrato(m, 100), m.chama, "", caderno.trocar.bind(&"vizinhos", m.id))
+	var b := _bilhete(g, "pedido_" + p.de, VilaPecas.retrato(m, 96), m.chama, "", caderno.trocar.bind(&"vizinhos", m.id))
 	var v: Control = b.get_child(0).get_child(1)
 	VilaPecas.esvaziar(v)
 	var l := VilaPecas.linha(8)
 	v.add_child(l)
-	l.add_child(VilaPecas.item(p.item, 62))
+	var f := VilaPecas.item(p.item, 62)
+	l.add_child(f)
+	var faz := mundo.ajustes.morador(mundo.ajustes.itens()[p.item].de)
+	if faz != null:
+		var r := VilaPecas.retrato(faz, 34)
+		r.position = Vector2(-8, 30)
+		f.add_child(r)
 	l.add_child(Estilo.rotulo("%d de %d" % [tem, p.n], 32, Estilo.VERDE.darkened(0.25) if tem >= p.n else Estilo.TINTA))
 	if tem >= p.n:
 		l.add_child(Estilo.icone("confirmar", 40))
-	var h := VilaPecas.linha(8)
+	var h := VilaPecas.linha(6)
 	v.add_child(h)
-	h.add_child(Estilo.icone("vila_prazo", 30))
-	h.add_child(Estilo.rotulo(VilaPecas.prazo(p.ate, mundo.vila.dia()), 25, Estilo.CORAL.darkened(0.12) if p.ate <= mundo.vila.dia() else Estilo.CLARO))
-	h.add_child(Estilo.icone("moeda", 34))
-	h.add_child(Estilo.rotulo(str(p.moedas), 27))
+	h.add_child(Estilo.icone("vila_prazo", 28))
+	h.add_child(Estilo.rotulo(VilaPecas.prazo(p.ate, mundo.vila.dia()), 23, Estilo.CORAL.darkened(0.12) if p.ate <= mundo.vila.dia() else Estilo.CLARO))
+	h.add_child(Estilo.icone("moeda", 30))
+	h.add_child(Estilo.rotulo(str(p.moedas), 25))
 	for i: String in p.premio:
-		h.add_child(Estilo.icone(i, 38))
+		h.add_child(Estilo.icone(i, 34))
 
 
 func _bilhete(g: Control, nome: String, figura: Control, titulo_: String, frase: String, faz: Callable, cor := VilaPecas.PAPEL) -> Button:
 	var b := VilaPecas.cartao(Vector2(0, 146), cor)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var l := VilaPecas.linha(14)
-	b.add_child(VilaPecas.cheio(l, Vector4(18, 8, 14, 16)))
+	b.add_child(VilaPecas.cheio(l, Vector4(16, 8, 10, 16)))
 	figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.add_child(figura)
 	var v := VilaPecas.coluna(0, BoxContainer.ALIGNMENT_CENTER)
@@ -109,7 +115,7 @@ func _bilhete(g: Control, nome: String, figura: Control, titulo_: String, frase:
 func _folhinha(dia: int) -> Control:
 	var e := Calendario.da_estacao(dia)
 	var p := VilaPecas.painel(VilaPecas.PAPEL, 0, 32, 8)
-	p.custom_minimum_size.x = 300
+	p.custom_minimum_size.x = 268
 	var v := VilaPecas.coluna(0)
 	p.add_child(v)
 	var cima := PanelContainer.new()

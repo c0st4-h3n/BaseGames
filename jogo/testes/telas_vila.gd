@@ -332,19 +332,19 @@ func teste_loja_e_feira() -> void:
 func teste_encomendas() -> void:
 	var m := await _vila(["angola"])
 	E.dar(m, {"trigo": 3, "selo": 0})
-	m.vila.encomendas.append({item = "trigo", n = 5, moedas = 90, ate = m.relogio.dia + 3, prazo = 4, aceita = false})
+	m.vila.encomendas.append({item = "trigo", n = 5, moedas = 90, ate = m.relogio.dia + 3, prazo = 4, selos = 2, aceita = false})
 	await _conversar("angola")
 	var c := _conversa()
 	await _apertar(c.botoes[&"encomendas"])
 	await _esperar(0.3)
 	var b: VilaEncomendas = c.bandejas[&"encomendas"]
 	await _apertar(b.botoes[0])
-	_certo(not m.vila.encomendas[0].aceita and "selo" in recados[-1], "sem selo nao aceita")
-	E.dar(m, {"selo": 1})
+	_certo(not m.vila.encomendas[0].aceita and "Faltam 2 selos" in recados[-1], "sem selo nao aceita")
+	E.dar(m, {"selo": 2})
 	b.encher()
 	await _quadros(3)
 	await _apertar(b.botoes[0])
-	_igual([m.vila.encomendas[0].aceita, m.economia.total("selo")], [true, 0], "gastou o selo")
+	_igual([m.vila.encomendas[0].aceita, m.economia.total("selo")], [true, 0], "gastou os selos")
 	await _quadros(3)
 	await _apertar(b.botoes[0])
 	_certo(m.vila.encomendas.size() == 1 and "Faltam 2" in recados[-1], "falta trigo: %s" % [recados])
@@ -412,15 +412,21 @@ func teste_previsao_igual_a_noite() -> void:
 		if m.ajustes.itens()[id].porcoes > 0 and m.vila.mesa.size() < 5:
 			m.vila.mesa[id] = 1
 	antes = JSON.stringify(m.vila.para_dados())
+	E.dar(m, {"ferragem": 45, "selo": 90})      # tem de sobra: quem faz deixa menos e ajuda outro
 	var vai := PainelMesa.previsao(m)
 	_igual(JSON.stringify(m.vila.para_dados()), antes, "prever nao mexe na vila")
+	m.vila.banca.clear()
 	m.relogio.virar()
 	m.vila.virar(m.semente)
 	var jantaram := 0
+	var ajudou := 0
 	for id in vai:
 		_igual([m.vila.estado[id].comeu, m.vila.estado[id].amou], [vai[id].comeu, vai[id].amou], id)
+		_igual(m.vila.banca.get(m.ajustes.morador(id).produz, 0), vai[id].rende, "o que %s deixa" % id)
 		jantaram += 1 if vai[id].comeu else 0
+		ajudou += 1 if vai[id].ajudou != "" else 0
 	_certo(jantaram > 0 and jantaram < 12, "uns jantam, outros nao: %d" % jantaram)
+	_certo(ajudou > 0, "quem tem de sobra ajuda outro")
 	_fechar()
 
 
@@ -471,14 +477,58 @@ func teste_caderno_abas() -> void:
 
 ## O primeiro botao ou texto que passa da folha e nao esta numa lista que rola.
 func _saiu_da_folha(c: PainelCaderno) -> String:
-	var folha := c._folha.get_global_rect().grow(6)
-	for x: Control in c.paginas[c.aba].find_children("*", "Control", true, false):
+	return _saiu(c.paginas[c.aba], c._folha.get_global_rect().grow(4))
+
+
+func _saiu(de: Control, folha: Rect2) -> String:
+	for x: Control in de.find_children("*", "Control", true, false):
 		var p: Node = x.get_parent()
-		while p != c and not p is ScrollContainer:
+		while p != de and not p is ScrollContainer:
 			p = p.get_parent()
-		if p == c and (x is Button or x is Label) and x.is_visible_in_tree() and not folha.encloses(x.get_global_rect()) and x.size.y < 200:
+		if p == de and (x is Button or x is Label or x is PanelContainer) and x.is_visible_in_tree() and not folha.encloses(x.get_global_rect()) and x.size.y < 190:
 			return "%s %s" % [x.get("text") if x is Label else x, x.get_global_rect()]
 	return ""
+
+
+## Com o recorte da camera dos dois lados, nada passa da beirada: as abas, a folha de cada um dos doze, a mesa e as bandejas.
+func teste_cabe_com_recorte() -> void:
+	await _abrir()
+	E.cheia(jogo.mundo, 2)
+	var c := _caderno()
+	for lado: int in [30, 77]:
+		jogo._abrir_tela(&"caderno")
+		E.recorte(jogo, lado)
+		await _esperar(0.3)
+		for k: StringName in c.abas:
+			c.trocar(k)
+			await _quadros(2)
+			_igual(_saiu_da_folha(c), "", "%s com recorte %d" % [k, lado])
+			if k == &"hoje":
+				for b: Button in (c.paginas[k] as VilaPagHoje).bilhetes.values():
+					_certo(b.get_child(0).get_combined_minimum_size().x <= b.size.x - 26.0, "bilhete apertado com recorte %d: %s em %s" % [lado, b.get_child(0).get_combined_minimum_size().x, b.size.x])
+			_igual(_saiu(c._cabeca, c._cabeca.get_global_rect().grow(4)), "", "a faixa de cima de %s com recorte %d" % [k, lado])
+			_certo(c.fecha.get_global_rect().end.x <= 1600.0 - lado - VilaTela.FOLGA - PainelCaderno.LARGURA + 8.0, "%s empurrou o fechar: %s" % [k, c.fecha.get_global_rect()])
+		for id: String in E.TODOS:
+			c.trocar(&"vizinhos", id)
+			await _quadros(2)
+			_igual(_saiu_da_folha(c), "", "a folha de %s com recorte %d" % [id, lado])
+		jogo._fechar_paineis()
+		for aba: StringName in [&"mesa", &"banca"]:
+			jogo._abrir_tela(&"mesa", {aba = aba})
+			await _esperar(0.3)
+			var t := _mesa()
+			_igual(_saiu(t.area, t.area.get_global_rect().grow(4)), "", "%s com recorte %d" % [aba, lado])
+			jogo._fechar_paineis()
+		for x: Array in [["capivara", &"presente"], ["quati", &"loja"], ["quati", &"feira"], ["angola", &"encomendas"], ["tucano", &"pintar"]]:
+			jogo._abrir_tela(&"conversa", {id = x[0]})
+			await _ler()
+			var v := _conversa()
+			_igual(_saiu(v.area, v.area.get_global_rect().grow(4)), "", "conversa com %s, recorte %d" % [x[0], lado])
+			v._abrir_bandeja(x[1])
+			await _esperar(0.3)
+			_igual(_saiu(v.bandejas[x[1]], v.area.get_global_rect().grow(4)), "", "%s com recorte %d" % [x[1], lado])
+			jogo._fechar_paineis()
+	_fechar()
 
 
 func teste_caderno_vizinhos() -> void:
@@ -547,20 +597,60 @@ func teste_caderno_terras() -> void:
 	_igual(p.escolhida, "sul", "escolheu")
 	await _apertar(p.reviver)
 	_certo(not m.terras.vivas.has("sul") and recados.size() == 1, "cara demais: diz por que nao: %s" % [recados])
-	if m.has_method(&"reviver"):
-		m.economia.moedas = 99999
-		p.escolher("sudeste")
-		await _quadros(3)
-		await _apertar(p.reviver)
-		_certo(not m.terras.vivas.has("sudeste"), "a de canto pede as vizinhas antes")
-		p.escolher("sul")
-		await _quadros(3)
-		await _apertar(p.reviver)
-		_certo(m.terras.vivas.has("sul"), "reviveu")
-		await _esperar(2.4)
-		_certo(p._momento != null, "e a tela comemora")
-		await _apertar(p._momento.botao_pronto())
-		_certo(p._momento == null and p.pedacos["sul"]._viva, "agora e verde")
+	await _apertar(p.pedacos["fazenda"])
+	await _apertar(p._lado.get_node(^"Construir"))
+	await _esperar(0.3)
+	_certo(jogo.construir.aberto and not c.visible, "construir numa terra viva")
+	jogo._fechar_paineis()
+	jogo._abrir_tela(&"caderno", {aba = &"terras", id = "sul"})
+	await _esperar(0.3)
+	m.economia.moedas = 99999
+	p.escolher("sudeste")
+	await _quadros(3)
+	await _apertar(p.reviver)
+	_certo(not m.terras.vivas.has("sudeste"), "a de canto pede as vizinhas antes")
+	p.escolher("sul")
+	await _quadros(3)
+	await _apertar(p.reviver)
+	_certo(m.terras.vivas.has("sul"), "reviveu")
+	await _esperar(2.4)
+	_certo(p._momento != null, "e a tela comemora")
+	await _apertar(p._momento.botao_pronto())
+	_certo(p._momento == null and p.pedacos["sul"]._viva, "agora e verde")
+	_fechar()
+
+
+func teste_para_que_serve() -> void:
+	var aj := Ajustes.new()
+	for m in aj.moradores:
+		var todos := VilaPecas.usos(aj, m.produz, 999)
+		var alguns := VilaPecas.usos(aj, m.produz)
+		_certo(not alguns.is_empty(), "%s nao serve para nada" % m.produz)
+		_igual(alguns.size(), mini(5, todos.size()), "usos de %s" % m.produz)
+		var so_terra := func(l: Array[Dictionary]) -> bool: return l.all(func(x: Dictionary) -> bool: return x.get("tipo", "") == "terra")
+		_certo(so_terra.call(todos) or not so_terra.call(alguns), "%s so mostra terra" % m.produz)
+
+
+func teste_pintar() -> void:
+	var m := await _vila(["tucano", "capivara"])
+	E.dar(m, {"tinta": 0})
+	await _conversar("tucano")
+	var c := _conversa()
+	await _apertar(c.botoes[&"pintar"])
+	await _esperar(0.3)
+	var b: VilaPintar = c.bandejas[&"pintar"]
+	var q := m.vila.casa_de("capivara")
+	await _apertar(b.casas[q])
+	await _apertar(b.potes[2])
+	_certo(int(m.obras.em(q).get("cor", -1)) != 2 and "tinta" in recados[-1], "sem tinta nao pinta: %s" % [recados])
+	E.dar(m, {"tinta": 2})
+	b.encher()
+	await _quadros(3)
+	await _apertar(b.potes[2])
+	_igual([int(m.obras.em(q).cor), m.economia.total("tinta")], [2, 1], "pintou a casa escolhida, com uma tinta")
+	await _quadros(3)
+	await _apertar(b.potes[2])
+	_igual(m.economia.total("tinta"), 1, "da mesma cor nao gasta")
 	_fechar()
 
 

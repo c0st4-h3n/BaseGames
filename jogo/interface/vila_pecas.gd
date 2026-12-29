@@ -15,6 +15,7 @@ const PULO := 0.2                               ## segundos do pulinho de entrar
 
 static var _massa: ShaderMaterial
 static var _redondo: ShaderMaterial
+static var _quente := false
 
 
 # ------------------------------------------------------------------ massa
@@ -109,7 +110,9 @@ static func botao(texto: String, figura := "", cor := Estilo.CREME, largura := 0
 
 
 static func dizer(b: Button, texto: String) -> void:
-	(b.get_node(^"L/T") as Label).text = texto
+	var t := b.get_node(^"L/T") as Label
+	t.text = texto
+	t.visible = texto != ""
 
 
 ## Liga ou apaga sem desligar o toque: quem toca no apagado ouve por que nao da.
@@ -206,6 +209,21 @@ static func ao_meio(l: Label) -> Label:
 
 
 # ------------------------------------------------------------------ figuras
+## Tudo que as telas da vila mostram fica na mao antes do primeiro toque: nada de ler arquivo no meio do jogo.
+static func aquecer(ajustes: Ajustes) -> void:
+	if _quente:
+		return
+	_quente = true
+	massa()
+	for id: String in ["coracao", "coracao_vazio", "gosta", "careta", "pergunta", "presente", "tchau", "prazo", "prato", "seta", "virar", "fechar", "loja", "feira",
+			"encomenda", "festa", "casa", "conversa", "hoje", "vizinhos", "carta", "terras", "ano", "album", "seca"]:
+		Acervo.figura("vila_" + id)
+	for m in ajustes.moradores:
+		Acervo.figura(m.id)
+	for id in ajustes.itens():
+		Acervo.figura(id)
+
+
 static func tem_figura(id: String) -> bool:
 	Acervo.figura(id)
 	return not Acervo.faltaram.has("figura:" + id)
@@ -319,10 +337,11 @@ static func usos(ajustes: Ajustes, item_id: String, maximo := 5) -> Array[Dictio
 	for t: Dictionary in Ajustes.terras():
 		if (t.get("custa", {}) as Dictionary).has(item_id):
 			r.append({id = "vila_terras", nome = t.nome, tipo = "terra"})
-	# primeiro o que tem foto, e um pouco de cada tipo
-	var com := r.filter(func(x: Dictionary) -> bool: return tem_figura(x.id))
-	if com.is_empty():
-		com = r
+	# um pouco de cada tipo; em cada um, primeiro o que tem foto. As terras por ultimo
+	var fila := func(x: Dictionary) -> int: return 2 if x.get("tipo", "") == "terra" else (0 if tem_figura(x.id) else 1)
+	var com: Array[Dictionary] = []
+	for vez in 3:
+		com.append_array(r.filter(func(x: Dictionary) -> bool: return fila.call(x) == vez))
 	var saida: Array[Dictionary] = []
 	var tipos := {}
 	for volta in 3:

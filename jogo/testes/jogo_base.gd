@@ -54,7 +54,7 @@ func _tocar() -> void:
 	await _quadros(2)
 
 
-# ------------------------------------------------------------------ toque de verdade
+# ------------------------------------------------------------------ o dedo
 ## Encosta, arrasta e solta. Os pontos sao da tela de 1600 x 720.
 func _dedo(pontos: Array, quadros := 6, dedo := 0) -> void:
 	var escala := Vector2(DisplayServer.window_get_size()) / get_viewport().get_visible_rect().size

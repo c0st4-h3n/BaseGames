@@ -11,6 +11,7 @@ var _saindo := false
 
 func montar(de: Mundo) -> void:
 	super(de)
+	VilaPecas.aquecer(de.ajustes)
 	var r := Recorte.new()
 	add_child(r)
 	var m := MarginContainer.new()

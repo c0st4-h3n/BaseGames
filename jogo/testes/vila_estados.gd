@@ -81,9 +81,10 @@ static func cheia(m: Mundo, nivel := 2) -> void:
 		v.banca[m.ajustes.morador(id).produz] = 2 + TODOS.find(id) % 3
 	pedido(m, "capivara", "suco_melancia", 5, 0, 148, {"pao": 1})
 	pedido(m, "tatu", "milho", 6, 2, 96)
-	pedido(m, "arara", "tecido", 2, 3, 210, {"linha": 1})
+	pedido(m, "arara", "palha", 4, 3, 90, {"linha": 1})
 	for x: Array in [["trigo", 24, 1200, false], ["queijo", 6, 640, true]]:
-		v.encomendas.append({item = x[0], n = x[1], moedas = x[2], ate = m.relogio.dia + 4, prazo = 4, aceita = x[3]})
+		v.encomendas.append({item = x[0], n = x[1], moedas = x[2], ate = m.relogio.dia + 4, prazo = 4, selos = ceili(x[1] / 10.0), aceita = x[3]})
+	m.economia.mochila["ferragem"] = 44         # tem de sobra: quem faz vai ajudar outro
 	v._nova_loja()
 	for c in m.ajustes.cultivos.slice(0, 7):
 		v.album.plantas[c.id] = 3
@@ -121,6 +122,11 @@ static func cena(jogo: Node, nome: String) -> void:
 			jogo._abrir_tela(&"conversa", d)
 			match p[2] if p.size() > 2 else "":
 				"escolhas": await _ler_tudo(c)
+				"recado":
+					await _ler_tudo(c)
+					for i in 40:
+						await t.process_frame
+					c._entregar(c._pedido(), c.botoes[&"entregar"])
 				"longa":
 					c._fila.clear()
 					c._dizer(mais_comprido(p[1]))
@@ -178,10 +184,9 @@ static func cena(jogo: Node, nome: String) -> void:
 				for id: String in ["pao_de_queijo", "pizza", "torta", "milho"]:
 					mesa._por(id, 2)
 			if p.size() > 1 and p[1] == "ganha":
-				mesa._levar_na_festa("melancia", 99)
-				mesa._levar_na_festa("suco_melancia", 99)
-				mesa._levar_na_festa("compota", 99)
-				mesa._levar_na_festa("abacaxi", 99)
+				for id: String in ["melancia", "suco_melancia", "compota", "abacaxi"]:
+					if not m.vila.festa.venceu:
+						mesa._levar_na_festa(id, 99)
 			if p.size() > 1 and p[1] == "serve":
 				mesa._para_que(p[2])
 		"caderno":                               # caderno-<aba>[-inicio|-<id>]
@@ -197,6 +202,13 @@ static func cena(jogo: Node, nome: String) -> void:
 			jogo._abrir_tela(&"caderno", d)
 			if p.size() > 2 and p[2] == "abre":
 				(cad.paginas[&"cartas"] as VilaPagCartas).abrir_carta(1)
+			if p.size() > 2 and p[2] == "revive":   # precisa das regras de reviver; caderno-terras-revive-<quadros depois>
+				dar(m, {"muda": 99, "ferragem": 99, "palha": 99, "mapinha": 99}, 99999)
+				var g: VilaPagTerras = cad.paginas[&"terras"]
+				g.escolher("oeste")
+				g._reviver("oeste")
+				for i in int(p[3]) if p.size() > 3 else 0:
+					await t.process_frame
 
 
 ## Passa todos os baloes ate as escolhas.

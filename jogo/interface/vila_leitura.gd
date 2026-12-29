@@ -33,7 +33,7 @@ func montar_livro(paginas: Array, de: String, ajustes: Ajustes) -> void:
 	if m != null:
 		var r := VilaPecas.retrato(m, 130)
 		add_child(r)
-		r.position = Vector2(-62, -44)
+		r.position = Vector2(-78, -14)
 	_virar(0)
 
 

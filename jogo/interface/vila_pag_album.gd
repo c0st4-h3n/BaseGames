@@ -30,12 +30,12 @@ func encher() -> void:
 		var b := VilaPecas.cartao(Vector2(150, 96), VilaPecas.MEL if ligada else VilaPecas.TRIGO, 26)
 		if ligada:
 			VilaPecas.pintar_cartao(b, VilaPecas.MEL, 26, Estilo.CORAL)
-		var l := VilaPecas.linha(6, BoxContainer.ALIGNMENT_CENTER)
+		var l := VilaPecas.linha(4, BoxContainer.ALIGNMENT_CENTER)
 		b.add_child(VilaPecas.cheio(l, Vector4(8, 4, 8, 10)))
-		l.add_child(Estilo.icone("confirmar" if p[0] >= p[1] else x[2], 52))
+		l.add_child(Estilo.icone("confirmar" if p[0] >= p[1] else x[2], 46))
 		var v := VilaPecas.coluna(-10, BoxContainer.ALIGNMENT_CENTER)
 		l.add_child(v)
-		v.add_child(Estilo.rotulo(x[1], 23))
+		v.add_child(Estilo.rotulo(x[1], 22))
 		v.add_child(Estilo.rotulo("%d/%d" % [p[0], p[1]], 23, Estilo.CLARO))
 		b.pressed.connect(func() -> void:
 			pagina = x[0]

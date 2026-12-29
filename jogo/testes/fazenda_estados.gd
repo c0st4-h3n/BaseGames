@@ -163,8 +163,8 @@ static func cena(jogo: Node, nome: String) -> void:
 		"manha":                                    # manha-ruim | manha-boa
 			var frase := "Dia 12. 14 plantas cresceram, 6 no ponto de colher, 3 sem água não cresceram.\nApareceram pegadas secas na beirada de baixo da fazenda…"
 			if x[1] == "ruim":
-				jogo.manha.abrir({plantas = 5, maquinas = 2, itens = 4, cercas = 3, enfeites = 2, cairam = 6, vieram = 14, raspas = 8}, m.ajustes, frase,
-					{ajudas = [{de = "tatu", tipo = &"consertar"}, {de = "capivara", tipo = &"trouxe", sementes = {milho = 3}}, {de = "tamandua", tipo = &"trouxe", sementes = {repolho = 2}}, {de = "sapo", tipo = &"levantar", n = 5}]})
+				m.vila.tarefas = {"tatu": Vector2i(22, 12), "capivara": Grade.NADA, "tamandua": Grade.NADA, "sapo": Grade.NADA}
+				jogo.manha.abrir({plantas = 5, maquinas = 2, itens = 4, cercas = 3, enfeites = 2, cairam = 6, vieram = 14, raspas = 8, ajudas = 3, espantou = 2, levantou = 1, devolveu = 4}, m.ajustes, frase, m)
 			else:
 				jogo.manha.abrir({plantas = 0, maquinas = 0, itens = 0, cercas = 0, cairam = 4, vieram = 4}, m.ajustes, "Dia 5. 8 plantas cresceram.")
 			jogo._abriu_painel()

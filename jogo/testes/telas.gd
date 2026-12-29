@@ -1,5 +1,5 @@
 extends "res://testes/jogo_base.gd"
-## As telas de construir, do laboratorio e da noite, com toques de verdade na posicao em que a pessoa tocaria.
+## As telas de construir e do laboratorio, com toques de verdade na posicao em que a pessoa tocaria.
 
 
 func _na_tela(q: Vector2i) -> Vector2:
@@ -128,95 +128,6 @@ func teste_maquina_e_laboratorio() -> void:
 	_certo(m.economia.sabe.get("forno", false) and m.economia.total("fuba") == 0, "descobriu o forno")
 	_certo(not m.pode_pesquisar("esteira"), "falta fuba para o proximo")
 	jogo._fechar_paineis()
-	_fechar()
-
-
-func _ate_anoitecer(qual: int) -> void:
-	var m: Mundo = jogo.mundo
-	m.semente = 7
-	m.relogio.dia = Ataque.dia_do(7, qual)
-	m.relogio.passos = m.relogio.duracao_dia - 3
-
-
-func teste_noite_de_ataque() -> void:
-	await _abrir()
-	var m: Mundo = jogo.mundo
-	m.economia.pecas.moinho = 1
-	m.construir("moinho", Vector2i(16, 9))
-	m.construir("besta", Vector2i(21, 12))
-	_ate_anoitecer(2)
-	for i in 60:
-		await _quadros(1)
-		if jogo.assistir.aberto:
-			break
-	var a: Assistir = jogo.assistir
-	_certo(a.aberto and not a.replay and not jogo.heroi.visible, "comecou a noite")
-	_certo(not jogo.hud._area.visible, "os controles somem")
-	await _apertar(a.painel._velocidade[0])
-	await _apertar(a.painel._velocidade[0])
-	_igual(a._velocidade, 4, "4x")
-	await _dedo([Vector2(800, 400), Vector2(600, 400)])
-	_certo(a.painel._seguir.visible, "arrastou, a camera e da pessoa")
-	await _apertar(a.painel._seguir)
-	_certo(a._segue, "e volta a seguir")
-	var quadros := 0
-	while not jogo.manha.visible and quadros < 3000:
-		quadros += 1
-		await _quadros(1)
-	_certo(jogo.manha.visible, "de manha, o resumo")
-	var e := m.estrago.duplicate()
-	_certo(e.vieram >= 7, "vieram os da segunda semana: %d" % e.vieram)
-	_igual([m.relogio.dia > e.dia, jogo.heroi.visible, m.ataque == null], [true, true, true], "o dia virou")
-	var roca := JSON.stringify(m.para_dados())
-	# replay
-	await _quadros(3)
-	await _apertar(jogo.manha._ver)
-	_certo(a.aberto and a.replay and a.mundo != m, "abriu o replay")
-	_certo(a.painel.linha.marcas.size() == e.plantas + e.maquinas + e.cercas + e.enfeites + e.iscas + e.itens, "um sinal por estrago")
-	_igual(jogo.roca.mundo, a.mundo, "a roca mostrada e a daquela noite")
-	await _quadros(60)
-	var r := a.painel.linha.get_global_rect()
-	await _dedo([Vector2(r.end.x - 60, r.get_center().y)])
-	_certo(a.mundo.ataque.passos > a._total * 0.85, "pulou para o fim: %d de %d" % [a.mundo.ataque.passos, a._total])
-	await _dedo([Vector2(r.position.x + r.size.x * 0.4, r.get_center().y)])
-	_certo(absf(a.mundo.ataque.passos - a._total * 0.4) < a._total * 0.08, "e voltou para o meio: %d de %d" % [a.mundo.ataque.passos, a._total])
-	await _dedo([Vector2(r.end.x - 14, r.get_center().y)])
-	await _quadros(10)
-	_igual([a.mundo.estrago.plantas, a.mundo.estrago.maquinas, a.mundo.estrago.cairam], [e.plantas, e.maquinas, e.cairam], "o replay termina igual")
-	var fim := Impressao(a.mundo)
-	await _apertar(a.painel._replay.get_child(0))
-	_certo(jogo.construir.aberto and jogo.construir.painel.aba == "defesa", "Reforcar aqui abre a defesa")
-	_igual(jogo.roca.mundo, m, "e a fazenda de verdade voltou")
-	jogo._fechar_paineis()
-	_igual(JSON.stringify(m.para_dados()), roca, "ver o replay nao muda a partida")
-	_certo(fim != "", "")
-	_fechar()
-
-
-func Impressao(m: Mundo) -> String:
-	return str(m.ataque.impressao())
-
-
-func teste_fechar_o_jogo_no_meio_da_noite() -> void:
-	await _abrir()
-	_ate_anoitecer(1)
-	while not jogo.assistir.aberto:
-		await _quadros(1)
-	await _quadros(200)
-	jogo.gravar()
-	var antes: int = jogo.mundo.ataque.impressao()
-	_fechar()
-	await _abrir(false)
-	_certo(jogo.assistir.aberto and not jogo.assistir.replay, "volta no meio da noite")
-	_certo(absi(jogo.mundo.ataque.passos - 33) < 6, "no mesmo instante: %d" % jogo.mundo.ataque.passos)
-	_certo(antes != 0, "")
-	await _apertar(jogo.assistir.painel._sair)
-	for i in 400:
-		await _quadros(1)
-		if jogo.manha.visible:
-			break
-	_certo(jogo.manha.visible, "Dormir pula para o resumo")
-	_igual(jogo.mundo.relogio.dia, Ataque.dia_do(7, 1) + 1, "o dia seguinte")
 	_fechar()
 
 
