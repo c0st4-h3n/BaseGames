@@ -240,7 +240,7 @@ PONTE = 24.5
 MARCOS = dict(
     sul=[('Largo', 0, 18, 0, 1), ('Fardo_redondo', -11.5, 16.5, 20, .9)],
     leste=[('Lago_grande', PONTE + .4, 7.0, 0, 1), ('Ponte', PONTE, 7.0, 0, 1), ('Taboa', 20.1, 5.2, 0, 1.1), ('Taboa', 20.4, 9.4, 40, 1), ('Taboa', 29.5, 9.5, 80, 1.15), ('Taboa', 27.4, 10.4, 10, .9), ('Pedra', 21.5, 4.5, 90, 1.1), ('Tronco_caido', 28.5, -8.5, 8, .95)],
-    oeste=[('Fardo_redondo', -25.5, 5.5, 0, 1), ('Fardo_redondo', -21.5, 8.5, 90, 1), ('Fardo_redondo', -20.5, 4.5, 6, .92), ('Cocho', -25, 9.5, 0, 1), ('Fardo_redondo', -27.5, -6.5, 4, .95)],
+    oeste=[('Fardo_redondo', -25.5, 5.5, 0, 1), ('Fardo_redondo', -21.5, 8.5, 90, 1), ('Fardo_redondo', -20.5, 4.5, 6, .92), ('Carroca', -25, 9.5, 0, 1), ('Fardo_redondo', -27.5, -6.5, 4, .95)],
     norte=[('Tronco_caido', -10.5, -17.5, 4, 1), ('Tronco_caido', 9.5, -18.5, 176, .95), ('Tronco_caido', -1.5, -21.5, -4, .9), ('Rochedo', -13.5, -13.5, 0, .75)],
     sudeste=[('Poca', 19, 16.5, 0, 1.1), ('Poca', 27, 15.5, 4, 1.2), ('Poca', 23, 21.0, 176, 1.05), ('Taboa', 28.5, 14.5, 30, 1.1), ('Taboa', 20.5, 17.5, 60, 1), ('Tronco_caido', 24.5, 12.5, 4, .85)],
     sudoeste=[(p, x, z, 0, 1) for x, z in ((-25.5, 15.5), (-21.5, 19.5)) for p in ('Barranco', 'Barranco_capa')] + [('Pedra', -20.5, 16.5, 0, 1.1), ('Pedra', -26.5, 20.5, 90, .9)],
@@ -251,7 +251,7 @@ CERCAS = [(-29.5, 2.5, 0, 4), (-22.3, 2.5, 0, 4), (-29.5, 2.5, 1, 7), (-29.5, -8
 MOLDURA = (11., 11., 8.5)           # metros de mata em volta: em cima, dos lados e embaixo
 # o que cada peca vira na terra seca
 SECA = {ARV: 'Seco_tronco_', MANGA: 'Seco_tronco_', IPE: 'Seco_tronco_', 'Arbusto': 'Seco_moita', 'Pedra': 'Seco_pedra_', 'Rochedo': 'Seco_pedra_', 'Fardo_redondo': 'Seco_moita', 'Tronco_caido': 'Seco_tronco_3', 'Largo': 'Largo', 'Ponte': 'Ponte', 'Cerca': 'Cerca', 'Barranco': 'Barranco', 'Barranco_capa': 'Barranco_capa'}
-SEM_CHAO = {'Lago_grande': [(-2.75, 0, 2.3), (2.45, 0, 2.6), (-.4, 0, 1.5)], 'Largo': [(0, 0, 3.3), (2.3, 4.3, 1.2), (3.3, 6.2, 1.1), (3.8, 8, 1.1)], 'Nascente': [(-.1, -.4, 1.9), (1.9, 1.1, .9), (3.3, 2.0, .9)], 'Poca': [(0, 0, 1.25)], 'Barranco': [(a, 0, .95) for a in range(-4, 5)], 'Rochedo': [(0, 0, 1.0)], 'Fardo_redondo': [(0, 0, .7)], 'Cocho': [(0, 0, .8)], 'Tronco_caido': [(-.6, 0, .5), (.6, 0, .5)], 'Ponte': [], 'Barranco_capa': []}
+SEM_CHAO = {'Lago_grande': [(-2.75, 0, 2.3), (2.45, 0, 2.6), (-.4, 0, 1.5)], 'Largo': [(0, 0, 3.3), (2.3, 4.3, 1.2), (3.3, 6.2, 1.1), (3.8, 8, 1.1)], 'Nascente': [(-.1, -.4, 1.9), (1.9, 1.1, .9), (3.3, 2.0, .9)], 'Poca': [(0, 0, 1.25)], 'Barranco': [(a, 0, .95) for a in range(-4, 5)], 'Rochedo': [(0, 0, 1.0)], 'Fardo_redondo': [(0, 0, .7)], 'Carroca': [(0, 0, .8)], 'Tronco_caido': [(-.6, 0, .5), (.6, 0, .5)], 'Ponte': [], 'Barranco_capa': []}
 
 
 def terras(L, beira):
@@ -360,12 +360,13 @@ def tapar(L, vaca):
 def montar():
     d = fazenda(); L = d['instancias']; na_fazenda = lambda i: abs(i['x']) <= 16 and abs(i['z']) <= 12; L2 = [i for i in L if na_fazenda(i)]
     beira = [i for i in L if not na_fazenda(i) and abs(i['x']) < 17 and abs(i['z']) < 13 and any(0 <= x < 32 and 0 <= y < 24 for x, y in fechados([dict(i, terra='x')]))]
-    terras(L2, beira); tapar(L2, d['vaca']); moldura(L2); return dict(instancias=L2, personagem=d['personagem'], vaca=d['vaca'], lugares=dict(praca=[0, 18], portao=[0, 11]))
+    # o cata-vento esta onde a vaca ficava, reto, para o N apontar para cima do mapa; `vaca` continua enquanto regras/mapa.gd fechar o lugar por ela
+    terras(L2, beira); tapar(L2, d['vaca']); moldura(L2); return dict(instancias=L2, personagem=d['personagem'], vaca=d['vaca'], catavento=[*d['vaca'][:2], 0.], lugares=dict(praca=[0, 18], portao=[0, 11]))
 
 
 def principal():
     d = montar(); arq = os.path.join(SAIDA, 'fazenda.json')
-    with open(arq + '.tmp', 'w') as f: f.write('{"instancias": [\n' + ',\n'.join(json.dumps(i, separators=(',', ':')) for i in d['instancias']) + '\n],\n' + ',\n'.join('"%s": %s' % (k, json.dumps(d[k])) for k in ('personagem', 'vaca', 'lugares')) + '}\n')
+    with open(arq + '.tmp', 'w') as f: f.write('{"instancias": [\n' + ',\n'.join(json.dumps(i, separators=(',', ':')) for i in d['instancias']) + '\n],\n' + ',\n'.join('"%s": %s' % (k, json.dumps(d[k])) for k in ('personagem', 'vaca', 'catavento', 'lugares')) + '}\n')
     os.replace(arq + '.tmp', arq); q = {}
     for i in d['instancias']: q[i['peca']] = q.get(i['peca'], 0) + 1
     print('fazenda.json:', len(d['instancias']), 'instancias,', round(os.path.getsize(arq) / 1024), 'KB', q)

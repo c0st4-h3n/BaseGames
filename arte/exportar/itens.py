@@ -17,7 +17,8 @@ CORES = dict(CORES_PLANTAS, rachadura='#3A2420', casca_ovo='#F6D3AE', casca_ovo2
              queijo='#FFCB45', queijo2='#E8951F', furo='#D98E1C', tecido='#E25A92', tecido2='#FFE3EC', papelao='#B98B52', molho='#C4170F', molho2='#E8402A', geleia='#A80E3E', dourado='#E9B030', suco='#4F2387', rolha='#D9A66C',
              melancia_suco='#E43A46', melancia_suco2='#FF7F7A', copo='#D3EEF3', compota='#F7B21C', roxo_doce='#7A3796', roxo_doce2='#A25BC0', papel_forma='#FFF1D8', pacote='#23A096', chip='#F08B2E', chip2='#8A2F62',
              pao='#D98A35', pao2='#F2B75E', miolo_pao='#FBE3B0', ferro='#6E8CA6', ferro2='#B4BFC9', papel_selo='#FFF6E2', ceu_selo='#5FB6DE', angola='#454B5E', barro='#CC7646', barro2='#E0936A', cupom='#FFC428', cupom2='#F29A1C', fio='#DB3A34', fio2='#F2695C',
-             lata='#AAB5C0', t1='#F0694F', t2='#FFC93C', t3='#3FA9D6', nota='#7C55C8', nota2='#A583E6', trana='#F2CD6A', trana2='#C99437', apito='#F5A623', capa='#2F8F6B', capa2='#46B386', pagina='#FFF6E0', pergaminho='#F2DBA6', pergaminho2='#CDA567', tinta_x='#D9342B', mato='#7DBB62', rio='#5CBBD9')
+             lata='#AAB5C0', t1='#F0694F', t2='#FFC93C', t3='#3FA9D6', nota='#7C55C8', nota2='#A583E6', trana='#F2CD6A', trana2='#C99437', apito='#F5A623', capa='#2F8F6B', capa2='#46B386', pagina='#FFF6E0', pergaminho='#F2DBA6', pergaminho2='#CDA567', tinta_x='#D9342B', mato='#7DBB62', rio='#5CBBD9',
+             casca_lenha='#8A5B3C', casca_lenha2='#A06C45', cerne='#F0CB96', cerne2='#CF9A60', pedra_item='#AEB4B8', pedra_item2='#8F989F', pedra_item3='#C6CACA', tijolo='#CC6B45', tijolo2='#DE8259', tijolo3='#7E3A26')
 
 
 def frente(p, sobe=0, gira=0):
@@ -359,6 +360,41 @@ def item_mapinha():
     P0 = lambda x, y, k=.010: M @ Matrix.Translation((x, y, on(x) + k)); ps.append(haste([P0(-.13, .096, .006) @ V((0, 0, 0)), P0(-.085, .055, .006) @ V((0, 0, 0)), P0(-.09, .005, .006) @ V((0, 0, 0)), P0(-.045, -.045, .006) @ V((0, 0, 0)), P0(-.05, -.10, .006) @ V((0, 0, 0))], .017, n=4, c='rio', nome='rio'))
     ps += [disco(P0(x, y, .007), r, 'mato', 6, .35, 'mato', k) for k, (x, y, r) in enumerate(((-.022, .062, .030), (.012, .074, .022), (-.120, -.050, .026)))] + [disco(P0(x, y, .007), .012, 'gir_miolo', 4, .5, 'passo', k) for k, (x, y) in enumerate(((-.012, -.062), (.022, -.050), (.052, -.024)))]
     ps += [caixa((.076, .021, .016), P0(.088, .046, .012) @ Matrix.Rotation(R(g), 4, 'Z'), 'tinta_x', .005, nome='xis', i=g) for g in (45, -45)]; soltar(ps, 'mapa')
+
+
+def item_madeira():
+    """Tres toras curtas em piramide, com o corte claro para a camera e a corda na volta."""
+    ps = []; M = Matrix.Rotation(R(-24), 4, 'Z') @ Matrix.Rotation(R(-14), 4, 'X')
+    for i, (x, z, r, c) in enumerate(((-.084, .082, .080, 'casca_lenha'), (.084, .080, .078, 'casca_lenha2'), (.002, .222, .082, 'casca_lenha'))):
+        X = M @ Matrix.Translation((x, 0, z)) @ Matrix.Rotation(R(90), 4, 'X') @ Matrix.Rotation(i, 4, 'Z'); ps += torno([(0, -.150), (r * .92, -.150), (r, -.135), (r * 1.03, 0), (r, .135), (r * .86, .152), (r * .52, .156), (0, .160)], 8, c, M=X, faixas=['cerne', 'cerne', c, c, 'cerne', 'cerne', 'cerne2'], i=i, nome='tora')
+    volta_ = [(cx + .090 * math.cos(R(a)), cz + .090 * math.sin(R(a))) for cx, cz, l in ((-.084, .082, (262, 215, 165)), (.002, .222, (140, 90, 40)), (.084, .080, (15, -35, -82))) for a in l]; ps.append(haste([M @ V((x, -.02, z)) for x, z in volta_], .017, n=4, c='corda2', nome='corda', ponta=True)); soltar(ps, 'madeira')
+
+
+def item_pedra():
+    """Bloco tirado da pedreira: uma pedra gorda de quinas moles, com a lasca clara e duas pedrinhas."""
+    ps = []
+    for i, (x, y, z, r, c, k, n) in enumerate(((.015, .02, .165, .175, 'pedra_item', (1.05, .90, .92), 3), (-.135, -.105, .062, .072, 'pedra_item2', (1.1, .9, .85), 8), (.125, -.125, .050, .060, 'pedra_item3', (1.1, .9, .85), 9))): ps.append(rocha(r, (x, y, z), c, n, k, i))
+    soltar(ps, 'pedra')
+
+
+def rocha(r, pos, c, semente, esc, i=0):
+    """Pedra facetada de quina macia: esfera de poucos lados amassada, com a face de cima mais clara."""
+    b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=2 if r > .1 else 1, radius=1.); planos = [V((math.sin(semente + k * 2.4) * .8, math.cos(semente * 1.7 + k * 1.9) * .8, .95 - k * .22)).normalized() for k in range(9)]
+    for q in b.verts:
+        d = q.co.normalized()
+        for n in planos: x = d.dot(n) - .74; d = d - n * x * .97 if x > 0 else d
+        q.co = V((d.x * r * esc[0], d.y * r * esc[1], max(-pos[2] + .002, d.z * r * esc[2]))) + V(pos)
+    b.verts.index_update(); v = [tuple(q.co) for q in b.verts]; t = [[q.index for q in f.verts] for f in b.faces]; b.free(); return pedaco(v, t, c, 'pedra', i, 18)
+
+
+def item_tijolo():
+    """Tres tijolos de barro, dois embaixo e um atravessado, com os furos aparecendo."""
+    ps = []; T = Matrix.Rotation(R(-22), 4, 'Z') @ Matrix.Rotation(R(-10), 4, 'X')
+    for i, (x, y, z, g, c) in enumerate(((-.082, .0, .065, 90, 'tijolo'), (.082, .01, .065, 90, 'tijolo2'), (.0, -.01, .200, 6, 'tijolo'))):
+        M = T @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(R(g), 4, 'Z'); ps.append(caixa((.300, .150, .124), M, c, .020, nome='tijolo', i=i))
+        lado = M @ (Matrix.Translation((-.151, 0, 0)) @ Matrix.Rotation(R(-90), 4, 'Y') if i < 2 else Matrix.Translation((0, -.076, 0)) @ Matrix.Rotation(R(90), 4, 'X'))
+        ps += [disco(lado @ Matrix.Translation(((0, a, 0) if i < 2 else (a, 0, 0))), .024, 'tijolo3', 6, .1, 'furo', i * 3 + k) for k, a in enumerate((-.040, .040) if i < 2 else (-.085, 0, .085))]
+    soltar(ps, 'tijolo')
 
 
 # ------------------------------------------------------------------ lista

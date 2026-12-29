@@ -18,7 +18,7 @@ const BARRA := {
 	"Pedra": Vector2(0.3, 0.3), "Cerca": Vector2(0.65, 0.12), "Lampiao": Vector2(0.12, 0.12), "Lago": Vector2(1.9, 1.05),
 	"Caixote": Vector2(0.95, 0.42), "Laboratorio": Vector2(0.88, 0.8),
 	"Rochedo": Vector2(0.95, 0.75), "Barranco": Vector2(4.35, 0.57), "Poca": Vector2(1.1, 0.7), "Taboa": Vector2(0.28, 0.22),
-	"Fardo_redondo": Vector2(0.52, 0.5), "Cocho": Vector2(0.72, 0.3), "Tronco_caido": Vector2(1.0, 0.24),
+	"Fardo_redondo": Vector2(0.52, 0.5), "Carroca": Vector2(0.72, 0.3), "Tronco_caido": Vector2(1.0, 0.24),
 }
 ## A origem da esteira fica na ponta, nao no meio.
 const CENTRO := {"Esteira": Vector2(2.0, 0.0), "Cerca": Vector2(0.6, 0.0)}

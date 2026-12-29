@@ -8,11 +8,14 @@ import mapa
 
 ERROS, N = [], [0]
 AQUI = os.path.dirname(os.path.abspath(__file__)); ARTE = os.path.normpath(os.path.join(AQUI, '..', '..', 'jogo', 'arte'))
-IDS = 'capivara tatu angola tamandua quati arara tucano sapo preguica onca jabuti lobo'.split()
+IDS = 'capivara tatu angola tamandua quati arara tucano sapo preguica onca jabuti lobo joao galinha vaca ovelha'.split()
+FAMILIAS = 'galinha vaca ovelha'.split()        # as casas que crescem: Casa_<id>_mais_1, _2 e _3 se somam em cima da casa
 E4 = ('primavera', 'verao', 'outono', 'inverno')
 VAOS, LONGE = [(18, 0, 3, 1), (31, 9, 1, 5), (18, 23, 4, 1), (0, 8, 1, 4)], [(18, -12, 3, 1), (47, 9, 1, 5), (18, 35, 4, 1), (-16, 8, 1, 4)]
 CORREDOR = [(18, -12, 3, 13), (31, 9, 17, 5), (18, 23, 4, 13), (-16, 8, 17, 4)]
 # quadrados fechados na fazenda do comeco antes do mapa grande: impressao digital da grade e do chao
+# TODAS: posicao, giro, tamanho e terra de cada instancia do mapa inteiro na 0.3; fazenda guardada depende delas
+TODAS = 'cff626d64b93'
 FAZENDA_OBRA, FAZENDA_CHAO, FAZENDA_PECAS = '8122a082c6aa', '853db8ad4458', '487517f2b503'
 
 
@@ -37,7 +40,7 @@ def ler_glb(arq):
         for p in d['meshes'][no['mesh']]['primitives']:
             a = p['attributes']; v = np.asarray(ac(a['POSITION']), float) + t; tri += (d['accessors'][p['indices']]['count'] if 'indices' in p else len(v)) // 3; P.append(v); ok &= bool(np.isfinite(v).all() and np.isfinite(ac(a['NORMAL'])).all())
             U.append(np.asarray(ac(a['TEXCOORD_1']))[:, 0] if 'TEXCOORD_1' in a else np.zeros(len(v))); C.append(np.asarray(ac(a['COLOR_0']))[:, 3] if 'COLOR_0' in a else np.ones(len(v)))
-        P, U, C = np.concatenate(P), np.concatenate(U), np.concatenate(C); b = P[P[:, 1] < 1.5]; out[no['name']] = dict(tri=tri, min=P.min(0), max=P.max(0), ok=ok, tinge=float((U > .5).mean()), acende=int((C < .1).sum()), meio=float(np.hypot(b[:, 0], b[:, 2]).min()))
+        P, U, C = np.concatenate(P), np.concatenate(U), np.concatenate(C); b = P[P[:, 1] < 1.5]; b = b if len(b) else P; out[no['name']] = dict(tri=tri, min=P.min(0), max=P.max(0), ok=ok, tinge=float((U > .5).mean()), acende=int((C < .1).sum()), meio=float(np.hypot(b[:, 0], b[:, 2]).min()))
     return out
 
 
@@ -51,6 +54,7 @@ def do_mapa(ver):
     if ver:
         for y in range(-12, 36): print(''.join('x' if (x, y) in P else '#' if (x, y) in F else '.' for x in range(-16, 48)))
     dig = (digital(sorted(F & dentro)), digital(sorted(P & dentro)), digital([{k: i[k] for k in ('peca', 'x', 'y', 'z', 'giro', 'escala')} for i in L if na_fazenda(i)])); certo(dig == (FAZENDA_OBRA, FAZENDA_CHAO, FAZENDA_PECAS), 'a fazenda do comeco mudou: %s' % (dig,))
+    dig = digital([[round(float(i[k]), 4) for k in ('x', 'y', 'z', 'giro', 'escala')] + [i.get('terra'), i.get('quando')] for i in L]); certo(dig == TODAS, 'alguma coisa do mapa saiu do lugar: ' + dig); certo(d['catavento'][:2] == d['vaca'][:2], 'o cata-vento saiu do lugar da vaca')
     for i in L: certo(('terra' in i) == ('quando' in i) and i.get('quando') in (None, 'viva', 'seca'), 'instancia sem quando: %s' % i)
     glb = {}
     for a in ('cenario', 'fazenda', 'maquinas', 'casas', 'praca', 'estacoes', 'terra_seca'): glb |= ler_glb(os.path.join(ARTE, a + '.glb'))
@@ -74,17 +78,18 @@ def do_mapa(ver):
 
 # ------------------------------------------------------------------ pecas
 def das_pecas():
-    alvo = {'casas': ([f'Casa_{n}' for n in IDS + ['andaime']], 2800), 'praca': (['Mesa_vila', 'Banca_vila', 'Portao', 'Festa_flores', 'Festa_luau', 'Festa_colheita', 'Festa_junina'], 2000), 'interior': (['Quarto'], 2500),
+    alvo = {'casas': ([f'Casa_{n}' for n in IDS + ['andaime']] + [f'Casa_{n}_mais_{k}' for n in FAMILIAS for k in (1, 2, 3)], 2800), 'praca': (['Mesa_vila', 'Banca_vila', 'Portao', 'Festa_flores', 'Festa_luau', 'Festa_colheita', 'Festa_junina'], 2000), 'interior': (['Quarto'], 2500),
             'terra_seca': (['Seco_chao', 'Seco_moita', 'Seco_rachado'] + [f'Seco_tronco_{k}' for k in range(4)] + [f'Seco_pedra_{k}' for k in range(3)], 700), 'estacoes': ([f'{p}_{e}' for p in ('Arvore', 'Mangueira', 'Ipe', 'Arbusto', 'Tufo') for e in E4] + ['Petala', 'Folha_cai'], 2100)}
     medidas = {}
     for arq, (nomes, lim) in alvo.items():
         g = ler_glb(os.path.join(ARTE, arq + '.glb')); medidas |= g; print(f'  {arq}.glb: {len(g)} pecas, {sum(m["tri"] for m in g.values())} triangulos, {os.path.getsize(os.path.join(ARTE, arq + ".glb")) // 1024} KB')
         for n in nomes: certo(n in g, f'falta {n} em {arq}.glb')
-        for n, m in g.items(): certo(0 < m['tri'] <= lim, f'{n}: {m["tri"]} triangulos, limite {lim}'); certo(m['ok'], f'{n}: numero ruim na malha')
+        for n, m in g.items(): mx = 700 if '_mais_' in n else lim; certo(0 < m['tri'] <= mx, f'{n}: {m["tri"]} triangulos, limite {mx}'); certo(m['ok'], f'{n}: numero ruim na malha')
     lado = lambda n: max(abs(v) for v in (*medidas[n]['min'][::2], *medidas[n]['max'][::2]))
     for n in IDS + ['andaime']:
         m = medidas['Casa_' + n]; certo(lado('Casa_' + n) <= 1.5, f'Casa_{n} passa do lote: {lado("Casa_" + n):.2f}'); certo(-.06 < m['min'][1] < .03, f'Casa_{n} fora do chao: {m["min"][1]:.3f}'); certo(1.8 < m['max'][1] < 4.1, f'Casa_{n} com altura {m["max"][1]:.2f}'); certo(m['tinge'] > .02, f'Casa_{n} sem parede que muda de cor')
         if n != 'andaime': certo(m['acende'] > 0, f'Casa_{n} sem janela que acende')
+    dos_puxadinhos(medidas)
     for n in ('Mesa_vila', 'Banca_vila'): certo(lado(n) <= 1.02, n + ' passa de 2 x 2: %.2f' % lado(n))
     for n in ('Festa_flores', 'Festa_luau', 'Festa_colheita', 'Festa_junina'): certo(lado(n) <= 3.25, n + ' passa do anel de 6 x 6: %.2f' % lado(n)); certo(medidas[n]['meio'] > 1.25, n + ' invade o meio da praca: %.2f' % medidas[n]['meio'])
     m = medidas['Quarto']; certo(m['min'][0] > -4.4 and m['max'][0] < 4.4 and m['max'][1] < 2.4, 'Quarto fora da medida'); certo(m['tinge'] > .05, 'Quarto sem parede que muda de cor')
@@ -94,6 +99,19 @@ def das_pecas():
     m = medidas['Seco_chao']; certo(all(abs(abs(v) - .5) < .001 for v in (m['min'][0], m['max'][0], m['min'][2], m['max'][2])), 'Seco_chao nao fecha 1 m')
     pt = json.load(open(os.path.join(ARTE, 'casas.json')))
     for n in IDS: certo(n in pt['casas'] and all(k in pt['casas'][n] for k in ('porta', 'parede', 'luz', 'oficio')) and all(abs(v) <= 1.5 for k in ('porta', 'oficio') for v in pt['casas'][n][k][::2]), f'pontos da casa {n}')
+
+
+def dos_puxadinhos(medidas):
+    """Cada um cabe no lote, encosta na casa, nao tapa a porta e muda a silhueta: com 0, 1, 2 e 3 a casa tem de parecer maior."""
+    d, ac = ler(os.path.join(ARTE, 'casas.glb')); P = {n['name']: np.asarray(ac(d['meshes'][n['mesh']]['primitives'][0]['attributes']['POSITION']), float) for n in d['nodes'] if 'mesh' in n}; pt = json.load(open(os.path.join(ARTE, 'casas.json')))['casas']
+    def sombra(p, eixo): return {(int(a // .1), int(b // .1)) for a, b in zip(p[:, eixo], p[:, 1])}
+    for n in FAMILIAS:
+        casa = P[f'Casa_{n}']; soma = casa; porta = np.array(pt[n]['porta'], float); antes = len(sombra(casa, 0) | {(9999, *c) for c in sombra(casa, 2)})
+        for k in (1, 2, 3):
+            nome = f'Casa_{n}_mais_{k}'; p = P[nome]; m = medidas[nome]; certo(max(abs(m['min'][0]), abs(m['min'][2]), m['max'][0], m['max'][2]) <= 1.5, nome + ' sai do lote'); certo(m['min'][1] > -.06 and m['max'][1] < 4.6, nome + ' fora da altura: %.2f..%.2f' % (m['min'][1], m['max'][1]))
+            perto = min(float(np.linalg.norm(casa - q, axis=1).min()) for q in p[::3]); certo(perto < .15, nome + ' solto no ar: %.2f' % perto)
+            q = p[p[:, 1] < 1.]; frente = (abs(q[:, 0] - porta[0]) < .22) & (q[:, 2] > porta[2] - .25); certo(not frente.any(), nome + ' na frente da porta')
+            soma = np.concatenate([soma, p]); agora = len(sombra(soma, 0) | {(9999, *c) for c in sombra(soma, 2)}); certo(agora >= antes + 8, nome + ' nao muda a silhueta: %d quadradinhos' % (agora - antes)); antes = agora
 
 
 if __name__ == '__main__':

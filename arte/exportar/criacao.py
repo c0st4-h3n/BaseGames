@@ -1,8 +1,8 @@
-"""Criacao (criacao.glb e criacao.json): cercados, bichos em troca de malha e as tres maquinas novas.
+"""Criacao (criacao.glb e criacao.json): tacho, queijeira e tear, e as ferramentas de modelar que trabalho.py, defesas.py e ressecados.py usam.
 
-Frente de tudo = -Y do Blender = +Z da Godot. Origem no meio do lote, no chao. Bicho: origem embaixo do meio do corpo, olhando para a frente.
+Frente de tudo = -Y do Blender = +Z da Godot. Origem no meio do lote, no chao.
 Uso: python criacao.py [--saida PASTA] [Nome Nome*]      (com nomes, gera so essas pecas: use outra pasta)
-RASCUNHO=1 pula o corte do que nao se ve e quase toda a sombra dos cantos: serve para olhar pose, nunca para entregar.
+RASCUNHO=1 pula o corte do que nao se ve e quase toda a sombra dos cantos: serve para olhar, nunca para entregar.
 """
 import json, os, sys, time
 import numpy as np
@@ -11,14 +11,12 @@ import massa, glb
 from fazenda import por_malha, soltar, G_
 from maquinas import CORES as CORES_MAQUINAS, polar, lista, secar, quebrar, trinca, remendo, fosco, centrar
 from inimigos import mrot, mtr, mesc, em, achatar, pedrinha
-from vaca import manchar
 
-CORES = dict(CORES_MAQUINAS, pena='#FFF7EA', pena2='#EFC98F', rabo_pena='#D98B45', crista='#E2463F', bico='#F2A32C', perna_ave='#E8912B',
-             la='#FFF6E6', la2='#F0E0C6', cara='#A8745C', cara2='#7F5443', orelha_dentro='#F2A7A2', bochecha_bicho='#F08F86',
-             palha_sol='#F1CF73', palha_som='#DDB252', piso='#E3BC8C', piso2='#D9AE79', ovo='#FFF1DC', cobre='#D0713F', cobre2='#A9532F', geleia='#CF2F52', geleia2='#EE6A83', tomate='#E8503A', folha_tomate='#4E9A45',
-             queijo='#FFD25A', queijo2='#F4B93E', queijo_branco='#FFF8E6', soro='#F7EBAE', leite='#FFFDF6', fio='#FFF3DA', pano1='#4A8CC9', pano2='#FFD23F', pano3='#EE7FA8', pano4='#FFF4E2', lata='#C3D0DA', noz='#5E3B2B')
+CORES = dict(CORES_MAQUINAS, pena2='#EFC98F', crista='#E2463F', bico='#F2A32C', la='#FFF6E6', la2='#F0E0C6', cara='#A8745C', orelha_dentro='#F2A7A2', palha_sol='#F1CF73', palha_som='#DDB252',
+             piso='#E3BC8C', ovo='#FFF1DC', cobre='#D0713F', cobre2='#A9532F', geleia='#CF2F52', geleia2='#EE6A83', tomate='#E8503A', folha_tomate='#4E9A45', queijo='#FFD25A',
+             queijo2='#F4B93E', queijo_branco='#FFF8E6', soro='#F7EBAE', leite='#FFFDF6', fio='#FFF3DA', pano1='#4A8CC9', pano2='#FFD23F', pano3='#EE7FA8', pano4='#FFF4E2',
+             lata='#C3D0DA')
 RASCUNHO = os.environ.get('RASCUNHO') == '1'
-FELIZ, ACORDADO = 'riso', 'olhos'       # nome da peca do olho: uma some quando a outra aparece
 
 
 # ------------------------------------------------------------------ ferramentas desta casa
@@ -42,26 +40,6 @@ def corda(pts, r, cor_, nome, i=0, n=3, fecha=False):
     v, t, _ = _fio(pts, r, n, fecha); return por_malha(v, t, cor_, nome, i)
 
 
-def pau(a, b, r, cor_, nome, i=0, n=6):
-    """Estaca fincada no chao: sem tampa embaixo, cabeca redonda."""
-    a, b = V(a), V(b); d = (b - a).normalized(); v, t, k = _fio([a, b - d * r * .55, b], [r, r * .97, r * .58], n); m = len(v); v.append(tuple(b + d * r * .16)); return por_malha(v, t + [(m - n + q, m - n + (q + 1) % n, m) for q in range(n)], cor_, nome, i, 80)
-
-
-def pranchas(perfil, y0, y1, esp, cores, nome='pranchas', M=Matrix(), fora=(), tortas=.014):
-    """Telhado de tabuas: `perfil` = pontos (x, z) da esquerda para a direita, uma tabua entre cada dois. Cada tabua e gorda no meio."""
-    ps = []; c = V((np.mean([p[0] for p in perfil]), min(p[1] for p in perfil)))
-    for i, (a, b) in enumerate(zip(perfil, perfil[1:])):
-        if i in fora: continue
-        a, b = V(a), V(b); d = (b - a).normalized(); n = V((-d.y, d.x)); n = n if n.dot((a + b) / 2 - c) > 0 else -n; g = tortas * (1 if i % 2 else -.6); a, b = a + d * .010, b - d * .010
-        q = [a - n * esp, a + n * (g - .008), (a + b) / 2 + n * (g + .022), b + n * (g - .008), b - n * esp]; yy = (y0 - .02 * (i % 2), y1 + .015 * (i % 3)); v = [tuple(M @ V((p.x, y, p.y))) for y in yy for p in q]; m = len(q)
-        t = [(0, k, k + 1) for k in range(1, m - 1)] + [(m, m + k + 1, m + k) for k in range(1, m - 1)] + [x for k in range(m) for j in [(k + 1) % m] for x in ((k, m + k, m + j), (k, m + j, j))]
-        p = Prim(v, t, cores[i % len(cores)], nome, i, 62); ps.append(p)
-    soltar(ps, nome)
-
-
-def arco(cx, meia, z0, flecha, n, chato=1.): return [(cx - meia * math.copysign(abs(math.cos(math.pi * i / n)) ** chato, math.cos(math.pi * i / n)), z0 + flecha * math.sin(math.pi * i / n) ** chato) for i in range(n + 1)]
-
-
 def tubos(g, pts, r, segs=5, r2=None):
     """Rolinho por varios pontos."""
     r2 = r if r2 is None else r2; k = len(pts) - 1
@@ -72,7 +50,7 @@ def tubos(g, pts, r, segs=5, r2=None):
 
 
 def piso(h, cor_='piso', seme=1, n=24):
-    """Chao batido do cercado: um bolachao de massa com a beirada torta."""
+    """Chao batido: um bolachao de massa com a beirada torta."""
     v = []
     for f, z in ((1., -.004), (.965, .030)):
         for i in range(n):
@@ -87,17 +65,6 @@ def monte(pos, rx, ry, alto, cor_, nome, n=12, seme=0):
     for f, z in ((1, -.01), (.93, .42), (.55, .92)):
         for a in an: k = f * g.uniform(.93, 1.07); v.append((pos[0] + rx * k * math.cos(a), pos[1] + ry * k * math.sin(a), pos[2] + alto * z * g.uniform(.85, 1.1)))
     v.append((pos[0], pos[1], pos[2] + alto)); t = [x for q in range(2) for i in range(n) for j in [(i + 1) % n] for x in ((q * n + i, q * n + j, (q + 1) * n + j), (q * n + i, (q + 1) * n + j, (q + 1) * n + i))] + [(2 * n + i, 2 * n + (i + 1) % n, 3 * n) for i in range(n)]; soltar([por_malha(v, t, cor_, nome)], nome)
-
-
-def cocho(pos, comp, larg, alto, giro=0, grao='fuba', mato='verde_claro'):
-    """Tronco escavado com comida dentro, ao longo de Y."""
-    M = Matrix.Translation(pos) @ Matrix.Rotation(R(giro), 4, 'Z'); w, c = larg / 2, comp / 2; fora = [(-w, alto), (-w * .98, alto * .5), (-w * .55, alto * .06), (w * .55, alto * .06), (w * .98, alto * .5), (w, alto)]; dentro = [(w * .74, alto * 1.0), (w * .58, alto * .56), (-w * .58, alto * .56), (-w * .74, alto * 1.0)]
-    q = fora + dentro; m = len(q); ys = (-c, -c * .9, c * .9, c); e = (.93, 1, 1, .93); v = [tuple(M @ V((x * e[i], y, z if k < len(fora) else (z if 0 < i < 3 else alto * .98)))) for i, y in enumerate(ys) for k, (x, z) in enumerate(q)]; t = []
-    for i in range(3):
-        for k in range(m): j = (k + 1) % m; a, b = i * m, (i + 1) * m; t += [(a + k, a + j, b + j), (a + k, b + j, b + k)]
-    for i, s in ((0, 1), (3, -1)): t += [tuple((i * m + x) for x in ((0, k + 1, k) if s < 0 else (0, k, k + 1))) for k in range(1, 5)]
-    p = Prim(v, t, 'tabua2', 'cocho', 0, 50); soltar([p], 'cocho'); monte(M @ V((0, 0, alto * .60)), w * .76, c * .90, alto * .62, grao, 'racao', 10, 7)
-    f = G_(mato, 'folhas_racao'); f.bola(w * .40, M @ V((w * .08, -c * .20, alto * 1.12)), (1.5, .8, .42), (0, 16, 30), irr=0); f.fim()
 
 
 def novelo(r, pos, cor_='la', cor2='la2', voltas=3, agulhas=False, giro=0):
@@ -115,129 +82,15 @@ def novelo(r, pos, cor_='la', cor2='la2', voltas=3, agulhas=False, giro=0):
         a.fim(); h.fim()
 
 
-def olhinhos(pos, r, esc=(.7, .7, 1.2), arco_=None, brilho=True, M=Matrix()):
-    """Olho aberto (com a luzinha) e olho rindo, um de cada lado. `pos` = o do lado +X."""
-    x, y, z = pos; o = G_('olho', ACORDADO); [o.bola(r, (s * x, y, z), esc, M=M, irr=0) for s in (-1, 1)]; o.fim(bevel=0)
-    if brilho: soltar([botao((s * x + r * .16 + s * r * .16, y - r * .72, z + r * .46), (s * .12, -1, .30), r * .36, r * .36, r * .30, 'branco', 'brilho', s, 6, M, 1.) for s in (-1, 1)], 'brilho')
-    f = G_('olho', FELIZ); a = arco_ or r * 1.25
-    for s in (-1, 1): tubos(f, [M @ V((s * x + a * u, y - r * .35 + abs(u) * r * .35, z + a * w)) for u, w in ((-1, -.35), (-.5, .35), (.5, .35), (1, -.35))], r * .33, 4)
-    f.fim(bevel=0)
-
-
 def botao(pos, normal, rx, ry, alto, cor_, nome, i=0, n=7, M=Matrix(), funda=.3):
     """Gominho colado numa superficie: so a frente existe. `funda` e quanto da altura entra na pele, para nao abrir fresta."""
     T_ = M @ Matrix.Translation(pos) @ V(normal).normalized().to_track_quat('Z', 'Y').to_matrix().to_4x4(); an = [2 * math.pi * (k + .5) / n for k in range(n)]
     return por_malha([tuple(T_ @ V((rx * math.cos(a), ry * math.sin(a), -alto * funda))) for a in an] + [tuple(T_ @ V((0, 0, alto)))], [(k, (k + 1) % n, n) for k in range(n)], cor_, nome, i)
 
 
-# ------------------------------------------------------------------ cercados
-def abrigo_ponto(c, x, y, z): return V((c[0] + x, c[1] + y, z))
-
-
-def galinheiro(rachado=False):
-    """Casinha azul em cima de pes, rampa, ninho e um ovo gigante no telhado: de longe ja se sabe o que sai dali."""
-    piso(.955, seme=1); C0 = (-.36, .44); L, F = .39, .30      # meia largura e meia profundidade da casinha
-    p = G_('madeira', 'pes_casa'); [p.membro((C0[0] + x * L * .82, C0[1] + y * F * .8, .0), (C0[0] + x * L * .82, C0[1] + y * F * .8, .34), .055, segs=6) for x in (-1, 1) for y in (-1, 1)]; p.fim()
-    # corpo em arco: o mesmo perfil do telhado, por isso encaixa
-    q = [(C0[0] - L, .30)] + arco(C0[0], L, .74, .26, 6) + [(C0[0] + L, .30)]; v = [(x, y, z) for y in (C0[1] - F, C0[1] + F) for x, z in q]; m = len(q); t = [(0, k, k + 1) for k in range(1, m - 1)] + [(m, m + k + 1, m + k) for k in range(1, m - 1)] + [x for k in range(m) for j in [(k + 1) % m] for x in ((k, m + k, m + j), (k, m + j, j))]; soltar([Prim(v, t, 'azul', 'casinha', 0, 50)], 'casinha')
-    fr = C0[1] - F - .012; n = 7; ab = [(C0[0] + .17 * math.cos(math.pi * i / n), .50 + .20 * math.sin(math.pi * i / n)) for i in range(n + 1)] + [(C0[0] - .17, .335), (C0[0] + .17, .335)]; soltar([por_malha([(x, fr, z) for x, z in ab] + [(C0[0], fr, .5)], [(i, (i + 1) % len(ab), len(ab)) for i in range(len(ab))], 'carvao', 'porta')], 'porta')
-    b = G_('creme', 'batente'); tubos(b, [(ab[-1][0] + .005, fr, .33)] + [(C0[0] + .185 * math.cos(math.pi * i / 5), fr, .50 + .21 * math.sin(math.pi * i / 5)) for i in range(6)] + [(ab[-2][0] - .005, fr, .33)], .034, 5); b.fim()
-    M = Matrix() if not rachado else Matrix.Translation((.05, -.02, -.055)) @ Matrix.Rotation(R(7), 4, 'Y')
-    pranchas(arco(C0[0], L + .10, .70, .385, 7), C0[1] - F - .10, C0[1] + F + .06, .05, ('tabua', 'madeira2'), M=M, fora=(4, 5) if rachado else ())
-    # rampa com travessas
-    a, z = V((C0[0], fr + .03, .335)), V((C0[0], fr - .43, .035)); d = (z - a); r = G_('tabua2', 'rampa'); r.caixa((.24, d.length, .045), (a + z) / 2, (math.degrees(math.atan2(-d.z, -d.y)), 0, 0)); r.fim(bevel=.012); tr = G_('madeira', 'travessas'); [tr.membro(a + d * k + V((-.11, 0, .035)), a + d * k + V((.11, 0, .035)), .017, segs=4) for k in (.22, .47, .72)]; tr.fim()
-    # ovo no ninho, no alto
-    if not rachado: O = (C0[0], C0[1] - .06, 1.13); nx = 0
-    else: O = (.10, -.47, .10); nx = 34      # rolou para o quintal, inteiro
-    g = G_('palha_sol', 'ninho'); g.bola(.235, (O[0], O[1], O[2] + .01), (1, .95, .42), irr=.10); g.fim(); e = G_('ovo', 'ovo'); e.bola(.180, (O[0], O[1], O[2] + .20), (.88, .88, 1.14), (0, nx, 0), irr=0); liso(e)
-    # caixa de ninho com dois ovos
-    N = (.42, .60); k = G_('tabua2', 'caixinha'); k.torno([(0, .02), (.20, .02), (.245, .22), (.20, .225), (.17, .13), (0, .13)], pos=(*N, 0), segs=9); k.fim(bevel=.012); s = G_('palha_sol', 'palha'); s.bola(.19, (*N, .20), (1, 1, .42), irr=.12); s.fim()
-    o = G_('ovo', 'ovos'); [o.bola(.066, (N[0] + x, N[1] + y, .285), (1.1, .9, .9), (0, 0, g_), irr=0) for x, y, g_ in ((-.055, -.03, 20), (.065, .015, -40))]; o.fim()
-    cocho((.70, -.26, .03), .60, .25, .17, 0, 'fuba')
-    # cerquinha: ripas claras de alturas diferentes e uma travessa
-    ps = []; rn = random.Random(4)
-    def fila(a, b, n, alto, giro):
-        for i in range(n):
-            u = i / (n - 1); x, y = a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u; cai = rachado and rn.random() < .30
-            ps.append(ripa((x, y, -.01), alto * rn.uniform(.93, 1.08) * (.62 if cai else 1), .125, .055, giro + rn.uniform(-3, 3), rn.uniform(-3, 3) + (16 if cai else 0), 'creme' if (i + len(ps)) % 3 else 'pano4', 'ripas', len(ps)))
-    fila((-.87, -.895), (.87, -.895), 7, .30, 0); fila((-.895, -.60), (-.895, .80), 5, .36, 90); fila((.895, -.60), (.895, .80), 5, .36, 90); fila((.10, .895), (.80, .895), 3, .40, 0); soltar(ps, 'ripas')
-    w = G_('madeira2', 'travessa'); w.membro((-.90, -.862, .165), (.90, -.862, .155 if not rachado else .06), .026, segs=4)
-    for s_ in (-1, 1): w.membro((s_ * .862, -.88, .20), (s_ * .862, .88, .20), .026, segs=4)
-    w.fim(bevel=0)
-    if rachado: secar_cercado()
-
-
-def secar_cercado(k=.34):
-    """Cercado que levou pancada: perde a cor, menos o bicho, o ovo e a comida."""
-    for ob in B.COL.objects:
-        if ob.name.split('.')[0] in ('casinha', 'pranchas', 'ripas', 'travessa', 'batente', 'rampa', 'pes_casa', 'postes', 'toras', 'parede', 'cupula', 'caixinha'): secar(ob, k)
-
-
-def poste(ps, x, y, alto, r=.075, cor_='madeira2'): ps.append(pau((x, y, -.01), (x + .006, y - .004, alto + r * .6), r, cor_, 'postes', len(ps), 5))
-
-
 def liso(g, minimo=15, **k):
     """`fim` de quem faz a silhueta: nunca fica com poucos lados, mesmo quando o resto da peca emagrece."""
     d = Q.dens; Q.dens = max(d, minimo); ob = g.fim(**k); Q.dens = d; return ob
-
-
-def curral(rachado=False):
-    """Cocheira de telhado azul, cerca de tora e uma garrafa de leite malhada no telhado."""
-    piso(1.44, seme=5); X, Y = -.38, .84; ps = []; [poste(ps, X + s * .86, y, 1.02, .078, 'madeira') for s in (-1, 1) for y in (.44, 1.27)]
-    # fundo de tabuas e cama de palha
-    pranchas([(0, z) for z in (.05, .33, .61, .89, 1.17)], -.85, .85, .035, ('tabua2', 'tabua'), 'parede', Matrix.Translation((X, 1.29, 0)) @ Matrix.Rotation(R(90), 4, 'Z'))
-    monte((X, .90, .02), .72, .36, .15, 'palha_sol', 'cama', 14, 3)
-    M = Matrix() if not rachado else Matrix.Translation((.02, -.03, -.10)) @ Matrix.Rotation(R(-5), 4, 'Y')
-    pranchas(arco(X, 1.02, 1.0, .46, 8, .9), .28, 1.40, .07, ('azul', 'azul2'), M=M, fora=(5, 6) if rachado else ())
-    # garrafa de leite com mancha de vaca
-    G0 = V((X - .02, .80, 1.47)) if not rachado else V((.35, -.86, .03)); T_ = Matrix.Translation(G0) @ Matrix.Rotation(R(-7 if not rachado else 9), 4, 'Y'); g = G_('leite', 'garrafa'); g.torno([(0, -.02), (.175, -.02), (.205, .05), (.205, .29), (.105, .43), (.095, .50), (0, .50)], segs=11, M=T_); liso(g, bevel=.02); k = G_('azul', 'tampa'); k.cone(.128, .118, .085, (0, 0, .49), segs=9, M=T_); k.fim(bevel=.02)
-    for ob in list(B.COL.objects):
-        if ob.name.startswith('garrafa'): lista(ob)[0].alfa[:] = POLIDA
-    m = G_('vaca2', 'malhas'); [m.bola(r, T_ @ V((.196 * math.sin(R(a)), -.196 * math.cos(R(a)), z)), (1, .30, e), (0, 0, a), irr=.0) for a, z, r, e in ((-22, .22, .092, 1.05), (34, .11, .066, .9), (48, .27, .050, 1.1), (-62, .08, .055, 1))]; m.fim(bevel=0)
-    # rolo de feno
-    h = G_('palha_som', 'feno'); h.torno([(0, -.24), (.23, -.24), (.27, -.18), (.27, .18), (.23, .24), (0, .24)], segs=12, M=Matrix.Translation((.98, 1.02, .27)) @ Matrix.Rotation(R(90), 4, 'X') @ Matrix.Rotation(R(12), 4, 'Y')); h.fim(bevel=.03); e_ = [V((.98 + r * math.cos(a), .765, .27 + r * math.sin(a))) for r, a in ((.03 + .19 * i / 11, i * 1.05) for i in range(12))]; soltar([corda(e_, .024, 'palha_sol', 'espiral', 0, 3)], 'espiral')
-    cocho((1.10, .02, .03), .98, .36, .28, 0, 'fuba2', 'verde_claro')
-    # balde e banquinho de tirar leite, no canto da frente
-    if not rachado:
-        b = G_('lata', 'balde'); b.torno([(0, .02), (.115, .02), (.150, .24), (.125, .245), (.115, .19), (0, .19)], pos=(-1.10, .02, .02), segs=9); b.fim(bevel=.01); l = G_('leite', 'leite_balde'); l.cone(.118, .118, .012, (-1.10, .02, .205), segs=8); l.fim(bevel=0); soltar([corda([V((-1.10 + .142 * math.cos(t_), .02 - .05 * math.sin(t_), .26 + .15 * math.sin(t_))) for t_ in np.linspace(0, math.pi, 6)], .017, 'madeira', 'alca')], 'alca')
-    # cerca de tora
-    to = []; H = 1.36; pts = [(-H, -H), (0, -H), (H, -H), (H, -.45), (H, .50), (H, H), (-H, H), (-H, .42), (-H, -.46)]
-    for x, y in pts: poste(ps, x, y, .50 if y < -1 else .64, .082)
-    soltar(ps, 'postes')
-    for a, b in ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (7, 8), (8, 0), (6, 7)):
-        (x0, y0), (x1, y1) = pts[a], pts[b]; h0, h1 = .50 if y0 < -1 else .64, .50 if y1 < -1 else .64; caiu = rachado and a in (1, 8)
-        for f in (.42, .80): to.append(corda([(x0, y0, h0 * f), (x1, y1, h1 * f if not caiu else .06)], [.048, .052], 'madeira', 'toras', len(to), 4))
-    soltar(to, 'toras')
-    if rachado: secar_cercado()
-
-
-def pompom(g, x, y, z, r=.088): g.bola(r, (x, y, z), irr=.04)
-
-
-def ovelheiro(rachado=False):
-    """Toca redonda de palha com um novelo gigante em cima; a cerca e de fio de la, com pompons."""
-    piso(1.44, 'piso2', seme=9); X, Y = -.50, .62; T_ = Matrix.Translation((X, Y, 0)); c = G_('palha_sol', 'cupula')
-    k = (lambda q: q) if not rachado else (lambda q: q)
-    c.torno([(0, 0), (.80, 0), (.83, .30), (.80, .42), (0, .42)], segs=14, M=T_); c.torno([(0, .36), (.86, .36), (.74, .66), (.66, .74), (0, .74)], segs=14, M=T_); ob = c.fim(bevel=.04)
-    d = G_('palha_som', 'cupula'); d.torno([(0, .68), (.72, .68), (.52, .92), (.34, 1.02), (0, 1.02)], segs=14 if not rachado else 8, M=T_); od = d.fim(bevel=.04 if not rachado else 0)
-    if rachado: quebrar(od, [(X + .36 * math.cos(R(a)), Y + .36 * math.sin(R(a)), .85) for a in (300, 60, 180)], .02, 4, {0: mtr(.30, -.62, .14) @ mrot(58, 10, 30) @ mesc(.8)})
-    fr = Y - .845; n = 8; ab = [(X + .30 * math.cos(math.pi * i / n), .36 + .30 * math.sin(math.pi * i / n)) for i in range(n + 1)] + [(X - .30, .02), (X + .30, .02)]; yy = lambda x, z: Y - math.sqrt(max(.01, (.875 - .12 * max(0, z - .36) / .3) ** 2 - (x - X) ** 2)) - .012
-    soltar([por_malha([(x, yy(x, z), z) for x, z in ab] + [(X, yy(X, .36), .36)], [(i, (i + 1) % len(ab), len(ab)) for i in range(len(ab))], 'carvao', 'porta')], 'porta')
-    soltar([corda([(X + .32, yy(X + .32, .02), .02)] + [(X + .325 * math.cos(math.pi * i / 6), yy(X + .325 * math.cos(math.pi * i / 6), .36 + .325 * math.sin(math.pi * i / 6)) - .01, .36 + .325 * math.sin(math.pi * i / 6)) for i in range(7)] + [(X - .32, yy(X - .32, .02), .02)], .056, 'azul', 'batente', 0, 5)], 'batente')
-    novelo(.275, (X, Y - .02, 1.20) if not rachado else (.42, -.70, .27), 'la', 'la2', 3, True, 20)
-    # tufo de la tosquiada, esquecido no canto
-    if not rachado: w = G_('la', 'la_solta'); [w.bola(r, (.52 + x, 1.02 + y, z), (1, 1, .86), irr=.06) for x, y, z, r in ((0, 0, .15, .19), (.17, -.12, .09, .12))]; w.fim()
-    cocho((1.10, .02, .03), .86, .34, .24, 0, 'palha_sol', 'folha_milho')
-    po = []; H = 1.36; pts = [(-H, -H), (-.46, -H), (.46, -H), (H, -H), (H, -.45), (H, .50), (H, H), (.45, H), (-H, H), (-H, .42), (-H, -.46)]; alt = lambda y: .48 if y < -1 else .62
-    for x, y in pts: poste(po, x, y, alt(y), .078)
-    soltar(po, 'postes'); f = []; cs = ('pano3', 'pano2', 'azul2'); pom = [G_(x, 'pompom') for x in cs]
-    for i in range(len(pts)):
-        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % len(pts)]; h0, h1 = alt(y0) * .86, alt(y1) * .86; solto = rachado and i in (1, 9)
-        if i in (7,): continue
-        q = [V((x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, h0 + (h1 - h0) * u - (.30 if solto else .15) * 4 * u * (1 - u))) for u in (0, .28, .72, 1)]; f.append(corda(q, .040, 'la', 'fios', i))
-        if y0 < -1 and y1 < -1 or i == 4: pompom(pom[i % 3], *(q[1] + q[2]) / 2 - V((0, .0, .055)))
-    soltar(f, 'fios'); [x.fim(bevel=0) for x in pom]
-    if rachado: secar_cercado()
 
 
 # ------------------------------------------------------------------ tacho
@@ -394,171 +247,14 @@ def tear_pente():
     soltar(ps, 'dentes')
 
 
-# ------------------------------------------------------------------ galinha
-def pecas_galinha():
-    c = G_('pena', 'corpo'); c.bola(.205, (0, .02, .285), (.98, 1.12, .96), irr=0); c.bola(.150, (0, -.115, .300), (1, .9, 1), irr=0); c.bola(.105, (0, .215, .385), (.80, 1, 1.0), irr=0); c.membro((0, .20, .36), (0, .285, .455), .075, .045); c.fim(fundir=.026)
-    r = G_('rabo_pena', 'rabo'); [r.bola(.092, (x * .062, .300 - abs(x) * .02, .490 - abs(x) * .035), (.42, .55, 1.25), (-24, x * 26, 0), irr=0) for x in (-1, 0, 1)]; r.fim()
-    h = G_('pena', 'cabeca'); h.membro((0, -.115, .33), (0, -.165, .52), .118, .098); h.bola(.122, (0, -.178, .560), (1, .98, .98), irr=0); h.fim(fundir=.024)
-    k = G_('crista', 'crista'); [k.bola(q, (0, y, z), (.62, 1, 1.12), irr=0) for y, z, q in ((-.232, .672, .040), (-.172, .700, .050), (-.106, .676, .042))]; k.bola(.034, (0, -.290, .488), (.80, .7, 1.35), irr=0); k.fim()
-    b = G_('bico', 'bico'); b.cone(.050, .006, .115, (0, -.262, .553), (98, 0, 0), segs=6); b.fim(bevel=0); olhinhos((.078, -.258, .600), .025, (.75, .7, 1.2), .030, brilho=False)
-    w = G_('pena2', 'asas'); [w.bola(.135, (s * .196, .035, .310), (.34, 1.08, .78), (-14, 0, s * -4), irr=0) for s in (-1, 1)]; w.fim()
-    p = G_('perna_ave', 'pes')
-    for s in (-1, 1): p.membro((s * .080, .02, .17), (s * .085, .0, .035), .023, segs=4); p.bola(.066, (s * .088, -.030, .018), (.85, 1.25, .34), irr=0)
-    p.fim(bevel=0)
-
-
-def juntas_galinha(p):
-    l = 'E' if p.v[:, 0].mean() > 0 else 'D'
-    return {'corpo': 'corpo', 'rabo': 'corpo', 'asas': 'asa' + l, 'pes': 'pe' + l}.get(p.nome, 'cabeca')
-
-
-def poses_galinha(ps):
-    def pose(z=0, est=1, rx=0, ry=0, cab=(0, 0, 0), estica=0, asa=(0, 0), pe=(0, 0, 0), pd=(0, 0, 0), x=0, y=0, rz=0, feliz=False):
-        """rx + abaixa o peito; cab = (abaixa, vira, tomba); asa = quanto cada uma abre; pe = (y, z, giro)."""
-        C_ = mtr(x, y, z) @ achatar(est, (0, 0, .15)) @ em((0, .03, .20), mrot(rx, ry, rz)); J = dict(corpo=C_, cabeca=C_ @ em((0, -.10, .36), mrot(cab[0] - 9, cab[2], cab[1]), mesc(1, 1, 1 + estica)))
-        for s, l, a in ((1, 'E', asa[0]), (-1, 'D', asa[1])): J['asa' + l] = C_ @ em((s * .165, .02, .41), mrot(0, -s * a, 0))
-        for l, k, sx in (('E', pe, .08), ('D', pd, -.08)): J['pe' + l] = mtr(x * .3, k[0], k[1]) @ em((sx, .02, .17), mrot(k[2]))
-        return [p.mover(J[p.junta]) for p in ps if p.nome not in ((ACORDADO, 'brilho') if feliz else (FELIZ,))]
-    q = [   # olha, cisca com um pe e com o outro, da um passo atras, mira e bica duas vezes
-        pose(0, 1.03, -5, 0, (-6, -30, 0), .05),
-        pose(-.008, .97, 6, 5, (4, -10, 0), 0, (6, 0), pd=(-.085, .055, -34)),
-        pose(.006, 1.02, 9, 7, (10, -6, 0), 0, (16, 4), pd=(.105, .045, 46)),
-        pose(-.008, .97, 6, -5, (6, 12, 0), 0, (0, 6), pe=(-.085, .055, -34)),
-        pose(.006, 1.02, 9, -7, (10, 6, 0), 0, (4, 16), pe=(.105, .045, 46)),
-        pose(.0, 1.05, -14, 0, (-14, 16, 10), .10, (4, 4), y=.03),
-        pose(-.012, .90, 44, 0, (46, 0, 0), .10, (16, 16), y=-.01),
-        pose(-.004, .96, 30, 0, (26, 6, 0), .02, (8, 8)),
-    ]
-    out = {f'Galinha_{i}': x for i, x in enumerate(q)}
-    f = [pose(-.030, .80, 8, 0, (2, 0, 0), 0, (30, 30), feliz=True), pose(.115, 1.16, -10, 6, (-12, 0, 0), .10, (112, 112), (.02, .115, 24), (-.02, .125, 24), feliz=True),
-         pose(.165, 1.04, -4, -5, (-8, 0, -8), .05, (62, 62), (-.02, .175, -16), (.02, .165, -10), feliz=True), pose(-.034, .78, 10, -3, (6, 0, 6), 0, (84, 84), feliz=True)]
-    out.update({f'Galinha_feliz_{i}': x for i, x in enumerate(f)})
-    a = [pose(.0, .97, 3, 6, (16, 0, 0), 0, pe=(-.075, 0, -16), pd=(.075, .012, 24)), pose(.014, 1.03, -2, 2, (-12, 0, 0), .05, pe=(-.005, 0, 0), pd=(-.02, .055, -8)), pose(.0, .97, 3, -6, (16, 0, 0), 0, pe=(.075, .012, 24), pd=(-.075, 0, -16)), pose(.014, 1.03, -2, -2, (-12, 0, 0), .05, pe=(-.02, .055, -8), pd=(-.005, 0, 0))]
-    out.update({f'Galinha_anda_{i}': x for i, x in enumerate(a)}); return out
-
-
-# ------------------------------------------------------------------ ovelha
-def tufo_la(centro, normal, r, alto, cor_, i, n=7, seme=0):
-    """Bolota de la com a marca do dedao no meio."""
-    d = V(normal).normalized(); M = Matrix.Translation(centro) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4(); g = random.Random(i * 7 + seme); g0 = g.uniform(0, 6); an = [g0 + 2 * math.pi * k / n for k in range(n)]; f = [g.uniform(.92, 1.08) for _ in an]; dx, dy = g.uniform(-.12, .12), g.uniform(-.12, .12)
-    v = [tuple(M @ V(((k * math.cos(a) * w + dx * b) * r, (k * math.sin(a) * w + dy * b) * r, h * alto))) for k, h, b in ((1.0, -.25, 0), (.93, .42, 0), (.52, .98, .7)) for a, w in zip(an, f)] + [tuple(M @ V((dx * r, dy * r, alto * .60)))]
-    t = [x for j in range(2) for k in range(n) for q in [(k + 1) % n] for x in ((j * n + k, j * n + q, (j + 1) * n + q), (j * n + k, (j + 1) * n + q, (j + 1) * n + k))] + [(2 * n + k, 2 * n + (k + 1) % n, 3 * n) for k in range(n)]
-    p = por_malha(v, t, cor_, 'la', i); p.tom = np.array([.70] * n + [1.] * n + [1.03] * n + [.80]); return p
-
-
-CORPO_O = dict(c=(0, .06, .50), r=(.285, .385, .270))
-
-
-def pecas_ovelha():
-    c, r = V(CORPO_O['c']), V(CORPO_O['r']); b = G_('la2', 'miolo_la'); b.bola(1, c, r, irr=0); b.fim(); ps = []; n = 19
-    for i in range(n):      # espalhados por igual, de cima para baixo
-        z = 1 - 1.50 * (i + .5) / n; a = i * 2.39996 + .5; k = math.sqrt(max(0, 1 - z * z)); d = V((k * math.cos(a), k * math.sin(a), z)); p = c + V((d.x * r.x, d.y * r.y, d.z * r.z)) * .84; m = V((d.x / r.x, d.y / r.y, d.z / r.z)); ps.append(tufo_la(p, m, .136 + .013 * (i % 3), .150, 'la' if i % 4 else 'la2', i))
-    soltar(ps, 'la'); t = G_('cara', 'cabeca'); t.bola(.158, (0, -.405, .640), (.92, 1.02, 1.06), irr=0); t.bola(.118, (0, -.492, .580), (.98, .92, .80), irr=0); t.fim(fundir=.030); f = G_('orelha_dentro', 'focinho'); f.bola(.034, (0, -.592, .612), (1.25, .55, .72), irr=0); f.fim(bevel=0)
-    olhinhos((.088, -.520, .690), .033, (.72, .62, 1.2), .036); e = G_('cara', 'orelhas'); [e.bola(.098, (s * .205, -.355, .665), (1.10, .52, .46), (0, s * 24, s * 10), irr=0) for s in (-1, 1)]; e.fim()
-    soltar([botao((s * .112, -.526, .612), (s * .62, -1, .05), .031, .024, .014, 'bochecha_bicho', 'bochechas', s, 8, funda=1.) for s in (-1, 1)], 'bochechas')
-    soltar([tufo_la((x, y, z), m, k, .105, 'la', 40 + i, 7) for i, (x, y, z, m, k) in enumerate(((0, -.415, .775, (0, -.35, 1), .112), (.092, -.345, .745, (.7, -.05, .8), .090), (-.092, -.345, .745, (-.7, -.05, .8), .090)))], 'topete')
-    soltar([pau((sx * .150, y, .36), (sx * .158, y, .008), .060, 'cara2', 'pernas', k, 7) for k, (sx, y) in enumerate((sx, y) for sx in (-1, 1) for y in (-.155, .270))], 'pernas')
-    l = G_('la', 'rabo'); tubos(l, [(0, .415, .60), (.02, .505, .575), (-.015, .555, .50), (.035, .60, .44)], .046, 5); l.fim(bevel=0)
-
-
-def juntas_ovelha(p):
-    l = 'E' if p.v[:, 0].mean() > 0 else 'D'
-    if p.nome == 'pernas': return ('f' if p.v[:, 1].mean() < 0 else 't') + l
-    if p.nome == 'orelhas': return 'orelha' + l
-    return 'rabo' if p.nome == 'rabo' else 'corpo' if p.nome == 'miolo_la' or (p.nome == 'la' and p.i < 40) else 'cabeca'
-
-
-def poses_ovelha(ps, nome='Ovelha', quadril=.36, frente=-.155, tras=.270, larg=.152, pescoco=(0, -.27, .60), orelha=(.125, -.36, .70), rabo=(0, .42, .60), tab=None, focinho=None, olha=10):
-    def pose(z=0, est=1, rx=0, ry=0, cab=(0, 0, 0), rab=0, ore=(0, 0), pes=((0, 0, 0),) * 4, x=0, y=0, rz=0, feliz=False, masca=0, dy=0, dz=0):
-        """rx + abaixa a frente; cab = (abaixa, vira, tomba); pes = (y, z, giro) de fE, fD, tE, tD; masca mexe o queixo."""
-        C_ = mtr(x, y, z) @ achatar(est, (0, 0, .1)) @ em((0, .06, quadril), mrot(rx, ry, rz)); H_ = C_ @ mtr(0, dy, dz) @ em(pescoco, mrot(cab[0] - olha, cab[2], cab[1])); J = dict(corpo=C_, cabeca=H_, rabo=C_ @ em(rabo, mrot(0, rab, rab * .6)))
-        J['queixo'] = H_ @ em(focinho, mtr(masca * .016, 0, -abs(masca) * .006), mesc(1, 1, 1 - .06 * abs(masca))) if focinho else H_
-        for s, l, a in ((1, 'E', ore[0]), (-1, 'D', ore[1])): J['orelha' + l] = H_ @ em((s * orelha[0], orelha[1], orelha[2]), mrot(0, -s * a, 0))
-        for k, (n, sx, py) in enumerate((('fE', 1, frente), ('fD', -1, frente), ('tE', 1, tras), ('tD', -1, tras))): a = pes[k]; J[n] = mtr(x * .35, a[0] + y * .4, a[1]) @ em((sx * larg, py, quadril), mrot(a[2]))
-        return [p.mover(J[p.junta]) for p in ps if p.nome not in ((ACORDADO, 'brilho') if feliz else (FELIZ,))]
-    a, f, c = tab(pose); out = {f'{nome}_{i}': x for i, x in enumerate(a)}; out.update({f'{nome}_feliz_{i}': x for i, x in enumerate(f)}); out.update({f'{nome}_anda_{i}': x for i, x in enumerate(c)}); return out
-
-
-def ovelha_tab(pose):
-    P0 = (0, 0, 0)
-    a = [   # olha, rumina, sacode a la, abaixa para comer, puxa o capim
-        pose(0, 1.02, 0, 0, (0, 18, 0), 0, (0, 0)), pose(-.006, .97, 0, 0, (6, 14, 5), 14, (-8, 6)),
-        pose(.0, 1.0, -3, 10, (-4, -6, -14), -26, (34, 30), x=.012), pose(.0, 1.0, -3, -10, (-4, 6, 14), 26, (30, 34), x=-.012), pose(-.012, .93, 2, 0, (4, 0, 0), 0, (-12, -12)),
-        pose(-.006, .98, 9, 0, (40, -6, 0), 8, (-14, -14), dy=-.03, dz=-.10), pose(-.010, .97, 11, 0, (52, 4, 0), -8, (-20, -20), dy=-.03, dz=-.13), pose(.0, 1.01, 3, 0, (18, 10, 6), 6, (6, -6), dz=-.03)]
-    f = [pose(-.045, .78, 0, 0, (10, 0, 0), 0, (-16, -16), feliz=True), pose(.20, 1.16, -14, 0, (-14, 0, 0), 24, (56, 56), ((-.05, .335, -30), (-.05, .335, -30), (.05, .165, 28), (.05, .165, 28)), feliz=True),
-         pose(.27, 1.04, 6, 7, (4, 0, 10), -24, (70, 70), ((-.05, .30, -18), (-.05, .30, -18), (.10, .30, 40), (.10, .30, 40)), feliz=True), pose(-.05, .76, 6, 0, (14, 0, -6), 10, (24, 24), feliz=True)]
-    c = [pose(0, .97, 2, 5, (6, 0, 0), 10, (0, 0), ((-.09, 0, -20), (.08, .015, 24), (.08, .015, 24), (-.09, 0, -20))), pose(.018, 1.03, -1, 0, (-3, 0, 0), 0, (8, 8), (P0, (-.02, .06, -8), (-.02, .06, -8), P0)),
-         pose(0, .97, 2, -5, (6, 0, 0), -10, (0, 0), ((.08, .015, 24), (-.09, 0, -20), (-.09, 0, -20), (.08, .015, 24))), pose(.018, 1.03, -1, 0, (-3, 0, 0), 0, (8, 8), ((-.02, .06, -8), P0, P0, (-.02, .06, -8)))]
-    return a, f, c
-
-
-# ------------------------------------------------------------------ vaquinha
-MALHAS_CORPO = [((.18, -.02, .84), .30), ((-.24, .34, .66), .25), ((.20, .52, .58), .19), ((-.20, -.26, .52), .16)]
-MALHAS_CABECA = [((.17, -.60, 1.02), .17)]
-
-
-def campo(manchas, seme=1):
-    c = np.array([m[0] for m in manchas]); r = np.array([m[1] for m in manchas])
-    def f(v): d = 1 - np.linalg.norm(v[:, None] - c, axis=2) / r; s = np.log(np.exp(d * 9).sum(1)) / 9; return s + .10 * np.array([noise.noise(V(p) * 3.2 + V((3, 8, seme))) for p in v])
-    return f
-
-
-def pecas_vaquinha():
-    c = G_('vaca', 'vaca'); c.bola(1, (0, .11, .600), (.300, .500, .285), quad=.88, irr=0); c.bola(.205, (0, -.34, .700), irr=0); [c.bola(.125, (sx * .160, y, .455), (1, 1.05, 1), irr=0) for sx in (-1, 1) for y in (-.215, .400)]; c.fim(fundir=.036)
-    soltar([corda([(sx * .165, y, .46), (sx * .168, y, .27), (sx * .170, y, .09)], [.100, .092, .072], 'vaca', 'pernas', k, 8) for k, (sx, y) in enumerate((sx, y) for sx in (-1, 1) for y in (-.205, .400))], 'pernas')
-    e = G_('olho', 'cascos'); [e.cone(.096, .086, .115, (sx * .170, y, 0), segs=7) for sx in (-1, 1) for y in (-.205, .400)]; e.fim(bevel=.02); u = G_('rosa', 'ubere'); u.bola(.12, (0, .30, .345), (1, 1.05, .72), irr=0); u.fim()
-    h = G_('vaca', 'cabeca'); h.membro((0, -.36, .74), (0, -.52, .86), .175, .160); h.bola(.245, (0, -.585, .895), (.96, .95, .94), quad=.90, irr=0); h.fim(fundir=.036)
-    r = G_('rosa', 'focinho'); r.bola(.170, (0, -.780, .815), (1.12, .74, .78), quad=.9, irr=0); r.fim(); soltar([botao((s * .072, -.898, .852), (s * .2, -1, .30), .021, .026, .016, 'olho', 'narinas', s, 7, funda=1.) for s in (-1, 1)], 'narinas')
-    o = G_('vaca2', 'orelhas'); [o.bola(.105, (s * .300, -.530, .985), (1.15, .50, .52), (0, s * 14, s * 8), irr=0) for s in (-1, 1)]; o.fim(); x = G_('chifre', 'chifres'); [x.membro((s * .115, -.545, 1.085), (s * .150, -.560, 1.195), .044, .020, segs=5) for s in (-1, 1)]; x.fim()
-    olhinhos((.150, -.770, .985), .046, (.72, .62, 1.22), .050)
-    M = Matrix.Translation((0, -.425, .785)) @ Matrix.Rotation(R(48), 4, 'X'); k = G_('vermelho', 'coleira'); k.torno([(.185, -.032), (.228, -.030), (.228, .030), (.185, .032)], segs=12, M=M); k.fim(bevel=0); s = G_('ouro', 'sino'); s.torno([(0, 0), (.066, 0), (.052, .075), (0, .10)], pos=(0, -.560, .530), segs=7); s.fim(bevel=.01)
-    b = G_('vaca', 'rabo'); b.membro((0, .575, .76), (0, .665, .46), .030, segs=5); b.fim(bevel=0); t = G_('vaca2', 'tufo_rabo'); t.bola(.058, (0, .672, .42), (1, 1, 1.45), irr=0); t.fim()
-    for ob in list(B.COL.objects):
-        for i, p in enumerate(REG.get(ob.name, ())):
-            if p.nome == 'vaca': REG[ob.name][i] = manchar(p, campo(MALHAS_CORPO), 'vaca2', .009, .008)
-            elif p.nome == 'cabeca': REG[ob.name][i] = manchar(p, campo(MALHAS_CABECA, 2), 'vaca2', .009, .008)
-            elif p.nome == 'focinho': p.alfa[:] = POLIDA
-
-
-def juntas_vaquinha(p):
-    l = 'E' if p.v[:, 0].mean() > 0 else 'D'
-    if p.nome == 'orelhas': return 'orelha' + l
-    if p.nome in ('cascos', 'pernas'): return ('f' if p.v[:, 1].mean() < 0 else 't') + l
-    return {'vaca': 'corpo', 'ubere': 'corpo', 'rabo': 'rabo', 'tufo_rabo': 'rabo', 'focinho': 'queixo', 'narinas': 'queixo'}.get(p.nome, 'cabeca')
-
-
-def vaquinha_tab(pose):
-    P0 = (0, 0, 0)
-    a = [   # rumina de verdade: a boca vai para um lado e para o outro; no meio, uma rabada na mosca e a orelha que espanta
-        pose(0, 1.0, 0, 0, (0, 14, 0), 0, (0, 0), masca=1), pose(-.004, .985, 0, 0, (4, 14, 2), 22, (0, 0), masca=0), pose(0, 1.0, 0, 0, (0, 13, 0), 44, (0, -20), masca=-1), pose(.004, 1.015, 0, 1.5, (-2, 8, -3), 20, (28, 0), masca=0),
-        pose(.004, 1.015, 0, 1.5, (-4, -4, -4), -20, (-18, 0), masca=1), pose(0, 1.0, 0, 0, (0, -8, 0), -44, (22, 6), masca=0), pose(-.004, .985, 0, -1.5, (5, -6, 3), -20, (0, 24), masca=-1), pose(0, .99, 0, 0, (4, 6, 2), 0, (0, -10), masca=0)]
-    f = [pose(-.028, .86, 2, 0, (12, 0, 0), 0, (-18, -18), feliz=True), pose(.11, 1.10, -9, 4, (-16, 0, 8), 50, (40, 40), ((-.05, .12, -22), (-.05, .12, -22), (.02, .06, 10), (.02, .06, 10)), feliz=True),
-         pose(.12, 1.03, 5, -4, (-6, 0, -10), -50, (52, 52), ((-.02, .13, -8), (-.02, .13, -8), (.06, .16, 24), (.06, .16, 24)), feliz=True), pose(-.032, .84, 4, 0, (14, 0, 5), 20, (14, 14), feliz=True)]
-    c = [pose(0, .985, 1, 3, (7, 0, 0), 14, (0, 0), ((-.09, 0, -14), (.09, .014, 18), (.09, .014, 18), (-.09, 0, -14))), pose(.014, 1.015, 0, 0, (-3, 0, 0), 0, (10, 10), (P0, (-.02, .05, -6), (-.02, .05, -6), P0)),
-         pose(0, .985, 1, -3, (7, 0, 0), -14, (0, 0), ((.09, .014, 18), (-.09, 0, -14), (-.09, 0, -14), (.09, .014, 18))), pose(.014, 1.015, 0, 0, (-3, 0, 0), 0, (10, 10), ((-.02, .05, -6), P0, P0, (-.02, .05, -6)))]
-    return a, f, c
-
-
 # ------------------------------------------------------------------ escrever
 GRANDE = dict(minimo=5, aresta=1.2, torto=.010, variar=.035); LEVE = dict(minimo=5, variar=.03)
 # nome: (funcao, limite, ajustes, alcance da sombra dos cantos, 'chao' ou 'eixo')
 PECAS = {
-    'Galinheiro': (galinheiro, 1500, GRANDE, .40, 'chao'), 'Galinheiro_rachado': (lambda: galinheiro(True), 1500, GRANDE, .40, 'chao'),
-    'Curral': (curral, 1500, GRANDE, .45, 'chao'), 'Curral_rachado': (lambda: curral(True), 1500, GRANDE, .45, 'chao'),
-    'Ovelheiro': (ovelheiro, 1500, GRANDE, .45, 'chao'), 'Ovelheiro_rachado': (lambda: ovelheiro(True), 1500, GRANDE, .45, 'chao'),
     'Tacho': (tacho, 2000, GRANDE, .40, 'chao'), 'Tacho_colher': (tacho_colher, 260, LEVE, .2, 'eixo'), 'Tacho_rachado': (lambda: tacho(True), 2000, GRANDE, .40, 'chao'),
     'Queijeira': (queijeira, 2000, GRANDE, .40, 'chao'), 'Queijeira_prensa': (queijeira_prensa, 500, LEVE, .2, 'eixo'), 'Queijeira_rachada': (lambda: queijeira(True), 2000, GRANDE, .40, 'chao'),
     'Tear': (tear, 2000, GRANDE, .40, 'chao'), 'Tear_pente': (tear_pente, 420, LEVE, .2, 'eixo'), 'Tear_rachado': (lambda: tear(True), 2000, GRANDE, .40, 'chao'),
 }
-OV = dict(quadril=.36); VA = dict(nome='Vaquinha', quadril=.44, frente=-.205, tras=.400, larg=.170, pescoco=(0, -.36, .74), orelha=(.215, -.53, .985), rabo=(0, .56, .76), tab=vaquinha_tab, focinho=(0, -.70, .815))
-# nome: (pedacos, junta de cada um, poses, limite, fundidos por densidade, alcance)
-BICHOS = {
-    'Galinha': (pecas_galinha, juntas_galinha, poses_galinha, 800, dict(corpo=250, cabeca=170), .25),
-    'Ovelha': (pecas_ovelha, juntas_ovelha, lambda ps: poses_ovelha(ps, tab=ovelha_tab, **OV), 1200, dict(cabeca=150), .32),
-    'Vaquinha': (pecas_vaquinha, juntas_vaquinha, lambda ps: poses_ovelha(ps, **VA), 1500, dict(vaca=330, cabeca=230), .40),
-}
-
-
 def bate(n, quais): return not quais or any(n == q or (q.endswith('*') and n.startswith(q[:-1])) for q in quais)
 
 
@@ -593,22 +289,6 @@ def escrever_pecas(g, tabela, quais=None):
     return tab
 
 
-def escrever_poses(g, nome, pecas_, junta, poses, lim, fundidos, alc, quais=None, uv=uv_cubo, chao=-.004):
-    """Todas as poses de um bicho na mesma densidade: a malha nao pode mudar de cara de uma pose para outra."""
-    t0 = time.time()
-    if quais and not any(q.split('_')[0].rstrip('*') == nome for q in quais): return {}
-    for d in (20, 18, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6):
-        limpar(); Q.dens = d; Q.minimo = 5; Q.fundido = {k: round(v * min(1, .55 + d / 36)) for k, v in fundidos.items()}; rn = random.Random(sum(map(ord, nome))); ps = [uv(p, rn) for p in modelar(pecas_)[0]]
-        for p in ps: p.junta = junta(p)
-        todas = poses(ps); alvo = {k: x for k, x in todas.items() if bate(k, quais)}
-        if not RASCUNHO and contar(next(iter(todas.values()))) > lim * 1.7: continue        # longe demais: nem corta
-        q = {k: aparar_chao(cortar(x), chao) for k, x in alvo.items()}; mx = max(map(contar, q.values()))
-        if mx <= lim or (RASCUNHO and mx <= lim * 1.6): break
-    else: raise SystemExit(f'{nome} nao coube: {mx} > {lim}')
-    for k, x in q.items(): g.no(k, mesh=g.malha(k, fechar_(x, alc)))
-    print(f'{nome}: {len(q)} poses, ate {mx}/{lim} (densidade {d}, {time.time() - t0:.0f}s)', flush=True); return {k: contar(x) for k, x in q.items()}
-
-
 def gd(p): return [round(float(p[0]), 3), round(float(p[2]), 3), round(float(-p[1]), 3)]
 
 
@@ -618,11 +298,8 @@ def escrever_json(arq, d):
 
 
 def pontos(saida=SAIDA):
-    """Onde encaixar, em metros da Godot, a partir da origem do lote. `anda` e o meio e `anda_meia` a meia medida do retangulo onde cabe o MEIO do bicho, virado para qualquer lado; `come` e onde ele para, olhando para `cocho`."""
-    d = {'Galinheiro': dict(anda=gd((-.13, -.48, .03)), anda_meia=[.29, 0, .06], come=gd((.34, -.26, .03)), cocho=gd((.70, -.26, .17)), dorme=gd((-.36, .20, .34)), pronto=gd((-.36, .38, 1.85)), fumaca=gd((-.2, .4, 1.0)), rampa=gd((-.36, -.30, .04))),
-         'Curral': dict(anda=gd((-.13, -.30, .03)), anda_meia=[.33, 0, .20], come=gd((.12, .02, .03)), cocho=gd((1.10, .02, .28)), dorme=gd((-.40, .66, .05)), pronto=gd((-.40, .74, 2.35)), fumaca=gd((0, .8, 1.4))),
-         'Ovelheiro': dict(anda=gd((-.25, -.70, .03)), anda_meia=[.45, 0, .08], come=gd((.36, .02, .03)), cocho=gd((1.10, .02, .24)), dorme=gd((-.50, -.28, .03)), pronto=gd((-.50, .52, 1.95)), fumaca=gd((-.3, .6, 1.05))),
-         'Tacho': dict(colher=gd((0, 0, CALDA)), fumaca=gd((0, .05, 1.15)), fogo=gd((0, -.72, .30)), pronto=gd((0, -.1, 1.75))),
+    """Onde encaixar, em metros da Godot, a partir da origem do lote."""
+    d = {'Tacho': dict(colher=gd((0, 0, CALDA)), fumaca=gd((0, .05, 1.15)), fogo=gd((0, -.72, .30)), pronto=gd((0, -.1, 1.75))),
          'Queijeira': dict(prensa=gd((0, .18, PRENSA_ALTA)), prensa_ate=gd((0, .18, PRENSA_ALTA - PRENSA_CURSO)), fumaca=gd((.1, .2, 1.55)), pronto=gd((0, 0, 2.55)), pingo=gd((0, -.545, .24))),
          'Tear': dict(pente=gd(no_tear(0, 1.12, .085)), pente_ate=gd(no_tear(0, .90, .085)), fumaca=gd(no_tear(0, 1.3)), pronto=gd((0, .3, 2.15)))}
     escrever_json(os.path.join(saida, 'criacao.json'), d); return d
@@ -637,7 +314,6 @@ def argumentos():
 
 def principal():
     quais, saida = argumentos(); comecar(); B.E.cores.update(CORES, vidro_claro='#CDEBF2'); g = glb.Glb(); escrever_pecas(g, PECAS, quais)
-    for n, x in BICHOS.items(): escrever_poses(g, n, *x, quais=quais)
     g.salvar(os.path.join(saida, 'criacao.glb.tmp')); os.replace(os.path.join(saida, 'criacao.glb.tmp'), os.path.join(saida, 'criacao.glb')); pontos(saida)
 
 

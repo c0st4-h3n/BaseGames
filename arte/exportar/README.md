@@ -37,12 +37,13 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 | `inimigos.py`, `vaca.py` | Poses por troca de malha |
 | `personagem.py`, `cabelos.py`, `roupas.py` | O personagem em peças: esqueleto, gestos, o que vai na mão, 8 cabelos e 40 roupas; e `roupas.json` (o que cada uma esconde, e se é larga, passa por baixo ou se vê de costas). `conferir_personagem.py` confere |
 | `cenario.py` | Peças do cenário e `cenario.json` (a prova de velocidade usa os dois: não mexer) |
-| `fazenda.py` | Peças do Marco 1: terra, brotos, colheita, caixote, mira, seta, caminho, flor leve |
+| `fazenda.py` (com `obras.py`) | Peças do Marco 1: terra, brotos, colheita, caixote, mira, seta, caminho, flor leve. Em `obras.py`, o cata-vento, o toco, as fitas e as pilhas; e `obras.json` com o pino do galo |
 | `maquinas.py` | Peças do Marco 2: máquinas, esteiras, defesa, itens, marcas do ataque, enfeites; e `maquinas.json` com os pontos de encaixe |
-| `criacao.py` | Cercados, bichos em troca de malha, tacho, queijeira e tear; e `criacao.json` com os pontos de encaixe |
+| `criacao.py` | Tacho, queijeira e tear; e `criacao.json` com os pontos de encaixe |
+| `trabalho.py` | Os lugares de trabalho das três famílias: granja, leiteria e fiação; e `trabalho.json` com a parte que gira e os 4 lugares de cada uma |
 | `defesas.py` | Isca, esguicho e jato; e `defesas.json` |
 | `ressecados.py` | Casca, Poeira e Grandão com os 4 chapéus; e `poeira.json`, `grandao.json`. `conferir_criacao.py` confere os três |
-| `casas.py`, `estacoes.py` | As 12 casas, a praça, o quarto, as árvores por estação e a terra seca; `conferir_casas.py` confere |
+| `casas.py` (com `casas_familia.py`), `estacoes.py` | As 16 casas, os puxadinhos das três famílias, a praça, o quarto, as árvores por estação e a terra seca; `conferir_casas.py` confere |
 | `enfeites.py`, `moveis.py` | Os 57 enfeites e caminhos e os 18 móveis; e `enfeites.json` com cor de fábrica, luz e o que se mexe. `conferir_enfeites.py` confere |
 | `moradores.py` (com `moradores_corpos.py` e `moradores_gestos.py`) | Os 16 vizinhos animados, um `.glb` cada, e `moradores/moradores.json` com passada, altura, pontos e, nas três famílias, `roupa`. Exporte tudo numa chamada só: duas ao mesmo tempo brigam pelo `.json`. `conferir_moradores.py` confere |
 | `plantas.py`, `itens.py` | As 9 plantas novas em todas as idades, o que se colhe e os itens da esteira; `conferir_plantas.py` confere os dois |
@@ -75,6 +76,13 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 - **Besta:** `_0` armada, `_1` disparada. `Besta_topo_pedra_*` tem os reforços claros e a ponta de pedra. Os virotes têm a origem no meio e apontam para +Z.
 - **`Planta_comida`** nasce na altura de plantar (0,10 m), como as outras plantas.
 - **`Alcance`** tem raio 1 e a largura já conta com escala perto de 5.
+
+## Famílias, trabalho e obra
+
+- **Puxadinhos:** `Casa_<id>_mais_1`, `_2` e `_3` têm a mesma origem e o mesmo giro de `Casa_<id>` e se somam: com três parentes desenham-se os quatro. Usam a mesma cor trocável da parede.
+- **`trabalho.json`:** por lugar, onde encaixa a parte solta (`prato`, `batedeira`, `roda`), em que eixo ela gira (`gira`: x, y ou z), `pronto`, `fumaca`, `luz` e `lugares`: quatro pares `onde` e `giro` (radianos, 0 olha para +Z), a dona primeiro. Os parentes foram conferidos com 0,86 do tamanho.
+- **Cata-vento:** `Catavento_galo` vai no ponto `galo` de `obras.json`. No giro 0 a seta aponta para +Z (para baixo no mapa); para apontar para a direção `d`, `rotation.y = atan2(d.x, d.z)`. O poste fica no giro 0, senão o N deixa de ser o norte do mapa.
+- **Fitas:** `Fita` serve em `Arvore`, `Ipe` e `Mangueira`, em qualquer estação; `Fita_Tronco_caido` e `Fita_Rochedo` são só deles. Sempre no mesmo lugar, giro e escala da peça marcada.
 
 ## Ressecados
 
