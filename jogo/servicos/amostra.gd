@@ -35,10 +35,10 @@ fonte 15 29
 casa_sapo 34 9
 casa_tamandua 24 -5
 casa_lobo -9 4
-casa_ovelha 12 15
-casa_vaca 16 15
-casa_galinha 20 15
-casa_joao 24 15
+casa_ovelha 11 15
+casa_vaca 17 15
+casa_galinha 21 15
+casa_joao 25 15
 granja -4 9
 leiteria -9 9
 fiacao -13 9
@@ -68,9 +68,9 @@ quadro_avisos 21 27
 canteiro_rosa 14 28 0 0
 canteiro_margarida 17 31 0 2
 canteiro_lavanda 14 30
-canteiro_lavanda 15 17
-canteiro_margarida 19 17 0 1
-vaso_girassol 23 17
+canteiro_lavanda 14 17
+canteiro_margarida 20 17 0 1
+vaso_girassol 24 17
 canteiro_rosa 21 28 0 4
 roseira 6 25
 roseira 10 28
