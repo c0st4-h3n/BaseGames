@@ -44,6 +44,8 @@ func _ready() -> void:
 			if f[0] == StringName(a.dica):
 				break
 			jogo.guia.feitos[f[0]] = 9
+	if a.has("recado"):                          # recado=60: a manha mais cheia que existe, com estes segundos no total
+		jogo.hud.recado("8 da Primavera. 14 plantas cresceram, 9 no ponto de colher, 2 sem água não cresceram.\nA Iara viu poeira na beirada esquerda e deixou 12 cercas. Eles chegam depois de amanhã.\nO Seu Zeca consertou uma máquina. O Tião já regou 3 canteiros. O Nico vendeu 6 sacos de farinha por 288 moedas. O Rudá trouxe 7 sementes de girassol e terra para 1 canteiro.", float(a.recado))
 	if a.has("em"):
 		jogo.heroi.levar(_par(a.em))
 		jogo.ambiente.seguir(jogo.heroi.position, -1.0)

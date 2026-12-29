@@ -207,11 +207,16 @@ func _atender(feitas: Array) -> void:
 					mudou_obra.emit(a.q)
 			&"regar":
 				var n := int(a.get("n", 0))
+				a.n = 0
 				for q in cultivos.canteiros:
-					if n > 0 and cultivos.com_sede(q):
+					if a.n < n and cultivos.com_sede(q):
 						cultivos.regar(q)
-						n -= 1
+						a.n += 1
 						mudou_canteiro.emit(q)
+			&"avisar":
+				if sinal().get("quando") != "depois": # e um dia so por ataque
+					a.cercas = 0
+				economia.pecas.cerca += int(a.cercas)
 
 
 ## Ninguem fica preso: sem moeda, sem semente que sirva agora, sem colheita e sem planta, aparecem sementes no caixote.

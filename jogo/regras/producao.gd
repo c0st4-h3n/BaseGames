@@ -97,11 +97,6 @@ func usa(maquina: String, item: String) -> bool:
 	return _receitas.get(maquina, []).any(func(r: Receita) -> bool: return _sabe.has(r) and r.entra.has(item))
 
 
-## O mesmo, nesta maquina aqui, que pode estar fazendo uma receita so.
-func usa_em(o: Dictionary, item: String) -> bool:
-	return _cabe.get(o.q, {}).has(item)
-
-
 func e_maquina(o: Dictionary) -> bool:
 	return not o.is_empty() and _receitas.has(o.id)
 

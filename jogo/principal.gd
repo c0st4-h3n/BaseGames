@@ -739,13 +739,14 @@ func _virou_dia(r: Dictionary) -> void:
 	var frase := "%s. %s." % [Hud.por_extenso(r.dia), ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
 	if Calendario.estacao(r.dia) != Calendario.estacao(maxi(r.dia - 1, 1)) and mundo.economia.sementes.keys().any(func(id: String) -> bool: return mundo.economia.sementes[id] > 0 and not mundo.na_estacao(id)):
 		frase += "\nAs sementes que sobraram ficam guardadas até a estação delas voltar."
-	var vizinhos := _de_madrugada(r)
-	for x in vizinhos:
-		frase += "\n" + x
 	var sinal := mundo.sinal()
 	if sinal.get("quando") in ["amanha", "depois"]:
 		var lado: String = ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][sinal.lados[0]]
-		frase += "\nApareceram pegadas secas %s da fazenda…" % lado if sinal.quando == "amanha" else "\nA Iara viu poeira %s. Eles chegam depois de amanhã." % lado
+		var cercas: int = r.vila.ajudas.reduce(func(n: int, a: Dictionary) -> int: return n + int(a.get("cercas", 0)), 0)
+		frase += "\nApareceram pegadas secas %s da fazenda…" % lado if sinal.quando == "amanha" else "\nA Iara viu poeira %s%s. Eles chegam depois de amanhã." % [lado, " e deixou %d cercas" % cercas if cercas > 0 else ""]
+	var vizinhos := _de_madrugada(r)
+	if not vizinhos.is_empty():
+		frase += "\n" + " ".join(vizinhos)
 	_resumo = [frase, r.ataque]
 	if (r.ataque as Dictionary).is_empty():
 		hud.recado(frase, 5.0 + 1.5 * vizinhos.size())
@@ -765,6 +766,8 @@ func _de_madrugada(r: Dictionary) -> Array[String]:
 				frases.append("%s trouxe %d sementes de %s%s." % [quem, a.sementes[id], ajustes.cultivo(id).nome.to_lower(), " e terra para 1 canteiro" if a.terra > 0 else ""])
 			&"consertar" when (r.ataque as Dictionary).is_empty(): # na manha do ataque, o resumo ja mostra quem conserta
 				frases.append("%s consertou uma máquina." % quem)
+			&"regar" when a.n > 0:
+				frases.append("%s já regou %s." % [quem, "um canteiro" if a.n == 1 else "%d canteiros" % a.n])
 	return frases
 
 
