@@ -12,6 +12,7 @@ extends Node3D
 const ALCANCE := 1.35                           ## metros em que da para conversar
 const OI := 2.7                                 ## e em que ele percebe a pessoa
 const ESQUECE := 5.0                            ## afastou isto, o proximo encontro ganha outro aceno
+const EM_CIMA_DO_BALAO := Vector2(0.36, 0)      ## a camera da conversa mira um pouco ao lado dele: o bico do balao aponta para a cabeca
 const PASSO_FIXO := 12.0
 const MAX_BALOES := 4
 
@@ -19,6 +20,7 @@ var mundo: Mundo
 var chovendo := false: set = _por_chuva
 var caminhos := VizinhoCaminhos.new()
 var roteiro := VizinhoRoteiro.new()
+var vista := VizinhoVista.new()
 var gente: Dictionary[String, Vizinho] = {}
 var sei: Dictionary[String, Dictionary] = {}    ## o que a tela lembra de cada um: ver `_novo`
 var heroi := Vector2.INF                        ## a ultima vez que perguntaram quem esta perto
@@ -32,6 +34,7 @@ var _vez := 0
 var _n := 0
 var _recolhidos := false
 var _conversa := ""
+var _chega: Tween
 
 
 func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos) -> void:
@@ -45,6 +48,7 @@ func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos
 	_pecas.sombra = false
 	add_child(_pecas)
 	roteiro.montar(self, cenario)
+	vista.montar(de, cenario)
 	mundo.mudou_obra.connect(_mudou_obra)
 	mundo.mudou_canteiro.connect(caminhos.sujar)
 	mundo.fato.connect(_fato)
@@ -93,6 +97,7 @@ func encarar(id: String, lugar: Vector2) -> void:
 	heroi = lugar
 	sei[id].conversa = true
 	roteiro.conversar(id, lugar)
+	vista.abrir((sei[id].fim + lugar) * 0.5)
 
 
 func _soltar(id: String) -> void:
@@ -102,16 +107,34 @@ func _soltar(id: String) -> void:
 	sei[id].acenou = true
 	sei[id].gestos.clear()
 	gente[id].fala = false
+	gente[id].pressa = false
 	gente[id].segurar(null)
 	if _conversa == id:
 		_conversa = ""
+		vista.fechar()
+
+
+## A camera da conversa. De perto e baixa, a nao ser que uma casa tampe: ai olha mais de cima.
+func chegar_perto(onde: Vector2, largura: float) -> void:
+	if _conversa == "":
+		ambiente.chegar_perto(onde, largura)
+		return
+	var v := gente[_conversa]
+	var incl := deg_to_rad(vista.graus((sei[_conversa].fim + heroi) * 0.5))
+	var no_banco := v.chao if v.sentado and v.lugar().distance_to(sei[_conversa].fim) < 0.1 or sei[_conversa].janela else 0.0
+	onde.y -= (no_banco + maxf(v.altura() - 1.2, 0.0) * 0.6) / tan(incl)   # sentado no alto, ou alto mesmo: a camera sobe junto
+	largura *= clampf(v.altura() / 1.25, 1.0, 1.15)
+	if _chega != null:
+		_chega.kill()
+	_chega = create_tween()
+	_chega.tween_method(func(_x: float) -> void: ambiente._levar(onde, largura, incl, get_process_delta_time(), 7.0), 0.0, 1.0, 1.0)
 
 
 ## Onde a camera e as setas acham o vizinho. `Vector2.INF` se nao esta na rua.
 func onde(id: String) -> Vector2:
 	if not gente.has(id) or sei[id].dentro or not gente[id].visible:
 		return Vector2.INF
-	return sei[id].fim if sei[id].conversa else gente[id].lugar()
+	return sei[id].fim + EM_CIMA_DO_BALAO if sei[id].conversa else gente[id].lugar()
 
 
 ## Poe todo mundo no lugar da hora, de uma vez: abriu o jogo, dormiu, voltou do replay.
@@ -126,6 +149,7 @@ func refazer() -> void:
 	var k := 0
 	for id in gente:
 		var s := _novo()
+		s.banca = sei[id].banca if sei.has(id) else -1
 		sei[id] = s
 		var o := roteiro.agora(id)
 		s.chave = _chave(o)
@@ -170,7 +194,7 @@ func em_casa(id: String) -> bool:
 # ------------------------------------------------------------------ a batida
 static func _novo() -> Dictionary:
 	return {chave = "", parte_em = 0, vez = 0, fim = Vector2.INF, dentro = false, janela = false, conversa = false, longe = false,
-		acenou = false, parado_em = -999, gestos = [], pendente = &"", subiu = false, balao = &"", balao_ate = 0, balao_em = 0, espia_em = 0, assento = "", com = "", travado = 0, festa = false}
+		acenou = false, parado_em = -999, gestos = [], pendente = &"", subiu = false, balao = &"", balao_ate = 0, balao_em = 0, espia_em = 0, assento = "", com = "", travado = 0, festa = false, banca = -1}
 
 
 func _chamar_gente() -> void:
@@ -199,6 +223,7 @@ func _bateu(n: int) -> void:
 	_resto -= int(_resto)
 	if passos == 0 or mundo == null:
 		return
+	vista.bateu()
 	if gente.size() != mundo.vila.estado.size() + (1 if mundo.vila.esperando != "" else 0):
 		_chamar_gente()
 	if gente.is_empty():
@@ -397,7 +422,7 @@ func mudou_peca() -> void:
 
 
 func soltar(peca: String, id: String, quantos: int, forca := 1.0) -> void:
-	_efeitos.soltar(peca, gente[id].topo() + Vector3(0, -0.15, 0), quantos, forca)
+	_efeitos.soltar(peca, gente[id].topo() + Vector3(0, 0.0, -0.3), quantos, forca)
 
 
 ## So refaz a lista quando ha balao no ar ou alguma peca mudou de lugar.
@@ -424,6 +449,7 @@ func _desenhar_pecas() -> void:
 		var falta: int = s.balao_ate - _n
 		var e := 0.55 if k == 0 or falta <= 1 else (1.18 if k == 1 else (0.94 if k == 2 else 1.0))
 		var torto := 0.06 if k / 4 % 2 == 0 else -0.05
-		_pecas.por("Balao_" + String(s.balao), Transform3D(Basis(Vector3.BACK, torto).scaled(Vector3.ONE * e * 0.92), gente[id].topo() + Vector3(0.12, 0.02, 0.0)))
+		var lado := -0.75 if s.conversa and heroi.x > gente[id].lugar().x else 0.75      # do lado de fora da conversa, sem tampar o rosto
+		_pecas.por("Balao_" + String(s.balao), Transform3D(Basis(Vector3.BACK, torto).scaled(Vector3.ONE * e * 0.92), gente[id].topo() + Vector3(lado * gente[id].raio(), 0.1, 0.0)))
 	roteiro.desenhar(_pecas, _n)
 	_pecas.terminar()

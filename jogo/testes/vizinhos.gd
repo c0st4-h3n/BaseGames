@@ -89,3 +89,22 @@ func teste_abre_com_todos() -> void:
 		var o: Dictionary = jogo.mundo.vila.onde(id)
 		print("     ", id, " ", o, " ", vv.gente[id].lugar(), " ", vv.gente[id].fazendo(), " ", vv.sei[id].fim)
 	_fechar()
+
+
+## Quanto custa: a batida com todos a vista, e com todos longe da camera.
+func teste_peso() -> void:
+	for h: float in [0.35, 0.6, 0.76, 0.84]:
+		var vv := await _vila(TODOS, h, 22)
+		_batidas(200)
+		for longe in [false, true]:
+			Fotos.camera(jogo, Vector2(0, 17) if not longe else Vector2(200, 200), 60.0)
+			_batidas(4)
+			var t := Time.get_ticks_usec()
+			var pior := 0
+			for i in 240:
+				var a := Time.get_ticks_usec()
+				_batidas(1)
+				pior = maxi(pior, Time.get_ticks_usec() - a)
+			var media := (Time.get_ticks_usec() - t) / 240.0
+			print("     hora %.2f %s: %.2f ms por batida (pior %.1f), %.2f ms por quadro" % [h, "longe" if longe else "perto", media / 1000.0, pior / 1000.0, media / 5000.0])
+		_fechar()

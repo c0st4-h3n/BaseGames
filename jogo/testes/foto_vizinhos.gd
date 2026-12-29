@@ -6,7 +6,7 @@ const TODOS := ["capivara", "tatu", "angola", "tamandua", "quati", "arara", "tuc
 
 ## Onde cada um mora na vila das fotos e dos testes, em metros. A mesa fica no largo do sul.
 const CASAS := {"capivara": Vector2(-5, 14.5), "tatu": Vector2(5, 14), "angola": Vector2(-9, 14.5), "tamandua": Vector2(9, 14), "quati": Vector2(-5.5, 20), "arara": Vector2(5.5, 20),
-	"tucano": Vector2(9.5, 19.5), "sapo": Vector2(-9.5, 20), "preguica": Vector2(-13, 17), "onca": Vector2(13, 17), "jabuti": Vector2(0, 21.5), "lobo": Vector2(8, 3)}
+	"tucano": Vector2(9.5, 19.5), "sapo": Vector2(-9.5, 20), "preguica": Vector2(-13, 17), "onca": Vector2(13, 17), "jabuti": Vector2(-8.5, 9), "lobo": Vector2(8, 3)}
 const COISAS := [["mesa", Vector2(0, 17)], ["banca", Vector2(3.5, 17.5)], ["banco", Vector2(-3, 17)], ["banco_tronco", Vector2(-3, 18.5)], ["cadeira_balanco", Vector2(-11.5, 17.8)], ["mesa_piquenique", Vector2(3, 19.7)],
 	["rede", Vector2(-13, 20)], ["balanco", Vector2(-2.6, 20)], ["canteiro_margarida", Vector2(2.5, 14.8)], ["roseira", Vector2(-2.5, 14.8)], ["lampiao", Vector2(2.5, 21)]]
 
@@ -50,6 +50,8 @@ static func por(m: Mundo, id: String, onde: Vector2, cenario: Cenario = null) ->
 				for o: Dictionary in m.obras.feitas.values():
 					if o.lado.x == 3 and absf(Obras.meio(o).x - c.x) < 2.6 and absf(Obras.meio(o).y - c.y) < 5.5:
 						d += 3.0
+				if absf(c.x) < 4.6 and c.y > 11.0 and c.y < 23.5:
+					d += 8.0
 			if d < perto and m.impede(id, p) == "":
 				perto = d
 				melhor = p
@@ -80,8 +82,12 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 	match nome:
 		"poses": _poses(jogo, a)
 		"hora":                                 # hora=0.35 olha=x,y largura=15.8 espera=200 dia=20
-			povoar(jogo, (a.quem as String).split(",") if a.has("quem") else TODOS, int(a.get("nivel", "2")), int(a.get("dia", "20")))
+			var quem: Array = Array((a.quem as String).split(",")) if a.has("quem") else TODOS.duplicate()
+			quem.erase(a.get("porta", ""))
+			povoar(jogo, quem, int(a.get("nivel", "2")), int(a.get("dia", "20")))
 			_por_na_mesa(jogo.mundo)
+			situar(jogo.mundo, a)
+			jogo.oficina.refazer()
 			hora(jogo, float(a.get("h", "0.35")))
 			var c := _ponto(a.get("em_vista", "0,17"))
 			if a.has("heroi"):
@@ -95,6 +101,10 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 				jogo.hud.hide()
 			if a.has("cada"):
 				await _cada(jogo, float(a.cada), a.saida)
+			if a.has("quem_fala"):
+				if a.has("recorte"):
+					(load("res://testes/vila_estados.gd") as GDScript).recorte(jogo, int(a.recorte))
+				await _conversas(jogo, a)
 
 
 ## Um retrato de cada vizinho, todos numa folha so. `metros` e a largura do que cabe em cada um.
@@ -119,8 +129,113 @@ static func _cada(jogo: Node3D, metros: float, saida: String) -> void:
 	folha.save_png(saida.replace(".png", "_cada.png"))
 
 
+## A tela de conversa aberta com cada um, na vila de verdade, como a pessoa ve. conversa=ama,gosta... mostra a reacao.
+static func _conversas(jogo: Node3D, a: Dictionary) -> void:
+	var ids: PackedStringArray = (a.quem_fala as String).split(",")
+	var reacoes: PackedStringArray = (a.get("reacao", "") as String).split(",")
+	var folha := Image.create_empty(1600, (int(720 * 798.0 / jogo.get_viewport().get_visible_rect().size.x) + 4) * ceili(ids.size() / 2.0), false, Image.FORMAT_RGB8)
+	var arvore := jogo.get_tree()
+	jogo.set_process(true)
+	jogo.hud.show()
+	jogo.heroi.show()
+	if a.has("tira"):                           # um so, em varios momentos: tira=8 passo=20
+		await _tira(jogo, a, ids[0])
+		return
+	for i in ids.size():
+		var id := ids[i]
+		var v: Vizinho = jogo.vila_viva.gente[id]
+		var p := v.lugar() + v.frente()
+		for g: float in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, PI]:
+			if jogo.vila_viva.caminhos.livre(v.lugar() + v.frente().rotated(g) * 1.05, 0.24):
+				p = v.lugar() + v.frente().rotated(g) * 1.05
+				break
+		jogo.heroi.levar(p)
+		RenderingServer.render_loop_enabled = false
+		for k in 20:
+			await arvore.process_frame
+		jogo._mira = {acao = &"conversar", q = Grade.NADA, id = id}
+		jogo._fazer(&"conversar")
+		for k in int(a.get("quadros", "110")):
+			await arvore.process_frame
+		if reacoes[i % reacoes.size()] != "":
+			jogo.vila_viva._fato(&"presenteou", {morador = id, item = "bolo", reacao = StringName(reacoes[i % reacoes.size()])})
+			jogo.vila_viva.reagir(id, &"presente", "bolo")
+			for k in int(a.get("depois", "150")):
+				await arvore.process_frame
+		RenderingServer.render_loop_enabled = true
+		for k in 3:
+			await arvore.process_frame
+		await RenderingServer.frame_post_draw
+		var f := jogo.get_viewport().get_texture().get_image()
+		f.convert(Image.FORMAT_RGB8)
+		f.resize(798, int(f.get_height() * 798.0 / f.get_width()))
+		folha.blit_rect(f, Rect2i(Vector2i.ZERO, f.get_size()), Vector2i(i % 2 * 800, i / 2 * (f.get_height() + 2)))
+		print("     ", id, " em ", v.lugar(), " heroi ", jogo.heroi.lugar(), " giro ", snappedf(v.giro, 0.01), " faz ", v.fazendo(), " fim ", jogo.vila_viva.sei[id].fim, " fila ", v.fila)
+		jogo._fechar_paineis()
+	folha.save_png((a.saida as String).replace(".png", "_conversa.png"))
+
+
+static func _tira(jogo: Node3D, a: Dictionary, id: String) -> void:
+	var n := int(a.tira)
+	var folha := Image.create_empty(1600, 402 * ceili(n / 4.0), false, Image.FORMAT_RGB8)
+	var arvore := jogo.get_tree()
+	var v: Vizinho = jogo.vila_viva.gente[id]
+	var p: Vector2 = v.lugar() + v.frente() * 1.05
+	jogo.heroi.levar(p)
+	RenderingServer.render_loop_enabled = false
+	for k in 10:
+		await arvore.process_frame
+	jogo._mira = {acao = &"conversar", q = Grade.NADA, id = id}
+	jogo._fazer(&"conversar")
+	for k in 130:
+		await arvore.process_frame
+	jogo.vila_viva._fato(&"presenteou", {morador = id, item = "bolo", reacao = StringName(a.reacao)})
+	jogo.vila_viva.reagir(id, &"presente", "bolo")
+	if a.reacao == "subiu":
+		jogo.vila_viva._fato(&"subiu", {morador = id})
+		jogo.vila_viva.reagir(id, &"comemorar")
+	for i in n:
+		RenderingServer.render_loop_enabled = false
+		for k in int(a.get("passo", "20")) - 2:
+			await arvore.process_frame
+		RenderingServer.render_loop_enabled = true
+		for k in 2:
+			await arvore.process_frame
+		await RenderingServer.frame_post_draw
+		var f := jogo.get_viewport().get_texture().get_image()
+		f.convert(Image.FORMAT_RGB8)
+		var c: Vector2 = jogo.ambiente.camera.unproject_position(Vector3(v.lugar().x, 0.75, v.lugar().y))
+		var lado := int(f.get_height() * 0.62)
+		f = f.get_region(Rect2i(clampi(int(c.x) - lado / 2, 0, f.get_width() - lado), clampi(int(c.y) - lado / 2, 0, f.get_height() - lado), lado, lado))
+		f.resize(398, 398)
+		folha.blit_rect(f, Rect2i(0, 0, 398, 398), Vector2i(i % 4 * 400, i / 4 * 402))
+	folha.save_png((a.saida as String).replace(".png", "_tira.png"))
+
+
 static func _ponto(t: String) -> Vector2:
 	return Vector2(float(t.split(",")[0]), float(t.split(",")[1]))
+
+
+## festa=1, porta=lobo, ataque=0, ajudam=1: o que ha de especial neste dia.
+static func situar(m: Mundo, a: Dictionary) -> void:
+	var v := m.vila
+	if a.has("festa"):
+		v._abrir_festa()
+	if a.has("porta"):
+		v.estado.erase(a.porta)
+		v.esperando = a.porta
+	if a.has("ataque"):
+		v.ataque_em = int(a.ataque)
+		for x in 9:
+			por(m, "cerca", Vector2(-10 + x, -5))
+	if a.has("ajudam"):
+		var alvos := m.obras.todas("cerca") if a.has("ataque") else m.obras.todas("lampiao")
+		for id: String in (a.ajudam as String).split(","):
+			v.tarefas[id] = alvos[v.tarefas.size() % alvos.size()].q
+	if a.has("banca"):
+		for id: String in v.presentes():
+			v.banca[m.ajustes.morador(id).produz] = 1
+	v._hora_da_rotina = []
 
 
 static func _por_na_mesa(m: Mundo) -> void:

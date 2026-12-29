@@ -32,6 +32,7 @@ var sentado := false
 var dorme := false                              ## olho fechado
 var fala := false                               ## a boca bate com a voz
 var carrega := false                            ## anda com as duas maos na frente, segurando o item
+var _lento := false                             ## preguica e jabuti: com pressa dao dois passos onde os outros dao um e meio
 var pressa := false                             ## corre: tres poses em cada duas batidas
 var desvio := Vector2.ZERO                      ## para que lado sair do caminho de outro vizinho
 var espera := 0                                 ## poses em que fica parado, dando passagem
@@ -348,6 +349,7 @@ func montar(quem: String) -> void:
 	id = quem
 	name = quem
 	ficha = ficha_de(quem)
+	_lento = float(ficha.passada) < 0.5
 	_molde = molde(quem)
 	for i: int in _molde.ossos.size():
 		_esqueleto.add_bone(_molde.ossos[i])
@@ -451,7 +453,7 @@ func passo(ve := true) -> void:
 	if _passagem > 0:
 		_passagem -= 1
 	_batendo = true
-	for vez in 2 if pressa and Compasso.n % 2 == 0 and andando() else 1:
+	for vez in 2 if pressa and (Compasso.n % 2 == 0 or _lento) and andando() else 1:
 		if fila.is_empty():
 			_seguir()
 		else:
@@ -971,10 +973,13 @@ func _levar_item(ix: Dictionary) -> void:
 			var tomba := 0.9
 			if _cima == &"martelo":
 				tomba = clipe(_molde, id, _cima).item[_kc]
-			_item.transform = Transform3D(Basis(Vector3.RIGHT, tomba), p + Vector3(0, 0.02, 0.05))
+			_item.transform = Transform3D(Basis(Vector3.RIGHT, tomba).scaled(Vector3.ONE * 1.35), p + Vector3(0, 0.02, 0.05))
 	else:
 		var m := (_esqueleto.get_bone_pose_position(ix.mao_E) + _esqueleto.get_bone_pose_position(ix.mao_D)) * 0.5
-		_item.transform = Transform3D(Basis.IDENTITY, c * (m + Vector3(0, -0.02, 0.1)))
+		var p := c * m
+		var a: Array = ficha.abraco
+		var chega := clampf((p.z - 0.08) / 0.1, 0.001, 1.0)     # so aparece quando as maos ja vieram para a frente
+		_item.transform = Transform3D(Basis.from_scale(Vector3.ONE * chega), Vector3(p.x, maxf(p.y, a[1] + 0.02), maxf(p.z + 0.1, a[2])))
 
 
 ## Onde o balao encosta: em cima da cabeca, no mundo.

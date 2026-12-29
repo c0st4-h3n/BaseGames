@@ -420,7 +420,7 @@ func _pediu(o_que: StringName, d: Dictionary) -> void:
 		&"camera":
 			_camera_da_tela = d.has("onde")
 			if _camera_da_tela:
-				ambiente.chegar_perto(d.onde, d.get("largura", 6.0))
+				vila_viva.chegar_perto(d.onde, d.get("largura", 6.0))
 		&"construir":
 			_fechar_paineis()
 			construir.abrir(d.get("onde", heroi.lugar()), d.get("aba", ""), d.get("id", ""))
