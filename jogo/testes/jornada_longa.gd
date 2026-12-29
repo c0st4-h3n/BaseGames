@@ -620,9 +620,9 @@ func _telas_de_hoje() -> Dictionary[String, Callable]:
 
 
 ## Ate o dia 6 jogando, com moinho, mesa, banca e besta no chao.
-func _uma_fazenda_andando() -> void:
+func _uma_fazenda_andando(junta := 0) -> void:
 	await _comecar(11)
-	while _dia() < 6 and not desistiu:
+	while (_dia() < 6 or (jogo.mundo.economia.moedas < junta and _dia() < 12)) and not desistiu:
 		await _arrumar_a_vila()
 		await _rotina("milho" if _dia() > 2 else "repolho", false, true)
 		for id: String in ["moinho", "besta"]:
@@ -749,3 +749,116 @@ func teste_celular_toque_duplo() -> void:
 			if _com_tela():
 				await _voltar_do_celular()
 	await _terminar()
+
+
+## Dedo nervoso em cima de tudo que compra, vende, poe e tira: a conta fecha, e nada dobra.
+func teste_celular_dedo_nervoso() -> void:
+	await _uma_fazenda_andando(300)
+	var m: Mundo = jogo.mundo
+	var itens := m.ajustes.itens()
+	# vender, um cartao
+	await _abrir_caixote("Vender")
+	for id: String in jogo.caixote._vender.keys():
+		if itens[id].venda <= 0 or m.economia.total(id) < 3:
+			continue
+		var tinha := m.economia.total(id)
+		var moedas := m.economia.moedas
+		await _martelar(_visto(jogo.caixote._vender[id].botao).get_center(), 6)
+		await _quadros(20)
+		var foi := tinha - m.economia.total(id)
+		_igual(m.economia.moedas - moedas, foi * itens[id].venda, "vendi %d %s tocando 6 vezes: cada um pelo preço dele" % [foi, id])
+		_certo(foi >= mini(tinha, 5) and foi <= 6, "seis toques vendem até seis (%d de %d)" % [foi, tinha])
+		break
+	# semente, uma a uma e a roca toda
+	await _aperte("Sementes", jogo.caixote)
+	await _quadros(20)
+	for nome: String in ["botao", "encher"]:
+		var tinha: int = m.economia.sementes.repolho
+		var moedas := m.economia.moedas
+		await _martelar(_visto(jogo.caixote._comprar["repolho"][nome]).get_center(), 6)
+		await _quadros(20)
+		var foi: int = m.economia.sementes.repolho - tinha
+		_igual(moedas - m.economia.moedas, foi * m.ajustes.cultivo("repolho").semente, "semente de repolho (%s): vieram %d, e paguei por %d" % [nome, foi, foi])
+	await _fechar_tela()
+	# a mesa: tudo, tirar, tudo
+	await _por_na_mesa(1)
+	await _na_obra(m.obras.todas("mesa")[0], "Mesa")
+	await _quadros(30)
+	var t: PainelMesa = jogo.telas[&"mesa"]
+	for qual: StringName in [&"um", &"cinco", &"tudo", &"tirar", &"tudo", &"tirar"]:
+		if not t.prateleira.botoes.has(qual) or t.prateleira.botoes[qual].disabled:
+			continue
+		var antes := _quanto_tem()
+		await _martelar(_visto(t.prateleira.botoes[qual]).get_center(), 6)
+		await _quadros(20)
+		_igual(_quanto_tem(), antes, "mesa, 6 toques em \"%s\": o que saiu da mochila está na mesa" % qual)
+	await _fechar_tela()
+	# a maquina
+	var moinho: Dictionary = m.obras.todas("moinho")[0]
+	await _na_obra(moinho, "Receitas|Pegar|Abastecer", false)
+	await _aperte("Receitas")
+	await _quadros(30)
+	var maq: PainelMaquina = jogo.telas[&"maquina"]
+	for b: Button in [maq._pegar, maq._por, maq._por]:
+		var antes := _quanto_tem()
+		await _martelar(_visto(b).get_center(), 6)
+		await _quadros(20)
+		_igual(_quanto_tem(), antes, "moinho, 6 toques em \"%s\": nada some nem dobra" % _nome_de(b))
+	await _fechar_tela()
+	# construir
+	await _pegar_peca("besta")
+	var onde := _vaga("besta", Vector2i(14, 9))
+	await _trazer_chao(onde)
+	await _toque(_na_tela(onde))
+	await _quadros(20)
+	var obras := m.obras.feitas.size()
+	var moedas := m.economia.moedas
+	var custa: int = m.ajustes.construcao("besta").preco
+	_certo(custa * 2 <= moedas, "tem moeda para duas bestas (%d)" % moedas)
+	await _martelar(_visto(jogo.construir.painel._botoes.confirmar).get_center(), 4)
+	await _quadros(40)
+	await _foto("depois de construir")
+	var novas := m.obras.feitas.size() - obras
+	_igual(novas, 1, "quatro toques em Construir levantam uma besta só (na mão: \"%s\")" % jogo.construir.id)
+	if novas > 0:
+		_igual(moedas - m.economia.moedas, novas * custa, "e cobram uma")
+	await _fechar_tela()
+	# fazenda nova: seis toques nao apagam a fazenda
+	var semente := m.semente
+	await _aperte("figura pausa")
+	await _quadros(30)
+	await _martelar(_visto(_achar("Fazenda nova").c).get_center(), 6)
+	await _quadros(30)
+	_certo(jogo.mundo == m and jogo.mundo.semente == semente, "seis toques em Fazenda nova só perguntam")
+	await _voltar_do_celular()
+	await _voltar_do_celular()
+	await _fechar_tela()
+	# dormir: um dia por vez
+	var hoje := _dia()
+	await _usar(jogo._lugar_porta, "Dormir")
+	await _quadros(30)
+	var p := _visto(_achar("Dormir", jogo.pergunta).c).get_center() if jogo.pergunta.visible else _visto(jogo.hud._acao).get_center()
+	await _calma()
+	await _martelar(p, 6)
+	await _ate(func() -> bool: return _dia() > hoje, 1200)
+	await _martelar(p, 6)
+	await _quadros(60)
+	_igual(_dia(), hoje + 1, "doze toques em Dormir dormem uma noite só")
+	await _acordar(hoje)
+	await _terminar()
+
+
+## Tudo que e de comer e de usar, esteja onde estiver: na mochila, no caixote, na mesa, na banca ou dentro das maquinas.
+func _quanto_tem() -> Dictionary:
+	var m: Mundo = jogo.mundo
+	var r := {}
+	var conta := func(d: Dictionary) -> void:
+		for id: String in d:
+			if d[id]:
+				r[id] = r.get(id, 0) + d[id]
+	for d: Dictionary in [m.economia.mochila, m.economia.caixote, m.vila.mesa, m.vila.banca]:
+		conta.call(d)
+	for q in m.obras.feitas:
+		conta.call(m.obras.feitas[q].get("entrada", {}))
+		conta.call(m.obras.feitas[q].get("saida", {}))
+	return r

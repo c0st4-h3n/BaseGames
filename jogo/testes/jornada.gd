@@ -202,3 +202,26 @@ func teste_toque_duplo_no_laboratorio() -> void:
 
 func _sabidas() -> int:
 	return jogo.mundo.economia.sabe.values().count(true)
+
+
+## Toque duplo em "Construir" com uma besta na mao: levanta uma e cobra uma. A proxima, que aparece do lado, espera um toque de verdade.
+func teste_toque_duplo_em_construir() -> void:
+	await _comecar(11)
+	var m: Mundo = jogo.mundo
+	m.economia.pecas.besta = 0
+	E.dar(m, {}, 400)
+	await _pegar_peca("besta")
+	var onde := _vaga("besta", Vector2i(14, 9))
+	await _trazer_chao(onde)
+	await _toque(_na_tela(onde))
+	await _quadros(20)
+	var p := _visto(jogo.construir.painel._botoes.confirmar).get_center()
+	await _martelar(p, 3)
+	await _quadros(40)
+	_igual(m.obras.todas("besta").size(), 1, "três toques rápidos levantam uma besta só")
+	_igual(m.economia.moedas, 400 - m.ajustes.construcao("besta").preco, "e cobram uma")
+	await _toque(p)
+	await _quadros(20)
+	_igual(m.obras.todas("besta").size(), 2, "o toque seguinte põe a do lado")
+	await _fechar_tela()
+	await _terminar()

@@ -442,6 +442,7 @@ func teste_cor_antes_de_por() -> void:
 	await _apertar(c.painel._botoes.confirmar)
 	_igual([m.obras.em(a).cor, m.economia.total("tinta")], [4, 0], "nasceu pintada")
 	var b := c._q
+	await _quadros(20)                          # colado no outro seria toque duplo, e nao conta
 	await _apertar(c.painel._botoes.confirmar)
 	_igual([m.obras.id_em(b), m.obras.em(b).get("cor")], [id, -1], "sem tinta, a segunda sai da cor de fabrica")
 	_fechar()

@@ -595,12 +595,17 @@ func _fazer_mao() -> void:
 	_botoes.cancelar = fecha
 	var ok := VilaPecas.botao(" ", "confirmar", Estilo.VERDE, 236, 32)
 	ok.custom_minimum_size.y = 104
+	var folego := Timer.new()                   # a proxima da serie ja aparece do lado: um toque duplo compraria duas
+	folego.one_shot = true
+	folego.wait_time = 0.3
+	add_child(folego)
 	ok.pressed.connect(func() -> void:
 		var porque: String = ok.get_meta(&"porque", "")
 		if porque != "":
 			VilaPecas.negar(ok)
 			_por_frase(porque, true)
-		else:
+		elif folego.is_stopped():
+			folego.start()
 			confirmou.emit())
 	l.add_child(ok)
 	_botoes.confirmar = ok
