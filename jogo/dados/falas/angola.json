@@ -4,7 +4,7 @@
 {"quando": {"evento": "primeira"}, "texto": ["Pintadinha, carteira, prazer, licença, tem carta! Não tem? Ainda não tem. Vai ter!", "E eu nunca abro nada, viu? Eu ponho contra a luz. É a luz que lê."], "gesto": "acenar"},
 {"quando": {"evento": "primeira"}, "texto": ["Você é {nome}! Eu sei, estava num envelope. Eu sou a Pintadinha.", "Se eu sair correndo no meio da frase não é desfeita, é que eu..."], "gesto": "conversar"},
 {"quando": {"nivel": [0, 0]}, "texto": ["Oi, criatura, não posso parar! Parei. Oi! Agora não posso mesmo!"], "gesto": "conversar"},
-{"quando": {"nivel": [0, 0]}, "texto": ["Seu endereço está uma bagunça. \"Depois da mangueira, vira na vaca.\" E se a vaca andar?"], "gesto": "conversar"},
+{"quando": {"nivel": [0, 0]}, "texto": ["Seu endereço está uma bagunça. \"Depois da mangueira, vira no cata-vento.\" E se ele virar?"], "gesto": "conversar"},
 {"quando": {"nivel": [0, 0]}, "texto": ["Tô fraca, tô fraca, já são nove horas e eu ainda estou nas oito!"], "gesto": "conversar"},
 {"quando": {"nivel": [0, 1]}, "texto": ["A cidade perguntou como é aqui. Eu disse que é longe. Não perguntaram mais nada."], "gesto": "conversar"},
 {"quando": {"nivel": [1, 1]}, "texto": ["Tem envelope que é gordo de saudade e envelope que é gordo de conta. Eu sei pelo peso."], "gesto": "conversar"},
@@ -44,7 +44,7 @@
 {"quando": {"periodo": "passeio"}, "texto": ["Dizem que caminhar acalma! Já caminhei o dia inteiro e olha isto! Calma, perna!"], "gesto": "conversar"},
 {"quando": {"periodo": "casa"}, "texto": ["Entra, senta, levanta, come, já vai? Tchau, criatura! Que visita gostosa!"], "gesto": "conversar"},
 {"quando": {"periodo": "casa"}, "texto": ["Eu durmo ligeiro! Fecho o olho às oito, sonho duas coisas e às oito e dez já é ontem!"], "gesto": "conversar"},
-{"quando": {"sobre": "capivara"}, "texto": ["A Dona Capitu ainda procura a colher de pau! Preguei aviso no poste, no muro e na vaca!", "A vaca comeu o aviso."], "gesto": "conversar"},
+{"quando": {"sobre": "capivara"}, "texto": ["A Dona Capitu ainda procura a colher de pau! Preguei aviso no poste e no cata-vento!", "Bateu um vento e perdi o aviso. Agora procuro os dois!"], "gesto": "conversar"},
 {"quando": {"sobre": "capivara"}, "texto": ["Passo na Dona Capitu às cinco, ela diz \"calma\" e me segura pela alça da bolsa.", "Quando eu vejo já são cinco e meia e estou de boca cheia!"], "gesto": "conversar"},
 {"quando": {"sobre": "tatu"}, "texto": ["O Seu Zeca recebe uma caixinha por ano. Pesa pouco e faz tlim. É parafuso!", "Ele abre de costas para eu não ver a cara dele. Eu vi pelo vidro."], "gesto": "conversar"},
 {"quando": {"sobre": "tamandua"}, "texto": ["O Tião me fez entregar carta para uma roseira. Li para ela em voz alta, fazer o quê!"], "gesto": "conversar"},
@@ -52,7 +52,7 @@
 {"quando": {"sobre": "arara"}, "texto": ["A Aurora disse que minhas pintas são \"um clássico\". Fui ver no dicionário. É bom!"], "gesto": "conversar"},
 {"quando": {"sobre": "tucano", "nivel": [0, 3]}, "texto": ["O Téo recebeu carta faz um mês! Perguntei se leu.", "Ele disse que o envelope era de um azul lindo."], "gesto": "conversar"},
 {"quando": {"sobre": "tucano", "nivel": [4, 5]}, "texto": ["Eu vi, criatura! A colher da Dona Capitu está no balde do Téo! Eu vi e não contei!", "Eu! Não contei! Estou até passando mal!"], "gesto": "conversar"},
-{"quando": {"sobre": "sapo"}, "texto": ["O Bento quis rimar meu nome. Sardinha, galinha, farinha, cozinha!", "Correu atrás de mim com a lista!"], "gesto": "conversar"},
+{"quando": {"sobre": "sapo"}, "texto": ["O Bento quis rimar meu nome. Sardinha, rainha, farinha, cozinha!", "Correu atrás de mim com a lista!"], "gesto": "conversar"},
 {"quando": {"sobre": "preguica", "nivel": [0, 3]}, "texto": ["A Mel respondeu minha carta! A do mês passado! Está escrito: \"Oi... já já eu continuo.\""], "gesto": "conversar"},
 {"quando": {"sobre": "preguica", "nivel": [0, 5]}, "texto": ["Minha melhor amiga é a Mel. Eu falo por duas, ela descansa por duas.", "Não sobra nada para ninguém!"], "gesto": "conversar"},
 {"quando": {"sobre": "preguica", "nivel": [4, 5]}, "texto": ["Sento debaixo da rede da Mel e fico quieta dez minutos inteiros. Ninguém acredita.", "Nem conta, que estraga a minha fama!"], "gesto": "conversar"},
@@ -106,5 +106,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Comi um milho em pé na porta, olhando quem passava! Não passou ninguém! Aí passei eu!"], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem eu jantei do lado de todo mundo! De todo mundo! Fui trocando de cadeira!"], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Para mim? Espera, vou ler o remetente! É você! Que surpresa! Eu estava te vendo!"], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["Ih, criatura, isso não cabe na bolsa! Cabe! Tirei uma carta! Cadê a carta?"], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["Ih, criatura, isso não cabe na bolsa! Cabe! Tirei uma carta! Cadê a carta?"], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["O Mestre João fez a minha caixa de correio no olho, sem medir nada! Serviu! Tô fraca!"], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["A Filó conta a gente na praça, e eu passo tão ligeiro que dou duas!", "Ontem eu fui três, criatura!"], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["Contei uma novidade para a Mimosa na segunda. Hoje ela disse \"não acredito!\".", "Criatura! Eu já nem lembrava de quem era!"], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["Li o cartão da Dalva em voz alta, na praça! Era lindo! Aí ela sumiu!", "Estava no saco de lã. Pedi desculpa baixinho. Eu! Baixinho!"], "gesto": "conversar"}
 ]

@@ -105,5 +105,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Comi uma folhinha que caiu no meu colo... Ela veio sozinha... Que jantar educado..."], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem me levaram o prato na rede... Eu nem pedi... Eu ia pedir hoje."], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Hmmm... Isso me acordou pela metade... A metade de cima. Obrigada."], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["Ganhei uma coisa... O dia já valeu... E olha que eu ainda não comecei ele."], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["Ganhei uma coisa... O dia já valeu... E olha que eu ainda não comecei ele."], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["O Mestre João ia tirar a minha árvore... Voltou na outra semana... Fez um degrau, docinho."], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["A Filó me conta duas vezes por dia... Eu fico bem parada, para ajudar... Cansa um pouco."], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["Eu e a Mimosa apostamos quem pisca primeiro... Começou na quarta... Já é outra quarta?"], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["Ensinei a Dalva a cochilar em pé... Acordei de manta... Ela acordou de rede."], "gesto": "conversar"}
 ]

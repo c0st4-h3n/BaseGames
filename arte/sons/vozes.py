@@ -1,4 +1,4 @@
-"""A voz dos 12 vizinhos: silabas de massinha, risada e susto. Nao e palavra: e boca de massa abrindo e fechando.
+"""A voz dos 16 vizinhos: silabas de massinha, risada e susto. Nao e palavra: e boca de massa abrindo e fechando.
 Cada bicho e uma linha em BICHOS: tom, tamanho da garganta, brilho, ar, rouquidao, tremor, e as silabas que so ele fala."""
 import numpy as np
 from sintese import *
@@ -88,24 +88,54 @@ BICHOS = dict(
 )
 
 
+# Os da 0.4. As tres familias falam como gente da vila: nenhuma cacareja, muge ou bale.
+BICHOS.update(
+    # assobia no meio da frase; fala cheia, de peito aberto
+    joao=dict(f0=262, garganta=.98, tilt=-4.4, ar=.06, solto=.007, estalo=.8, assobia=.55, peso=(1, .9, .22), sil=[('bA', .10, CAI), ('ro', .10, MORRO), ('fiu', .125, SOBE), ('to', .09, CAI)],
+              ri=(.70, ha('ha', 3, 0, .15, (1.06, 1.14, 1.0), .12) + [(.47, 'fiu', .19, sobe(1.0, 1.35), .9)]), susto=(.36, [(0, 'o', .08, 1.0, .7), (.11, 'fiu', .22, sobe(1.1, 1.7), 1)])),
+    # maezona: rapida, redonda, sempre a um passo do susto
+    galinha=dict(f0=352, garganta=.95, tilt=-6.2, ar=.12, solto=.013, massinha=.22, peso=(1, .7, .10), sil=[('bO', .085, MORRO), ('ma', .09, SOBE), ('de', .08, CAI), ('nei', .10, SOBE)],
+                 ri=(.70, ha(('hi', 'ha'), 5, 0, .125, (1.10, 1.22, 1.16, 1.08, .94), .09)), susto=(.50, [(0, 'A', .16, sobe(1.2, 1.75), 1), (.20, 'i', .08, 1.35, .6), (.31, 'hO', .16, sobe(1.05, .85), .7)])),
+    # mansa e firme: poucas silabas, compridas e graves, de boca quase fechada
+    vaca=dict(f0=157, garganta=.86, tilt=-5.2, ar=.03, solto=.003, massinha=.10, peso=(1, .42, .05), sil=[('mo', .14, MORRO), ('nau', .14, CAI), ('be', .13, RETO), ('lo', .14, CAI)],
+              ri=(.90, [(0, 'mo', .20, ((0, .96), (.5, 1.08), (1, .98)), .8), (.30, 'ho', .20, ((0, 1.06), (1, .94)), 1), (.58, 'ho', .24, ((0, .98), (1, .80)), .75)]), susto=(.56, [(0, 'm', .16, 1.0, .5), (.24, 'o', .26, ((0, 1.0), (.5, 1.28), (1, 1.10)), 1)])),
+    # baixinha, com mais ar que voz, e um tremor de frio
+    ovelha=dict(f0=296, garganta=1.14, tilt=-7.2, ar=.26, treme=(7.2, .030), solto=.006, massinha=.09, estalo=.3, peso=(1, .75, .16), sil=[('mi', .11, SOBE), ('fe', .12, CAI), ('lo', .12, MORRO), ('ni', .11, RETO)],
+                ri=(.60, ha('hi', 4, 0, .13, (1.04, 1.12, 1.06, .96), .095)), susto=(.40, [(0, 'hi', .09, 1.15, .7), (.13, 'ui', .22, sobe(1.25, 1.55), 1)])),
+)
+
+
+def _sopra(b, x, r, onde=0.0):
+    """O fiu do Mestre Joao: um assobio curto por cima da silaba, duas oitavas e pouco acima dela."""
+    d = min(.17, len(x) / SR - onde - .01); f = 4.5 * b['f0']; a = assobio(f * 1.12, d - .06, f * .86, r)[:quadros(d)]; m = Mesa(len(x) / SR); m.por(0, x, 1); m.por(onde, pontas(a, .006, .03), b['assobia']); return m.sai()
+
+
 def _bico(b, x, r, onde=0.0):
     """O bico do tucano bate antes da voz."""
     k = madeira(1180, r); m = Mesa(len(x) / SR); m.por(0, x, 1); m.por(onde, k[:quadros(.05)] * np.linspace(1, 0, quadros(.05)), b['bico']); return m.sai()
 
 
+def _fiu(b, x, r, partes):
+    for q, s, *_ in partes:
+        if 'assobia' in b and s == 'fiu': x = _sopra(b, x, r, q)
+    return x
+
+
 def fala(quem, k):
-    b = BICHOS[quem]; r = dado(f'{quem}{k}'); s, d, tom = b['sil'][k - 1]; x = silaba(b, s, d, tom, r=r); return _bico(b, x, r) if 'bico' in b else x
+    b = BICHOS[quem]; r = dado(f'{quem}{k}'); s, d, tom = b['sil'][k - 1]; x = silaba(b, s, d, tom, r=r)
+    if 'assobia' in b and s == 'fiu': x = _sopra(b, x, r)
+    return _bico(b, x, r) if 'bico' in b else x
 
 
 def ri(quem):
     b = BICHOS[quem]; r = dado(quem + 'ri'); d, p = b['ri']; x = frase(b, d, r, *p)
     if 'bico' in b:
         for q, *_ in p: x = _bico(b, x, r, q)
-    return x
+    return _fiu(b, x, r, p)
 
 
 def susto(quem):
-    b = BICHOS[quem]; r = dado(quem + 'susto'); d, p = b['susto']; x = frase(b, d, r, *p); return _bico(b, x, r) if 'bico' in b else x
+    b = BICHOS[quem]; r = dado(quem + 'susto'); d, p = b['susto']; x = _fiu(b, frase(b, d, r, *p), r, p); return _bico(b, x, r) if 'bico' in b else x
 
 
 VOZES = {**{f'voz_{q}_{k}': (lambda q=q, k=k: fala(q, k)) for q in BICHOS for k in (1, 2, 3, 4)}, **{f'voz_{q}_ri': (lambda q=q: ri(q)) for q in BICHOS}, **{f'voz_{q}_susto': (lambda q=q: susto(q)) for q in BICHOS}}

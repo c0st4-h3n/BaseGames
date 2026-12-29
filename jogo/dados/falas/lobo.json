@@ -61,7 +61,7 @@
 {"quando": {"sobre": "jabuti"}, "texto": ["Perguntei ao Vô Tomé onde a terra acabava. Ele não lembra. Eu fui por isso.", "Não estou bravo. Vi muita coisa."], "gesto": "conversar"},
 {"quando": {"terra": "noroeste"}, "texto": ["Bebi na Nascente. Quando passei ali da outra vez, era só uma pedra com sede."], "gesto": "conversar"},
 {"quando": {"terra": "sudeste"}, "texto": ["Já dormi na Baixada quando ela não tinha cor.", "Voltei lá ontem. Ela não me reconheceu, de tão verde."], "gesto": "conversar"},
-{"quando": {"terra": "oeste"}, "texto": ["O campo do pasto respira de novo. Encosta o ouvido. Eu espero."], "gesto": "conversar"},
+{"quando": {"terra": "oeste"}, "texto": ["O campo do oeste respira de novo. Encosta o ouvido. Eu espero."], "gesto": "conversar"},
 {"quando": {"evento": "presente_ama"}, "texto": ["Isso é {item}.", "Espera. Quero ficar um pouco com o cheiro primeiro."], "gesto": "presente"},
 {"quando": {"evento": "presente_ama"}, "texto": ["Na estrada eu sonhava com isso e acordava mastigando."], "gesto": "presente"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Vou comer olhando a estrada. Ela me viu de barriga vazia. Vai gostar de ver isto."], "gesto": "presente"},
@@ -106,5 +106,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Comi pouco. Eu sei fazer isso. Estou desaprendendo."], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem me passaram o pão sem nem olhar, como se eu sempre estivesse ali. Comi devagar."], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Cheira a quintal. Eu tinha esquecido que quintal tem cheiro."], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["Fico com ele. Na estrada eu só ficava com o que dava para carregar correndo."], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["Fico com ele. Na estrada eu só ficava com o que dava para carregar correndo."], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["Achei vinte e duas casas na terra seca. De pé. Contei ao Mestre João. Ele olhou as mãos."], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["Tusso três vezes antes de chegar perto da Filó. Ela grita assim mesmo. Mas rindo."], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["Conversei com a Mimosa ontem. Cinco palavras. Fiquei até tarde."], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["A Dalva fez uma manta para a estrada. Eu uso em casa. Casa. Ainda estranho a palavra."], "gesto": "conversar"}
 ]
