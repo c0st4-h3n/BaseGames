@@ -216,12 +216,10 @@ func _atender(feitas: Array) -> void:
 
 ## Ninguem fica preso: sem moeda, sem semente que sirva agora, sem colheita e sem planta, aparecem sementes no caixote.
 func _socorrer() -> int:
-	var barata := da_estacao()[0]
+	var barata := mais_barata()
 	for c in da_estacao():
 		if economia.sementes[c.id] > 0:
 			return 0
-		if c.semente < barata.semente:
-			barata = c
 	if economia.valor() > 0 or economia.moedas >= barata.semente:
 		return 0
 	for q in cultivos.canteiros:
@@ -449,6 +447,11 @@ func da_estacao() -> Array[Cultivo]:
 		if c.estacao == e:
 			r.append(c)
 	return r
+
+
+## A semente mais barata de hoje: e a que aparece na porta de quem ficou sem nada.
+func mais_barata() -> Cultivo:
+	return da_estacao().reduce(func(a: Cultivo, b: Cultivo) -> Cultivo: return b if b.semente < a.semente else a)
 
 
 func na_estacao(id: String) -> bool:

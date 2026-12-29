@@ -703,15 +703,35 @@ func _virou_dia(r: Dictionary) -> void:
 	if r.com_sede > 0:
 		partes.append("%d sem água não cresceram" % r.com_sede if r.com_sede > 1 else "1 sem água não cresceu")
 	if r.presente > 0:
-		partes.append("deixaram %d sementes de repolho na sua porta" % r.presente)
+		partes.append("deixaram %d sementes de %s na sua porta" % [r.presente, mundo.mais_barata().nome.to_lower()])
 	var frase := "Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
+	var vizinhos := _de_madrugada(r)
+	for x in vizinhos:
+		frase += "\n" + x
 	var sinal := mundo.sinal()
 	if sinal.get("quando") in ["amanha", "depois"]:
 		var lado: String = ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][sinal.lados[0]]
 		frase += "\nApareceram pegadas secas %s da fazenda…" % lado if sinal.quando == "amanha" else "\nA Iara viu poeira %s. Eles chegam depois de amanhã." % lado
 	_resumo = [frase, r.ataque]
 	if (r.ataque as Dictionary).is_empty():
-		hud.recado(frase, 5.0)
+		hud.recado(frase, 5.0 + 1.5 * vizinhos.size())
+
+
+## O que os vizinhos mexeram nas coisas da pessoa enquanto ela dormia: sem isto, sumiria item da mochila sem ninguem contar.
+func _de_madrugada(r: Dictionary) -> Array[String]:
+	var frases: Array[String] = []
+	for a: Dictionary in r.vila.ajudas:
+		var m := ajustes.morador(a.de)
+		var quem := "%s %s" % [m.de.substr(1).to_upper(), m.chama]
+		match StringName(a.tipo):
+			&"vendeu":
+				frases.append("%s vendeu %s por %d moedas." % [quem, mundo.quantia(a.item, a.n), a.moedas])
+			&"trouxe":
+				var id: String = a.sementes.keys()[0]
+				frases.append("%s trouxe %d sementes de %s%s." % [quem, a.sementes[id], ajustes.cultivo(id).nome.to_lower(), " e terra para 1 canteiro" if a.terra > 0 else ""])
+			&"consertar" when (r.ataque as Dictionary).is_empty(): # na manha do ataque, o resumo ja mostra quem conserta
+				frases.append("%s consertou uma máquina." % quem)
+	return frases
 
 
 func _leu_o_resumo() -> void:
