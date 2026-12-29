@@ -65,6 +65,10 @@ func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
 		var v := _vizinhos(mundo)
 		if v.frase != "":
 			return v
+	if basico():
+		var a := _aperto(mundo)
+		if a.frase != "":
+			return a
 	match atual():
 		&"":
 			return _desejos(mundo)
@@ -95,6 +99,20 @@ func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
 		&"dormiu":
 			return _fala("Regou tudo? Durma em casa para as plantas crescerem.", &"porta")
 	return _maquinas(mundo, na_mao)
+
+
+## Canteiro vazio, sem semente e sem moeda nem para quatro da mais barata: antes de qualquer desejo, como voltar a ter. Vazia se nao e o caso.
+func _aperto(mundo: Mundo) -> Dictionary:
+	var barata: int = mundo.da_estacao().map(func(c: Cultivo) -> int: return c.semente).min()
+	var vazios := mundo.cultivos.canteiros.keys().filter(mundo.cultivos.vazio).size()
+	if mundo.economia.moedas >= barata * mini(vazios, 4) or not _tem(mundo, &"vazio") or com_semente(mundo, "") != "" or _tem(mundo, &"pronto"):
+		return _fala("")
+	for o in mundo.producao.maquinas():
+		if not o.saida.is_empty():
+			return _fala("Sem moeda? Tem coisa pronta: %s. Pegue e venda." % mundo.ajustes.construcao(o.id).nome.to_lower(), StringName(o.id))
+	if mundo.economia.valor() > 0:
+		return _fala("Sem moeda para semente? Venda um pouco do que você guardou no caixote.", &"caixote")
+	return _fala("")
 
 
 func _maquinas(mundo: Mundo, na_mao: String) -> Dictionary:

@@ -109,6 +109,29 @@ func teste_a_primeira_venda_traz_gente() -> void:
 	_igual(m.vila.esperando, "", "e so no primeiro dia")
 
 
+## Ficou sem moeda com canteiro vazio: a dica diz de onde tirar, em vez de mandar juntar coisa para pesquisa.
+func teste_sem_moeda() -> void:
+	var m := _mundo()
+	var g := _sabido(m)
+	m.comecar([Vector2i(17, 12), Vector2i(18, 12)], "repolho")
+	for q: Vector2i in m.cultivos.canteiros:
+		m.colher(q)
+	m.economia.mochila.clear()
+	for id in m.economia.sementes:
+		m.economia.sementes[id] = 0
+	m.economia.moedas = 3
+	m.economia.mochila.milho = 4
+	var d := g.dizer(m, "repolho")
+	_certo("Venda um pouco" in d.frase and d.alvo == &"caixote", "guardou milho: que venda (%s)" % d)
+	m.economia.pecas.moinho = 1
+	_certo(m.construir("moinho", _lugar(m, "moinho")), "moinho")
+	m.obras.todas("moinho")[0].saida.fuba = 2
+	d = g.dizer(m, "repolho")
+	_certo("moinho" in d.frase and d.alvo == &"moinho", "tem fuba pronto: que pegue (%s)" % d)
+	m.economia.moedas = 60
+	_certo("Sem moeda" not in g.dizer(m, "repolho").frase, "com moeda, a dica segue a vida")
+
+
 ## Os dois primeiros dias: acordou, colhe antes de qualquer recado; e quando so resta esperar, a tela diz que pode dormir.
 func teste_o_dia_tem_fim() -> void:
 	var m := _mundo()

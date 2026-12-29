@@ -22,7 +22,8 @@ var _ordem: Array[Dictionary] = []              ## esteiras, da ponta para o com
 var _frente: Dictionary[Vector2i, Dictionary] = {} ## esteira -> obra ou esteira que recebe
 var _linhas: Dictionary[Vector2i, Array] = {}   ## obra -> as contas das linhas em que ela esta
 var _conta: Dictionary[Vector2i, Dictionary] = {} ## esteira que sai do caixote -> {item: quantos ja estao na linha}
-var _puxa: Dictionary[Vector2i, Array] = {}     ## maquina ou caixote -> esteiras que saem dela
+var _puxa: Dictionary[Vector2i, Array] = {}     ## maquina ou caixote -> esteiras que saem dela e chegam a algum lugar
+var _solta: Dictionary[Vector2i, Vector2i] = {} ## esteira que sai de uma maquina e ainda nao chega a nada -> a maquina: so para o desenho
 var _maquinas: Array[Dictionary] = []
 var _pede: Dictionary[Vector2i, Dictionary] = {} ## esteira que sai do caixote -> {item: quantos cabem na linha}
 var _fecha: Dictionary[Vector2i, Dictionary] = {} ## esteira que sai do caixote -> {item: [Receita que usam]}
@@ -126,7 +127,7 @@ func puxa_do_caixote(item: String) -> bool:
 # ------------------------------------------------------------------ quem empurra para quem
 ## Refaz tudo. Chamar sempre que uma obra ou uma receita muda.
 func ligar() -> void:
-	_ordem.clear(); _frente.clear(); _puxa.clear(); _pede.clear(); _fecha.clear(); _maquinas.clear(); _cabe.clear(); _valem.clear()
+	_ordem.clear(); _frente.clear(); _puxa.clear(); _solta.clear(); _pede.clear(); _fecha.clear(); _maquinas.clear(); _cabe.clear(); _valem.clear()
 	var alimentadas := {}
 	var esteiras: Array[Dictionary] = []
 	for q in _obras.feitas:
@@ -153,7 +154,10 @@ func ligar() -> void:
 			if de.is_empty() or not (e_maquina(de) or de.id == Obras.CAIXOTE) or (_frente.has(o.q) and _frente[o.q].q == de.q):
 				continue
 			if v == 2 or not alimentadas.has(o.q):
-				_puxa.get_or_add(de.q, []).append(o)
+				if _leva(o):
+					_puxa.get_or_add(de.q, []).append(o)
+				else:
+					_solta[o.q] = de.q
 				break
 	_ordenar(esteiras)
 	_linhas.clear(); _conta.clear()
@@ -161,6 +165,17 @@ func ligar() -> void:
 		for e: Dictionary in _puxa.get(cx.q, []):
 			_seguir(e)
 	acordar()
+
+
+## A fila que comeca aqui chega a uma maquina ou ao caixote? Esteira pela metade nao puxa nada: o produto espera na maquina,
+## onde da para pegar, em vez de parar no meio do pasto e levar a colheita junto.
+func _leva(e: Dictionary) -> bool:
+	var visto := {}
+	var x := e
+	while not x.is_empty() and x.id == "esteira" and not visto.has(x.q):
+		visto[x.q] = true
+		x = _frente.get(x.q, {})
+	return not x.is_empty() and x.id != "esteira"
 
 
 ## O que esta maquina pode fazer agora, e quanto de cada item a esteira deixa nela.
@@ -505,7 +520,7 @@ func vem_de(o: Dictionary) -> int:
 		var x := _obras.em((o.q as Vector2i) + Obras.DIRECOES[d])
 		if x.is_empty():
 			continue
-		var liga: bool = (x.id == "esteira" and x.giro == (d + 2) % 4) or _puxa.get(x.q, []).any(func(e: Dictionary) -> bool: return e.q == o.q)
+		var liga: bool = (x.id == "esteira" and x.giro == (d + 2) % 4) or _solta.get(o.q, Grade.NADA) == x.q or _puxa.get(x.q, []).any(func(e: Dictionary) -> bool: return e.q == o.q)
 		if liga and v == 2:
 			return o.giro
 		if liga:
