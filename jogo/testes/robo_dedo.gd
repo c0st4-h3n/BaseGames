@@ -306,7 +306,10 @@ func _achar(nome: String, so_em: Control = null) -> Dictionary:
 			continue
 		var tudo := " ".join(b.textos).to_lower()
 		var n := 0
-		for t: String in b.textos + [tudo]:
+		var ditos: Array = b.textos + [tudo]
+		if tudo == "":                          # botao so com desenho: "figura pausa"
+			ditos.append("figura " + _desenho(b.c))
+		for t: String in ditos:
 			var x := t.to_lower()
 			n = maxi(n, 3 if x == quero else (2 if x.begins_with(quero) else (1 if quero in x else 0)))
 		if n > nota:

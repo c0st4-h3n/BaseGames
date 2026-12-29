@@ -83,12 +83,13 @@ func abrir(qual := "") -> void:
 	show()
 	_casas.clear()                              # os cartoes sao de outra visita: nao contam como vistos agora
 	_ler_novos()
+	var vai := aba
 	if qual != "":
-		aba = "plantas" if qual == "enfeite" else qual
+		vai = "plantas" if qual == "enfeite" else qual
 	elif not mundo.ajustes.construcoes.any(func(c: Construcao) -> bool: return aba_de(c) == aba and not preso(c)):
-		aba = "producao"                        # na ultima aba nao sobrou nada para pegar: a da vila, com tudo no lugar
+		vai = "producao"                        # na ultima aba nao sobrou nada para pegar: a da vila, com tudo no lugar
 	_modo = &"?"
-	_trocar_aba(aba)
+	_trocar_aba(vai)
 	mostrar(&"", "")
 	VilaPecas.entrar(_faixa, 0.0, 0.94)
 

@@ -574,3 +574,115 @@ func _abrir_terras() -> VilaPagTerras:
 	await _aperte("Terras", c)
 	await _quadros(20)
 	return c.paginas[&"terras"]
+
+
+# ------------------------------------------------------------------ a vida de um celular
+## O que da para abrir hoje, e como se abre com o dedo. Cada um deixa a tela aberta.
+func _telas_de_hoje() -> Dictionary[String, Callable]:
+	var m: Mundo = jogo.mundo
+	var caderno: PainelCaderno = jogo.telas[&"caderno"]
+	var r: Dictionary[String, Callable] = {}
+	for aba: String in ["Vender", "Sementes", "Terra"]:
+		r["caixote " + aba] = _abrir_caixote.bind(aba)
+	r["laboratorio"] = func() -> void:
+		await _na_obra(m.obras.todas(Obras.LABORATORIO)[0], "Pesquisar")
+		await _quadros(30)
+	r["construir"] = func() -> void:
+		await _aperte_este(jogo.hud._construir)
+		await _quadros(30)
+	r["peca na mao"] = func() -> void: await _pegar_peca("besta")
+	for x: Array in [["mesa", "Mesa"], ["banca", "Banca"]]:
+		r[x[0]] = func() -> void:
+			await _na_obra(m.obras.todas(x[0])[0], x[1])
+			await _quadros(30)
+	for aba: String in ["Hoje", "Vizinhos", "Cartas", "Terras", "Ano", "Álbum"]:
+		r["caderno " + aba] = func() -> void:
+			await _aperte_este(jogo.hud._caderno)
+			await _ate(func() -> bool: return caderno.visible, 60)
+			await _quadros(20)
+			await _aperte(aba, caderno)
+			await _quadros(20)
+	r["pausa"] = func() -> void:
+		await _aperte("figura pausa")
+		await _quadros(30)
+	r["receitas"] = func() -> void:
+		await _na_obra(m.obras.todas("moinho")[0], "Receitas|Pegar|Abastecer", false)
+		await _aperte("Receitas")
+		await _quadros(30)
+	r["pergunta"] = func() -> void:
+		await _usar(jogo._lugar_porta, "Dormir")
+		await _quadros(10)
+	if _tem_rua():
+		r["conversa"] = func() -> void:
+			await _chamar("capivara")
+			await _ouvir_falas()
+	return r
+
+
+## Ate o dia 6 jogando, com moinho, mesa, banca e besta no chao.
+func _uma_fazenda_andando() -> void:
+	await _comecar(11)
+	while _dia() < 6 and not desistiu:
+		await _arrumar_a_vila()
+		await _rotina("milho" if _dia() > 2 else "repolho", false, true)
+		for id: String in ["moinho", "besta"]:
+			if jogo.mundo.obras.todas(id).is_empty() and jogo.mundo.falta_para(id) == "":
+				await _construir(id, _vaga(id, {"moinho": Vector2i(20, 9), "besta": Vector2i(20, 17)}[id]))
+				await _fechar_tela()
+		if not await _dormir_na_cama() and jogo.assistir.aberto:
+			await _ate(func() -> bool: return not jogo.assistir.aberto, 9000)
+	if _com_tela():
+		await _fechar_tela()
+
+
+func _estado() -> Dictionary:
+	return JSON.parse_string(JSON.stringify(jogo.mundo.para_dados()))
+
+
+## Em cada tela aberta: toca o telefone, a janela muda de tamanho, e o voltar do Android fecha. Nada muda na fazenda.
+func teste_celular_nas_obras() -> void:
+	await _uma_fazenda_andando()
+	var todas := _telas_de_hoje()
+	await _celular_em(todas.keys().filter(func(n: String) -> bool: return not n.begins_with("caderno") and n not in ["pausa", "pergunta"]))
+	await _terminar()
+
+
+func teste_celular_no_caderno() -> void:
+	await _uma_fazenda_andando()
+	var todas := _telas_de_hoje()
+	await _celular_em(todas.keys().filter(func(n: String) -> bool: return n.begins_with("caderno") or n in ["pausa", "pergunta"]))
+	await _voltar_do_celular()
+	_certo(jogo.pausa.visible, "sem tela nenhuma, o voltar abre a pausa em vez de sair do jogo")
+	await _voltar_do_celular()
+	_certo(not jogo.pausa.visible, "e outro voltar fecha a pausa")
+	await _terminar()
+
+
+func _celular_em(nomes: Array) -> void:
+	var telas := _telas_de_hoje()
+	for nome: String in nomes:
+		if desistiu:
+			break
+		await telas[nome].call()
+		if not _com_tela():
+			_falhou("a tela \"%s\" não abriu" % nome)
+			continue
+		await _foto(nome)
+		var era := _estado()
+		var escrito := _escrito()
+		await _ligacao()
+		_certo(_com_tela(), "%s: segue aberta depois da ligação" % nome)
+		_igual(_escrito().size(), escrito.size(), "%s: e com as mesmas coisas escritas" % nome)
+		for t: Vector2i in [Vector2i(2400, 1080), Vector2i(1920, 1080), Vector2i(2340, 1080), Vector2i(1600, 720)]:
+			await _girar(t)
+			_certo(_com_tela(), "%s: segue aberta em %s" % [nome, t])
+			if t == Vector2i(1920, 1080):
+				await _foto(nome + " 1920x1080")
+		_igual(_diferenca(era, _estado(), ""), "", "%s: ligação e tamanho novo não mudam nada na fazenda" % nome)
+		var vezes := 0
+		while _com_tela() and vezes < 4:
+			await _voltar_do_celular()
+			await _quadros(15)
+			vezes += 1
+		_certo(not _com_tela(), "%s: o voltar do celular fecha em até 3 toques (foram %d)" % [nome, vezes])
+		_certo(vezes < 4 and _direcional() != null, "%s: e o jogo volta a andar" % nome)

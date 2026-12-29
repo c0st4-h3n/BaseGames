@@ -85,6 +85,8 @@ func teste_martelo_depois_da_vila() -> void:
 	await _quadros(30)
 	var p: PainelConstruir = jogo.construir.painel
 	_certo(p._casas.keys().any(func(id: String) -> bool: return not p.preso(jogo.ajustes.construcao(id))), "o martelo abre com alguma coisa que dá para pegar (aba %s)" % p.aba)
+	var acesas := p._abas.keys().filter(func(k: String) -> bool: return (p._abas[k].get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color.is_equal_approx(VilaPecas.MEL))
+	_igual(acesas, [p.aba], "uma aba só acesa, a que está aberta")
 	await _aperte_este(p._abas["vila"])
 	await _quadros(20)
 	for id: String in ["mesa", "banca"]:
