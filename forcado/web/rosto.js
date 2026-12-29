@@ -7,7 +7,7 @@
    Caretas (o `e` das linhas de HIST): riso raiva triste medo nojo surpresa terno cansado ironia duvida frio orgulho seco dor; aceita força: 'triste .5'. */
 'use strict';
 const ROSTO = (() => {
-  const { T, G, R, clamp, lerp, sm, PI } = J, Q = () => new T.Quaternion(), V = () => new T.Vector3(), eu = new T.Euler(), qc = Q(), va = V(), vb = V(), suave = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
+  const { T, G, R, clamp, lerp, sm, PI, P } = J, Q = () => new T.Quaternion(), V = () => new T.Vector3(), eu = new T.Euler(), qc = Q(), va = V(), vb = V(), suave = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
   const PERTO = 9, PERTO_NPC = 14;
 
   /* ------------------------------------------------------------ morfos: soma esparsa sobre uma cópia da malha. As cópias são reaproveitadas entre personagens iguais. */
@@ -71,13 +71,13 @@ const ROSTO = (() => {
   }
 
   /* ------------------------------------------------------------ caretas. Sem lado vale para os dois; .R é a direita de quem fala. Ângulos em graus (cab*, olho*); palp fecha com + e arregala com - */
-  const CX = ['sorri.R', 'sorri.L', 'triste.R', 'triste.L', 'nojo.R', 'nojo.L', 'sob_d.R', 'sob_d.L', 'sob_f.R', 'sob_f.L', 'palp.R', 'palp.L', 'palpi.R', 'palpi.L', 'franze', 'bochecha', 'queixinho', 'largo', 'abre', 'lab_s', 'lab_i', 'olhoX', 'olhoY', 'cabX', 'cabY', 'cabZ', 'orelha', 'vesgo'], NX = CX.length, IX = Object.fromEntries(CX.map((k, i) => [k, i]));
+  const CX = ['sorri.R', 'sorri.L', 'triste.R', 'triste.L', 'nojo.R', 'nojo.L', 'sob_d.R', 'sob_d.L', 'sob_f.R', 'sob_f.L', 'palp.R', 'palp.L', 'palpi.R', 'palpi.L', 'franze', 'bochecha', 'queixinho', 'largo', 'abre', 'lab_s', 'lab_i', 'olhoX', 'olhoY', 'cabX', 'cabY', 'cabZ', 'orelha', 'vesgo', 'narina'], NX = CX.length, IX = Object.fromEntries(CX.map((k, i) => [k, i]));
   const cara = o => { const a = new Float32Array(NX); for (const [k, v] of Object.entries(o)) { if (k in IX) a[IX[k]] += v; else if (k + '.R' in IX) { a[IX[k + '.R']] += v; a[IX[k + '.L']] += v; } else console.warn('canal de rosto: ' + k); } return a; };
   const CARAS = {
     seco: {}, riso: { sorri: 1.15, largo: .35, lab_s: .45, abre: .10, palpi: .55, palp: .10, sob_f: .25, sob_d: .15, cabX: -3, cabZ: 3 }, terno: { sorri: .45, sob_d: .5, sob_f: -.1, palpi: .25, palp: .14, cabZ: 5, cabX: 2 }, ironia: { 'sorri.L': .8, 'sorri.R': .05, 'sob_f.R': .75, 'sob_d.R': .35, 'sob_d.L': -.35, palp: .2, palpi: .2, cabZ: -5, cabX: -2 },
-    raiva: { sob_d: -1, sob_f: .15, franze: 1, palpi: .5, palp: .02, nojo: .45, triste: .30, lab_s: .15, lab_i: .45, largo: .2, cabX: 6 }, frio: { sob_d: -.35, franze: .25, palp: .18, palpi: .3, sorri: -.25, cabX: 5 }, triste: { sob_d: 1, sob_f: -.6, franze: .35, triste: .85, queixinho: .5, palp: .30, cabX: 8, cabZ: 3, olhoY: 5 }, cansado: { palp: .48, sob_d: .35, sob_f: -.35, triste: .35, cabX: 5, cabZ: -3 },
-    medo: { sob_d: 1, sob_f: .45, franze: .55, palp: -.7, palpi: .1, largo: .6, lab_i: .45, triste: .4, abre: .08, cabX: -4 }, surpresa: { sob_d: 1, sob_f: 1, palp: -.9, abre: .12, cabX: -5 }, nojo: { nojo: 1, sob_d: -.6, franze: .6, palpi: .6, palp: .15, triste: .4, queixinho: .35, cabX: -4, cabY: 7 }, duvida: { 'sob_f.R': .9, 'sob_d.R': .5, 'sob_d.L': -.5, franze: .2, 'palpi.L': .4, 'palp.L': .15, triste: .2, cabZ: 6 }, orgulho: { sorri: .4, sob_f: .4, palp: .28, queixinho: .3, cabX: -7 },
-    dor: { palp: .8, palpi: .8, sob_d: -.7, franze: 1, nojo: .7, largo: .7, sorri: .2, cabX: 4 }, susto: { palp: 1, palpi: .9, sob_d: -.8, franze: .8, largo: .6, nojo: .3, cabX: -7 }, chama: { sob_d: .7, sob_f: .8, palp: -.45 }, pensa: { sob_d: .25, 'sob_f.L': .5, franze: .3, queixinho: .35, olhoX: 14, olhoY: -8, cabY: 4 }, aperta: { queixinho: .5, triste: .2, sorri: .1 }, meio: { 'sorri.L': .45, 'palpi.L': .25 }, suspiro: { sob_d: .5, palp: .35, abre: .10, triste: .2, cabX: 4 }, treme: { queixinho: .8, triste: .5, sob_d: .5 }, mastiga: { queixinho: .4, 'bochecha': .5 }, bufa: { bochecha: 1, palp: .25, sob_d: .3 }, vesgo: { sob_d: .4, vesgo: 1, palp: -.2 }, cobica: { sorri: .7, palpi: .5, palp: .1, sob_f: .4, vesgo: .35 }
+    raiva: { orelha: -.8, sob_d: -1, sob_f: .15, franze: 1, palpi: .5, palp: .02, nojo: .45, triste: .30, lab_s: .15, lab_i: .45, largo: .2, cabX: 6 }, frio: { sob_d: -.35, franze: .25, palp: .18, palpi: .3, sorri: -.25, cabX: 5 }, triste: { sob_d: 1, sob_f: -.6, franze: .35, triste: .85, queixinho: .5, palp: .30, cabX: 8, cabZ: 3, olhoY: 5 }, cansado: { palp: .48, sob_d: .35, sob_f: -.35, triste: .35, cabX: 5, cabZ: -3 },
+    medo: { orelha: -1, sob_d: 1, sob_f: .45, franze: .55, palp: -.7, palpi: .1, largo: .6, lab_i: .45, triste: .4, abre: .08, cabX: -4 }, surpresa: { orelha: 1, sob_d: 1, sob_f: 1, palp: -.9, abre: .12, cabX: -5 }, nojo: { nojo: 1, sob_d: -.6, franze: .6, palpi: .6, palp: .15, triste: .4, queixinho: .35, cabX: -4, cabY: 7 }, duvida: { 'sob_f.R': .9, 'sob_d.R': .5, 'sob_d.L': -.5, franze: .2, 'palpi.L': .4, 'palp.L': .15, triste: .2, cabZ: 6 }, orgulho: { sorri: .4, sob_f: .4, palp: .28, queixinho: .3, cabX: -7 },
+    dor: { orelha: -1, palp: .8, palpi: .8, sob_d: -.7, franze: 1, nojo: .7, largo: .7, sorri: .2, cabX: 4 }, susto: { palp: 1, palpi: .9, sob_d: -.8, franze: .8, largo: .6, nojo: .3, cabX: -7 }, chama: { orelha: .8, sob_d: .7, sob_f: .8, palp: -.45 }, pensa: { sob_d: .25, 'sob_f.L': .5, franze: .3, queixinho: .35, olhoX: 14, olhoY: -8, cabY: 4 }, aperta: { queixinho: .5, triste: .2, sorri: .1 }, meio: { 'sorri.L': .45, 'palpi.L': .25 }, suspiro: { sob_d: .5, palp: .35, abre: .10, triste: .2, cabX: 4 }, treme: { queixinho: .8, triste: .5, sob_d: .5 }, mastiga: { queixinho: .4, 'bochecha': .5 }, bufa: { bochecha: 1, palp: .25, sob_d: .3 }, vesgo: { sob_d: .4, vesgo: 1, palp: -.2 }, berra: { abre: .9, nojo: 1, franze: .9, sob_d: -.7, palp: -.3, orelha: -1 }, tonto: { sob_d: .9, 'palp.R': .55, 'palp.L': .15, abre: .5, triste: .6, orelha: -.6, vesgo: 1 }, morto: { palp: .72, abre: .45, triste: .5, sob_d: .3, orelha: -.8 }, fareja: { nojo: .35, narina: 1, sob_f: .3, orelha: .6 }, cobica: { sorri: .7, palpi: .5, palp: .1, sob_f: .4, vesgo: .35 }
   };
   for (const k in CARAS) CARAS[k] = cara(CARAS[k]);
   /* sem etiqueta, adivinha pela pontuação e pelas palavras. Devolve [careta, força] */
@@ -100,8 +100,17 @@ const ROSTO = (() => {
     monge: { base: { triste: .12, sob_d: .15 }, ritmo: [.8, 1.35], vel: 4, vaga: 5, foge: [9, 6], pisca: [3, 8, .62, .05], tiques: [['suspiro', 1, 1.8], ['chama', .8, 1.2], ['bufa', 1, 1.4], ['cansado', .8, 1.6]], cada: [3, 7], aceno: .6, susto: .7, lim: [11, 8], amplo: { abre: 1.05, bico: 1.05, largo: .9 } },
     /* a boca estala, os olhos na ponta das hastes contam a verdade */
     caranguejo: { ritmo: [1, 1.8], vel: 8, vaga: 16, foge: [18, 9], pisca: [1.6, 5, .2, .3], tiques: [['ironia', 1, 1], ['riso', .7, .9], ['duvida', 1, 1.1], ['vesgo', 1, .9], ['cobica', 1, 1.2]], cada: [2, 5], aceno: 0, susto: 1.2, lim: [24, 16] },
-    chaleira: { base: { sob_d: -.1 }, ritmo: [.95, 1.6], vel: 11, vaga: 7, foge: [14, 8], pisca: [2, 6, .16, .15], tiques: [['raiva', .5, .8], ['duvida', .9, 1], ['orgulho', .9, 1.2]], aceno: 1.2, susto: .5, lim: [20, 14] }
+    chaleira: { base: { sob_d: -.1 }, ritmo: [.95, 1.6], vel: 11, vaga: 7, foge: [14, 8], pisca: [2, 6, .16, .15], tiques: [['raiva', .5, .8], ['duvida', .9, 1], ['orgulho', .9, 1.2]], aceno: 1.2, susto: .5, lim: [20, 14] },
+    /* inimigos: `estados` diz a careta de cada estado; queixo = [osso, graus na fala, graus no golpe]; orelha = [graus para trás, graus em pé]; brilho = quanto os olhos piscam de luz */
+    barao: { queixo: ['mandibula', 22, 5], ganho: { palpi: .5, palp: .8 }, orelha: [26, 12], base: { sorri: .25, 'sob_d.L': -.3 }, ritmo: [1, 1.7], vel: 12, vaga: 4, pisca: [2, 5, .2, .1], fecha: 66, abreP: 12, lim: [16, 11], brilho: .12, tiques: [['nojo', .8, .8], ['riso', .7, 1], ['fareja', 1, .7]], cada: [2.5, 6] },
+    montaria: { queixo: ['jaw', 14, 6], orelha: [30, 14], tromba: 7, vel: 12, vaga: 5, pisca: [2, 6, .24, .1], fecha: 74, abreP: 6, lim: [14, 10], brilho: .2, tiques: [['fareja', 1, .9], ['nojo', .7, .7]], cada: [2, 5] },
+    monteiro: { queixo: ['queixo', 14, 8], orelha: [0, 0], vel: 12, vaga: 6, pisca: [2, 5, .16, .15], fecha: 60, abreP: 14, lim: [16, 10], brilho: .15, tiques: [['nojo', .6, .8], ['duvida', .8, 1], ['aperta', .8, .8]], base: { franze: .15 } },
+    sabujo: { queixo: ['jaw', 20, 5], orelha: [34, 16], vel: 16, vaga: 8, pisca: [1.6, 4, .15, .2], fecha: 74, abreP: 10, lim: [14, 10], brilho: .25, tiques: [['fareja', 1, .6], ['nojo', .7, .6], ['chama', .8, .6]], cada: [1.5, 4], base: { triste: .1 } },
+    besteiro: { orelha: [18, 14], vel: 11, tiques: [['chama', .8, .6], ['duvida', 1, .9]], sopro: [2.0, .55], brilho: 0, cada: [1.5, 4] },
+    batedor: { vel: 10, tiques: [['medo', .6, .8], ['triste', .8, 1.2]], sopro: [2.3, .75], brilho: .35, pisca: [1.4, 4, .2, .25], cada: [2, 5], base: { sob_d: .25 } }
   };
+  /* careta de cada estado de luta: [nome, força]. mira = armando o golpe; solta = golpe saindo */
+  const LUTA = { dorme: ['cansado', .5], alerta: ['surpresa', .9], caca: ['raiva', .45], mira: ['raiva', 1], solta: ['berra', 1], dor: ['dor', 1], aberto: ['tonto', 1], volta: ['seco', 1], morto: ['morto', 1], foge: ['medo', 1], rendido: ['cansado', .6] };
   const jeito = n => { const k = { ...JEITO.padrao, ...JEITO[n] }; k.base = cara(k.base); const g = new Float32Array(NX).fill(1); for (const [c, v] of Object.entries(k.ganho)) { if (c in IX) g[IX[c]] = v; else { g[IX[c + '.R']] = v; g[IX[c + '.L']] = v; } } k.ganho = g; k.amploV = Float32Array.from(CF, c => k.amplo[c] ?? 1); return k; };
   const prontos = {}, MONTA = {};      // MONTA[nome]: { liga(f), poe(f, dt) } de quem não tem rosto de gente
 
@@ -115,7 +124,7 @@ const ROSTO = (() => {
     get falando() { return !!this.fala && !this.fala.fim; }
     /* o: { e careta, nar narração, tudo: o texto já está inteiro na tela } */
     diz(texto, o = {}) {
-      const nar = !!o.nar; this.fala = { txt: texto, L: leitura(texto), t: 0, i: 0, k: o.tudo ? texto.length : 0, tudo: !!o.tudo, nar, fim: nar, sil: -1, ultima: null }; let [e, k] = o.e ? etiqueta(o.e) : nar ? ['seco', 1] : adivinha(texto); if (!CARAS[e]) { console.warn('careta desconhecida: ' + e); e = 'seco'; } this.emo = CARAS[e]; this.emoNome = e; this.emoA = k; this.fimEmo = null; if (!nar) { this.ol.prox = Math.min(this.ol.prox, .15); if (R() < .4) this.pisca(); }
+      const nar = !!o.nar; this.fala = { txt: texto, L: leitura(texto), t: 0, i: 0, k: o.tudo ? texto.length : 0, tudo: !!o.tudo, nar, fim: nar, sil: -1 }; let h = !o.e && !nar ? HIST.cara?.(texto) : null, [e, k] = o.e || h ? etiqueta(o.e || h) : nar ? ['seco', 1] : adivinha(texto); if (!CARAS[e]) { console.warn('careta desconhecida: ' + e); e = 'seco'; } this.emo = CARAS[e]; this.emoNome = e; this.emoA = k; this.fimEmo = null; if (!nar) { this.ol.prox = Math.min(this.ol.prox, .15); if (R() < .4) this.pisca(); }
     }
     calou() { const f = this.fala; if (f && !f.fim) { f.fim = true; this.aoCalar(); } }
     aoCalar() { this.fimEmo = this.t + 1.6; if (this.k.aceno && R() < .7) this.ac.v += .9 * this.k.aceno; if (R() < .6) this.pisca(); }
@@ -129,7 +138,18 @@ const ROSTO = (() => {
     quadro(dt) {
       if (dt <= 0) return; const c = this.c, d = Math.hypot(J.cam.position.x - c.root.position.x, J.cam.position.z - c.root.position.z); this.d = d; const longe = d > (this.dono?.k ? PERTO : PERTO_NPC) && !this.falando || !c.root.visible;
       if (longe) { if (!this.longe) { this.longe = true; if (this.pele) for (const k in this.pele.w) this.pele.w[k] = 0; this.pele?.aplica(); } return; } if (this.longe) { this.longe = false; if (c.d.morfos && !this.pele) this.pele = new Pele(c); }
-      this.t += dt; this.acompanha(); this.falar(dt); this.careta(dt); this.olhar(dt); this.m.poe(this, dt); this.pele?.aplica();
+      this.t += dt; if (this.dono?.k) this.luta(); else { this.acompanha(); this.convive(dt); } this.falar(dt); this.careta(dt); this.olhar(dt); this.m.poe(this, dt); this.pele?.aplica();
+    }
+    /* inimigo: o estado escolhe a careta. Só olha, nunca mexe em tempo, golpe ou clipe */
+    luta() {
+      const e = this.dono, g = e.est === 'golpe' ? e.g : null, t0 = g?.hits?.[0]?.t?.[0] ?? (g ? g.dur * .5 : 0), t1 = g?.hits?.at(-1)?.t?.[1] ?? t0 + .3; let q = !e.vivo ? 'morto' : g ? e.gt < t0 - .10 ? 'mira' : e.gt < t1 + .12 ? 'solta' : 'caca' : e.est; if (e.vivo && e.flash > .5 && q !== 'aberto') q = 'dor'; this.golpe = suave(this.golpe ?? 0, q === 'solta' ? 1 : q === 'mira' ? .3 + .2 * sm(0, t0, e.gt) : 0, 16, .033);
+      if (q !== this.lq) { this.lq = q; const [n, k] = this.k.estados?.[q] ?? LUTA[q] ?? LUTA.caca; if (!this.falando || q === 'morto' || q === 'solta' || q === 'dor') { this.emo = CARAS[n]; this.emoA = k; this.fimEmo = null; } if (q === 'dor') this.pisca(.22); if (q === 'morto') this.calou(); }
+    }
+    /* NPC fora da conversa: reconhece quem chega, estranha quem passa correndo, acompanha quem vai embora */
+    convive(dt) {
+      const d = this.d, v = Math.hypot(P.vx, P.vz), da = (this.dAnt ?? d) - d; this.dAnt = d; if (UI.conversa) { this.viu = true; return; } if (d > 7.5) this.viu = false;
+      if (d < 4.6 && !this.viu) { this.viu = true; this.cara(this.k.ola ?? 'chama', .9); this.ac.v -= 1.5 * this.k.aceno; this.ol.prox = 1.4; this.ol.livre = 0; this.ol.tx = this.ol.ty = 0; }
+      if ((this.pressa = (this.pressa ?? 0) - dt) < 0 && d < 3.4 && v > 4.2 && da > 0) { this.pressa = 5; this.susto(.45); }
     }
     /* a conversa da tela manda: linha nova, letras reveladas, linha pulada */
     acompanha() {
@@ -241,8 +261,38 @@ const ROSTO = (() => {
     }
   };
 
+  /* Bichos e encapuzados: queixo próprio, beiço que sobe, couro que enruga, orelha que deita, pano que sopra, brasa que treme. O clipe continua mandando; isto só soma. */
+  MONTA.fera = {
+    liga(f) { const k = f.k; f.osso.boca = k.queixo && f.c.bones[k.queixo[0]] ? f.c.add[k.queixo[0]] ??= Q() : null; for (const l of LADO) for (const n of ['orelha', 'ear']) if (f.c.bones[n + l] && k.orelha?.[0]) f.osso['ore' + l] = f.c.add[n + l] ??= Q(); f.osso.tromba = k.tromba && f.c.bones.snout ? f.c.add.snout ??= Q() : null; const u = f.c.mat?.uniforms?.uGlow; f.luz = u ? [u, u.value] : null; },
+    silaba(f, k) { f.nariz = k; },
+    poe(f, dt) {
+      const { s, x, k, osso, c } = f, w = f.pele?.w, X = n => x[IX[n]], t = f.t, vivo = f.dono.vivo, cansa = f.dono.k ? 1 - f.dono.vida / f.dono.vidaMax : 0; f.nariz = suave(f.nariz ?? 0, 0, 9, dt); f.folego = (f.folego ?? 0) + dt * (k.sopro?.[0] ?? 1.7) * (1 + .9 * cansa + (f.lq === 'aberto' ? 1.2 : f.lq === 'mira' ? .4 : 0)) * (vivo ? 1 : 0); const ar = Math.sin(f.folego * PI);
+      if (osso.boca) gira(osso.boca, clamp(s[0] * k.queixo[1] - s[3] * 3 + X('abre') * 10 + (f.golpe ?? 0) * k.queixo[2] + .7 * ar, -3, 30));
+      if (w) {
+        const no = Math.max(X('nojo.R'), X('nojo.L')), fr = X('franze'); w.franze = fr + Math.max(0, -X('sob_d.R')) * .5; w.ruga = clamp(no * .9 + fr * .25 + .3 * f.nariz, 0, 1.3); w.narina = X('narina') * (.6 + .4 * Math.sin(t * 16)) + .3 * Math.max(0, ar) + .5 * f.nariz + .4 * (f.golpe ?? 0); w.largo = s[2] + X('largo'); w.bico = s[1]; w.lab_i = s[5] + X('lab_i') + .5 * no; w.bochecha = X('bochecha') + .35 * s[3] * f.som + .10 * ar; w.sopro = (k.sopro?.[1] ?? 0) * ar + (f.lq === 'mira' ? -.6 : f.lq === 'solta' || f.lq === 'dor' ? 1.1 : 0) * (vivo ? 1 : 0) - (vivo ? 0 : .5);
+        for (const l of LADO) { w['sorri' + l] = X('sorri' + l); w['triste' + l] = X('triste' + l); w['nojo' + l] = X('nojo' + l) + .35 * f.nariz + .06 * ar; w['sob_d' + l] = X('sob_d' + l); w['sob_f' + l] = X('sob_f' + l); const q = X('palp' + l); w['fecha' + l] = clamp(Math.max(f.fech, q), 0, 1); w['abre' + l] = clamp(-q, 0, 1); }
+      }
+      for (const [i, l] of LADO.entries()) {
+        const lado = i ? 1 : -1, e = c.bones['olho' + l]; if (e && osso['olho' + l]) { const [yaw, p] = f.mira(e, J.cam.position, 0, k.lim); gira(osso['olho' + l], p, yaw + (f.lq === 'aberto' ? lado * -9 : 0)); }
+        if (osso['palp' + l]) { const q = clamp(X('palp' + l), -1.2, 1); gira(osso['palp' + l], lerp(q < 0 ? q * k.abreP : q * k.fecha, k.fecha, f.fech)); } if (osso['palpi' + l]) gira(osso['palpi' + l], -clamp(X('palpi' + l), 0, 1.1) * 24 - f.fech * 8);
+        if (osso['ore' + l]) { const o = X('orelha'), tq = Math.max(0, Math.sin(t * (1.3 + i * .37) + i * 2) - .93) * 14; gira(osso['ore' + l], (o < 0 ? -o * k.orelha[0] : -o * k.orelha[1]) + Math.sin(t * 34) * tq * 10 * (vivo ? 1 : 0)); }
+      }
+      if (osso.tromba) gira(osso.tromba, -k.tromba * clamp(Math.max(X('nojo.R'), X('nojo.L')) + .5 * X('narina') * Math.sin(t * 14), -.4, 1.2));
+      if (f.luz && k.brilho) f.luz[0].value = f.luz[1] * (vivo ? 1 + k.brilho * (.5 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + (f.lq === 'mira' ? .9 : 0) + (f.lq === 'dor' ? -1.5 : 0)) : Math.max(.12, 1 - (f.apaga = (f.apaga ?? 0) + dt * .7)));
+    }
+  };
+  for (const n of ['barao', 'montaria', 'monteiro', 'sabujo', 'besteiro', 'batedor']) MONTA[n] = MONTA.fera;
+
   /* ------------------------------------------------------------ ligação com o jogo */
   const liga = (c, nome, dono) => c.rosto ?? (c.d.morfos || MONTA[nome] ? new Rosto(c, nome, dono) : null), de = d => (d?.c ?? d)?.rosto ?? null;
   const diz = (d, texto, o = {}) => { const r = de(d); if (!r || !texto) return null; r.diz(texto, { tudo: true, ...o }); return r; };
+  { const f = J.cria; J.cria = (tipo, o) => { const e = f(tipo, o); if (e?.c) { const n = e.k.malha ?? tipo; if (JEITO[n]) liga(e.c, n, e); } return e; }; }
+  /* quem está falando na legenda da luta é quem tem fala: o Barão e o Chaleira. No treino, as notas de elogio são do duque. */
+  J.on('pronto', () => {
+    const leg = UI.legenda, no = UI.nota, perto = l => l.filter(q => q.c?.rosto).sort((a, b) => a.c.rosto.d - b.c.rosto.d)[0]; UI.legenda = (t, s) => { leg(t, s); if (t && !/^\(/.test(t)) { const e = perto(J.inimigos.filter(q => q.tipo === 'barao' || q.tipo === 'chaleira')); if (e) diz(e, t); } };
+    if (no) UI.nota = t => { no(t); const p = HIST.TREINO?.find(q => q.elogio === t || q.deNovo?.includes(t)); if (p) { const n = J.npcs.find(q => q.malha === 'duque'); if (n) diz(n, t); } };
+  });
+  /* garfo passando perto da cara: susto, cada um do seu jeito */
+  J.on('golpe', g => { for (const n of J.npcs) { const r = n.c?.rosto; if (!r || r.longe) continue; const dx = n.c.root.position.x - P.x, dz = n.c.root.position.z - P.z, d = Math.hypot(dx, dz); if (d < 3.6 && Math.abs(J.angd(Math.atan2(-dx, -dz), P.yaw)) < 1.1) J.depois(.12, () => r.susto(clamp(1.5 - d * .3, .4, 1.1) * (g?.leve ? .85 : 1.2))); } });
   return { liga, diz, de, cara: (d, e, s) => de(d)?.cara(e, s), boca: BOCA, cps: d => { const k = de(d)?.k ?? JEITO.padrao; return 13.5 * lerp(k.ritmo[0], k.ritmo[1], .75); }, le, CARAS: Object.keys(CARAS), JEITO, Rosto, MONTA, IX, CF };
 })();

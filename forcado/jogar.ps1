@@ -1,7 +1,7 @@
 # Servidor local do Forcado para Windows, sem instalar nada. O jogo abre no navegador; feche esta janela para parar.
 $ErrorActionPreference = 'Stop'
 $raiz = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'web'))
-$tipos = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.json' = 'application/json'; '.jpg' = 'image/jpeg'; '.png' = 'image/png'; '.css' = 'text/css' }
+$tipos = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.json' = 'application/json'; '.jpg' = 'image/jpeg'; '.png' = 'image/png'; '.css' = 'text/css'; '.woff2' = 'font/woff2' }
 $ouvinte = $null
 foreach ($porta in 8123..8133) {
   $l = New-Object System.Net.HttpListener

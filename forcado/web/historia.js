@@ -67,16 +67,27 @@ const HIST = (() => {
   const bilhetesLidos = () => bilhetes.filter(b => F()['bilhete:' + b.id]);
 
   /* ------------------------------------------------------------ objetivo */
+  const PORTAS = [['sapo', 'o Casarão da Sede'], ['coruja', 'a Torre da Vigília'], ['lampreia', 'o Castelo da Enchente']], faltam = () => PORTAS.filter(([k]) => !F()['cera:' + k]);
   function objetivo() {
-    const f = F(), z = S().zona; if (!f.treino_feito) return treino(f.treino ?? 0).objetivo;
-    if (f.selo_entregue) return 'Descanse. As outras estradas ainda estão fechadas'; if (f.barao_morto) return z === 'canil' ? 'Entregue o selo ao duque' : 'Leve o selo do Javali ao duque, no canil';
-    if (f.montaria_morta) return z === 'pavilhao' ? 'Mate o Barão Teobaldo Varrasco' : 'Entre no Pavilhão de Caça, no fim da Coutada';
-    if (z === 'canil') return f.duque_missao ? 'Siga para a Vila de Poeira' : 'Fale com o duque'; if (z === 'coutada') return 'Atravesse a Coutada e derrube Montaria'; if (!f.falou_dita) return 'Procure a ferreira Dita. Depois, a Coutada'; return 'Entre na Coutada, a floresta do Barão';
+    const f = F(); if (!f.treino_feito) return treino(f.treino ?? 0).objetivo; if (!f.duque_missao) return 'Fale com o duque';
+    if (f.selo_entregue) { const l = faltam(); return l.length === 3 ? 'Leve a cera do Javali às outras três portas' : l.length ? 'Leve a cera do Javali a mais ' + (l.length > 1 ? 'duas portas: ' : 'uma porta: ') + l.map(q => q[1]).join(' e ') : 'As três portas já conhecem você. Descanse'; }
+    if (f.barao_morto) return 'Leve o selo do Javali ao duque, no canil'; const d = onde();
+    if (f.montaria_morta) return d === 'pavilhao' ? 'Mate o Barão Teobaldo Varrasco' : 'Siga a Alameda das Presas até o Pavilhão de Caça';
+    if (d === 'coutada') return 'Atravesse a Coutada e derrube Montaria'; return f.falou_dita ? 'Siga a Estrada da Caça até a Coutada' : 'Procure a ferreira Dita, na Vila de Poeira';
+  }
+  /* em que área o jogador está pisando agora (null no campo aberto) */
+  const onde = () => { const p = CARTA.eu(), q = p && MAPA.sitio(p.x, p.z); return q && q.w > .5 ? q.id : null; };
+  /* onde fica o objetivo, em coordenadas do mundo, para a carta e a bússola. null = não há para onde apontar */
+  function alvo() {
+    const f = F(), p = CARTA.eu(); if (!p || !f.treino_feito) return null; const d = onde(), em = (s, x, z) => ({ x: MAPA.SITIOS[s].x + x, z: MAPA.SITIOS[s].z + z }), duque = em('canil', 2.9, -4), sai = q => d === 'canil' ? em('canil', -13.7, -4.7) : q;
+    if (!f.duque_missao) return duque; if (f.selo_entregue) { const l = faltam().map(([k]) => MAPA.LUGARES.find(q => q.id === k)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); return l.length ? sai({ x: l[0].x, z: l[0].z }) : null; }
+    if (f.barao_morto) return d === 'pavilhao' ? em('pavilhao', 0, 29) : duque; if (f.montaria_morta) return d === 'pavilhao' ? em('pavilhao', 0, -28.6) : em('pavilhao', 0, 29);
+    if (d === 'coutada') return em('coutada', 0, -64); return sai(f.falou_dita ? em('coutada', 20, 93) : em('vila', 14.3, 1.7));
   }
   /* lista do diário: [texto, feito] */
   function tarefas() {
     const f = F(), l = [['Aprender a usar o garfo', f.treino_feito]]; if (!f.treino_feito) return l; l.push(['Derrubar Montaria, a guardiã da Coutada', f.montaria_morta], ['Matar o Barão Teobaldo Varrasco', f.barao_morto]);
-    if (f.barao_morto) l.push(['Entregar o selo do Javali ao duque', f.selo_entregue]); if (f.missao_jonas || f.jonas_solto) l.push(['Tirar Jonas da gaiola, no canil de caça', f.jonas_solto]); if (f.jonas_solto) l.push(['Falar com Ama Quitéria', f.jonas_entregue]); if (f.chaleira_visto) l.push(['Duelar com o Cavaleiro Chaleira, na ponte', f.chaleira_vencido]); return l;
+    if (f.barao_morto) l.push(['Entregar o selo do Javali ao duque', f.selo_entregue]); if (f.selo_entregue) l.push(['Levar a cera do Javali às outras três portas', !faltam().length]); if (f.missao_jonas || f.jonas_solto) l.push(['Tirar Jonas da gaiola, no canil de caça', f.jonas_solto]); if (f.jonas_solto) l.push(['Falar com Ama Quitéria', f.jonas_entregue]); if (f.chaleira_visto) l.push(['Duelar com o Cavaleiro Chaleira, na ponte', f.chaleira_vencido]); return l;
   }
 
   /* ------------------------------------------------------------ conversas. Cada uma devolve { l: linhas, fim } */
@@ -92,20 +103,25 @@ const HIST = (() => {
       }
       if (!f.duque_missao) return { l: [f.duque_tom === 'arisco' ? 'Chega de palha. E não me olhe assim. Você foi bem.' : 'Chega de palha. Você foi bem.', 'Escuta. Quatro casas comem o que é do povo. A carne. A água. O sono. Os filhos.', 'Os donos estão virando o bicho do próprio escudo. Ninguém nota diferença à mesa.', { t: 'Você começa pelo Javali. Barão Teobaldo Varrasco. Comeu uma floresta e reclamou do sal.', g: 'escudo' }, 'Passe pela vila. Entre na Coutada. Montaria guarda o caminho. Depois dela, ele.', {
         t: 'Traga o selo. Eu penduro ali, naquele prego.', o: [['E depois?', () => ['Depois tem mais três pregos.']], ['E se eu não voltar?', () => ['Você volta.', 'Sempre voltou.']], ['O que eu ganho?', () => { cobres(20); return ['Comida, teto e um nome. Já te dei os três.', 'Tome vinte cobres. Para a ferreira. Doce estraga os dentes.']; }]]
-      }, { t: 'Leve também isto. Lasca de brasão. O Monge da vila amolece o ferro com ela.', f: () => lascaUma('duque') }], fim: () => liga('duque_missao') };
+      }, { t: 'Leve também isto. Lasca de brasão. O Monge da vila amolece o ferro com ela.', f: () => lascaUma('duque') }, { t: 'E isto. A Carta das Terras. Era de um cobrador de talha. Ele não vai mais precisar.', f: () => { liga('carta'); UI.nota(toque() ? 'Toque na bússola para abrir a carta' : 'M abre a Carta das Terras'); } }, {
+        t: 'O osso riscado vai junto. Aponta o norte. Era de um primo seu.', o: [['Falta um canto da carta.', () => ['Foi rato.', '(O rato usou faca.)']], ['Que letra bonita.', () => ['Gente caprichosa. Contava tudo duas vezes.', '(É a letra da sua tigela.)']], ['(Guardar a carta.)', () => ['Isso. Dobra com cuidado. Ela já foi muito dobrada.']]]
+      }, 'As estradas estão abertas. As portas, não. Comece pelo Javali.'], fim: () => liga('duque_missao') };
       if (f.barao_morto && !f.selo_entregue) return { l: ['Deixa eu ver as mãos.', 'Couro de javali. Serviu. Eu sabia o número.', {
         t: 'Ele disse alguma coisa no fim? Eles sempre dizem.', o: [
           ['Perguntou quem segura a minha coleira.', () => { liga('contou_coleira'); return [{ t: '(O duque dobra um dedo da luva. Depois desdobra.)', g: 'luva' }, 'Moribundo fala de tudo. Um deles me pediu queijo.']; }],
           ['Nada.', () => { liga('mentiu_coleira'); return ['Bom.', 'Você mente mal, Cria. Mas mente olhando para baixo. Isso eu ensinei direito.']; }],
           ['O senhor conhecia bem o Barão?', () => ['De jantar. Ninguém se conhece em jantar.', 'Ele repetia. Eu não.']]]
       }, 'Agora o selo. Na minha mão. Isso.', 'Boa Cria.'], fim: () => { liga('selo_entregue'); final(); } };
-      if (f.selo_entregue) return { l: [conversa(roda('dfim', ['Um prego cheio. Três vazios.', 'Descansou? Descanse mais.', 'Fique por perto.']), [['E agora?', ['Sapo. Coruja. Lampreia.', 'A estrada do brejo está debaixo d’água. A da torre, debaixo de guarda. A do castelo, só debaixo.', 'Eu aviso quando abrir. Fica.']], f.contou_coleira && ['O Barão falou de uma coleira.', ['Já falamos disso.', '(Ele sorri. A luva range.)']], ['O porão do solar está trancado.', ['Está.', 'É vinho. Azedou. Eu guardo por apego.']]], ['Vou indo.', 'Não vá longe.'], 'Pergunta.')] };
+      if (f.selo_entregue) return { l: [conversa(roda('dfim', ['Um prego cheio. Três vazios.', 'Descansou? Descanse mais.', 'Fique por perto.']), [['E agora?', ['Sapo. Coruja. Lampreia.', 'A estrada do brejo está debaixo d’água. A da torre, debaixo de guarda. A do castelo, só debaixo.', 'Eu aviso quando abrir. Fica.']], f.contou_coleira && ['O Barão falou de uma coleira.', ['Já falamos disso.', '(Ele sorri. A luva range.)']], ['O porão do solar está trancado.', ['Está.', 'É vinho. Azedou. Eu guardo por apego.']],
+        ['Vi as outras portas.', ['Então viu os ninhos. Cada casa pede a cera das outras. Nobre não confia em nobre. É a única coisa sensata que eles fazem.', 'A do Javali ficou no seu braço. Encoste. Elas gostam de ser reconhecidas.', 'Abrir é outra conversa.']],
+        S().achados?.sapo && ['A estrada do brejo está seca. Eu fui.', ['(O duque olha para as suas botas.)', 'Andou longe.', 'Eu disse debaixo d’água. Não disse quando.']], S().achados?.cardal ? ['Achei o canto raspado.', ['Achou o quê?', '(Ele continua sorrindo. A luva se fecha devagar.)', 'Ali não tem nada, Cria. Por isso o rato gostou.']] : ['Quem raspou a carta?', ['Rato. Já disse.', 'Eles gostam de couro velho. E de assunto encerrado.']]], ['Vou indo.', 'Não vá longe.'], 'Pergunta.')] };
       if (f.montaria_morta && !f.duque_montaria) return { l: ['Montaria caiu. Deu para ouvir daqui.', { t: 'Ela te estranhou, antes?', o: [['Ela me cheirou e parou.', () => ['…', 'Bicho velho. Cheira tudo antes de morrer.']], ['Não deu tempo.', () => ['Bom. Luta curta, história curta.']], ['Ela estava triste.', () => ['Todos estão. Não atrapalha a mira.']]] }, 'Falta o dono. O Pavilhão fica no fim da mata. Limpe os pés ao entrar. Ele odeia.'], fim: () => liga('duque_montaria') };
       return { l: [conversa(roda('dmeio', ['Ainda aqui, Cria?', 'Esqueceu alguma coisa? A coragem fica no garfo.', 'Voltou cedo. Está inteiro o bastante.']), [
         ['Quem é o Barão?', ['Um porco com talheres.', 'Caçamos juntos uma vez. Ele errou o cervo e acertou o criado. Pediu desculpas ao cavalo.']],
         ['E o brasão do seu escudo?', [{ t: 'Raspei.', g: 'escudo' }, 'Há trinta anos, na Jura, cada casa deu de comer ao próprio bicho. Eu disse não.', 'Sobrou madeira limpa. Durmo muito bem.']],
         ['De onde eu vim?', ['Cardal. Uma vila pequena. Queimou numa terça.', 'Cheguei na quarta. Só uma coisa se mexia, e era você.', 'Não agradeça. Coma.']],
-        ['Por que não tira as luvas?', [{ t: 'Mordida antiga.', g: 'luva' }, 'A gente sempre erra a mão com o primeiro.']]
+        ['Por que não tira as luvas?', [{ t: 'Mordida antiga.', g: 'luva' }, 'A gente sempre erra a mão com o primeiro.']],
+        S().achados?.cardal ? ['Achei o canto raspado.', ['Achou o quê?', '(Ele continua sorrindo. A luva se fecha devagar.)', 'Ali não tem nada, Cria. Por isso o rato gostou.']] : ['Quem raspou a carta?', ['Rato. Já disse.', 'Eles gostam de couro velho. E de assunto encerrado.']]
       ], vai, 'Pergunta.')] };
     },
 
@@ -117,7 +133,9 @@ const HIST = (() => {
         max ? null : ['Reforça o garfo.', ['Põe na bigorna. Sem beijar.'], () => { depois = forja; }],
         ['Como era o Bento?', ['Canhoto. Teimoso. Assobiava no serviço.', 'Eles põem saco na cabeça dos batedores. Se um deles assobiar, bata devagar.', 'Mas bata.']],
         ['O que você sabe do duque?', ['Paga em dia. Nunca entra.', 'Quando ele passa, os cachorros da rua param de latir. E deitam.', 'Com você eles fazem igual. Reparou?']],
-        f.montaria_morta && ['Montaria morreu.', ['Vi a fumaça sair do lombo dela uma vez. Lança nossa. Todas com a minha marca.', 'Vendi por necessidade. Você devolveu por mim.']]
+        f.montaria_morta && ['Montaria morreu.', ['Vi a fumaça sair do lombo dela uma vez. Lança nossa. Todas com a minha marca.', 'Vendi por necessidade. Você devolveu por mim.']],
+        ['Que torres são aquelas, lá longe?', ['A da serra é da Coruja. Fica acesa a noite toda, para a gente não poder apagar.', 'A do sul é da Lampreia. Fiz os ferrolhos daquela porta. Pediram para o lado de dentro.', 'Daqui parecem perto. Quem foi conferir também achou.']],
+        ['As estradas são seguras?', ['Foram feitas para levar coisa embora. Nisso nunca falharam.', 'Fora delas tem batedor. Dentro também, mas com educação.']]
       ], ['Nada.', 'Então não tapa a luz.'], 'Que mais?')] };
     },
 
@@ -126,13 +144,13 @@ const HIST = (() => {
       if (f.jonas_solto && !f.jonas_entregue) return { l: ['Ele já chegou. Entrou falando.', 'Contou que os sabujos cheiraram a sua mão e sentaram. Menino inventa.', { t: 'Eu não tenho com o que pagar uma coisa dessas.', o: [['Não precisa.', () => ['Precisa. Eu é que não tenho.']], ['A senhora prometeu sopa.', () => { pao(1); return ['Sopa é para quem senta. Leva pão.']; }], ['Deixa ele em casa.', () => ['Amarrei no banco. Com carinho e nó de marinheiro.']]] }, 'Isto caiu do casaco do homem que levou ele. O homem caiu primeiro.', { t: 'Fica para você. Brasão de rico não dá caldo.', f: () => lascaUma('quiteria') }], fim: () => liga('jonas_entregue') };
       if (f.jonas_entregue) {
         if (f.barao_morto && !f.quiteria_barao) return { l: ['Abriram a Coutada. O povo já está lá, catando cogumelo sem pedir licença.', 'Morreram dois. Cogumelo.', 'Mas morreram de barriga cheia. Isso é novo.'], fim: () => liga('quiteria_barao') };
-        return { l: [conversa(roda('qfim', ['Ele não calou a boca desde ontem. Que coisa boa.', 'Entra. Não repara. Não tem no que reparar.', 'Você emagreceu. Ou é o garfo que engordou.']), [S().paes < S().paesMax && ['Tem pão?', () => ['É de ontem. De qual ontem, não garanto.'], () => pao(1)], cardal(), ['E o joelho?', ['Avisa chuva. Avisa imposto. Só não avisou os homens do Barão.']]], ['Até mais, Ama.', 'Vai com Deus. Com ele, não. Com cuidado.'], 'Diga.')] };
+        return { l: [conversa(roda('qfim', ['Ele não calou a boca desde ontem. Que coisa boa.', 'Entra. Não repara. Não tem no que reparar.', 'Você emagreceu. Ou é o garfo que engordou.']), [S().paes < S().paesMax && ['Tem pão?', () => ['É de ontem. De qual ontem, não garanto.'], () => pao(1)], cardal(), !S().achados?.cardal && ['Falta um canto na minha carta.', ['Falta mesmo. A estrada para lá saía do morro da forca.', 'Arrancaram a placa e jogaram mato por cima.', 'Estrada não morre disso.']], ['Aonde vai a estrada do sul?', ['Chamam de Caminho dos Filhos. Não gosto de dizer o nome com menino por perto.', 'Dá na porta da Marquesa. Pela beira tem botinha. Não conte.']], ['E o joelho?', ['Avisa chuva. Avisa imposto. Só não avisou os homens do Barão.']]], ['Até mais, Ama.', 'Vai com Deus. Com ele, não. Com cuidado.'], 'Diga.')] };
       }
       if (!f.missao_jonas) return { l: ['Não senta nessa cadeira. É do meu filho.', 'Jonas. Nove anos. Fala mais do que respira.', 'Os homens do Barão passaram na quinta. Faltava presa para a caçada. Menino corre bem, disseram.', {
         t: 'Eu ia lá com a colher de pau. Mas o joelho não dobra e a colher é a última.', o: [
           ['Eu trago o menino.', () => { liga('missao_jonas'); return ['Canil de caça, no meio da Coutada. Tem uma gaiola pendurada.', 'Você vai ouvir antes de ver.']; }], ['O que eu ganho?', () => { liga('missao_jonas'); return ['Sopa. E não ter que me explicar por que não foi.', 'Canil de caça, no meio da Coutada. Segue a voz.']; }], ['Agora não posso.', () => ['Ninguém pode. É assim que funciona.']]]
       }] };
-      return { l: [conversa(roda('quit', ['Achou meu filho?', 'Está frio na mata. Ele saiu sem casaco.', 'Toda noite eu ponho o prato dele. Toda noite eu tiro.']), [['Como abro a gaiola?', ['Cadeado de ferro mole. Golpe pesado resolve.', 'O Jonas deve ter tentado com o dente.']], cardal()], ['Estou procurando.', 'Procura mais alto.'], 'E o que mais?')] };
+      return { l: [conversa(roda('quit', ['Achou meu filho?', 'Está frio na mata. Ele saiu sem casaco.', 'Toda noite eu ponho o prato dele. Toda noite eu tiro.']), [['Como abro a gaiola?', ['Cadeado de ferro mole. Golpe pesado resolve.', 'O Jonas deve ter tentado com o dente.']], cardal(), !S().achados?.cardal && ['Falta um canto na minha carta.', ['Falta mesmo. A estrada para lá saía do morro da forca.', 'Arrancaram a placa e jogaram mato por cima.', 'Estrada não morre disso.']], ['Aonde vai a estrada do sul?', ['Chamam de Caminho dos Filhos. Não gosto de dizer o nome com menino por perto.', 'Dá na porta da Marquesa. Pela beira tem botinha. Não conte.']]], ['Estou procurando.', 'Procura mais alto.'], 'E o que mais?')] };
     },
 
     jonas(n) {
@@ -140,6 +158,7 @@ const HIST = (() => {
       if (casa || f.jonas_entregue) return { l: [conversa(roda('jcasa', ['Você voltou! Eu falei que você voltava! Falei para todo mundo! Ninguém tinha perguntado!', 'A mãe me amarrou no banco! De brincadeira! O nó é de verdade!', 'Já decidi! Vou ser ferreiro! Ou monteiro! Ou caranguejo!']), [
         ['Conta da gaiola.', ['Balançava! E o moço do capuz de falcão me dava osso! Osso! Eu falei que eu era gente e ele falou “ainda”!']],
         ['Perdeu o medo?', ['Nunca tive! Só falo rápido porque é mais econômico!']],
+        ['Você conhece as estradas?', ['Todas! A da Sede tem sapo! A da Vigília tem coruja! A dos Filhos eu não posso nem olhar!', 'E tem uma que ninguém diz o nome! Começa no morro da forca e some! Estrada não some! Some?']],
         ['Já viu o canil do duque?', ['De longe! Lá não late nada! Um canil que não late é o quê?', { t: 'Lá tem tigela com nome? No do Barão tinha! Cada bicho com o seu!', o: [['Tem uma.', () => ['Igual! Que nome?', '(Você não responde. Ele para de balançar os pés.)', 'Ah.']], ['Não sou cachorro.', () => ['Eu sei! Cachorro não usa garfo!']]] }]]
       ], ['Tchau, Jonas.', 'Tchau! Espera! Não, pode ir! Tchau!'], 'E o que mais? Pergunta! Pergunta!')] };
       if (!f.jonas_solto) return { l: [roda('jgaiola', ['Ei! Você! Com o garfo! Não o outro! Não tem outro! É você!', 'Ainda estou aqui! Não que eu tenha opção!', 'Eles voltam já! Ou não voltam! Ninguém me conta nada!']), 'Eu sou o Jonas! Me pegaram para ser presa! Presa pequena, falaram! Eu tenho NOVE anos!', { t: 'O cadeado é de ferro mole! Eu mordi! Dá para morder, mas demora!', o: [['Encosta no fundo.', () => ['Neste fundo? Naquele fundo? É redonda, não tem fundo!', 'Bate com força! Daquelas de segurar e soltar!']], ['Fala mais baixo.', () => ['ESTOU FALANDO BAIXO!']]] }] };
@@ -150,13 +169,15 @@ const HIST = (() => {
       const f = F(), jura = ['O que foi a Jura?', () => ['Trinta anos. Fome. Os nobres juraram dar de comer aos bichos dos brasões.', 'Cinco nobres. Cinco velas. Eu acendi.', { t: 'Escorreu tudo.', o: [['Cinco? São quatro casas.', () => { liga('monge_cinco'); return ['São.', '(Uma gota de cera cai no altar.)', 'Eram cinco velas.']; }], ['E ninguém impediu?', () => ['O povo assoprou.', 'De longe.']]] }]];
       if (!f.monge_visto) return { l: ['Senta. Estou acabando.', 'Cada altar tem um pedaço meu. Descansa neles. Eu descanso de você.', 'Cobres fortalecem o corpo. Lascas amolecem o garfo.', 'O resto é pavio.'], fim: () => liga('monge_visto') };
       const c = f.barao_morto ? ['Uma vela a menos. Ainda vejo quatro.', 'O Barão apagou. Cheirou a bacon.'] : f.montaria_morta ? ['O pavio de Montaria apagou. Ela agradece. Eu também não ouvi.'] : ['Fale. Pouco.', 'Ainda aqui. Menos.', 'Cuidado com o vento.'];
-      return { l: [conversa(roda('monge' + c.length + c[0].length, c), [jura, ['E o garfo?', ['Três dentes. Aço, ponta, chama.', 'Escolha um caminho. Ou se arrependa nos três.', 'As pontas pedem cera de outra casa. Ainda não.']], ['Dói?', ['Queimar, não.', 'Quando sopram, dói.']], ['Quem é você?', ['Fui sacristão. Fiquei muito perto.']]], ['Descanse, Monge.', 'Falta pouco.'], 'Mais?')] };
+      return { l: [conversa(roda('monge' + c.length + c[0].length, c), [jura, ['E o garfo?', ['Três dentes. Aço, ponta, chama.', 'Escolha um caminho. Ou se arrependa nos três.', 'As pontas pedem cera de outra casa. Ainda não.']], ['Dói?', ['Queimar, não.', 'Quando sopram, dói.']], ['Quem é você?', ['Fui sacristão. Fiquei muito perto.']],
+        S().achados?.cardal && ['Estive em Cardal.', ['(A chama do Monge baixa até quase sumir.)', 'Não diga esse nome perto de vela.', { t: '(Ele espera. A cera endurece nos dedos dele.)', o: [['Quem acendeu?', () => ['Eu acendo muita coisa. Aquilo, não.', '(A chama só sobe quando você olha para outro lado.)']], ['Ainda tem brasa lá.', () => ['Eu sei.', 'É a única que não me conhece.']]] }]]], ['Descanse, Monge.', 'Falta pouco.'], 'Mais?')] };
     },
 
     caranguejo() {
       const f = F(), loja = () => UI.abre('loja', 'caranguejo');
       if (!f.caranguejo_visto) return { l: ['Umidade! Entra pela junta do telhado. Eu sou o telhado.', 'E o aluguel? Moro em mim mesmo e devo dois meses.', 'Vendo pão, óleo e coisa que caiu de brasão. Devolução, não. Garantia, não. Bom dia, também não.'], fim: () => { liga('caranguejo_visto'); loja(); } };
-      return { l: [conversa(roda('car', [f.barao_morto ? 'Morreu o Barão? Então a carne barateia. E eu encareço, por luto.' : 'Olha a goteira. Está olhando? É no meu olho.', 'Encosta na torre não. A tinta é fresca. Desde a guerra.', 'Se veio chorar, chora para fora.']), [['Mostra o que tem.', ['Olha com o olho. O outro olho eu cobro.'], () => { depois = loja; }], ['Quem cobra o seu aluguel?', ['Eu. Sou um senhorio horrível.', 'Mês passado me despejei. Dormi na calçada, olhando para mim.']], ['O duque compra aqui?', ['Toda lua. Osso, escova e couro macio.', 'Para o cachorro, diz ele. Em trinta anos nunca vi o cachorro.', 'Deve ser tímido.']]], ['Volto depois.', 'Volte seco.'], 'E?')] };
+      return { l: [conversa(roda('car', [f.barao_morto ? 'Morreu o Barão? Então a carne barateia. E eu encareço, por luto.' : 'Olha a goteira. Está olhando? É no meu olho.', 'Encosta na torre não. A tinta é fresca. Desde a guerra.', 'Se veio chorar, chora para fora.']), [['Mostra o que tem.', ['Olha com o olho. O outro olho eu cobro.'], () => { depois = loja; }], ['Quem cobra o seu aluguel?', ['Eu. Sou um senhorio horrível.', 'Mês passado me despejei. Dormi na calçada, olhando para mim.']], ['O duque compra aqui?', ['Toda lua. Osso, escova e couro macio.', 'Para o cachorro, diz ele. Em trinta anos nunca vi o cachorro.', 'Deve ser tímido.']],
+        ['Já andou por essas terras?', ['Todas. De lado, que é como se vê o mundo direito.', 'Cada estrada tem um pedágio e todas passam aqui na porta. Olha que azar.', 'Fora da estrada ninguém cobra. Só mordem.']]], ['Volto depois.', 'Volte seco.'], 'E?')] };
     },
 
     chaleira(n) {
@@ -165,7 +186,8 @@ const HIST = (() => {
       if (!f.chaleira_visto) return { l: ['Boa noite. Perdão pelo vapor.', 'Esta ponte é minha. Não está escrito em lugar nenhum, mas ninguém veio reclamar duas vezes.', {
         t: 'Esse garfo. Dente torto, cabo curto. Ainda fica pendurado no terceiro gancho?', o: [['Como você sabe?', () => ['Falei com o garfo. Ele não respondeu também.']], ['Você conhece o duque?', () => ['Servi chá a ele, muitos anos.', 'Ele nunca terminou uma xícara. Deixava esfriar e olhava.']], ['Sai da frente.', () => ['Direto. Eu também era.', 'Leva tempo aprender a ferver devagar.']]]
       }, { t: 'Gostaria de um duelo. Até o fim, se não for incômodo.', f: () => liga('chaleira_visto'), o: [[duelo[0], () => { duelo[2](); return duelo[1](); }], ['Agora não.', () => ['Claro. Eu fico.', 'É o que eu melhor sei fazer.']]] }], fim: () => liga('chaleira_visto') };
-      return { l: [conversa(roda('cha', ['Voltou. A água ainda está quente.', 'Passe, se quiser. Ou lute, se puder.', 'Noite fria. Para os outros.']), [duelo, ['Chaleira é o seu nome?', ['É o que sobrou.', 'O outro eu devolvi. Era curto. Ele gosta de nome curto. Dá para gritar do portão.']], ['Por que esta ponte?', ['Daqui se vê a luz do canil.', 'Toda noite confiro se ele apagou. Toda noite, não apagou.']]], ['Hoje não.', 'Quando quiser. Eu não esfrio.'], 'Pois não?')] };
+      return { l: [conversa(roda('cha', ['Voltou. A água ainda está quente.', 'Passe, se quiser. Ou lute, se puder.', 'Noite fria. Para os outros.']), [duelo, ['Chaleira é o seu nome?', ['É o que sobrou.', 'O outro eu devolvi. Era curto. Ele gosta de nome curto. Dá para gritar do portão.']], ['Por que esta ponte?', ['Daqui se vê a luz do canil.', 'Toda noite confiro se ele apagou. Toda noite, não apagou.']],
+        ['E aquela estrada branca?', ['Vai do cruzeiro ao Solar. Varrem todo dia.', 'Eu nunca subi por ela. Entrava pelo canil.']]], ['Hoje não.', 'Quando quiser. Eu não esfrio.'], 'Pois não?')] };
     }
   };
   const cardal = () => ['A senhora conheceu Cardal?', ['Vendia nabo lá. Gente boa, nabo ruim.', 'Disseram que foi fogo de cozinha.', 'Fogo de cozinha começa num canto. Aquele começou nos quatro.']];
@@ -196,7 +218,7 @@ const HIST = (() => {
     geral: ['A palha é nova. Volte para ela.', 'Já foi pior. Não muito.', 'O duque vai saber. Ele sempre sabe.', 'Levante. Ninguém vem buscar.']
   };
   const morte = i => { const l = MORTES[i?.de?.tipo] ?? MORTES.geral; return roda('m' + (i?.de?.tipo ?? ''), l); };
-  const DICAS = ['O golpe pesado quebra a guarda do monteiro. O leve só o diverte.', 'Seus cobres ficam onde você cai. Uma vez.', 'Sabujo que recua está mentindo.', 'Todo golpe avisa. Os educados, com som.', 'Altar cura você e acorda os outros.', 'Montaria não enxerga pedra. Você enxerga.', 'Duas estocadas e um passo para trás valem mais que três estocadas.', 'Agachado, você faz menos barulho e parece menos gostoso.', 'Trompa chama amigo. Interrompa a trompa.'];
+  const DICAS = ['O golpe pesado quebra a guarda do monteiro. O leve só o diverte.', 'Seus cobres ficam onde você cai. Uma vez.', 'Sabujo que recua está mentindo.', 'Todo golpe avisa. Os educados, com som.', 'Altar cura você e acorda os outros.', 'Montaria não enxerga pedra. Você enxerga.', 'Duas estocadas e um passo para trás valem mais que três estocadas.', 'Agachado, você faz menos barulho e parece menos gostoso.', 'Trompa chama amigo. Interrompa a trompa.', 'Sem ninguém atrás, correr não cansa. Aproveite, é raro.', 'Toda estrada da talha acaba numa porta. Toda porta quer cera.', 'Altar aceso leva a altar aceso. A cera conhece o caminho.', 'Na carta só aparece o que você já pisou. O resto é boato.'];
   const dica = () => roda('dica', DICAS);
   const LOJA = {
     caranguejo: { nome: 'Caranguejo-Torre', oi: ['Olhar é de graça. Encostar é metade.', 'Tudo fresco. Úmido, quero dizer.'], comprou: ['Bom gosto. Mau negócio.', 'Leva, leva. Não olha o fundo.', 'Isso paga a goteira. Uma das.'], pobre: ['Com isso eu não vendo nem a umidade.', 'Falta cobre. Sobra cara de pau.'], acabou: 'Acabou. Era o último. Era sempre o último.' },
@@ -234,5 +256,5 @@ const HIST = (() => {
     a1: 'Fino como conversa de herdeiro.', a2: 'A raposa não foge. Ela só nunca está.', a3: 'Garfo que perde dente ainda é garfo. Homem que perde dente é aviso.', a4: 'Você cresceu no canto escuro de um canil. Isto não é novidade.', a5: 'Quem dorme sob a Coruja não ouve a asa. Quem não dorme também não.',
     m1: 'O duque manda apagar toda chama verde. Nunca disse por quê.', m2: 'Coleira de luz. Desta vez, no pescoço dos outros.', m3: 'Em Cardal diziam que é gente procurando a porta de casa.', m4: 'Eles têm medo do escuro. Mostre o contrário.', m5: 'A Lampreia apagou todos os faróis da costa. Um a um, com a boca.'
   };
-  return { nos: NOS, cara, fala, treino, TREINO, objetivo, tarefas, abertura, final, bilhetes, achou, leBilhete, bilhetesLidos, casas: CASAS, zonas: ZONAS, itens: ITENS, morte, dica, lojista, voz, falas };
+  return { nos: NOS, cara, fala, treino, TREINO, objetivo, alvo, tarefas, abertura, final, bilhetes, achou, leBilhete, bilhetesLidos, casas: CASAS, zonas: ZONAS, itens: ITENS, morte, dica, lojista, voz, falas };
 })();

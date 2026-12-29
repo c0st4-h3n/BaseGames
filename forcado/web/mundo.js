@@ -192,6 +192,7 @@ const MUNDO = (() => {
     const q = l.q, em = n => { const m = l.marcas[n]; return m ? l.p(m[0], m[1]) : null; }, poeAlvo = o => { const a = J.interagivel({ mundo: true, ...o }); l.alvos.push(a); return a; };
     if (q.altar) { const a = em('altar') ?? l.p(0, 2); poeAlvo({ x: a.x, z: a.z, r: 2.4, texto: 'Descansar no altar', f: () => J.descansa({ id: 'm_' + q.id, nome: q.nome }) }); }
     const c = typeof CRONICA !== 'undefined' ? CRONICA.lugar?.(q.id) : null; (c?.ler ?? []).forEach((t, i) => { const a = em('ler' + (i + 1)); if (a) poeAlvo({ x: a.x, z: a.z, r: 2, texto: t.dica, f: () => CRONICA.abre(t, q) }); });
+    if (c?.cera) { const a = em('cera'); if (a) poeAlvo({ x: a.x, z: a.z, r: 2, texto: c.cera.dica, f: () => CRONICA.abre(c.cera, q) }); }      // ninho do selo nos quatro portões
     for (let i = 1; l.marcas['item' + i]; i++) { const a = em('item' + i), id = q.id + i; if (J.S.pegos['mundo:' + id]) continue; const it = J.item({ mundo: true, reg: 'mundo', id, x: a.x, z: a.z, ...(i === 1 ? { lascas: 1, texto: 'Pegar a lasca', cor: [.6, 1, .7] } : i === 2 ? { cobres: 70, texto: 'Pegar os cobres' } : { cobres: 45, texto: 'Revistar' }) }); l.itens.push(it); }
   }
   /* lugar sem nome: o modelo já é instância do pedaço; aqui entram só o que se lê e o que se acha */

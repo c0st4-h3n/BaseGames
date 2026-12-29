@@ -4,7 +4,7 @@
 'use strict';
 {
 const C = ENG.C, D = THREE.DoubleSide, m = (n, t, o) => J.material('mun_' + n, t, o);
-m('mato', 't_mun_mato.png', { cut: .4, side: D, sway: .6, tint: C(1.45, 1.35, 1.3) });
+m('mato', 't_mun_mato.png', { cut: .4, side: D, sway: .6, tint: C(1.4, 1.18, .92) });
 m('ramos', 't_mun_ramos.png', { cut: .4, side: D, tint: C(1.25, 1.2, 1.2) });
 m('galho', 't_mun_ramos.png', { cut: .4, side: D, tint: C(1.75, 1.75, 1.95) });
 m('branco', 't_casca.jpg', { side: D, tint: C(2.3, 2.3, 2.6) });

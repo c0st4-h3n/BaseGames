@@ -6,6 +6,7 @@ import base64, json, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath
 from z_comum import *
 import cena
 from scipy.spatial import ConvexHull
+from mathutils.bvhtree import BVHTree
 cena.hgt = lambda x, y: np.zeros(np.broadcast(np.asarray(x, float), np.asarray(y, float)).shape)          # chão de prova: plano
 PI = math.pi
 # ================================================================== texturas
@@ -60,23 +61,22 @@ def folhagem():
         for k in range(n): a += da / n + q.uniform(-.03, .03); x, y = x + math.cos(a) * L / n, y - math.sin(a) * L / n; P.append((x, y))
         for k in range(n): d.lin([P[k], P[k + 1]], esc(c, .42 + .62 * k / n), max(6, w * (1 - (1 - fim) * k / n)))
         return P, a
-    d = Pena(cel[0], F_)                                 # trigo morto: colmo fino, espiga caída com barba
-    for i in range(62):
-        x = S * (.5 + q.uniform(-.40, .40)); v = q.uniform(.55, 1.15) * (.6 + .5 * i / 62); c = q.choice(((168, 138, 84), (150, 118, 72), (132, 110, 82), (116, 92, 70))); s_ = q.choice((-1, 1)); P, a = talo(d, x, S, 1.57 + (x / S - .5) * .5 + q.uniform(-.16, .16), S * q.uniform(.45, .86), 10, esc(c, v)[:3], s_ * -q.uniform(.1, 1.1)); x, y = P[-1]
-        if q.random() < .26: P2 = [(x, y), (x + s_ * q.uniform(60, 130), y + q.uniform(80, 200))]; d.lin(P2, esc(c, v * .8), 8); continue           # colmo quebrado
-        for k in range(8):
-            a -= s_ * .13; x, y = x + math.cos(a) * 17, y - math.sin(a) * 17
-            for e in (-1, 1): gota(d, x, y, a + e * .55, 40, esc(c, v * q.uniform(.95, 1.35)), .3)
-            if k % 2: gota(d, x, y, a + q.uniform(-.5, .5), 92, esc(c, v * .9), .07)
-        if q.random() < .5: k = q.randint(3, 6); gota(d, *P[k], 1.57 + q.choice((-1, 1)) * q.uniform(.6, 1.5), q.uniform(110, 210), esc(c, v * .75), .08)
+    d = Pena(cel[0], F_)                                 # trigo morto: colmo fino e reto, espiga estreita só no alto, pé no escuro
+    for i in range(104):
+        x = S * (.5 + q.uniform(-.44, .44)); v = q.uniform(.6, 1.1) * (.5 + .55 * i / 104); c = q.choice(((186, 122, 44), (166, 102, 34), (148, 96, 42), (196, 138, 58))); s_ = q.choice((-1, 1)); P, a = talo(d, x, S, 1.57 + (x / S - .5) * .22 + q.uniform(-.07, .07), S * q.uniform(.58, .84), 9, esc(c, v * .82)[:3], s_ * -q.uniform(.0, .28), 8, .8); x, y = P[-1]
+        if q.random() < .10: d.lin([(x, y), (x + s_ * q.uniform(40, 90), y + q.uniform(60, 170))], esc(c, v * .7), 9); continue           # colmo quebrado
+        for k in range(9):
+            a -= s_ * .045; x, y = x + math.cos(a) * 14, y - math.sin(a) * 14; g_ = 30 if 1 < k < 7 else 22
+            for e in (-1, 1): gota(d, x, y, a + e * .38, g_, esc(c, v * q.uniform(.85, 1.4)), .3)
+            if k % 3 == 2: [gota(d, x, y, a + e * q.uniform(.12, .3), 78, esc(c, v * .95), .075) for e in (-1, 1)]
     d = Pena(cel[1], F_)                                 # capim comprido e seco, penteado pelo vento
-    for i in range(130): x = S * (.5 + q.uniform(-.42, .42)); v = q.uniform(.55, 1.15) * (.5 + .6 * i / 95); c = q.choice(((156, 146, 104), (134, 136, 98), (172, 148, 108), (122, 116, 104))); talo(d, x, S, 1.57 + (x / S - .5) * 1.1 + q.uniform(-.25, .25), S * q.uniform(.35, .92), 23, esc(c, v)[:3], q.uniform(-1.3, .5), 9, .3)
-    d = Pena(cel[2], F_)                                 # junco: vara alta, lâmina quebrada, penacho
-    for i in range(44):
-        x = S * (.5 + q.uniform(-.38, .38)); v = q.uniform(.55, 1.1) * (.6 + .5 * i / 44); c = q.choice(((132, 142, 108), (154, 142, 104), (112, 124, 102))); P, a = talo(d, x, S, 1.57 + (x / S - .5) * .3 + q.uniform(-.09, .09), S * q.uniform(.55, .96), 19, esc(c, v)[:3], q.uniform(-.25, .25), 9, .5)
-        for k in range(3): j = q.randint(2, 8); s_ = q.choice((-1, 1)); L = q.uniform(130, 270); x0, y0 = P[j]; x1, y1 = x0 + s_ * L * .55, y0 - L * .62; d.pol([(x0 - 7, y0), (x1, y1), (x1 + s_ * L * .4, y1 + L * q.uniform(.1, .7)), (x1 - s_ * 4, y1 + 24), (x0 + 7, y0)], esc(c, v * q.uniform(.7, 1.1)))
-        if i % 3 == 0:
-            for k in range(13): gota(d, P[-1][0] + q.uniform(-14, 14), P[-1][1] + k * 13 - 60, 1.57 + q.uniform(-.8, .8), q.uniform(50, 90), esc((128, 104, 96), v * q.uniform(.8, 1.2)), .16)
+    for i in range(130): x = S * (.5 + q.uniform(-.42, .42)); v = q.uniform(.55, 1.15) * (.5 + .6 * i / 95); c = q.choice(((146, 120, 62), (116, 112, 62), (158, 122, 66), (104, 92, 60))); talo(d, x, S, 1.57 + (x / S - .5) * 1.1 + q.uniform(-.25, .25), S * q.uniform(.35, .92), 17, esc(c, v)[:3], q.uniform(-1.3, .5), 9, .3)
+    d = Pena(cel[2], F_)                                 # junco: vara fina e alta, fita estreita que cai, penacho magro
+    for i in range(74):
+        x = S * (.5 + q.uniform(-.42, .42)); v = q.uniform(.55, 1.05) * (.5 + .55 * i / 74); c = q.choice(((122, 112, 62), (142, 112, 58), (98, 100, 60), (118, 88, 48))); P, a = talo(d, x, S, 1.57 + (x / S - .5) * .2 + q.uniform(-.06, .06), S * q.uniform(.55, .93), 12, esc(c, v * .9)[:3], q.uniform(-.18, .18), 9, .65)
+        for k in range(2): j = q.randint(2, 7); s_ = q.choice((-1, 1)); talo(d, *P[j], 1.57 - s_ * q.uniform(.25, .6), q.uniform(150, 300), 13, esc(c, v * q.uniform(.6, .95))[:3], -s_ * q.uniform(.5, 1.9), 7, .3)
+        if i % 4 == 0:
+            for k in range(16): gota(d, P[-1][0] + q.uniform(-7, 7), P[-1][1] + k * 11 - 80, 1.57 + q.uniform(-.38, .38), q.uniform(46, 78), esc((112, 74, 52), v * q.uniform(.75, 1.25)), .13)
     d = Pena(cel[3], F_)                                 # taboa: lâminas largas e charutos de felpa
     for i in range(30): x = S * (.5 + q.uniform(-.34, .34)); v = q.uniform(.45, 1.0) * (.55 + .55 * i / 30); talo(d, x, S, 1.57 + (x / S - .5) * .8 + q.uniform(-.1, .1), S * q.uniform(.5, .9), 27, esc(q.choice(((84, 106, 72), (108, 112, 74), (70, 90, 70))), v)[:3], q.uniform(-.6, .6), 9, .18)
     for i in range(9): x = S * (.14 + .72 * (i + q.uniform(.1, .9)) / 9); P, a = talo(d, x, S, 1.57 + (x / S - .5) * .35 + q.uniform(-.06, .06), S * q.uniform(.6, .88), 11, (120, 116, 80), q.uniform(-.15, .15), 8, .8); (x0, y0), (x1, y1) = P[-1], (P[-1][0] + math.cos(a) * 150, P[-1][1] - math.sin(a) * 150); d.lin([(x0, y0), (x1, y1)], (64, 40, 28, 255), 40); [d.lin([(X - 14, Y), (X + 14, Y)], (64, 40, 28, 255), 26) for X, Y in ((x0, y0 + 6), (x1, y1 - 8))]; d.lin([(x0 - 9, y0), (x1 - 9, y1)], (124, 82, 52, 255), 13); d.lin([(x1, y1), (x1 + 6, y1 - 60)], (120, 104, 70, 255), 9)
@@ -113,7 +113,7 @@ def folhagem():
 if os.environ.get('TEX') or not all(os.path.exists(os.path.join(OUT, f't_mun_{n}')) for n in ('rocha.jpg', 'carvao.jpg', 'sebe.jpg', 'mato.png', 'ramos.png')): texturas()
 if os.environ.get('SO_TEX'): sys.exit()
 # ================================================================== ferramentas de malha
-LOD = [0]; longe = lambda: LOD[0] == 1
+LOD = [0, 0]; longe = lambda: LOD[0] == 1
 PECAS = {}                                           # nome -> (grupo, função, tem versão de longe)
 def peca_(nome, grupo, dist=False):
     """@peca_('nome', 'terra', True): registra a peça. dist: desenha também a versão de longe (a função consulta longe())"""
@@ -123,6 +123,7 @@ un = lambda v: V(*v) / max(1e-9, np.linalg.norm(v))
 pol = lambda a, r, z=0.: V(math.cos(a) * r, math.sin(a) * r, z)
 def haste(m, pts, rs, n=6, sc=.42, forma=None, ang=80, achata=1., pe=False, torce=0., tampa=False, ao=0., dobra=False):
     """tubo por qualquer caminho, sem torcer sozinho; a textura fecha certa na emenda. forma(u, t) deforma o corte; torce: voltas do corte até a ponta; pe: primeiro anel deitado no chão; ao: sombra fixa (0 = assada). Ao longe, vara fina vira um cone reto, a não ser com dobra"""
+    if LOD[1:] == [1] and longe() and n > 3: n = max(3, n // 2 + 1); n = 3 if max(rs) < .13 else n
     if longe() and n <= 3 and not pe and not dobra: pts, rs = [pts[0], pts[-1]], [rs[0], rs[-1]]
     P = [V(*p) for p in pts]; k = len(P); T = [un(P[min(i + 1, k - 1)] - P[max(i - 1, 0)]) for i in range(k)]
     if pe: T[0] = V(0, 0, 1)
@@ -303,12 +304,11 @@ def _():
     A.raizes(3, r, (2.6, 4.2), ph=.5); A.poe(); corda_([(2.3, .1, 3.7), (2.28, .1, 2.0)], .025); longe() or haste('cou_corda', [(2.28, .1, 2.02), (2.15, .1, 1.80), (2.40, .1, 1.76), (2.28, .1, 2.02)], [.022] * 4, 3, 1.5); col(0, 0, r * 1.15 + .3)
 @peca_('arv_campo3', 'campo', True)
 def _():
-    """mão que sai da terra: cinco dedos, um quebrado"""
-    A = Arv(35, 'casca', 'graveto', .7); r = .6; A.tronco([(0, 0, -.42), (0, 0, .4), (.15, 0, 1.3), (0, .05, 2.0), (0, .05, 2.3)], [r * 1.5, r * 1.05, r * .8, r * 1.0, 0], 8, sulco(2, .12, .5), .15, 4, [2, 3, 4])
-    for i, (a, L, t) in enumerate(((3.05, 2.5, .8), (2.2, 3.4, 1.35), (1.3, 3.9, 1.7), (.5, 3.3, 1.35), (-.5, 1.3, .7))):
-        o = pol(a, r * .62, 1.85); d = un(V(math.cos(a), math.sin(a) * .7, t)); k = o + d * L * .5; f = k + un(V(-math.cos(a) * .25, -.35, 1)) * L * .5; A.g.append((2, [o, k, f], [r * .36, r * .26, 0 if i < 4 else .12])); i < 4 and A.ramo(k + (f - k) * .35, d + V(0, .2, .1), L * .42, .07, 1); i in (1, 2, 3) and A.ramo(k + (f - k) * .7, V(-d[0], -.4, .8), L * .3, .05, 1, fol=1.2)
-    A.raizes(5, r, (2.2, 3.4), 1.3); A.poe(1.2); col(0, 0, r * 1.05 + .3)
-def leira(qual, n, r, w, h, vento=(0, 0), pende=.14, seed=0, ao=(.3, 1.)):
+    """podada para lenha e rebrotou: quatro braços em arco que terminam em vassoura"""
+    A = Arv(35, 'casca', 'graveto', .7); r = .56; A.tronco([(0, 0, -.42), (0, 0, .4), (.15, 0, 1.3), (0, .05, 2.0), (.05, .05, 2.45)], [r * 1.6, r * 1.08, r * .82, r * .92, 0], 7, sulco(2, .12, .5), .15, 4, [2, 3, 4])
+    for a, L, up in ((3.0, 3.6, .75), (1.9, 4.3, 1.5), (.35, 3.9, .95), (4.7, 3.2, 1.1)): A.ramo(pol(a, r * .5, 1.85), pol(a, 1, up), L, r * .40, 2, .36, (.05, .7), (1, 2))
+    A.raizes(4, r, (2.4, 3.8), 1.4, ph=.4); A.poe(); col(0, 0, r * 1.05 + .3)
+def leira(qual, n, r, w, h, vento=(0, 0), pende=.14, seed=0, ao=(.15, .92)):
     """moita densa: cartões espalhados numa roda, nenhum paralelo ao vizinho"""
     if longe(): n, w = max(2, n // 3), w * 1.5
     for i in range(n): a = i * 2.4 + seed; d = r * math.sqrt((i + .3) / n); tufo(qual, math.cos(a) * d, math.sin(a) * d, w * R.uniform(.85, 1.15), h * R.uniform(.82, 1.12), 1, i * 1.17 + seed * .6 + R.uniform(-.2, .2), pende, -.12, vento, ao)
@@ -430,9 +430,9 @@ def _():
     r = .46; haste('mun_carvao', [(0, 0, -.42), (0, 0, .15), (.03, 0, .72), (.03, 0, .30)], [r * 1.6, r * 1.15, r * .95, 0], 8, .6, sulco(3, .12), pe=True); lascas('mun_carvao', (.03, 0, .7), r, 5, .55); haste('z_brasa', [(.03, 0, .52), (.03, 0, .56)], [r * .7, 0], 7, .8)
     for a, z0, z1, w in ((-1.9, .12, .52, .035), (-1.0, .05, .40, .03), (.6, .1, .5, .035), (2.6, .08, .45, .03)): c = lambda z, k, r2: pol(a + k, r2, z); q = r * 1.17; add('z_brasa', [c(z0, 0, q * 1.12), c((z0 + z1) / 2, w * 3, q * 1.0), c(z1, .05, q * .93), c((z0 + z1) / 2, -w * 2, q * 1.0)], [[0, 1, 2, 3]], [[(0, 0), (.1, .15), (0, .3), (-.1, .15)]], 30)
     A = Arv(5, 'mun_carvao', None, .6); A.raizes(4, r, (2.2, 3.2), 1.); A.poe(); luz(.03, 0, .75, (1., .30, .08), 5.5, .75, 'brasa', 0); col(0, 0, .82)
-def monte(m, r, h, n=9, seed=0, sc=.5, z=0.):
+def monte(m, r, h, n=9, seed=0, sc=.5, z=0., torto=.2):
     """montinho de cinza, terra ou palha, de contorno torto"""
-    q = random.Random(seed); an = ((1., -.22), (.72, h * .45), (.34, h * .88)); k = [[q.uniform(.78, 1.18) for _ in range(n)] for _ in an]; v = [(math.sin(2 * PI * j / n) * r * a * k[i][j], -math.cos(2 * PI * j / n) * r * a * k[i][j], z + b * (k[i][(j + 2) % n] if i else 1)) for i, (a, b) in enumerate(an) for j in range(n)] + [(r * .06, 0, z + h)]
+    q = random.Random(seed); o_ = q.uniform(0, 6); an = ((1., -.35), (.72, h * .45), (.34, h * .88)); k = [[1 + torto * (.62 * math.sin(2 * PI * j / n * 2 + o_ + i) + .38 * math.sin(2 * PI * j / n * 5 + o_ * 2) + q.uniform(-.2, .2)) for j in range(n)] for i, _ in enumerate(an)]; v = [(math.sin(2 * PI * j / n) * r * a * k[i][j], -math.cos(2 * PI * j / n) * r * a * k[i][j], z + b * (k[i][(j + 2) % n] if i else 1)) for i, (a, b) in enumerate(an) for j in range(n)] + [(r * .06, 0, z + h)]
     f = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(2) for j in range(n)] + [[2 * n + j, 2 * n + (j + 1) % n, 3 * n] for j in range(n)]; add(m, v, f, [[(v[i][0] * sc, v[i][1] * sc) for i in q_] for q_ in f], 28)
 @peca_('cinza1', 'cinza')
 def _():
@@ -589,10 +589,239 @@ def _():
     Loc(0, -.34, 0, 4.98).escudo('javali', 0, 0, 0, 1.45, tilt=5, borda='ferro', esp=.1)
     for s in (-1, 1): haste('cou_osso', [(s * .2, -.2, 5.35), (s * 1.0, -.28, 5.55), (s * 1.5, -.25, 6.2), (s * 1.25, -.2, 6.95)], [.21, .19, .12, 0], 3 if longe() else 5, .8)
     longe() or [luz(s * 2.75, -.1, 4.05, (1., .42, .12), 7, .0, 'fogo', 0) for s in ()]
+# ================================================================== LUGARES SEM NOME: uns 5 m de raio, cada um com uma história que se lê de passagem. Frente para -Y
+QUENTE, VERDE = (1., .42, .12), (.12, 1., .48)
+def desloca(d, f):
+    """desenha com f() e arrasta por d só o que ela criou"""
+    n0 = {m: len(q['v']) for m, q in G.items()}; f()
+    for m, q in G.items():
+        for i in range(n0.get(m, 0), len(q['v'])): q['v'][i] = V(*q['v'][i]) + V(*d)
+def na_face(m, pts, folga=.0):
+    """encosta os pontos (vindos de -Y) na malha m que já existe"""
+    t = BVHTree.FromPolygons([tuple(p) for p in G[m]['v']], G[m]['f']); o = []
+    for x, y, z in pts: h = t.ray_cast((x, -9, z), (0, 1, 0))[0]; o.append((x, h[1] - folga if h else y, z))
+    return o
+def quadro_(o, M): return lambda *p: M @ V(*p) + V(*o)          # referencial solto: g(x, y, z) -> mundo
+def cubo(m, g, c, s, sc=.7, fundo=True):
+    """caixa de medidas s em volta de c, no referencial g. O veio corre pelo lado comprido"""
+    h = [a / 2 for a in s]; v = [g(c[0] + a * h[0], c[1] + b * h[1], c[2] + d * h[2]) for d in (-1, 1) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; L = max(range(3), key=lambda i: s[i]); o, q = R.random() * 3, R.random() * 3; f, uv = [], []
+    for k, (a, b) in (((0, 1, 5, 4), (0, 2)), ((1, 2, 6, 5), (1, 2)), ((2, 3, 7, 6), (0, 2)), ((3, 0, 4, 7), (1, 2)), ((4, 5, 6, 7), (0, 1))) + ((((3, 2, 1, 0), (0, 1)),) if fundo and not longe() else ()): w, t = s[a] * sc, s[b] * sc; u = [(0, 0), (w, 0), (w, t), (0, t)]; f.append(list(k)); uv.append([(o + (y if L == a else x), q + (x if L == a else y)) for x, y in u])
+    add(m, v, f, uv, 30)
+def parede(m, a, b, hs, th=.3, sc=.4, base=-.4, z=0.):
+    """parede de a até b com o alto roído: hs são as alturas, por igual"""
+    a, b = V(*a, z), V(*b, z); d = un(b - a); n = V(d[1], -d[0], 0) * th / 2; k = len(hs); C = np.linalg.norm(b - a) / (k - 1); v, f, uv = [], [], []; pr = lambda i, j: (i * C * sc, (base, hs[i], hs[i] + th, hs[i] + th + hs[i] - base)[j] * sc)
+    for i, h in enumerate(hs): c = a + (b - a) * i / (k - 1); v += [c + n + V(0, 0, base), c + n + V(0, 0, h), c - n + V(0, 0, h), c - n + V(0, 0, base)]
+    for i in range(k - 1):
+        for j in range(3): A = i * 4 + j; f.append([A, A + 4, A + 5, A + 1]); uv.append([pr(i, j), pr(i + 1, j), pr(i + 1, j + 1), pr(i, j + 1)])
+    e = (k - 1) * 4; f += [[0, 1, 2, 3], [e + 3, e + 2, e + 1, e]]; uv += [[(0, base * sc), (0, hs[i] * sc), (th * sc, hs[i] * sc), (th * sc, base * sc)][::o] for i, o in ((0, 1), (-1, -1))]; add(m, v, f, uv, 30)
+def roda_(c, eixo, r=.55, m='z_tabua', falta=0):
+    c, n = V(*c), un(eixo); x = un(np.cross(n, V(0, 0, 1) if abs(n[2]) < .9 else V(1, 0, 0))); y = np.cross(n, x); q = lambda a, k=1.: c + (x * math.cos(a) + y * math.sin(a)) * r * k; N = 5 if longe() else 9
+    haste(m, [q(2 * PI * i / N) for i in range(N + 1 - falta)], [.065] * (N + 1 - falta), 3 if longe() else 4, 1., ang=50, dobra=True); [viga(m, q(a + .2), q(a + .2 + PI), .07, .05, pontas=False) for a in ((0,) if longe() else (0, PI / 3, 2 * PI / 3))]; longe() or haste(m, [c - n * .13, c + n * .13], [.10, .09], 5, 1., ang=50, tampa=True)
+def saco(x, y, z, s=.34, rot=0, tomba=0, m='z_pardo'):
+    """saco da talha, amarrado na boca"""
+    M = eul(0, 0, rot) @ eul(tomba, 0, 0); g = quadro_((x, y, z), M * s); haste(m, [g(0, 0, -.1), g(0, 0, .3), g(.06, 0, 1.05), g(0, .04, 1.62), g(.04, 0, 1.98)], [s * .78, s * 1.04, s * .94, s * .26, s * .44], 6, .9, ang=75, achata=.82, tampa=True)
+def vela_(x, y, z, h=.2, acesa=None, k=0., r=5., m='vela'): longe() or haste(m, [(x, y, z - .03), (x, y, z + h)], [.05, .035], 4, 1., ang=70, tampa=True); acesa and luz(x, y, z + h + .07, acesa, r, k, 'vela', .17)
+def cera(x, y, z, r=.2, h=.08): longe() or casco('vela', random.Random(int(x * 99) + 7), (x, y, z), (r, r * .8, h), 7, .8, caixa=1., ang=60)
+def trapo(p, d, w, h, m, t=0.):
+    """tira de pano pendurada de p, larga na direção d, com a barra torta"""
+    p, d = V(*p), V(*d) * w; q = V(d[1], -d[0], 0) * .35; k = R.uniform(-.12, .12); folha(m, [[p + q * t - V(0, 0, h * (1 + k)), p + d - V(0, 0, h * (.86 - k)) - q * t], [p + q * .5 - V(0, 0, h * .5), p + d + q * .3 - V(0, 0, h * .5)], [p, p + d]][0 if not longe() else 0::1 if not longe() else 2], .9)
+def pedras(seed, n, r, s=.2, m='mun_rocha', a0=0, volta=2 * PI): longe() or [casco(m, random.Random(seed + i), pol(a0 + volta * i / n, r * (1 + .07 * math.sin(i * 7 + seed)), .02), (s * (1 + .35 * math.sin(i * 5 + seed)), s * .85, s * (.75 + .2 * math.cos(i * 3))), 7, .8) for i in range(n)]
+def fogo(x, y, r=.7, k=1.6, ferve=False):
+    longe() or [casco('mun_rocha', random.Random(i), V(x, y, .04) + pol(i * PI / 4 + .1, r), (.19, .16, .16), 7, .8) for i in range(8)]; [haste('mun_carvao', [V(x, y, .02) + pol(i * 1.5 + .4, r * .85), V(x, y, .42) + pol(i * 1.5 + .7, .07)], [.075, .05], 4, .8, tampa=not longe()) for i in range(2 if longe() else 4)]; luz(x, y, .45, QUENTE, 11, k, 'fogo', .95); luz(x + .22, y + .1, .3, QUENTE, 5, 0, 'fogo', .6); luz(x - .2, y - .12, .3, QUENTE, 5, 0, 'fogo', .5); col(x, y, r + .3)
+def caveira(x, y, z, s=.14, rot=0): longe() or (haste('cou_osso', [V(x, y, z) + eul(0, 0, rot) @ (V(*p) * s) for p in ((0, .9, .2), (0, .3, .35), (0, -.4, .3), (0, -1.3, -.25))], [s * .55, s * .95, s * .9, s * .5], 5, 2., ang=70, tampa=True), [haste('z_breu', [V(x, y, z) + eul(0, 0, rot) @ (V(k * .45, -.75, .35) * s), V(x, y, z) + eul(0, 0, rot) @ (V(k * .55, -1.2, .4) * s)], [s * .34, 0], 4, 2.) for k in (-1, 1)])
+def machado(p, d, L=.85):
+    """cabo de p na direção d; a lâmina fica em p"""
+    p, d = V(*p), un(d); s = un(np.cross(d, V(0, 0, 1))); t = un(np.cross(s, d)); haste('cou_palha', [p, p + d * L], [.032, .028], 4, 1., tampa=True); a = [p + d * .10 + t * .06, p + d * .02 + t * .06, p - d * .03 - t * .24, p + d * .17 - t * .22]; add('ferro', [q + s * e for q in a for e in (-.025, .025)], [[0, 2, 4, 6], [7, 5, 3, 1], [0, 1, 3, 2], [4, 5, 7, 6], [6, 7, 1, 0], [2, 3, 5, 4]], [[(0, 0), (.2, 0), (.2, .2), (0, .2)]] * 6, 30)
+@peca_('carroca', 'lugar', True)
+def _():
+    """a carroça da talha perdeu a roda. Quem puxava não era bicho: está deitado na frente, embaixo do pano, ainda no arreio"""
+    g = quadro_((.3, .5, .46), eul(0, 0, 14) @ eul(3, 19, 0)); cubo('z_tabua', g, (0, 0, 0), (1.55, 2.9, .10)); [cubo('z_tabua', g, (s * .76, 0, .30), (.07, 2.9, .46)) for s in (-1, 1)]; cubo('z_tabua', g, (0, 1.44, .28), (1.5, .07, .42)); [haste('z_tabua', [g(s * .55, 1.1, -.06), g(s * .52, -1.5, -.05), g(s * .40, -3.1, -.10 - .1 * s)], [.07, .065, .05], 4, .8, tampa=True) for s in (-1, 1)]
+    longe() or [cubo('z_tabua', g, (0, -1.44, .2), (1.5, .06, .26)), haste('madeira', [g(-1.05, .15, -.12), g(1.0, .15, -.12)], [.06, .06], 5, .8, tampa=True)]; roda_(g(-.95, .15, -.10), g(1, 0, 0) - g(0, 0, 0), .60); roda_((2.35, -.15, .46), (.75, -.40, .62), .60); casco('mun_rocha', random.Random(2), (2.02, .10, .05), (.34, .30, .34), 8, .7); Loc(*g(0, -1.50, .24)[:2], 14, g(0, -1.50, .24)[2]).escudo('javali', 0, 0, 0, .50, esp=.05, giro=19)
+    for a, b, c, s, t in ((-.36, .95, .05, .42, 0), (.34, .75, .05, .44, 8), (-.30, .15, .05, .43, -12), (.32, -.10, .05, .40, 20), (-.05, -.75, .22, .38, 80)): saco(*g(a, b, c), s, R.uniform(0, 180), t)
+    saco(1.75, 1.25, .30, .42, 40, 84); saco(1.75, -1.55, .30, .42, 250, 82); longe() or desloca((2.15, -2.05, 0), lambda: monte('z_monte', .62, .20, 8, 4))
+    P = [[(-1.05, -3.9, .02), (-.75, -4.0, .03), (-.38, -3.95, .02)], [(-1.12, -3.2, .06), (-.72, -3.2, .36), (-.32, -3.2, .05)], [(-1.15, -2.5, .05), (-.70, -2.5, .40), (-.28, -2.45, .05)], [(-1.0, -2.1, .02), (-.68, -2.05, .28), (-.36, -2.1, .02)]]; folha('z_linho', P, .7, 80)
+    for s in (-1, 1): longe() or haste('cou_couro', [(-.74 + s * .10, -3.85, .10), (-.74 + s * .13, -4.25, .09), (-.74 + s * .20, -4.30, .30)], [.055, .055, .045], 4, 1.2, tampa=True)
+    corda_([g(-.4, -2.9, -.05), (-.75, -2.75, .42), g(.4, -2.9, -.05)], .03); seg(g(0, -1.1, 0)[:2], g(0, 1.1, 0)[:2], 1.15); col(2.55, -.35, .85)
+def espantalho(x, y, rot, h=2.3, tomba=0, chapeu=True, cor='z_pardo', gente=False):
+    g = quadro_((x, y, 0), eul(0, 0, rot) @ eul(R.uniform(-4, 4), tomba, 0)); q = random.Random(int(x * 10)); haste('z_tabua', [g(0, .06, -.45), g(0, .06, h - .1)], [.07, .055], 4, .8, tampa=True); haste('z_tabua', [g(-.88, .05, h - .62 + .04), g(.88, .05, h - .62 - .05)], [.05, .045], 4, .8); z = h - .62
+    haste(cor, [g(0, 0, z + .16), g(0, 0, z - .02), g(0, -.03, z - .45), g(.02, -.04, z - .95)], [.10, .25, .20, .34], 6, .8, lambda u, t: 1 + (.20 * math.cos(u * 6 * PI) if t == 1 else 0), ang=70, achata=.75)
+    for s in (-1, 1): haste(cor, [g(s * .12, 0, z + .04), g(s * .48, .02, z + .02 * s), g(s * .80, .0, z - .10)], [.13, .11, .15], 4, .8, ang=70, dobra=True)
+    if gente:                                               # este respirava: cabeça caída, pés descalços, corda nos pulsos
+        haste('z_linho', [g(0, -.02, z + .10), g(.02, -.20, z + .22), g(.04, -.34, z + .12), g(.04, -.38, z - .08)], [.09, .15, .14, .05], 6, 1.2, ang=80, tampa=True); [haste('cou_couro', [g(s * .10, -.02, z - .85), g(s * .13, -.08, z - 1.25), g(s * .08, -.02, z - 1.55)], [.085, .065, .045], 4, 1., ang=80) for s in (-1, 1)]
+        for s in (-1, 1): longe() or [haste('cou_couro', [g(s * .08, -.02, z - 1.55), g(s * .10, -.16, z - 1.68)], [.05, .03], 4, 1., tampa=True), haste('cou_couro', [g(s * .78, 0, z - .08), g(s * .95, -.03, z - .26)], [.045, .02], 4, 1., tampa=True), haste('cou_corda', [g(s * .72, 0, z + .0), g(s * .78, .0, z - .02)], [.10, .10], 5, 1.5)]
+    else:
+        haste('cou_palha' if h > 2.4 else 'z_linho', [g(0, 0, z + .10), g(0, -.02, z + .20), g(.02, -.03, z + .42), g(.02, -.02, z + .56)], [.07, .17, .16, .05], 6, 1.2, ang=80, tampa=True)
+        if chapeu: haste('cou_couro', [g(.02, -.02, z + .44), g(.02, -.02, z + .48), g(.05, .02, z + .80)], [.32, .15, 0], 6, 1., ang=40)
+        longe() or [haste('cou_palha', [g(s * .74, y, z - .08), g(s * (.98 + .04 * k), y * 3, z - .20 - .07 * k)], [.035, 0], 3, 1.) for s in (-1, 1) for k, y in ((0, -.04), (2, .05))]; longe() or [haste('z_breu', [g(.02 + s * .06, -.17, z + .33), g(.02 + s * .06, -.21, z + .33)], [.035, 0], 4, 2.) for s in (-1, 1)]
+    col(x, y, .42)
+@peca_('espantalhos', 'lugar', True)
+def _():
+    """fila de espantalhos. O quarto tem pés"""
+    [espantalho(*q) for q in ((-4.0, .3, -8, 2.45, 7, True, 'z_pardo'), (-2.0, -.1, 12, 2.2, -5, False, 'z_azul'), (0, .25, -4, 2.5, 3, True, 'z_escuro'), (1.95, -.15, 6, 2.55, -2, False, 'z_linho', True), (4.0, .2, -14, 2.3, -9, True, 'z_pardo'))]; vela_(1.75, -.95, .0, .14, QUENTE, .55, 4.5); vela_(2.1, -.85, 0, .22, QUENTE); cera(1.93, -.95, .0, .26, .05); longe() or [desloca((x, y, 0), lambda k=k: leira('trigo', 3, .5, 1.1, .8, seed=k)) for k, (x, y) in enumerate(((-3.1, .9), (.9, 1.0), (3.2, -.8)))]
+@peca_('cruz', 'lugar', True)
+def _():
+    """cruz de beira de estrada: cera de muitos anos, um trapo por promessa e a muleta de quem não precisou mais"""
+    [cubo('pedra', quadro_((0, .3, 0), eul(0, 0, a)), (0, 0, z), (w, w * .92, h), .5, False) for a, w, z, h in ((4, 2.5, .0, .5), (-5, 1.75, .38, .34), (3, 1.1, .68, .34))]; g = quadro_((0, .3, .8), eul(0, 0, 3) @ eul(-2, 5, 0)); viga('z_tabua', g(0, 0, -.2), g(0, 0, 3.0), .22, .20); viga('z_tabua', g(-1.0, 0, 2.15), g(1.0, 0, 2.22), .19, .17)
+    for s in (-1, 1): viga('z_tabua', g(0, 0, 3.32), g(s * .78, 0, 2.78), .42, .05) if not longe() else None
+    for i, (x, w, h, m) in enumerate(((-.92, .16, .75, 'z_vermelho'), (-.70, .14, 1.05, 'z_linho'), (-.50, .17, .6, 'z_pardo'), (-.30, .12, .9, 'z_azul'), (.22, .15, .8, 'z_linho'), (.42, .16, 1.15, 'z_vermelho'), (.64, .13, .7, 'z_pardo'), (.82, .15, .95, 'z_linho'))): (i % 3 == 1 or not longe()) and trapo(g(x, -.10 if i % 2 else .10, 2.12), un(g(1, 0, 0) - g(0, 0, 0)), w, h, m, 1 if i % 2 else -1)
+    for i, (x, y, z, h) in enumerate(((-.62, -.42, .54, .26), (-.45, -.50, .54, .14), (-.25, -.44, .54, .30), (.12, -.52, .54, .18), (.35, -.42, .54, .24), (.62, -.45, .54, .12), (-.3, -.18, .84, .22), (.28, -.16, .84, .16), (-.95, -.75, .24, .20), (.85, -.78, .24, .26))): vela_(x, y, z, h, QUENTE if i in (0, 2, 4, 6, 9) else None, .9 if i == 2 else 0, 6.)
+    [cera(*c) for c in ((-.42, -.50, .52, .34, .09), (.25, -.48, .52, .36, .08), (-.55, -.74, .30, .16, .22), (.18, -.78, .28, .2, .24), (-.02, -.22, .84, .24, .07))]; longe() or [haste('cou_palha', [(1.25, -.3, .02), (.78, .05, 1.25)], [.035, .03], 4, 1.), haste('cou_palha', [(.62, -.02, 1.27), (.95, .13, 1.24)], [.045, .045], 4, 1., tampa=True), corda_([g(0, -.12, 1.5), g(.03, -.14, 1.2), g(-.03, -.13, 1.0)], .02)]
+    col(0, .3, 1.35); pedras(5, 5, 1.8, .2, a0=.8)
+@peca_('curral', 'lugar', True)
+def _():
+    """aprisco redondo, arrombado de dentro para fora: lã nas varas, três crânios no moirão e nenhuma ovelha"""
+    n = 11; q = random.Random(4); P = [pol(-PI / 2 + .42 + i * (2 * PI - .84) / (n - 1), 3.7 + q.uniform(-.2, .2)) for i in range(n)]; furo = 6
+    for i, p in enumerate(P): t = pol(math.atan2(p[1], p[0]), .75 if i in (furo, furo + 1) else q.uniform(-.1, .12)); h = 1.5 if i in (0, n - 1) else q.uniform(1.05, 1.3); haste('z_tabua', [p - V(0, 0, .45), p + t + V(0, 0, h * (.7 if i in (furo, furo + 1) else 1.))], [.10, .07], 3 if longe() else 4, .8, ang=60, tampa=True)
+    for i in range(n - 1):
+        if i == furo: longe() or [haste('z_tabua', [P[i] + V(*a), P[i] * 1.25 + V(*b)], [.05, .045], 4, .8, tampa=True) for a, b in (((0, 0, .08), (.9, .2, .06)), ((.3, .5, .05), (-.3, .9, .10)))]; continue
+        d = P[i + 1] - P[i]; o = un(V(P[i][1], -P[i][0], 0)) * 0; [haste('z_tabua', [P[i] - d * .06 + V(0, 0, z + q.uniform(-.05, .05)), P[i + 1] + d * .06 + V(0, 0, z + q.uniform(-.05, .05))], [.05, .045], 3, .8, ang=60, tampa=not longe()) for z in ((.75,) if longe() else (.30, .62, .95))]; seg(P[i][:2], P[i + 1][:2], .42)
+        if i % 3 == 1 or i == furo - 1: longe() or casco('z_linho', q, P[i] + d * q.uniform(.3, .7) + V(0, 0, .66), (.17, .12, .11), 8, .9, caixa=1., ang=70)
+    longe() or [caveira(*(P[0] + un(-P[0]) * -.02 + V(0, -.12, z))[:3], .15, r) for z, r in ((1.32, 10), (1.0, -8), (.70, 14))]; g = quadro_((.9, 1.1, 0), eul(0, 0, 25)); cubo('z_tabua', g, (0, 0, .30), (1.8, .10, .28)); cubo('z_tabua', g, (0, .42, .30), (1.8, .10, .28)); cubo('z_tabua', g, (0, .21, .18), (1.8, .4, .06)); longe() or [cubo('z_tabua', g, (s * .8, .21, .08), (.1, .5, .3)) for s in (-1, 1)]; seg(g(-.8, .2, 0)[:2], g(.8, .2, 0)[:2], .55)
+    longe() or [haste('cou_osso', [(x, y, .06), (x + dx, y + dy, .10)], [.03, .022], 3, 1.5) for x, y, dx, dy in ((-1.2, -.4, .4, .2), (-1.0, .2, .3, -.3), (-.6, -.7, -.1, .42), (-1.6, .1, .1, .36), (-.9, -.1, .3, .15))]; desloca((-1.2, 1.3, 0), lambda: monte('z_monte', 1.15, .26, 8, 6)); longe() or [haste('cou_palha', [(-2.0, -3.9, .04), (-2.7, -2.75, 1.55), (-2.75, -2.6, 1.78), (-2.92, -2.55, 1.66)], [.03, .028, .026, .02], 4, 1.)]
+@peca_('poco', 'lugar', True)
+def _():
+    """poço tapado por fora: tábua, pregos, corrente e pedra em cima. A corda continua esticada para dentro"""
+    haste('musgo', [(0, 0, -.42), (0, 0, .1), (0, 0, .92), (0, 0, .96), (0, 0, .3)], [1.22, 1.16, 1.12, .84, .80], 6 if longe() else 11, .5, lambda u, t: 1 + .035 * math.sin(u * 44), ang=40); g = quadro_((0, 0, .98), eul(0, 0, 22)); [cubo('z_tabua', g, (x, y, .02 + .015 * (i % 2)), (.34, l, .07)) for i, (x, y, l) in enumerate(((-.72, .05, 1.7), (-.36, -.05, 2.25), (.02, .08, 2.4), (.52, -.04, 2.2), (.86, .05, 1.5)))]; [cubo('z_tabua', g, (.05, y, .10), (2.2, .22, .07)) for y in ((-.45, .55) if not longe() else ())]
+    longe() or [haste('ferro', [g(*p) for p in l], [.045] * len(l), 4, 1.5) for l in (((-1.25, -.9, -.35), (-.95, -.68, .10), (0, .02, .20), (.95, .72, .10), (1.2, .92, -.3)), ((1.2, -.85, -.35), (.92, -.65, .10), (0, -.02, .20), (-.92, .66, .10), (-1.2, .86, -.3)))]; casco('mun_rocha', random.Random(3), g(-.1, .25, .34), (.55, .45, .34), 12, .6); longe() or [cubo('ferro', g, (.0, -.10, .22), (.26, .20, .30), 1.)]
+    for s in (-1, 1): haste('z_tabua', [(s * 1.36, 0, -.4), (s * 1.30, .02, 2.45)], [.12, .10], 3 if longe() else 5, .7, ang=60)
+    haste('z_tabua', [(-1.6, 0, 1.92), (1.7, .02, 1.96)], [.13, .13], 3 if longe() else 6, .8, ang=60, tampa=True); corda_([(.22, .0, 1.88), (.23, -.02, 1.0)], .032); longe() or haste('cou_corda', [(.0, .01, 1.94), (.45, .01, 1.94)], [.17, .17], 6, 1.5, ang=50, tampa=True)
+    folha('z_palha', [[(-1.75, -1.0, 2.35), (0, -1.05, 2.30), (.7, -.95, 2.38)], [(-1.75, 0, 3.05), (0, .02, 3.0), (1.2, 0, 2.9)]], .5); folha('z_palha', [[(-1.75, 0, 3.05), (0, .02, 3.0), (1.75, 0, 3.08)], [(-1.7, 1.0, 2.35), (0, 1.05, 2.3), (1.7, 1.0, 2.36)]], .5); [viga('z_tabua', (s * 1.31, -.85, 2.36), (s * 1.31, .02, 2.92), .08) for s in (() if longe() else (-1, 1))]; [viga('z_tabua', (s * 1.31, .85, 2.36), (s * 1.31, .02, 2.92), .08) for s in (() if longe() else (-1, 1))]
+    Loc(0, 0, 0, 0).pinta('edito', 0, -1.17, .58, .62, .62) if not longe() else None; pedras(9, 6, 1.75, .22); luz(.55, -.1, 1.15, VERDE, 4.5, .45, 'verde', 0); longe() or haste('ferro', [(1.9, -1.1, .0), (1.9, -1.1, .34)], [.17, .22], 7, 1.); col(0, 0, 1.75)
+@peca_('casebre', 'lugar', True)
+def _():
+    """casa que caiu. A porta ficou em pé, trancada por fora com uma tora, e tem a marca"""
+    W, D = 2.4, 1.9; m = 'z_reboco'; parede(m, (-W, -D), (-1.0, -D), (1.9, 2.3), .26); parede(m, (.15, -D), (W, -D), (2.3, 1.7, .9, .35), .26); parede(m, (W, -D), (W, D), (.35, .5, .3, .9), .26); parede(m, (W, D), (-W, D), (.9, 1.5, 2.1, 2.45), .26); parede(m, (-W, D), (-W, -D), (2.45, 3.1, 2.7, 1.9), .26)
+    cubo('z_tabua', quadro_((0, 0, 0), np.eye(3)), (-.42, -D - .02, 1.03), (1.1, .12, 2.1)); [viga('z_tabua', (x, -D - .02, -.3), (x, -D - .02, 2.35), .20) for x in (-1.06, .22)]; viga('z_tabua', (-1.35, -D - .02, 2.22), (.55, -D - .02, 2.26), .24, .2); Loc(-.42, -D - .11, 0, 1.38).pinta('marca', 0, 0, 0, .95, .95); longe() or haste('cou_casca', [(-1.55, -D - .28, 1.02), (.72, -D - .26, .92)], [.11, .09], 5, .7, ang=60, tampa=True)
+    longe() or [haste('ferro', [(x, -D - .1, .88), (x, -D - .42, .86), (x, -D - .43, 1.1)], [.035] * 3, 3, 1.) for x in (-1.06, .22)]
+    x_ = (-2.75, .2, 3.1) if longe() else (-2.75, -1.2, .2, 1.5, 3.1); hf = lambda x: np.interp(x, (-2.4, -1., .15, .9, 1.65, 2.4, 3.1), (2.12, 2.42, 2.42, 1.9, 1.15, .62, .12)); hb = lambda x: np.interp(x, (-2.4, -.8, .8, 2.4, 3.1), (2.7, 2.35, 1.75, 1.15, .7)); f = lambda x, t, e=0.: (x + .25 * math.sin(t * 3), D + .55 - t * 4.95, hb(x) * (1 - t) + hf(x) * t + (.62 - .12 * (x + 2.7)) * math.sin(PI * t) + .05 * math.sin(x * 5 + t * 4) - .16 * (t in (0, 1)) + e); ts = (0, .5, 1) if longe() else (0, .3, .62, 1); folha('z_palha', [[f(x, t) for x in x_] for t in ts[::-1]], .5, 60); folha('z_tabua', [[f(x, t, -.2) for x in x_] for t in (0, .5, 1)], .6); longe() or folha('z_palha', [[f(x, 1, -.2) for x in x_], [f(x, 1) for x in x_]], .5)
+    longe() or [haste('z_tabua', [a, b], [.09, .07], 4, .7, tampa=True, ang=50) for a, b in (((-1.6, 1.6, 2.3), (-1.2, -.6, 3.75)), ((-.2, 1.2, 1.9), (.35, -1.0, 3.35)), ((1.4, .6, 1.3), (2.1, -1.2, 2.35)), ((2.9, -2.4, .05), (1.2, -3.1, .22)))]
+    bx('muro', (-W - .1, .55, -.4), (.85, 1.1, 3.4), 0, (2, -3), .45, taper=.82); bx('pedra', (-W + .08, .55, 2.95), (.8, 1., .22), 5, (4, -6)) if not longe() else None; longe() or [casco('mun_rocha', random.Random(i), p, (.28, .24, .2), 8, .7) for i, p in enumerate(((2.9, -.9, .05), (3.1, .6, .05), (-3.2, -.6, .05), (1.9, -2.7, .05)))]
+    vela_(-.75, -D - .75, 0, .16, QUENTE, .6, 5.); vela_(-.5, -D - .85, 0, .09); longe() or haste('ferro', [(-.1, -D - .85, .02), (-.1, -D - .85, .11)], [.10, .17], 7, 1.); [seg(a, b, .46) for a, b in (((-W, -D), (W, -D)), ((W, -D), (W, D)), ((W, D), (-W, D)), ((-W, D), (-W, -D)))]; seg((-W, 0), (W, 0), D)
+def tenda(x, y, rot, L=3., w=2.6, h=2.1, m='cou_couro'):
+    g = quadro_((x, y, 0), eul(0, 0, rot)); n = 1 if longe() else 3
+    for s in (-1, 1): F = [[g(s * w / 2 * k, -L / 2 + L * j / n, c * h - (.17 * math.sin(PI * j / n) if c > .1 else 0)) for j in range(n + 1)] for k, c in ((1, -.05), (.36, .55), (0, 1.))]; folha(m, F if s < 0 else [l[::-1] for l in F], .45, 80)
+    add(m, [g(-w / 2, L / 2, -.1), g(w / 2, L / 2, -.1), g(0, L / 2, h)], [[1, 0, 2]], [[(0, 0), (1.2, 0), (.6, .95)]], 30); add(m, [g(0, -L / 2, h - .02), g(-w * .5, -L / 2, -.1), g(-w * .2, -L / 2 - .3, -.1)], [[0, 1, 2]], [[(.5, 1), (0, 0), (.4, 0)]], 30)
+    [haste('madeira', [g(s * .18, b, -.2), g(-s * .06, b, h + .35)], [.055, .045], 4, .8, tampa=True) for b in ((-L / 2 - .05,) if longe() else (-L / 2 - .05, L / 2 + .03)) for s in (-1, 1)]; haste('madeira', [g(0, -L / 2 - .2, h + .02), g(0, L / 2 + .2, h + .02)], [.05, .05], 4, .8, tampa=True); [seg(g(s * w * .4, L / 2, 0)[:2], g(s * w * .4, -L / 2, 0)[:2], .5) for s in (-1, 1)]; seg(g(-w * .4, L / 2, 0)[:2], g(w * .4, L / 2, 0)[:2], .5); col(*g(0, .4, 0)[:2], w * .4)
+PELE = [(0, .95), (.16, .80), (.50, .92), (.58, .74), (.30, .48), (.27, -.18), (.55, -.52), (.46, -.70), (.18, -.52), (.05, -.95), (-.05, -.95), (-.18, -.52), (-.46, -.70), (-.55, -.52), (-.27, -.18), (-.30, .48), (-.58, .74), (-.50, .92), (-.16, .80)]
+def pele(g, s=1., m='z_pelo'):
+    """couro de bicho esticado num quadro de varas, no plano xz de g"""
+    n = len(PELE); v = [g(a * s, 0, b * s) for a, b in PELE] + [g(0, .07, 0), g(0, .06, .5 * s), g(0, .06, -.45 * s)]; c = lambda i: n + 1 if i in (0, 1, 2, 3, 15, 16, 17, 18) else n + 2 if 6 <= i <= 12 else n; add(m, v, [[i, (i + 1) % n, c(i)] for i in range(n)] + [[4, 5, n], [n + 1, n, 4], [n + 1, 15, n], [n, 6, n + 2], [n, n + 2, 13]], [[(v_[0] * .7 + v_[1] * .7, v_[2] * .7) for v_ in (V(*v[j]) for j in t)] for t in [[i, (i + 1) % n, c(i)] for i in range(n)] + [[4, 5, n], [n + 1, n, 4], [n + 1, 15, n], [n, 6, n + 2], [n, n + 2, 13]]], 60)
+    [haste('madeira', [g(*a), g(*b)], [.045, .04], 3 if longe() else 4, .8) for a, b in (((-.72 * s, .03, -1.5 * s), (-.66 * s, .03, 1.15 * s)), ((.72 * s, .03, -1.5 * s), (.66 * s, .03, 1.15 * s)), ((-.85 * s, .03, 1.02 * s), (.85 * s, .03, 1.02 * s)), ((-.85 * s, .03, -.82 * s), (.85 * s, .03, -.82 * s)))]; [corda_([g(a * s, 0, b * s), g(c_ * s, .03, d * s)], .012) for a, b, c_, d in ((.5, .92, .67, 1.02), (-.5, .92, -.67, 1.02), (.55, -.52, .70, -.8), (-.55, -.52, -.7, -.8))]
+def lanca_(a, b): a, b = V(*a), V(*b); d = un(b - a); haste('madeira', [a, b], [.03, .026], 3, .8); longe() or haste('ferro', [b - d * .05, b + d * .12, b + d * .5], [.03, .075, 0], 4, 1., ang=30, achata=.35)
+@peca_('acampamento', 'lugar', True)
+def _():
+    """pouso de batedor: o fogo está aceso, a caneca está cheia e não tem ninguém"""
+    tenda(-2.2, 2.0, -28); fogo(.5, -.7); haste('cou_casca', [(-1.6, -2.3, .20), (.9, -2.75, .22)], [.24, .21], 3 if longe() else 7, .5, ang=60, tampa=True); seg((-1.6, -2.3), (.9, -2.75), .56); pele(quadro_((2.7, 1.1, 1.45), eul(0, 0, -38) @ eul(9, 0, 0)), 1.); seg((2.1, 1.55), (3.3, .62), .42)
+    longe() or [haste('madeira', [(.5 + s * 1.0, -.7 + .1 * s, -.2), (.5 + s * .92, -.7 + .1 * s, 1.15)], [.045, .04], 4, .8) for s in (-1, 1)]; haste('madeira', [(-.65, -.85, 1.05), (1.7, -.55, 1.10)], [.03, .03], 3, .8); haste('cou_carne', [(.0, -.77, 1.05), (.22, -.74, 1.07), (.62, -.69, 1.06), (.95, -.65, 1.08)], [.05, .17, .15, .04], 3 if longe() else 6, 1., ang=70)
+    lanca_((-.3, 3.1, 0), (-.55, 2.75, 2.3)); lanca_((-.05, 2.85, 0), (-.50, 2.72, 2.35)); lanca_((-.6, 2.5, 0), (-.46, 2.80, 2.25)); longe() or [haste('ferro', [(1.05, -2.45, .02), (1.05, -2.45, .20)], [.08, .09], 6, 1.5, tampa=True), haste('cou_couro', [(-.9, -1.75, .05), (-.55, -1.72, .20), (-.2, -1.8, .06)], [.02, .16, .02], 5, 1., achata=.6), galhada_(3.05, .85, 2.45, .8, -38, poucas=True), caveira(3.1, -1.5, .10, .16, 60)]
+@peca_('armadilhas', 'lugar', True)
+def _():
+    """três laços armados e a gaiola de quem caiu no quarto"""
+    for i, (x, y, a, L) in enumerate(((-2.3, -1.2, .4, 2.6), (.3, -2.7, 2.6, 2.4), (-1.5, 2.3, 4.4, 2.5))):
+        o = V(x, y, 0); d = pol(a, 1); P = [o + d * x + V(0, 0, z) for x, z in (((1.9, -.4), (2.02, .9), (1.72, 1.85), (1.05, 2.3), (.45, 2.15), (.08, 1.62)) if not longe() else ((1.9, -.4), (1.8, 1.7), (1.0, 2.3), (.08, 1.62)))]; haste('cou_casca', P, [.058, .048, .038, .03, .022, .012][:len(P)], 4, .7, dobra=True); corda_([P[-1], o + V(.05, 0, .75), o + pol(a, .42, .1)], .016); corda_([o + pol(k * PI / 4, .44 + .06 * math.sin(k * 3 + i), .06 + .05 * (k % 2)) for k in range(9)], .024); trapo(P[-3], d, .22, .55, 'cou_trapo'); longe() or [haste('z_tabua', [o + pol(a + 2, .62) - V(0, 0, .2), o + pol(a + 2, .55, .42)], [.05, 0], 4, .8)]
+    haste('cou_casca', [(2.6, 1.9, -.45), (2.45, 1.8, 2.0), (2.5, 1.7, 4.3)], [.22, .17, .13], 3 if longe() else 6, .6, ang=70, dobra=True); haste('cou_casca', [(2.9, 2.1, 3.85), (.9, .75, 4.15)], [.12, .09], 3 if longe() else 5, .6, ang=70, tampa=True); longe() or haste('cou_casca', [(2.45, 1.8, 2.7), (1.7, 1.28, 3.95)], [.08, .07], 4, .6); X, Y, r = 1.15, .92, .58; haste('ferro', [(X, Y, 4.05), (X + .04, Y, 2.75)], [.03, .03], 3, 1.5); q = lambda k, z, e=1.: (X + math.cos(k * PI / 4.5) * r * e, Y + math.sin(k * PI / 4.5) * r * e, z)
+    haste('ferro', [(X, Y, 2.80), (X, Y, 2.72), (X, Y, 2.35), (X, Y, 2.28)], [.0, .10, r * 1.08, r * 1.04], 5 if longe() else 9, .8, ang=40); haste('ferro', [(X, Y, .95), (X, Y, .98), (X, Y, .88)], [0, r * 1.08, r * 1.04], 5 if longe() else 9, .8, ang=40); [haste('ferro', [q(k, .95), q(k, 1.65, 1.12), q(k, 2.33)], [.022] * 3, 3, 1.) for k in range(0, 9, 3 if longe() else 1)]
+    longe() or [haste('z_pardo', [(X, Y + .1, 1.0), (X - .02, Y + .12, 1.2), (X, Y - .02, 1.55), (X, Y - .12, 1.66)], [.30, .26, .19, .07], 6, .9, ang=70), caveira(X - .02, Y - .24, 1.68, .15, 15), haste('cou_osso', [(X + .2, Y - .1, 1.42), (X + .36, Y - .42, 1.20), (X + .30, Y - .78, 1.22)], [.035, .03, .02], 3, 1.5), haste('cou_osso', [(X - .1, Y - .25, 1.04), (X - .14, Y - .66, .98), (X - .12, Y - .70, .62)], [.045, .035, .025], 3, 1.5)]
+    galhada_(2.45, 1.55, 1.75, .9, -20, poucas=True) if not longe() else None; longe() or [haste('cou_osso', [(x, y, .05), (x + a, y + b, .09)], [.03, .02], 3, 1.5) for x, y, a, b in ((.9, .3, .3, .1), (1.4, .5, -.1, .35), (-2.5, -1.4, .3, .1), (.4, -2.9, -.2, .25))]; col(2.55, 1.85, .52); col(X, Y, .85); [seg(pol(.4, 1.7)[:2] + V(-2.3, -1.2), pol(.4, 1.75)[:2] + V(-2.3, -1.2), .38)]
+@peca_('toras', 'lugar', True)
+def _():
+    """pilha de tora, machado cravado. Entre a segunda e a terceira fiada tem uma bota, e a bota tem perna"""
+    r = .30; q = random.Random(2)
+    for j, n in enumerate((4, 3, 2)):
+        for i in range(n): x = (i - (n - 1) / 2) * r * 2.02; z = r * .85 + j * r * 1.72; a = q.uniform(-.25, .25); k = r * q.uniform(.9, 1.05); haste('cou_casca', [(x + .4, -1.75 + a, z), (x + .4, 1.75 + a, z + q.uniform(-.03, .03))], [k, k * .92], 4 if longe() else 7, .5, ang=60); longe() or [add('mun_cerne', [(x + .4 + math.cos(b) * k * e, y, z + math.sin(b) * k * e) for b in np.arange(7) * 2 * PI / 7], [list(range(7))[::s]], [[(.5 + .45 * math.cos(b), .5 + .45 * math.sin(b)) for b in np.arange(7) * 2 * PI / 7][::s]], 30) for y, s, e in ((-1.76 + a, 1, 1.), (1.76 + a, -1, .92))]
+    [haste('z_tabua', [(.4 + s * 1.38, y, -.4), (.4 + s * 1.22, y, 1.25)], [.09, .07], 3 if longe() else 4, .8, tampa=True) for s in (-1, 1) for y in (-1.1, 1.1)]; longe() or [haste('z_escuro', [(.66, -1.3, .93), (.70, -1.98, .92), (.74, -2.2, .66)], [.10, .095, .08], 5, 1., ang=70), haste('cou_couro', [(.74, -2.17, .72), (.75, -2.24, .46), (.76, -2.30, .40), (.80, -2.52, .38)], [.10, .085, .09, .05], 5, 1., ang=70, tampa=True)]
+    c = V(-2.4, -1.3, 0); haste('cou_casca', [c - V(0, 0, .4), c + V(0, 0, .1), c + V(0, 0, .58)], [.55, .42, .40], 5 if longe() else 8, .5, ang=60, pe=True); add('mun_cerne', [c + pol(k * PI / 4, .40, .585) for k in range(8)], [list(range(8))], [[(.5 + .45 * math.cos(k * PI / 4), .5 + .45 * math.sin(k * PI / 4)) for k in range(8)]], 30); machado(c + V(.05, .0, .60), (-.55, -.25, .75), .95); q = random.Random(5); longe() or [haste('mun_cerne', [p, p + pol(b, q.uniform(.1, .2), .03)], [.06, 0], 3, 1.) for p, b in ((c + pol(q.uniform(0, 6), q.uniform(.5, 1.1), .03), q.uniform(0, 6)) for _ in range(9))]
+    for y in (.9, 2.3): [haste('z_tabua', [(-2.5 - s * .5, y, -.1), (-2.5 + s * .42, y + .05, 1.15)], [.06, .055], 3 if longe() else 4, .8, tampa=True) for s in (-1, 1)]
+    haste('cou_casca', [(-2.5, .3, .98), (-2.48, 2.9, .95)], [.17, .15], 4 if longe() else 6, .5, ang=60, tampa=True); longe() or [cubo('ferro', quadro_((-2.5, 1.55, 1.12), eul(0, 0, 0) @ eul(0, 14, 0)), (0, 0, .05), (1.5, .015, .16), 1.), [haste('z_tabua', [(-2.5 + s * .74, 1.55, 1.05 - s * .18), (-2.5 + s * .78, 1.55, 1.42 - s * .18)], [.03, .03], 4, 1., tampa=True) for s in (-1, 1)]]
+    seg((.4, -1.45), (.4, 1.45), 1.5); col(c[0], c[1], .72); seg((-2.5, .7), (-2.5, 2.5), .62)
+@peca_('menir', 'lugar', True)
+def _():
+    """pedra em pé com um caracol que ainda guarda luz; em volta, as que caíram"""
+    haste('cou_menir', [(0, 0, -.5), (0, 0, .2), (.10, .03, 1.7), (.18, .05, 3.2), (.42, .02, 4.3), (.62, 0, 4.75)], [1.0, .92, .86, .78, .52, .16], 5 if longe() else 7, .32, lambda u, t: 1 + .10 * math.sin(u * 17 + t * 4), ang=34, achata=.62, tampa=True)
+    if not longe(): S_ = []; [S_.append((.17 + math.cos(a) * (.07 + a * .030), -.56 - .022 * math.cos(a) * .0, 2.35 + math.sin(a) * (.07 + a * .030))) for a in np.linspace(.5, 14.6, 27)]; haste('mun_fungo', na_face('cou_menir', S_, .012), [.020] + [.034] * 25 + [0], 3, 1.); haste('mun_fungo', na_face('cou_menir', [(.17, 0, 1.80), (.13, 0, 1.55), (.20, 0, 1.30), (.12, 0, 1.05), (.16, 0, .8)], .012), [.03, .034, .032, .03, 0], 3, 1.)
+    for i, (a, h, t) in enumerate(((.7, 1.5, 12), (1.9, 1.1, -20), (3.1, 1.7, 8), (4.0, .5, 74), (5.4, 1.3, -10))): p = pol(a, 3.5); M = eul(0, 0, math.degrees(a) + 90) @ eul(t, t * .4, 0); haste('cou_menir', [p + M @ V(0, 0, -.45), p + M @ V(0, 0, h * .6), p + M @ V(.05, 0, h)], [.42, .36, .16], 3 if longe() else 5, .5, ang=34, achata=.6, tampa=True); col(p[0], p[1], .68)
+    luz(.17, -1.1, 1.9, VERDE, 7, .75, 'verde', 0); longe() or [vela_(x, y, 0, h, VERDE if i in (0, 3) else None) for i, (x, y, h) in enumerate(((-.35, -1.05, .22), (-.15, -1.2, .12), (.25, -1.15, .26), (.5, -.98, .16)))]; cera(-.05, -1.1, 0, .42, .05); longe() or [fungo(*f) for f in ((1.1, .5, .26, .15, .5), (1.2, .28, .16, .10, 5.))]; col(.05, 0, 1.15)
+def olhos_coruja(z, r, rot, s=1., m='cou_osso', bico='cou_ouro'):
+    """uma cara de coruja talhada no poste, virada para rot (0 = -Y)"""
+    g = quadro_((0, 0, z), eul(0, 0, rot))
+    for k in (-1, 1):
+        o = V(k * .21 * s, -r * .93, 0); d = V(k * .30, -1, .0); haste(m, [g(*o), g(*(o + un(d) * .09)), g(*(o + un(d) * .10))], [.23 * s, .21 * s, .10 * s], 4 if longe() else 7, 1., ang=40); haste('z_olho' if m == 'olho' else 'z_breu', [g(*(o + un(d) * .10)), g(*(o + un(d) * .13))], [.115 * s, 0], 4 if longe() else 6, 1.); longe() or viga('z_tabua', g(k * .02, -r * 1.22, .08 * s), g(k * .52 * s, -r * .92, .40 * s), .16 * s, .12 * s)
+    haste(bico, [g(0, -r * .95, .02), g(0, -r * 1.35 - .02, -.12 * s), g(0, -r * 1.2, -.34 * s)], [.10 * s, .07 * s, 0], 4, 1., dobra=True)
+@peca_('totem', 'lugar', True)
+def _():
+    """três corujas num poste só. A de cima está acordada"""
+    r = .42; haste('casca', [(0, 0, -.45), (0, 0, .3), (.03, 0, 1.55), (.0, 0, 1.62), (.02, 0, 2.95), (.02, 0, 3.02), (.05, 0, 4.4), (.05, 0, 4.7)], [r * 1.3, r * 1.12, r * 1.0, r * .82, r * .98, r * .78, r * 1.0, r * .55], 5 if longe() else 8, .8, ang=40, tampa=True); olhos_coruja(1.05, r, -6, .92); olhos_coruja(2.42, r * .95, 7, .92)
+    olhos_coruja(3.90, r * .96, -2, 1.1); [haste('z_olho', [eul(0, 0, -2) @ V(k * .21 * 1.1 + k * .032, -r * .93 - .10, 3.9), eul(0, 0, -2) @ V(k * .21 * 1.1 + k * .045, -r * .93 - .145, 3.9)], [.085, 0], 5, 1.) for k in (-1, 1)]; [haste('casca', [(.05 + k * .22, 0, 4.45), (.05 + k * .38, -.02, 5.0), (.05 + k * .40, -.02, 5.35)], [.20, .12, 0], 4, .8, dobra=True) for k in (-1, 1)]
+    for k in (-1, 1): o = [(k * .1, .55), (k * .9, .75), (k * 1.95, .30), (k * 1.75, .02), (k * 1.45, .12), (k * 1.30, -.28), (k * 1.02, -.12), (k * .85, -.55), (k * .55, -.35), (k * .1, -.7)]; p = plate('a', o if k < 0 else o[::-1], .08); M = eul(0, 0, k * 10) @ eul(-6, 0, 0); add('z_tabua', p.v @ M.T + V(k * .22, .10, 3.55), p.f, [[(b * .7, a * .7) for a, b in u] for u in p.uv], 30)
+    longe() or [trapo((k * x, -.02 + .1 * abs(k * x), z), (k, .1, 0), .10, h, m) for k, x, z, h, m in ((-1, .9, 3.35, .8, 'z_linho'), (-1, 1.35, 3.4, .55, 'z_vermelho'), (1, .8, 3.2, .7, 'z_azul'), (1, 1.5, 3.5, .9, 'z_linho'))]; pedras(3, 9, 1.35, .24); longe() or [haste('ferro', [(.1, -1.0, .02), (.1, -1.0, .12)], [.12, .2], 7, 1.), caveira(-.35, -1.05, .10, .13, 30), haste('cou_osso', [(.45, -.95, .05), (.75, -1.1, .08)], [.03, .02], 3, 1.5)]; vela_(-.65, -.9, 0, .2, QUENTE, .7, 5.); vela_(.72, -.75, 0, .13, QUENTE); col(0, 0, .85)
+@peca_('arco', 'lugar', True)
+def _():
+    """portão de um muro que não existe mais. Alguém pendurou um balanço"""
+    q = random.Random(6); W, H = 1.85, 2.5; I = np.eye(3)
+    for s in (-1, 1):
+        z = -.4
+        for i, h in enumerate((.75, .72, .70, .73) if not longe() else (2.9,)): cubo('muro', quadro_((s * (W + .48) + q.uniform(-.04, .04), q.uniform(-.04, .04), z), eul(0, 0, q.uniform(-4, 4))), (0, 0, h / 2), (1.02 - .03 * i, 1.0 - .03 * i, h), .45); z += h
+        cubo('pedra', quadro_((s * (W + .45), 0, z), I), (0, 0, .09), (1.25, 1.18, .2), .6); col(s * (W + .48), 0, .95)
+    for i in range(9):
+        a = PI * (i + .5) / 9; 
+        if i in (6, 7): continue
+        M = np.array([(math.cos(a), 0, -math.sin(a)), (0, 1, 0), (math.sin(a), 0, math.cos(a))]); M = np.stack([V(math.cos(a), 0, math.sin(a)), V(0, 1, 0), V(-math.sin(a), 0, math.cos(a))], 1); cubo('pedra' if i != 4 else 'muro', quadro_((0, 0, H + .3), M @ eul(0, q.uniform(-2, 2), q.uniform(-3, 3))), (W + .36 + (.08 if i == 4 else 0), 0, 0), (.72 + (.2 if i == 4 else 0), .86, .74), .55)
+    parede('muro', (W + 1.0, 0), (W + 3.2, .15), (2.9, 1.9, 1.5, .5) if not longe() else (2.7, .5), .62, .45); seg((W + 1., 0), (W + 3., .1), .62); longe() or [cubo('pedra', quadro_(p, eul(q.uniform(-20, 20), q.uniform(-25, 25), q.uniform(0, 90))), (0, 0, 0), (.72, .62, .55), .6) for p in ((-1.5, -1.3, .12), (-2.6, -1.5, .15), (-2.1, 1.3, .1), (-3.6, .3, .1))]; col(-2.6, -1.4, .7)
+    for x in (-.05, .55): corda_([(x, 0, H + 1.85), (x + .06, -.14, .62)], .022)
+    cubo('z_tabua', quadro_((.31, -.14, .60), eul(0, 4, 8)), (0, 0, 0), (.85, .26, .05), .9); longe() or [pende((-.9, -.3, 4.5), 1.7, 1.1, .3), pende((1.75, .1, 3.9), 1.3, .9, 1.2), pende((3.6, -.3, 2.0), 1.3, 1.2, .1), tufo('samambaia', -3.1, -.6, 1.0, .6, 2), haste('cou_couro', [(.95, -.75, .06), (.98, -.98, .06)], [.055, .04], 4, 1., tampa=True), haste('cou_couro', [(1.12, -.72, .06), (1.18, -.94, .06)], [.055, .04], 4, 1., tampa=True)]; pedras(8, 4, 2.9, .24, a0=3.6, volta=2.)
+@peca_('estatua', 'lugar', True)
+def _():
+    """o cão do Duque, sem rosto: cortaram o focinho e levaram. O formão ainda está ali"""
+    I = quadro_((0, .2, 0), eul(0, 0, 0)); [cubo('pedra', I, (0, 0, z), s, .5, False) for z, s in ((-.05, (2.3, 2.9, .66)), (.36, (1.95, 2.55, .22)))]; cubo('cou_laje', I, (0, 0, .97), (1.45, 2.05, 1.05), .4, False); cubo('pedra', I, (0, 0, 1.56), (1.75, 2.3, .16), .5); Loc(0, .2 - 1.03, 0, 1.0).escudo('raspado', 0, 0, 0, .78, borda='pedra', esp=.08); g = quadro_((0, .3, 1.62), eul(0, 0, 4) * 1.42); m = 'cou_menir'; h = lambda pts, rs, n, **k: haste(m, [g(*p) for p in pts], [a * 1.42 for a in rs], n, .55, ang=62, **k)
+    h([(0, .66, .12), (0, .50, .22), (0, .22, .46), (0, -.10, .80), (0, -.24, 1.06), (0, -.26, 1.26)], [.10, .30, .31, .27, .19, .16], 8); h([(0, -.08, 1.30), (0, -.20, 1.36), (0, -.40, 1.36), (0, -.52, 1.31)], [.07, .185, .19, .165], 8); add('cou_osso', [g(math.sin(a) * .168, -.525, 1.31 + math.cos(a) * .168) for a in np.arange(7) * 2 * PI / 7], [list(range(7))[::-1]], [[(.3 + .1 * math.sin(a), .3 + .1 * math.cos(a)) for a in np.arange(7) * 2 * PI / 7]], 30)
+    for s in (-1, 1): h([(s * .15, -.18, .78), (s * .17, -.33, .38), (s * .17, -.36, .02), (s * .17, -.52, .03)], [.13, .095, .085, .06], 5, tampa=True); h([(s * .26, .40, .30), (s * .32, .12, .30), (s * .31, -.02, .06), (s * .31, -.24, .05)], [.20, .17, .085, .06], 5, tampa=True); h([(s * .13, -.16, 1.48), (s * .27, -.20, 1.42), (s * .30, -.30, 1.10)], [.08, .10, .02], 4)
+    h([(0, .66, .08), (.25, .80, .05), (.48, .62, .05), (.52, .36, .06)], [.07, .06, .05, 0], 5, dobra=True); longe() or [haste('ferro', [(.5, -.66, 1.68), (.62, -.86, 1.68)], [.03, .022], 4, 1.), haste('cou_palha', [(-.55, -.80, 1.68), (-.28, -.70, 1.68)], [.028, .028], 4, 1.), cubo('ferro', quadro_((-.24, -.68, 1.69), eul(0, 0, 20)), (0, 0, 0), (.10, .20, .10), 1.), casco(m, random.Random(3), (-.45, -1.75, .10), (.24, .34, .20), 9, .8), casco(m, random.Random(8), (.35, -1.95, .06), (.16, .13, .11), 8, .8), casco(m, random.Random(9), (-.05, -1.6, .05), (.12, .1, .08), 7, .8)]
+    tufo('espinho', 1.5, .9, 1.3, .8, 2); longe() or [vela_(.85, -1.42, .28, .18, QUENTE, .7, 5.), vela_(1.0, -1.3, .28, .10)]; seg((0, -.35), (0, .75), 1.35)
+@peca_('chamine', 'lugar', True)
+def _():
+    """queimou tudo, menos a chaminé. Alguém voltou, acendeu o fogo e puxou a cadeira"""
+    I = quadro_((0, .9, 0), eul(0, 0, 0)); [cubo('muro', I, (s * .88, 0, .55), (.55, 1.15, 1.9), .45) for s in (-1, 1)]; cubo('muro', I, (0, .48, .55), (1.3, .22, 1.9), .45); cubo('mun_carvao', I, (0, .34, .6), (1.22, .06, 1.6), .5); cubo('z_tabua', I, (0, -.46, 1.42), (2.6, .32, .24)); bx('muro', (0, .9, 1.5), (2.3, 1.15, 1.5), 0, (0, 0), .45, taper=.52); bx('muro', (.0, .95, 2.9), (1.12, .72, 2.5), 0, (-1.5, 2.5), .45, taper=.88); longe() or [cubo('pedra', quadro_((.1, .92, 5.35), eul(3, 4, 6)), (0, 0, 0), (1.15, .8, .16), .6), cubo('pedra', I, (0, -.75, .0), (2.5, .9, .3), .5)]
+    [haste('mun_carvao', [(x, .75 + y, .16), (x + dx, .80 - y, .26)], [.07, .06], 4, 1., tampa=True) for x, y, dx in ((-.35, .1, .6), (.3, -.1, -.55))]; haste('z_brasa', [(0, .8, .14), (0, .8, .22)], [.42, 0], 7, .6); luz(0, .72, .42, QUENTE, 9, 1.35, 'fogo', .7); luz(.2, .8, .3, QUENTE, 5, 0, 'fogo', .45)
+    longe() or [haste('ferro', [(0, .75, 1.35), (0, .75, .98)], [.02, .02], 3, 1.), haste('ferro', [(0, .75, .98), (0, .75, .92), (0, .75, .74), (0, .75, .66)], [.13, .19, .20, .10], 7, 1., ang=50, tampa=True)]
+    g = quadro_((.35, -1.45, 0), eul(0, 0, 172)); [cubo('z_tabua', g, c, s, 1.) for c, s in ([((0, 0, .46), (.50, .48, .05)), ((0, .23, 1.0), (.46, .04, .22))] + ([] if longe() else [((0, .23, .72), (.46, .04, .12))]))]; [cubo('z_tabua', g, (a * .21, b * .21, h / 2 - .03), (.06, .06, h), 1.) for a in (-1, 1) for b, h in (((1, 1.14),) if longe() else ((-1, .48), (1, 1.14)))]; longe() or [folha('z_vermelho', [[g(-.20, .27, .50), g(.18, .27, .45)], [g(-.21, .27, 1.13), g(.17, .27, 1.13)], [g(-.19, .15, 1.0), g(.16, .15, .92)]], .9), [haste('cou_couro', [(x, -.55, .02), (x, -.55, .26)], [.07, .07], 5, 1., tampa=True) for x in (-.62, -.42)], [haste('cou_couro', [(x, -.55, .06), (x + .02, -.36, .05)], [.06, .04], 4, 1., tampa=True) for x in (-.62, -.42)]]
+    for (x, y), h, t in zip(((-3.0, 1.6), (3.1, 1.9), (3.2, -2.3), (-2.9, -2.6)), (2.5, 1.5, .9, 1.7), (.12, -.2, .1, .15)): haste('mun_carvao', [(x, y, -.4), (x + t, y, h * .6), (x + t * 1.6, y + .05, h)], [.15, .12, .03], 3 if longe() else 4, .7, dobra=True); col(x, y, .45)
+    longe() or [haste('mun_carvao', [a, b], [.11, .09], 4, .7, ang=50, tampa=True) for a, b in (((-3.0, 1.2, .10), (-1.6, -1.9, .12)), ((-2.9, -2.2, .9), (-.9, -2.9, .05)), ((3.1, 1.5, 1.1), (1.9, -1.2, .06)), ((2.0, -2.7, .08), (3.5, -.6, .10)))]; longe() or desloca((-1.9, .2, 0), lambda: monte('mun_cinza', 1.0, .22, 7, 5)); seg((-.75, .95), (.75, .95), 1.); col(.35, -1.45, .55)
+@peca_('barco', 'lugar', True)
+def _():
+    """chata encalhada no barro, cheia de pedra: era para afundar com quem estava dentro. A água fica 35 cm acima da origem"""
+    monte('mun_lama', 3.1, .50, 8 if longe() else 14, 12, .4, 0, .13); g = quadro_((0, .1, .42), eul(0, 0, 24) @ eul(5, 13, 0)); S_ = [(-2.55, .10, .78, .55), (-1.9, .52, .60, .05), (-.7, .82, .52, .0), (.8, .86, .52, .0), (2.1, .66, .60, .06)]; S_ = S_ if not longe() else S_[::2]; v, f, uv = [], [], []
+    for y, w, zt, zb in S_: v += [g(-w, y, zt), g(-w * .74, y, zb), g(w * .74, y, zb), g(w, y, zt)]
+    for i in range(len(S_) - 1):
+        for j in range(3): a = i * 4 + j; f.append([a, a + 1, a + 5, a + 4]); uv.append([(j * .55, S_[i][0] * .5), (j * .55 + .5, S_[i][0] * .5), (j * .55 + .5, S_[i + 1][0] * .5), (j * .55, S_[i + 1][0] * .5)])
+    e = len(v) - 4; f.append([e, e + 1, e + 2, e + 3]); uv.append([(0, .5), (.1, 0), (.9, 0), (1, .5)]); add('z_tabua', v, f, uv, 30)
+    for k in (0, 3): haste('z_tabua', [V(*v[i * 4 + k]) + (g(0, 0, .02) - g(0, 0, 0)) for i in range(len(S_))], [.05] * len(S_), 3 if longe() else 4, .8, ang=50, dobra=True)
+    longe() or [[cubo('z_tabua', g, (0, y, .34), (w, .30, .05), .8) for y, w in ((-.9, 1.42), (1.3, 1.5))], [haste('z_tabua', [g(s * .82, y, .5), g(s * .62, y, .04), g(-s * .1, y, .03)], [.04, .04, .03], 3, .8) for y in (-1.5, .2) for s in (-1, 1)], add('z_breu', [g(.845, .2, .12), g(.90, .75, .10), g(.915, .82, .34), g(.86, .3, .30)], [[0, 1, 2, 3]], [[(0, 0), (.3, 0), (.3, .3), (0, .3)]], 30)]
+    longe() or [casco('mun_rocha', random.Random(i + 3), g(*p), (.27, .22, .19), 8, .8) for i, p in enumerate(((-.15, .45, .16), (.28, .62, .18), (.05, .15, .20), (-.35, .8, .15), (.1, .5, .42)))]; corda_([g(.1, .5, .62), g(.3, .1, .40), g(.0, -.4, .20), g(-.2, -1.2, .45)], .03); longe() or haste('z_linho', [g(-.28, -.35, .08), g(-.10, -.45, .18), g(.18, -.55, .10)], [.05, .17, .06], 6, 1., ang=70, achata=.7)
+    haste('z_tabua', [(1.75, -1.3, -.4), (1.95, -1.42, 2.3)], [.035, .035], 4, .8); add('z_tabua', [(1.80, -1.40, 2.15), (2.10, -1.46, 2.12), (2.14, -1.49, 2.85), (1.88, -1.44, 2.9)], [[0, 1, 2, 3]], [[(0, 0), (.2, 0), (.2, .6), (0, .6)]], 30); trapo((1.93, -1.40, 2.0), (.9, -.4, 0), .4, .55, 'cou_trapo'); haste('z_tabua', [(-1.9, -2.7, -.45), (-1.75, -2.6, 1.35)], [.11, .09], 3 if longe() else 5, .8, tampa=True); corda_([g(0, -2.5, .74), (-1.3, -2.5, .62), (-1.77, -2.61, 1.0)], .03); longe() or haste('cou_corda', [(-1.80, -2.64, .92), (-1.79, -2.63, 1.08)], [.13, .13], 5, 1.5)
+    longe() or desloca((-2.5, 1.7, .1), lambda: leira('junco', 3, .35, 1.3, 1.6, seed=2)); seg(g(0, -1.9, 0)[:2], g(0, 1.7, 0)[:2], 1.12); col(-1.85, -2.65, .42); col(1.85, -1.35, .36)
+@peca_('telhado', 'lugar', True)
+def _():
+    """o que sobrou da casa acima da enchente (água a 35 cm da origem). Esperaram ajuda sete dias: contaram na chaminé"""
+    L = Loc(0, 0, 0, 0.); telhado(L, 'z_palha', 5.0, 4.4, .15, 2.35, bei=.4, cols=3 if longe() else 5, empena='z_reboco'); bx('muro', (-1.35, .55, .6), (.95, .85, 2.75), 4, (1, -2), .45, taper=.9); longe() or bx('pedra', (-1.42, .57, 3.32), (1.0, .9, .16), 6, (2, -3)); longe() or Loc(-1.36, .10, 4, 2.55).pinta('riscos', 0, 0, 0, .62, .62)
+    s = lambda x, t, e=0.: (x, -2.6 * (1 - t), -.28 + 2.78 * t + e + .02)                  # ponto na água da frente
+    if not longe(): B = [s(.55, .52, .05), s(1.25, .44, .07), s(1.75, .56, .05), s(1.55, .80, .05), s(.80, .84, .05)]; add('z_breu', B, [[0, 1, 2, 3, 4]], [[(0, 0), (.2, 0), (.3, .2), (.2, .3), (0, .3)]], 30); [haste('z_tabua', [s(*a), V(*s(*b)) + V(0, -.12, .30)], [.045, .02], 3, .8) for a, b in (((.6, .55), (.95, .62)), ((1.7, .58), (1.35, .66)), ((.85, .82), (.98, .70)), ((1.52, .78), (1.42, .70)))]; [haste('z_palha', [s(*a), V(*s(*a)) + V(b, -.25, .22)], [.16, 0], 4, .8) for a, b in (((.5, .60), -.2), ((1.1, .43), .1), ((1.78, .66), .22), ((1.15, .86), .0))]
+    haste('z_tabua', [(.25, .0, 2.0), (.42, .02, 4.55)], [.05, .035], 4, .8); folha('z_linho', [[(.42, .0, 3.42), (.95, -.18, 3.22), (1.45, .02, 3.30)], [(.43, .0, 3.95), (.98, -.12, 3.85), (1.42, .08, 3.82)], [(.44, 0, 4.42), (1.0, -.10, 4.36), (1.38, .02, 4.22)]] if not longe() else [[(.42, .0, 3.42), (1.45, .02, 3.30)], [(.44, 0, 4.42), (1.38, .02, 4.22)]], .7)
+    folha('z_azul', [[s(-.75, .50, .10), s(-.1, .46, .10), s(.35, .50, .08)], [s(-.8, .72, .14), s(-.15, .72, .16), s(.3, .74, .10)], [s(-.7, .93, .12), s(-.2, .95, .12), s(.25, .92, .08)]], .8) if not longe() else None; longe() or [haste('ferro', [V(*s(-.95, .62, .02)), V(*s(-.95, .62, .13))], [.10, .16], 7, 1.), haste('z_tabua', [(-3.4, -2.5, -.3), (-2.3, -1.4, 1.3)], [.10, .07], 4, .8, tampa=True)]; luz(1.15, -1.25, 1.75, VERDE, 4, .35, 'verde', 0)
+    seg((-2.4, 0), (2.4, 0), 2.15)
+@peca_('jaula', 'lugar', True)
+def _():
+    """jaula de recruta. As grades foram abertas de dentro; a farda ficou dobrada, com o tambor em cima"""
+    g = quadro_((0, .2, .82), eul(0, 0, -16) @ eul(3, -5, 0)); cubo('z_tabua', g, (0, 0, 0), (1.9, 3.1, .14)); cubo('z_tabua', g, (0, 0, 1.85), (2.05, 3.3, .12)); [cubo('ferro', g, (s * .92, 0, .95), (.05, 3.05, .07), 1.) for s in ((-1, 1) if not longe() else ())]; [viga('z_tabua', g(a * .9, b * 1.48, .05), g(a * .9, b * 1.48, 1.82), .12, pontas=False) for a in (-1, 1) for b in (-1, 1)]
+    for s in (-1, 1):
+        for i in range(8 if not longe() else 3): y = -1.25 + i * (2.5 / (7 if not longe() else 2)); k = {2: -.24, 3: -.10, 4: .20}.get(i, 0) if s < 0 and not longe() else 0; f = .32 if k else 0; haste('ferro', [g(s * .92, y, .06), g(s * (.92 + f), y + k, .92), g(s * .92, y, 1.80)] if k else [g(s * .92, y, .06), g(s * .92, y, 1.80)], [.026] * (3 if k else 2), 3, 1.)
+    longe() or [haste('ferro', [g(x, 1.5, .06), g(x, 1.5, 1.80)], [.026, .026], 3, 1.) for x in (-.55, -.18, .18, .55)]; D_ = quadro_(g(.86, -1.52, 0), (eul(0, 0, -16) @ eul(3, -5, 0)) @ eul(0, 0, 62)); longe() or [[haste('ferro', [D_(-x, 0, .08), D_(-x, 0, 1.74)], [.026, .026], 3, 1.) for x in (.05, .42, .80, 1.18, 1.62)], [cubo('ferro', D_, (-.83, 0, z), (1.66, .05, .08), 1.) for z in (.12, .95, 1.70)]]
+    for a, b in ((-1.12, -1.05), (1.12, -1.05), (-1.12, 1.05), (1.12, 1.05)): c = g(a, b, 0); roda_((c[0], c[1], .50), g(1, 0, 0) - g(0, 0, 0), .54) if not longe() or a < 0 else None
+    haste('z_tabua', [g(0, -1.5, -.10), g(.1, -3.6, -.62)], [.075, .06], 4, .8, tampa=True); longe() or haste('z_tabua', [g(-.55, -3.35, -.52), g(.72, -3.35, -.60)], [.05, .05], 4, .8, tampa=True); Loc(*g(.0, -1.70, 1.85)[:2], -16, g(0, -1.7, 1.85)[2]).pinta('edito', 0, 0, .28, .62, .62) if not longe() else None; longe() or [haste('z_vermelho', [g(-.35, .55, .07), g(-.35, .55, .26)], [.32, .30], 4, .9, ang=30, tampa=True), haste('madeira', [g(-.36, .55, .26), g(-.36, .55, .58)], [.23, .23], 8, 1., ang=40, tampa=True), desloca(g(.35, .2, .09), lambda: monte('z_monte', .5, .12, 6, 3)), corda_([g(.6, 1.0, .08), g(.35, .6, .12), g(.55, .1, .12), g(.2, -.4, .1)], .03, 'ferro'), [haste('cou_couro', [g(x, .95, .09), g(x + .05, .72, .11)], [.06, .045], 4, 1., tampa=True) for x in (-.62, -.80)]]
+    longe() or [haste('cou_couro', [(-1.9 + i * -.42, -.6 + (i % 2) * .26, .01), (-2.08 + i * -.42, -.52 + (i % 2) * .26, .02)], [.055, .04], 4, 1., tampa=True) for i in range(0)]; seg(g(0, -1.0, 0)[:2], g(0, 1.0, 0)[:2], 1.45)
 # ================================================================== forno: assa a sombra de todas de uma vez e grava em binário
 def desenha(nome, lod):
     """roda a função da peça e devolve as malhas e a colisão"""
-    G.clear(); COL.clear(); SEG.clear(); LUZ.clear(); PECA[0] = None; LOD[0] = lod; R.seed(nome); PECAS[nome][1](); return {m: {k: list(v) if isinstance(v, list) else v for k, v in q.items()} for m, q in G.items() if q['v']}, list(COL), list(SEG), [dict(q) for q in LUZ]
+    G.clear(); COL.clear(); SEG.clear(); LUZ.clear(); PECA[0] = None; LOD[:] = [lod, int(PECAS[nome][0] == 'lugar')]; R.seed(nome); PECAS[nome][1](); return {m: {k: list(v) if isinstance(v, list) else v for k, v in q.items()} for m, q in G.items() if q['v']}, list(COL), list(SEG), [dict(q) for q in LUZ]
 SEM_AO = CARTAO + ('janela', 'longe_janela', 'z_brasa', 'mun_fungo', 'z_olho')
 def assa(itens, amostras, dist=2.6):
     """itens: [(chave, malhas)]. Cada um ganha o seu pedaço de chão, longe dos outros, e tudo vai ao forno junto. Devolve {chave: {material: malha pronta}}"""
