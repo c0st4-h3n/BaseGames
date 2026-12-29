@@ -17,31 +17,27 @@ var _pose := 0.0
 var _anda := false
 var _forca := 0.0
 var _piscar := 30
-var _player: AnimationPlayer
-var _corpo: Node3D
+var _corpo := Boneco.new()                      ## o corpo, a roupa e os gestos
 var _acao := &""                                ## o que esta fazendo: cavar, plantar, regar, colher ou comemorar
 var _ao_bater := Callable()
 var _ajeita := Vector2.ZERO                     ## onde ele quer estar quando a ferramenta encostar
 var _segurando := ""                            ## malha na mao
-var _partes: Dictionary[String, MeshInstance3D] = {}
 var altura := Callable()                        ## altura do chao em cada ponto: esteira e cerca passam por baixo do pe
 
 
 func montar(onde: Vector2) -> void:
 	_lugar = onde
-	_corpo = (load("res://arte/personagem.glb") as PackedScene).instantiate()
 	add_child(_corpo)
-	for m: MeshInstance3D in _corpo.find_children("*", "MeshInstance3D", true, false):
-		m.material_override = Materiais.fresca()
-		m.set_instance_shader_parameter(&"vivo", 1.0)
-		_partes[String(m.name)] = m
+	_corpo.montar()
 	_mostrar_na_mao("Enxada")
-	_player = _corpo.find_children("*", "AnimationPlayer", true, false)[0]
-	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	_player.play(&"parado")
 	_trocar_rosto(false)
 	Compasso.bateu.connect(_bateu)
 	position = Vector3(onde.x, 0, onde.y)
+
+
+## Veste a aparencia escolhida (os campos de `Aparencia`).
+func vestir(aparencia: Dictionary) -> void:
+	_corpo.vestir(aparencia)
 
 
 ## Poe em outro lugar, olhando para a frente.
@@ -56,7 +52,7 @@ func levar(onde: Vector2) -> void:
 
 ## Faz uma acao virado para `alvo`. `ao_bater` roda na pose em que a enxada (ou a mao, ou a agua) encosta.
 func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable) -> void:
-	_acao = acao if _player.has_animation(acao) else &"parado"
+	_acao = acao if _corpo.tem(acao) else &"parado"
 	_ao_bater = ao_bater
 	_pose = 0.0
 	_anda = false
@@ -73,8 +69,7 @@ func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable) -
 	_mostrar_na_mao(na_mao)
 	_trocar_rosto(false, _acao == &"comemorar")
 	# a primeira pose entra ja, sem esperar a proxima batida: o toque tem que responder na hora
-	_player.play(_acao)
-	_player.seek(0.5 / POSES_POR_SEGUNDO, true)
+	_corpo.tocar(_acao)
 
 
 func ocupado() -> bool:
@@ -101,9 +96,7 @@ func segurar(malha: String) -> void:
 
 
 func _mostrar_na_mao(malha: String) -> void:
-	for n: String in ["Enxada", "Regador", "Saquinho"]:
-		if _partes.has(n):
-			_partes[n].visible = n == malha
+	_corpo.na_mao(malha)
 
 
 func _process(delta: float) -> void:
@@ -135,16 +128,16 @@ func _bateu(_n: int) -> void:
 			var bate := _ao_bater
 			_ao_bater = Callable()
 			bate.call()
-		if _pose >= roundf(_player.current_animation_length * POSES_POR_SEGUNDO):
+		if _pose >= _corpo.poses():
 			_largar()
 		else:
-			_player.seek((floorf(_pose) + 0.5) / POSES_POR_SEGUNDO, true)
+			_corpo.pose(_pose)
 			if em_passos:
 				position = Vector3(_lugar.x, 0, _lugar.y)
 			return
 	var nome := &"andar" if _anda else &"parado"
-	if _player.current_animation != nome:
-		_player.play(nome)
+	if _corpo.tocando() != nome:
+		_corpo.tocar(nome)
 		_pose = 0.0
 	else:
 		# mais rapido, pula poses em vez de bater mais vezes: o ritmo do stop motion nao muda
@@ -152,8 +145,7 @@ func _bateu(_n: int) -> void:
 		_pose += passo * (maxf(0.6, _forca * VELOCIDADE / PASSADA) if _anda else 1.0)
 		if _anda and floori(_pose / 6.0) != floori(antes / 6.0):   # dois pes por volta de 12 poses
 			Som.tocar("passo", -7.0, 0.12)
-	# cai sempre no meio da pose, longe da emenda entre duas chaves
-	_player.seek(fmod((floorf(_pose) + 0.5) / POSES_POR_SEGUNDO, _player.current_animation_length), true)
+	_corpo.pose(_pose)
 	if _anda:
 		_giro = lerp_angle(_giro, atan2(direcao.x, direcao.y), 0.55)
 	_corpo.rotation.y = _giro
@@ -180,6 +172,4 @@ func _largar() -> void:
 
 
 func _trocar_rosto(fechado: bool, rindo := false) -> void:
-	for par: Array in [["Olhos_abertos", not fechado], ["Olhos_fechados", fechado], ["Boca_sorriso", not rindo], ["Boca_aberta", rindo]]:
-		if _partes.has(par[0]):
-			_partes[par[0]].visible = par[1]
+	_corpo.rosto(fechado, rindo)
