@@ -66,7 +66,7 @@ func montar(mundo: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 		no.set_instance_shader_parameter(&"cede", 1.0)
 	_troncos_secos.material = Materiais.seca()
 	for t: Lotes in [_troncos, _troncos_secos]:
-		t.malhas = {"Toco": Acervo.malha("Toco")}
+		t.malhas = {"Toco": Acervo.malha("Toco") if t == _troncos else TerrenoCacos.desbotar(Acervo.malha("Toco"))}
 		add_child(t)
 		t.preparar(["Toco"])
 	_ler_tudo()
@@ -145,6 +145,11 @@ func _morder(chave: Vector2i, o: Dictionary, de: Vector2) -> void:
 	if not _marcas.has(chave):
 		var d: Vector2 = de - o.onde
 		var c := _contato(chave, o.onde + d.rotated(clampf(d.angle_to(Vector2.DOWN), -VIRA_A_MORDIDA, VIRA_A_MORDIDA)))
+		if _tipo(o.peca) != "arvore":
+			var x: Array = _cenario.pecas_de(chave)[0]
+			var perto := _contato(chave, de)
+			var em := TerrenoCacos._meio(x[3], x[4], de).lerp(Vector2(perto.onde.x, perto.onde.z), 0.45)
+			c.merge(TerrenoCacos.a_mostra(_cenario.malha_agora(x[3]), x[4], em), true)
 		var n: Vector3 = c.normal
 		if n.y > 0.9:
 			n = (n + Vector3(0, 0, 0.3)).normalized()
@@ -214,7 +219,7 @@ func derrubar(chave: Vector2i, de: Vector2, para := Callable(), baixo := 0.0) ->
 	var c := _contato(chave, de)
 	_lascas(o, c, 10)
 	Som.tocar(String(o.com), -baixo)
-	var q := {o = o, pose = -1, desde = Compasso.n, nos = [], lugares = [], tipo = _tipo(o.peca), para = para, pe = Vector3(o.onde.x, 0.0, o.onde.y), de = de, baixo = baixo, torto = _torto.get(chave, [Vector3.RIGHT, 0.0]), com_cacos = false}
+	var q := {o = o, pose = -1, desde = Compasso.n, nos = [], lugares = [], tipo = _tipo(o.peca), para = para, pe = Vector3(o.onde.x, 0.0, o.onde.y), de = de, baixo = baixo, torto = _torto.get(chave, [Vector3.RIGHT, 0.0]), com_cacos = false, cor = TerrenoCacos.miolo(o.peca, c.cor, o.seco)}
 	for x: Array in pecas:
 		var malha := _cenario.malha_agora(x[3])
 		if TerrenoCacos.PARTES.has(x[3]):
@@ -250,8 +255,12 @@ func _esquecer(chave: Vector2i) -> void:
 
 
 func _soltar(q: Dictionary, malha: Mesh, lugar: Transform3D, seco: bool, centro: Vector3) -> void:
-	var no := MeshInstance3D.new()
-	no.mesh = malha
+	var no := MultiMeshInstance3D.new()         # um lote de uma copia so: a placa ja sabe desenhar assim. Malha avulsa saia escura nas primeiras poses
+	no.multimesh = MultiMesh.new()
+	no.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	no.multimesh.mesh = malha
+	no.multimesh.instance_count = 1
+	no.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
 	no.material_override = Materiais.seca() if seco else Materiais.fresca()
 	no.transform = lugar
 	if q.tipo == "arvore":
@@ -278,6 +287,9 @@ func _preparar_tombo(q: Dictionary, x: Array) -> void:
 	q.eixo = _eixo(melhor)
 	var e := (x[4] as Transform3D).basis.get_scale().x
 	q.quina = q.pe + Vector3(melhor.x, 0.0, melhor.y) * 0.13 * e + Vector3(0, 0.24 * e, 0)
+	var tronco := _cenario.malha_agora(x[3])
+	var largo := TerrenoCacos.grossura(tronco) * 1.9
+	_soltar(q, TerrenoCacos.tampa(q.o.seco), (x[4] as Transform3D) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(largo, largo, 1.0)), Vector3(0, 0.03, 0)), false, Vector3.INF)
 	q.ate = TerrenoCacos.deitar(_cenario.malha_agora(x[3]), x[4], q.eixo, q.quina)
 	if q.o.peca in DO_CHAO:
 		return
@@ -308,7 +320,7 @@ func _tombar(q: Dictionary) -> bool:
 		t = _torcer(Vector3(q.quina.x, 0.0, q.quina.z), q.eixo, 0.0, alto) * _torcer(q.quina, q.eixo, a, 1.0) * t
 	var cede := 1.0 - smoothstep(0.12, 0.45, TOMBO[k])
 	for i in q.nos.size():
-		var no: MeshInstance3D = q.nos[i]
+		var no: MultiMeshInstance3D = q.nos[i]
 		no.transform = t * (q.lugares[i][0] as Transform3D)
 		no.set_instance_shader_parameter(&"cede", cede)
 	var rumo := Vector3(q.rumo.x, 0.0, q.rumo.y)
@@ -340,15 +352,15 @@ func _achatar(q: Dictionary) -> bool:
 		return _acabou(q)
 	var v := ACHATA[k]
 	for i in q.nos.size():
-		(q.nos[i] as MeshInstance3D).transform = Transform3D(Basis.IDENTITY, q.pe) * Transform3D(Basis.from_scale(Vector3(v.x, v.y, v.x)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -(q.pe as Vector3)) * (q.lugares[i][0] as Transform3D)
+		(q.nos[i] as MultiMeshInstance3D).transform = Transform3D(Basis.IDENTITY, q.pe) * Transform3D(Basis.from_scale(Vector3(v.x, v.y, v.x)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -(q.pe as Vector3)) * (q.lugares[i][0] as Transform3D)
 	return true
 
 
 func _rachar(q: Dictionary) -> bool:
 	var k: int = q.pose
 	if k == 3:
-		var c: Color = Color("a89c8c") if q.o.com == &"picareta" else Color("dcb98c")
-		_efeitos.lascar(q.pe + Vector3(0, 0.35, 0), Vector3.ZERO, [c, c.lightened(0.25), c.darkened(0.15)], 9, 1.1)
+		var c: Color = q.cor
+		_efeitos.lascar(q.pe + Vector3(0, 0.35, 0), Vector3.ZERO, [c, c.lightened(0.2), c.darkened(0.25)], 9 if q.o.grande else 6, 1.0 if q.o.grande else 0.75)
 		_efeitos.poeira(q.pe + Vector3(0, 0.1, 0), 5, 0.8)
 	if k == ABRE.size() - 2:
 		_entregar(q, q.pe, q.pe)
@@ -365,7 +377,7 @@ func _rachar(q: Dictionary) -> bool:
 		var baixo := Vector3(c.x, 0.0, c.z)
 		var anda := fora * ABRE[k] * grande + Vector3(0, PULA[k] * (1.0 + 0.4 * (i % 2)), 0)
 		var alto := CACO_ALTO[k]
-		(q.nos[i] as MeshInstance3D).transform = _torcer(baixo + anda, Vector3.RIGHT, 0.0, alto) * Transform3D(Basis.IDENTITY, anda) \
+		(q.nos[i] as MultiMeshInstance3D).transform = _torcer(baixo + anda, Vector3.RIGHT, 0.0, alto) * Transform3D(Basis.IDENTITY, anda) \
 			* Transform3D(Basis.IDENTITY, c) * Transform3D(Basis(eixo, deg_to_rad(VIRA[k] * (0.7 + 0.25 * (i % 3)))), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c) * lugar
 	return true
 

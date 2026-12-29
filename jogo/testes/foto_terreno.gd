@@ -14,6 +14,7 @@ const DE_ONDE: Array[Vector2] = [Vector2(-1, 0.15), Vector2(1, 0.15), Vector2(0.
 
 var a := {}
 var jogo: Node3D
+var _aquecida := false
 
 
 func _ready() -> void:
@@ -27,6 +28,8 @@ func _ready() -> void:
 	add_child(jogo)
 	jogo.mundo.aparencia.feito = true
 	jogo.mundo.com_ataques = false
+	if a.has("chapeu"):
+		jogo.mundo.aparencia.vestir(a.chapeu)
 	for f: Array in Guia.PASSOS:
 		jogo.guia.feitos[f[0]] = 9
 	for f in ["moita", "arvore", "obra", "terra"]:
@@ -34,6 +37,10 @@ func _ready() -> void:
 	jogo.mundo.relogio.passos = 500
 	await _quadros(3)
 	jogo.hud.visible = a.has("hud")
+	if a.cena == "cacos":
+		await _cacos()
+		get_tree().quit()
+		return
 	Som.ligar(&"Efeitos", false)
 	Som.ligar(&"Musica", false)
 	if a.has("estacao"):
@@ -56,6 +63,11 @@ func _quadros(n: int) -> void:
 
 func _foto(nome: String) -> void:
 	RenderingServer.render_loop_enabled = true
+	if not _aquecida:                           # nas primeiras telas o shader ainda compila, e o que e novo sai escuro
+		_aquecida = true
+		for i in 10:
+			OS.delay_msec(120)
+			await RenderingServer.frame_post_draw
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
@@ -93,6 +105,37 @@ func _pecas() -> void:
 	await _foto("pecas")
 
 
+## Cada peca que se parte, aberta em cacos: cena=cacos pecas=Pedra,Rochedo abre=0.3 largura=8
+func _cacos() -> void:
+	jogo.heroi.levar(Vector2(-8, 3))
+	jogo.set_process(false)
+	_camera(Vector2(0, 5.0), float(a.get("largura", "9")))
+	var lista: PackedStringArray = a.pecas.split(",")
+	for i in lista.size():
+		var malha: Mesh = jogo.cenario.malha_agora(lista[i])
+		var em := Transform3D(Basis(Vector3.UP, deg_to_rad(float(a.get("giro", "0")))), Vector3((i - (lista.size() - 1) * 0.5) * float(a.get("vao", "2.4")), 0, 5.0))
+		var t := Time.get_ticks_usec()
+		TerrenoCacos._cacos.erase(malha)
+		if a.has("vira"):                       # para escolher onde cortar
+			TerrenoCacos.VIRADO[lista[i]] = float((a.vira as String).split(",")[i])
+		var partes := TerrenoCacos.cacos(lista[i], malha)
+		print("GPU ", lista[i], " ", partes.size(), " cacos em ", (Time.get_ticks_usec() - t) / 1000.0, " ms")
+		for k: Dictionary in partes:
+			var no := MultiMeshInstance3D.new()
+			no.multimesh = MultiMesh.new()
+			no.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			no.multimesh.mesh = k.malha
+			no.multimesh.instance_count = 1
+			no.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+			no.material_override = Materiais.seca() if lista[i].begins_with("Seco") else Materiais.fresca()
+			var c: Vector3 = k.centro - malha.get_aabb().get_center()
+			no.transform = em * Transform3D(Basis.IDENTITY, Vector3(c.x, 0, c.z).normalized() * float(a.get("abre", "0.3")))
+			add_child(no)
+	for i in 6:
+		await _pose()
+	await _foto("cacos")
+
+
 ## Bate de verdade, com o botao apertado, ate cair, e fotografa cada pose.
 func _golpes() -> void:
 	var m: Mundo = jogo.mundo
@@ -103,17 +146,21 @@ func _golpes() -> void:
 		m.terras.em_obra["sul"] = true
 		jogo.obra.abrir("sul")
 		jogo._por_lugar(false)
+	elif a.has("terra"):                        # tronco caido e rochedo so existem em terra que ja reviveu
+		m.terras.vivas[a.terra] = true
+		jogo.cenario.viver(m.terras.vivas.keys())
+		jogo._por_lugar(false)
 	jogo._escolher(Mira.MACHADO) if jogo.hud._casas.has(Mira.MACHADO) else jogo.set("na_mao", Mira.MACHADO)
 	jogo.heroi.segurar("Machado")
 	var de: Vector2 = DE_ONDE[int(a.get("lado", "0"))].normalized()
 	var melhor := Grade.NADA
 	var menor := INF
-	var meio := Vector2(0, 17) if seca else Vector2(0, 0)
+	var meio := Vector2(0, 17) if seca else (Vector2(m.terras.area(a.terra).get_center() - Grade.FAZENDA / 2) if a.has("terra") else Vector2(0, 0))
 	for k in m.objetos.lista:
 		var o := m.objetos.lista[k]
-		if o.peca not in PECAS[a.cena] or not m.objetos.de_pe(k) or m.objetos.perto(o.onde, 2.2).size() > 1:
+		if o.peca not in PECAS[a.cena] or (a.has("terra") and o.terra != a.terra) or not m.objetos.de_pe(k) or m.objetos.perto(o.onde, 2.2).size() > int(a.get("vizinhos", "1")):
 			continue
-		var p: Vector2 = o.onde + de * 1.35
+		var p: Vector2 = o.onde + de * float(a.get("longe", "1.15"))
 		if jogo.cenario.livre(p).distance_to(p) < 0.05 and o.onde.distance_to(meio) < menor:
 			menor = o.onde.distance_to(meio)
 			melhor = k
@@ -121,7 +168,7 @@ func _golpes() -> void:
 		melhor = Vector2i(int(a.qual.get_slice(",", 0)), int(a.qual.get_slice(",", 1)))
 	print("GPU objeto ", melhor, m.objetos.lista[melhor].peca, " golpes ", m.objetos.golpes(melhor))
 	var onde: Vector2 = m.objetos.lista[melhor].onde
-	jogo.heroi.levar(onde + de * 1.35)
+	jogo.heroi.levar(onde + de * float(a.get("longe", "1.15")))
 	jogo.heroi._giro = atan2(-de.x, -de.y)
 	jogo.heroi._corpo.rotation.y = jogo.heroi._giro
 	jogo._camera_da_tela = true

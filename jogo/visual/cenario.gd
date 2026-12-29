@@ -847,6 +847,9 @@ func no_da_obra(id: String) -> Node3D:
 func tufos_de(id: String) -> Array:
 	var lista: Array = _das_terras[id + ":viva"].filter(func(i: Dictionary) -> bool: return i.peca == "Tufo" and _areas[id].grow(-0.8).has_point(Vector2(i.x, i.z)))
 	lista = lista.map(func(i: Dictionary) -> Transform3D: return Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, FUNDO_SECO, i.z)))
+	for largo: Dictionary in _das_terras[id + ":seca"].filter(func(i: Dictionary) -> bool: return i.peca == "Largo"): # na estrada nao nasce
+		var volta := Transform3D(Basis(Vector3.UP, largo.giro).scaled(Vector3.ONE * float(largo.escala)), Vector3(largo.x, largo.y, largo.z)).affine_inverse()
+		lista = lista.filter(func(t: Transform3D) -> bool: return not TerrenoCacos.embaixo(_malha_de("Largo"), volta * t.origin))
 	var acaso := func(t: Transform3D) -> float: return fposmod(t.origin.x * 5.17 + t.origin.z * 9.43, 1.0)
 	lista.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return acaso.call(a) < acaso.call(b))
 	return lista

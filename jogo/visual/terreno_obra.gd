@@ -11,7 +11,8 @@ extends Node3D
 
 const PULO: Array[float] = [0.45, 1.3, 0.86, 1.07, 1.0]
 const BROTA := 0.45                             ## a partir de quanto limpo aparece verde
-const BROTOS := 70
+const BROTOS := 90
+const VICO := 1.5                               ## o broto e maior que o capim da fazenda: na terra clara ele precisa aparecer de longe
 const VAO := 1.02                               ## metros entre uma pilha e outra
 const MADEIRA := ["Seco_tronco_0", "Seco_tronco_1", "Seco_tronco_3"] ## so o que e grande: o pequeno quem leva e a pessoa
 
@@ -39,7 +40,7 @@ func abrir(id: String) -> void:
 	_cenario.abrir_obra(id)
 	if _obras.has(id) or not _cenario.em_obra.has(id):
 		return
-	var o := {secos = Lotes.new(), brotos = Lotes.new(), pilhas = [], placa = Transform3D.IDENTITY, pulos = {}, tufos = [], verde = -1, antes = {}, velha = false,
+	var o := {coisas = Lotes.new(), brotos = Lotes.new(), pilhas = [], placa = Vector2.ZERO, pulos = {}, tufos = [], verde = -1, antes = {}, velha = false,
 		madeiras = [], pedras = [], secos_em = PackedVector2Array()}
 	for k in _mundo.objetos.lista:
 		var x := _mundo.objetos.lista[k]
@@ -50,16 +51,15 @@ func abrir(id: String) -> void:
 			elif x.com == &"picareta":
 				o.pedras.append(k)
 	var no := _cenario.no_da_obra(id)
-	(o.secos as Lotes).material = Materiais.seca()
-	(o.secos as Lotes).malhas = {"Pilha_madeira": Acervo.malha("Pilha_madeira"), "Pilha_pedra": Acervo.malha("Pilha_pedra"), "Placa_madeira": Acervo.malha("Placa_madeira"),
-		"Machado": Acervo.malha("Machado"), "Picareta": Acervo.malha("Picareta")}
+	(o.coisas as Lotes).malhas = {"Pilha_madeira": Acervo.malha("Pilha_madeira"), "Pilha_pedra": Acervo.malha("Pilha_pedra"), "Placa_madeira": Acervo.malha("Placa_madeira")}
 	(o.brotos as Lotes).malhas = {"Tufo": _cenario.malha_agora("Tufo")}
 	(o.brotos as Lotes).sombra = false
-	no.add_child(o.secos)
+	no.add_child(o.coisas)
 	no.add_child(o.brotos)
 	_obras[id] = o
 	_escolher_lugares(id)
-	o.tufos = _cenario.tufos_de(id)
+	var porta := _mundo.terras.entrada(id)
+	o.tufos = _cenario.tufos_de(id).filter(func(b: Transform3D) -> bool: return Vector2(b.origin.x, b.origin.z).distance_to(porta) > 3.6)
 	_barrar(id)
 	_por(id)
 
@@ -163,10 +163,10 @@ func _pilhas(id: String) -> Array:
 
 func _por(id: String) -> void:
 	var o := _obras[id]
-	var secos: Lotes = o.secos
-	secos.comecar()
+	var coisas: Lotes = o.coisas
+	coisas.comecar()
 	var placa: Vector2 = o.placa
-	secos.por("Placa_madeira", Transform3D(Basis(Vector3.UP, 0.12), Vector3(placa.x, Cenario.FUNDO_SECO, placa.y)))
+	coisas.por("Placa_madeira", Transform3D(Basis(Vector3.UP, 0.12), Vector3(placa.x, Cenario.FUNDO_SECO, placa.y)))
 	var mudaram := false
 	for x: Array in _pilhas(id):
 		var chave := str(x[1])
@@ -177,8 +177,8 @@ func _por(id: String) -> void:
 			mudaram = true
 		var e: float = x[2]
 		var alto: float = PULO[o.pulos[chave]] if o.pulos.has(chave) else 1.0
-		secos.por(x[0], Transform3D(Basis(Vector3.UP, 0.3 if x[1] == o.pilhas[0] else -0.2) * Basis.from_scale(Vector3(e / sqrt(alto), e * alto, e / sqrt(alto))), Vector3(x[1].x, Cenario.FUNDO_SECO, x[1].y)))
-	secos.terminar()
+		coisas.por(x[0], Transform3D(Basis(Vector3.UP, 0.3 if x[1] == o.pilhas[0] else -0.2) * Basis.from_scale(Vector3(e / sqrt(alto), e * alto, e / sqrt(alto))), Vector3(x[1].x, Cenario.FUNDO_SECO, x[1].y)))
+	coisas.terminar()
 	if mudaram:
 		_sombrear(id)
 	var verde := roundi(clampf((quanto(id) - BROTA) / (1.0 - BROTA), 0.0, 1.0) * mini(BROTOS, o.tufos.size()))
@@ -186,7 +186,7 @@ func _por(id: String) -> void:
 		var brotos: Lotes = o.brotos
 		brotos.comecar()
 		for k in verde:
-			brotos.por("Tufo", o.tufos[k])
+			brotos.por("Tufo", (o.tufos[k] as Transform3D).scaled_local(Vector3.ONE * VICO))
 		brotos.terminar()
 		o.verde = verde
 

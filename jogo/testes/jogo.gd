@@ -417,39 +417,33 @@ func teste_mudo_na_troca() -> void:
 	Compasso.bateu.disconnect(c)
 
 
-## A vaca da casa responde a carinho: botao, coracao, pulinho. Nada disso mexe nas regras, e em dia de ataque ela conta de que lado eles vem.
-func teste_carinho_na_vaca() -> void:
+## O cata-vento da casa conta o que sabe a quem encosta nele. Nada disso mexe nas regras, e em dia de ataque ele diz de que lado eles vem.
+func teste_olhar_o_catavento() -> void:
 	await _abrir()
-	await _ir_ate_a_vaca()
-	_igual(jogo._mira.acao, &"carinho", "o botao grande oferece carinho, a %.2f m" % jogo.vaca.lugar().distance_to(jogo.heroi.lugar()))
-	_igual(jogo.hud._acao_nome.text, "Carinho", "e diz o nome")
+	await _ir_ate_o_catavento()
+	_igual(jogo._mira.acao, &"catavento", "o botao grande oferece olhar, a %.2f m" % jogo.catavento.lugar().distance_to(jogo.heroi.lugar()))
+	_igual(jogo.hud._acao_nome.text, "Olhar", "e diz o nome")
 	var e: Economia = jogo.mundo.economia
 	var antes := [e.moedas, e.mochila.duplicate(), e.caixote.duplicate()]
 	await _tocar()
-	_certo(jogo.vaca.alegre(), "ela gosta")
-	var pulou := 0.0
-	for i in 220:
-		await _quadros(1)
-		pulou = maxf(pulou, jogo.vaca._no.position.y)
-	_certo(pulou > 0.1 and not jogo.vaca.alegre() and jogo.vaca._no.position.y == 0.0, "da um pulinho e para: %.2f" % pulou)
-	_certo(is_equal_approx(jogo.vaca.rotation.y, jogo.vaca._calma), "e volta a olhar para onde olhava")
+	_certo("ninguém vem" in jogo.hud._recado_texto.text, "sem perigo ele diz que ninguem vem: %s" % jogo.hud._recado_texto.text)
 	_igual([e.moedas, e.mochila, e.caixote], antes, "nada muda na fazenda")
 	jogo.heroi.levar(jogo._lugar_porta + Vector2(3, 3))
 	await _quadros(6)
-	_certo(jogo._mira.acao != &"carinho", "de longe, nao")
+	_certo(jogo._mira.acao != &"catavento", "de longe, nao")
 	_fechar()
 	Amostra.visitando = 0                       # aqui o ataque e hoje
 	await _abrir()
-	await _ir_ate_a_vaca()
+	await _ir_ate_o_catavento()
 	await _tocar()
-	_certo("hoje" in jogo.hud._recado_texto.text and Mapa.NOMES[jogo.mundo.sinal().lados[0]] in jogo.hud._recado_texto.text, "em dia de ataque ela conta de onde vem: %s" % jogo.hud._recado_texto.text)
+	_certo("hoje" in jogo.hud._recado_texto.text and Mapa.NOMES[jogo.mundo.sinal().lados[0]] in jogo.hud._recado_texto.text, "em dia de ataque ele conta de onde vem: %s" % jogo.hud._recado_texto.text)
 	Amostra.visitando = -1
 	_fechar()
 
 
-func _ir_ate_a_vaca() -> void:
-	var l: Vector2 = jogo.vaca.lugar()
-	jogo.heroi.levar(jogo.cenario.livre(l + Vector2(0, 1.7)))
+func _ir_ate_o_catavento() -> void:
+	var l: Vector2 = jogo.catavento.lugar()
+	jogo.heroi.levar(jogo.cenario.livre(l + Vector2(0, 1.5)))
 	await _quadros(2)
 	await _ir(l, 0.1, 40)                       # empurra ate encostar
 	await _quadros(4)

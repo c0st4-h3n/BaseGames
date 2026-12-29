@@ -120,7 +120,7 @@ func teste_marca_na_tela() -> void:
 		_igual(jogo.heroi._corpo._vagas[v].material_override, Materiais.marcada(), "%s marca onde aparece" % v)
 	_igual(jogo.oficina._itens.material, Materiais.marcada(), "os baloes")
 	_igual(jogo.efeitos._seta.material_override, Materiais.marcada(), "a seta")
-	_igual(jogo.vaca._no.material_override, Materiais.marcada(), "e os bichos")
+	_igual(jogo.catavento._galo.material_override, Materiais.marcada(), "e o galo do cata-vento")
 	_certo("stencil_mode write, compare_always, 1" in Materiais.marcada().shader.code, "a massa marcada escreve 1")
 	var codigo: String = jogo.heroi._silhueta._recheio.shader.code
 	_certo("compare_not_equal, 1" in codigo and "depth_test_inverted" in codigo, "a silhueta so pinta sem a marca e atras de alguma coisa")
