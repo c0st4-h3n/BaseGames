@@ -12,7 +12,7 @@ const LONGE := 14.0
 const RODA := 0.30                              ## altura de onde o boneco pisa
 const INCL := deg_to_rad(11.0)
 ## parte -> [altura do meio da foto, metros de alto]
-const FOTO := {"tudo": [1.29, 3.12], "rosto": [1.56, 1.78], "cabelo": [1.62, 2.2], "cabeca": [1.68, 2.3], "tronco": [1.12, 2.1], "pernas": [0.92, 2.2], "pes": [0.80, 2.2], "extra": [1.36, 1.95]}
+const FOTO := {"tudo": [1.29, 3.12], "rosto": [1.56, 1.78], "cabelo": [1.62, 2.2], "cabeca": [1.68, 2.3], "tronco": [1.16, 2.42], "pernas": [1.16, 2.42], "pes": [1.16, 2.42], "extra": [1.36, 1.95]}
 ## parte -> para onde a cabeca vira: radianos para o lado e para baixo
 const OLHA := {"corpo": [Vector2(-0.45, 0.16), Vector2(0.45, 0.16)], "pele": [Vector2(-0.5, 0.3), Vector2(0.5, 0.3)], "cabeca": [Vector2(0.12, -0.28)], "cabelo": [Vector2(0.3, -0.16), Vector2(-0.3, -0.16)],
 	"tronco": [Vector2(0.0, 0.34)], "pernas": [Vector2(0.18, 0.42)], "pes": [Vector2(-0.18, 0.46)], "extra": [Vector2(0.24, 0.1)], "rosto": [Vector2(0.0, -0.06)]}

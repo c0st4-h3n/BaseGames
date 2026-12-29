@@ -326,7 +326,10 @@ func _fazer_opcoes(titulo: String, campo: String, titulo_cor: String, campo_cor:
 	var g := VilaPecas.grade(4, 8)
 	v.add_child(g)
 	for i in Aparencia.opcoes(campo):
-		g.add_child(_cela(_mudar.bind(campo, i), Vector2(CELA.x, 172 if alto else 124)))
+		var b := _cela(_mudar.bind(campo, i), Vector2(CELA.x, 172 if alto else 124))
+		if alto:                                # cartao em pe: a foto enche a altura, e sobra so dos lados
+			(b.get_node(^"F") as TextureRect).stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		g.add_child(b)
 	if alto:
 		v.add_child(_secao(titulo_cor))
 	var c := VilaPecas.grade(4, 8)
@@ -532,7 +535,7 @@ func _mostrar_cartao() -> void:
 		b.pressed.connect(_pintou)
 	else:
 		var r := mundo.ajustes.roupa(prova.roupa)
-		var falta := mundo.aparencia.falta_para(r.id)
+		var falta := _falta(r.id)
 		var chegou := mundo.vila.chegou("arara")
 		var tranca: bool = mundo.aparencia.niveis.get(r.morador, 0) < r.nivel
 		var foto := VilaPecas.retrato(mundo.ajustes.morador("arara"), 96, not chegou)
@@ -642,9 +645,15 @@ func tingir(id: String, cor: int) -> bool:
 	return true
 
 
+## A frase da regra diz o bicho ("a Arara"); aqui cada vizinho vai pelo nome.
+func _falta(id: String) -> String:
+	var m := mundo.ajustes.morador(mundo.ajustes.roupa(id).morador)
+	return mundo.aparencia.falta_para(id).replace(m.nome + ".", m.chama + ".")
+
+
 func _costurar() -> void:
 	var id: String = prova.roupa
-	var falta := mundo.aparencia.falta_para(id)
+	var falta := _falta(id)
 	if falta != "":
 		VilaPecas.negar(_cartao)
 		Som.tocar("erro", -6.0)
@@ -745,7 +754,7 @@ func _voltar_como_estava() -> void:
 
 # ------------------------------------------------------------------ nome
 func _fazer_nome() -> void:
-	var v := VilaPecas.coluna(10)
+	var v := VilaPecas.coluna(5)
 	_corpo.add_child(v)
 	_um_nome(v, "nome", "Seu nome", mundo.aparencia.nome, Aparencia.LETRAS, CriarNomes.GENTE)
 	if mundo.aparencia.get(&"fazenda") != null:
@@ -759,7 +768,7 @@ func _um_nome(v: BoxContainer, campo: String, titulo: String, valor: String, let
 	e.text = valor
 	e.max_length = letras
 	e.placeholder_text = "Toque para escrever"
-	e.custom_minimum_size.y = 104
+	e.custom_minimum_size.y = 96
 	e.select_all_on_focus = true
 	e.context_menu_enabled = false
 	e.caret_blink = true
@@ -792,8 +801,11 @@ func _um_nome(v: BoxContainer, campo: String, titulo: String, valor: String, let
 	var outras := func() -> void:
 		VilaPecas.esvaziar(ideias)
 		for n in CriarNomes.ideias(lista, 3 if campo == "nome" else 2, [str(mundo.aparencia.get(campo))]):
-			var b := VilaPecas.botao(n, "", VilaPecas.TRIGO, 0, 27)
+			var b := VilaPecas.cartao(Vector2(120, 96), VilaPecas.TRIGO, 26)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var t := VilaPecas.ao_meio(VilaPecas.texto(n, 27, Estilo.TINTA, -1)) # nome de fazenda e comprido: vai em duas linhas
+			t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			b.add_child(VilaPecas.cheio(t, Vector4(8, 0, 8, 8)))
 			b.pressed.connect(func() -> void:
 				_largar_campo()
 				e.text = n

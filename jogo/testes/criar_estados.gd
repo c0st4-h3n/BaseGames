@@ -101,13 +101,20 @@ static func barra(jogo: Node) -> void:
 	jogo.hud.raiz.add_child(f)
 
 
-## criar=<cena>: barra · acoes-<0..5>: folha das acoes · corpo, rosto, cabelo, roupa-<vaga>, nome, nome-teclado · gente-<0..5> · guarda-<vaga>, guarda-prova, guarda-pinta, guarda-pobre · loja-<vaga>, loja-prova, loja-tranca, loja-pobre · fim
+## criar=<cena>: barra · roca-<0..5> · sorteio · acoes-<0..5>: folha das acoes · corpo, rosto, cabelo, roupa-<vaga>, nome, nome-teclado · gente-<0..5> · guarda-<vaga>, guarda-prova, guarda-pinta, guarda-pobre · loja-<vaga>, loja-prova, loja-tranca, loja-pobre · fim
 static func cena(jogo: Node, nome: String) -> void:
 	var m: Mundo = jogo.mundo
 	var a := m.aparencia
 	var p := nome.split("-")
 	var q := p[1] if p.size() > 1 else ""
 	var t := jogo.get_tree()
+	if p[0] == "roca":                          # a pessoa trabalhando, na camera do jogo
+		virar(a, int(q))
+		jogo.heroi.levar(Grade.centro(jogo.mundo.cultivos.canteiros.keys()[4]) + Vector2(0, 0.9))
+		jogo.ambiente.seguir(jogo.heroi.position, -1.0)
+		var g: Array = [[&"cavar", "Enxada"], [&"regar", "Regador"], [&"plantar", "Saquinho"], [&"consertar", "Martelo"], [&"colher", ""], [&"regar", "Regador"]][int(q)]
+		jogo.heroi.agir(g[0], jogo.heroi.lugar() + Vector2(0.3, -0.2 if int(q) == 4 else 0.7), g[1], Callable())
+		return
 	if p[0] == "barra":
 		barra(jogo)
 		return
@@ -116,7 +123,7 @@ static func cena(jogo: Node, nome: String) -> void:
 		await acoes(jogo, int(q))
 		return
 	var tela: PainelCriar = jogo.telas[&"criar"]
-	var primeira := p[0] in ["corpo", "rosto", "cabelo", "roupa", "nome", "fim"]
+	var primeira := p[0] in ["corpo", "rosto", "cabelo", "roupa", "nome", "fim", "sorteio"]
 	if not primeira:
 		(load("res://testes/vila_estados.gd") as GDScript).cheia(m, 1 if q == "tranca" else 3)
 		m.economia.moedas = 40 if q == "pobre" else 1240
@@ -140,7 +147,12 @@ static func cena(jogo: Node, nome: String) -> void:
 				(tela._campos.nome as LineEdit).grab_focus()
 		"gente":
 			tela.ver([&"corpo", &"cabelo", &"nome", &"rosto", &"roupa", &"corpo"][int(q)])
-		"fim": tela.ver(&"nome")
+		"fim":
+			tela.ver(&"nome")
+			tela._pronto.pressed.emit()
+		"sorteio":
+			tela.ver(&"corpo")
+			tela.sortear()
 	if q in ["cabeca", "tronco", "pernas", "pes", "extra"]:
 		tela.vaga = q
 		tela.ver(&"roupa")
