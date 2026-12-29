@@ -16,7 +16,7 @@ const SONS := {&"vendeu": "moeda", &"comprou": "comprar", &"comprou_terra": "com
 	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher",
 	&"chegou": "conquista", &"no_portao": "morador_chegou", &"conversou": "coracao", &"subiu": "subiu_nivel", &"presenteou": "presente", &"pedido_feito": "pedido_feito",
 	&"aceitou_encomenda": "selo", &"encomenda_feita": "pedido_feito", &"pos_na_mesa": "mesa", &"pegou_da_banca": "banca", &"comprou_na_loja": "comprar", &"levou_na_festa": "mesa",
-	&"festa_ganha": "bater_palma", &"leu_carta": "carta", &"segredo": "conquista", &"reviveu": "terra_revive", &"pintou": "tingir", &"carinho": "carinho"}
+	&"festa_ganha": "bater_palma", &"leu_carta": "carta", &"segredo": "conquista", &"pintou": "tingir", &"carinho": "carinho"}
 const ESTACOES := ["primavera", "verao", "outono", "inverno"]
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
 const PERTO_DA_OBRA := 0.85                     ## metros ate a beirada de uma maquina
@@ -70,6 +70,7 @@ var por_dentro := PorDentro.new()
 var telas: Dictionary[StringName, Painel] = {   ## as telas da V1: todas iguais por fora (interface/painel.gd)
 	&"conversa": PainelConversa.new(), &"mesa": PainelMesa.new(), &"caderno": PainelCaderno.new(), &"criar": PainelCriar.new(), &"maquina": PainelMaquina.new()}
 var _camera_da_tela := false                    ## uma tela pediu a camera (conversa, personagem): ela nao segue o heroi
+var _por_festejar: Array[String] = []           ## terras que reviveram com uma tela aberta: a camera vai ver quando ela fechar
 var _segunda := &""                             ## o que o botao pequeno faz agora
 var _resumo := ["", {}]                         ## a frase da roca e o estrago da noite, para o resumo da manha
 var _gravar_em := -1.0
@@ -127,6 +128,8 @@ func _ready() -> void:
 	add_child(oficina)
 	oficina.mudaram_luzes.connect(ambiente.acender_obras)
 	oficina.montar(mundo, cenario, efeitos)
+	ambiente.ligar(cenario, mundo)
+	cenario.festejou.connect(_festejou)
 	heroi.altura = oficina.altura_em
 	heroi.cenario = cenario
 	add_child(heroi)
@@ -211,7 +214,10 @@ func _process(delta: float) -> void:
 	var agora := Time.get_ticks_usec()
 	relatorio.quadro((agora - _antes) / 1000.0)
 	_antes = agora
-	var solto := not _dormindo and not _fora and not _com_painel()
+	if not _por_festejar.is_empty() and not _com_painel() and not _dormindo and not cenario.festejando():
+		cenario.reviver_com_festa(_por_festejar.pop_front())
+		hud.mostrar_controles(false)
+	var solto := not _dormindo and not _fora and not _com_painel() and not cenario.festejando()
 	if not assistir.replay:                     # no replay, quem anda e a noite que passou
 		heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0) if solto or (assistir.na_rua and not _dormindo and not _fora) else Vector2.ZERO
 	_parado = _parado + delta if heroi.direcao == Vector2.ZERO else 0.0
@@ -231,6 +237,7 @@ func _process(delta: float) -> void:
 		por_dentro.seguir(heroi.position, delta)
 	elif not construir.aberto and not assistir.aberto and not _camera_da_tela:
 		ambiente.seguir(heroi.position, delta)
+	roca.chegou(heroi.lugar())
 	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
 	_guiar(solto)
@@ -422,9 +429,25 @@ func _pediu(o_que: StringName, d: Dictionary) -> void:
 			if _camera_da_tela:
 				ambiente.chegar_perto(d.onde, d.get("largura", 6.0))
 		&"construir":
+			_sem_festa()
 			_fechar_paineis()
 			construir.abrir(d.get("onde", heroi.lugar()), d.get("aba", ""), d.get("id", ""))
 			_abriu_painel()
+
+
+## A terra acabou de reviver: a camera voltou, e a pessoa tambem.
+func _festejou(_id: String) -> void:
+	_por_lugar(false)
+	if _por_festejar.is_empty() and not _com_painel() and not _dormindo:
+		hud.mostrar_controles(true)
+
+
+## A pessoa ja quer construir na terra nova: ela fica viva de uma vez.
+func _sem_festa() -> void:
+	for id in _por_festejar:
+		cenario.reviver(id)
+	_por_festejar.clear()
+	_por_lugar(false)
 
 
 ## Abastecer, pegar, consertar e guardar: tudo de uma vez, num gesto so.
@@ -555,8 +578,7 @@ func _fato(nome: StringName, dados: Dictionary) -> void:
 	if SONS.has(nome) and not (nome == &"subiu" and telas[&"conversa"].visible):      # a conversa faz a festa dela
 		Som.tocar(SONS[nome], 0.0, 0.0 if nome == &"pesquisou" else 0.06)
 	if nome == &"reviveu":
-		cenario.reviver(dados.terra)
-		_por_lugar(false)
+		_por_festejar.append(dados.terra)       # a festa espera a tela fechar
 	if nome == &"produziu" and dados.espera:        # sem esteira, alguem tem que ir buscar
 		Som.tocar("pronto", -4.0)
 	if nome == &"vendeu":
@@ -604,13 +626,15 @@ func _dormir(na_cama: bool) -> void:
 		heroi.levar(_lugar_porta)
 		ambiente.seguir(heroi.position, -1.0)
 		_avisou_noite = false
-		_por_lugar(true)
+		_por_lugar(false)
 		_olhar_o_ceu()
 		roca.refazer()
 		oficina.refazer()
 		vila_viva.refazer()
 		_avisar_ataque()
 		gravar())
+	if Calendario.estacao(mundo.relogio.dia) != cenario.qual_estacao():
+		cenario.virar_estacao(Calendario.estacao(mundo.relogio.dia))
 	_dormindo = false
 	Som.tocar("acordar", -5.0)
 	_depois_de_acordar()
