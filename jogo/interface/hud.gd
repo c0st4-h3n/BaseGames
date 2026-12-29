@@ -11,9 +11,17 @@ signal quis_construir
 signal quis_caderno
 signal apertou_segunda                          ## o botao pequeno, em cima do grande
 
-const BARRA := ["enxada", "repolho", "milho", "abobora"]
 const BOTAO := 200.0
+const CASA := 108.0                             ## cada lugar da barra
+const JUNTO := 10
+const CABEM := 4                                ## sementes a mostra; mais que isso, a barra rola
+const SEGUNDA := 118.0
+const LARGO := 700.0                            ## o texto mais largo de dica e recado
+const DA_ESTACAO := ["da Primavera", "do Verão", "do Outono", "do Inverno"]
+const CHEGOU := ["Chegou a primavera!", "Chegou o verão!", "Chegou o outono!", "Chegou o inverno!"]
+const TOPO := 104.0                             ## embaixo dos botoes de cima: aqui comeca aviso e dica
 
+var mundo: Mundo
 var raiz := Control.new()                       ## os paineis entram aqui, por cima de tudo
 var direcional: VirtualJoystick
 var _area := Control.new()
@@ -25,19 +33,34 @@ var _segunda: Button
 var _segunda_icone: TextureRect
 var _segunda_nome := Estilo.rotulo("", 24)
 var _casas: Dictionary[String, Button] = {}
-var _contas: Dictionary[String, Label] = {}
+var _contas: Dictionary[String, PanelContainer] = {}
+var _barra := HBoxContainer.new()
+var _rola: ScrollContainer
+var _estacao := -1                              ## de que estacao sao as sementes da barra
+var _escolha := ""
 var _construir: Button
+var _caderno: Button
+var _bolinha: Panel                             ## tem novidade no caderno
+var _vistas: Dictionary[String, bool] = {}      ## novidades de quando abriu o caderno
 var _anel: Anel
 var _dia: Label
+var _numero := -1
+var _hoje: TextureRect                          ## feira ou festa
 var _moedas: Label
 var _mochila: Label
 var _rumo := Rumo.new()
 var _rumo_barra := Rumo.new()                   ## aponta o que tocar na barra
+var _chegou: PanelContainer                     ## a estacao virou hoje: o nome dela e as sementes novas
+var _avisos: VBoxContainer                      ## a dica
+var _virou := false                             ## ainda falta mostrar
 var _dica: PanelContainer
 var _dica_texto: Label
+var _frase_da_dica := ""
 var _recado: PanelContainer
 var _aviso: PanelContainer
 var _aviso_texto: Label
+var _fichas: HBoxContainer                      ## dia, moedas e mochila
+var _lugar_do_aviso := Vector3.ZERO             ## de onde, ate onde e que largura: so muda de lugar quando isto muda
 var _recado_texto: Label
 var _cortina := ColorRect.new()
 var _cortina_texto: Label
@@ -67,6 +90,24 @@ func _ready() -> void:
 	_fazer_acao()
 	_fazer_avisos()
 	_fazer_cortina()
+	if mundo == null and get_parent() != null and get_parent().get(&"mundo") is Mundo:
+		montar(get_parent().get(&"mundo"))      # ate a principal chamar
+
+
+## De onde vem a estacao, as sementes e as novidades.
+func montar(de: Mundo) -> void:
+	if mundo == de:
+		return
+	mundo = de
+	mundo.mudou_bolsa.connect(_ver_novidades)
+	mundo.virou_dia.connect(func(r: Dictionary) -> void:
+		_ver_novidades()
+		_virou = r.get("nova_estacao", false)
+		if _virou and _area.visible:
+			_mostrar_estacao.call_deferred())
+	_numero = -1
+	_encher_barra()
+	_ver_novidades()
 
 
 # ------------------------------------------------------------------ mostrar
@@ -82,56 +123,130 @@ func mostrar_acao(icone: String, nome: String) -> void:
 
 ## O que mais da para fazer com o mesmo alvo. Nome vazio esconde.
 func mostrar_segunda(icone: String, nome: String) -> void:
-	_segunda.visible = nome != ""
+	_segunda.visible = nome != "" and nome != _acao_atual[1]    # o grande ja faz isso
 	if nome != "" and _segunda_nome.text != nome:
 		_segunda_nome.text = nome
 		_segunda_icone.texture = Acervo.figura(icone)
 
 
 func mostrar_bolsa(e: Economia) -> void:
-	if _moedas.text != str(e.moedas):
-		_moedas.text = str(e.moedas)
+	if _moedas.text != _curto(e.moedas):
+		_moedas.text = _curto(e.moedas)
 		pular(_moedas)
 	if _mochila.text != str(e.na_mochila()):
 		_mochila.text = str(e.na_mochila())
 		pular(_mochila)
 	for id in _contas:
-		var n: int = e.sementes[id]
-		_contas[id].text = str(n)
-		_casas[id].get_child(0).modulate.a = 1.0 if n > 0 else 0.4
+		_contar(id, e.sementes[id])
+
+
+func _contar(id: String, n: int) -> void:
+	var t := _contas[id].get_node(^"T") as Label
+	t.text = str(n)
+	t.add_theme_color_override(&"font_color", Estilo.TINTA if n > 0 else Estilo.CORAL.darkened(0.12))
+	_casas[id].get_child(0).modulate.a = 1.0 if n > 0 else 0.45
+
+
+## 1240, 12,4 mil, 1,2 mi: cabe sempre no mesmo lugar.
+static func _curto(n: int) -> String:
+	if n < 10000:
+		return str(n)
+	var v := n / 1000000.0 if n >= 1000000 else n / 1000.0
+	var t := "%d" % v if v >= 100.0 else ("%.1f" % (floorf(v * 10.0) / 10.0)).replace(".", ",").trim_suffix(",0")
+	return t + (" mi" if n >= 1000000 else " mil")
 
 
 func mostrar_escolha(id: String) -> void:
-	for k: String in BARRA:
-		var s := Estilo.caixa(Color("ffe2ae") if k == id else Estilo.CREME, 24, 5, 8)
-		if k == id:
-			s.set_border_width_all(6)
-			s.border_color = Estilo.CORAL
-		for e: StringName in [&"normal", &"hover", &"pressed"]:
-			_casas[k].add_theme_stylebox_override(e, s)
+	_escolha = id
+	for k in _casas:
+		if k in ["construir", "caderno"]:
+			continue
+		VilaPecas.pintar_cartao(_casas[k], VilaPecas.MEL if k == id else Estilo.CREME, 28, Estilo.CORAL if k == id else Color.TRANSPARENT)
 	if _casas.has(id):
 		pular(_casas[id].get_child(0))
+		_rola.ensure_control_visible(_casas[id])
+	elif id != Mira.ENXADA and mundo != null:
+		_sem_estacao.call_deferred()
+
+
+## A estacao virou com uma semente dela na mao: pega a primeira que serve agora, ou a enxada.
+func _sem_estacao() -> void:
+	if mundo == null:
+		return
+	_encher_barra()                             # o dia pode ter virado antes de a barra saber
+	if _casas.has(_escolha):
+		return
+	for c in mundo.da_estacao():
+		if mundo.economia.sementes[c.id] > 0 and _casas.has(c.id):
+			escolheu.emit(c.id)
+			return
+	escolheu.emit(Mira.ENXADA)
 
 
 func mostrar_dia(numero: int, parte: float, noite: float) -> void:
-	var t := "Dia %d" % numero
-	if _dia.text != t:
-		_dia.text = t
+	if numero != _numero:
+		_numero = numero
+		_dia.text = "%s · %d %s" % [Calendario.nome_do_dia(numero).left(3).capitalize(), Calendario.dia_da_estacao(numero), DA_ESTACAO[Calendario.estacao(numero)]]
+		var festa := not Calendario.festa(numero).is_empty()
+		var feira := Calendario.feira(numero) and mundo != null and mundo.vila.estado.has("quati")
+		_hoje.visible = festa or feira
+		if _hoje.visible:
+			_hoje.texture = Acervo.figura("vila_festa" if festa else "vila_feira")
+		_encher_barra()
 	_anel.mostrar(parte, noite)
+
+
+## Bolinha no caderno enquanto houver novidade que a pessoa ainda nao viu.
+func _ver_novidades() -> void:
+	if mundo != null and _bolinha != null and _area.visible:
+		_bolinha.visible = mundo.vila.novidades().any(func(n: Dictionary) -> bool: return not _vistas.has(_nome_da(n)))
+
+
+func _nome_da(n: Dictionary) -> String:
+	return "%d %s %s %s" % [mundo.relogio.dia, n.tipo, n.get("de", ""), n.get("item", n.get("i", ""))]
+
+
+func _abriu_caderno() -> void:
+	if mundo != null:
+		_vistas.clear()
+		for n in mundo.vila.novidades():
+			_vistas[_nome_da(n)] = true
+		_bolinha.hide()
+	quis_caderno.emit()
 
 
 ## Frase da dica do comeco. Vazia esconde.
 func dica(frase: String) -> void:
 	_dica.visible = frase != ""
-	if frase != "" and _dica_texto.text != frase:
-		_dica_texto.text = frase
+	if frase != "" and _frase_da_dica != frase:
+		_frase_da_dica = frase
+		_caber(_dica_texto, frase)
 		pular(_dica)
 
 
 ## Aviso que fica: o ataque de hoje a noite. Vazio esconde.
 func aviso(frase: String) -> void:
 	_aviso.visible = frase != ""
-	_aviso_texto.text = frase
+	if frase != "" and _aviso_texto.text != frase:
+		_aviso_texto.text = frase
+		pular(_aviso, 1.08)
+	_por_aviso()
+
+
+## Na linha de cima, entre as fichas e os botoes, se couber: assim a dica fica longe do rosto de quem joga.
+## Com muito dinheiro ou frase comprida ele desce, e a dica desce junto.
+func _por_aviso() -> void:
+	var de := _fichas.size.x + 14.0
+	var ate := _caderno.position.x - 14.0
+	var largo := _aviso.get_combined_minimum_size().x
+	var chave := Vector3(de, ate, largo if _aviso.visible else 0.0)
+	if chave == _lugar_do_aviso:
+		return
+	_lugar_do_aviso = chave
+	var cabe := largo <= ate - de
+	_aviso.size = _aviso.get_combined_minimum_size()
+	_aviso.position = Vector2(clampf((_area.size.x - largo) * 0.5, de, ate - largo) if cabe else (_area.size.x - largo) * 0.5, 0.0 if cabe else TOPO)
+	_avisos.offset_top = TOPO if cabe or not _aviso.visible else TOPO + _aviso.size.y + 10.0
 
 
 ## O alvo da dica saiu da tela: uma seta em volta do personagem diz para que lado ir. Tudo em pontos da tela.
@@ -146,7 +261,7 @@ func apontar_fora(alvo: Vector2, heroi: Vector2, ligada: bool) -> void:
 ## Aponta uma casa da barra, ou nenhuma.
 func apontar_barra(id: String) -> void:
 	_rumo_barra.visible = _casas.has(id)
-	_rumo_barra.rotation = PI / 2 if id != "construir" else -PI / 2
+	_rumo_barra.rotation = PI / 2 if id != "construir" else -PI / 2      # o martelo fica em cima: a seta sobe
 	if _rumo_barra.visible:
 		var c := _casas[id]
 		var sobe := 6.0 if Time.get_ticks_msec() / 350 % 2 == 0 else 0.0
@@ -166,9 +281,11 @@ static func soltar_dedos() -> void:
 
 ## Recado curto que some sozinho.
 func recado(frase: String, segundos := 2.6) -> void:
-	_recado_texto.text = frase
+	_caber(_recado_texto, frase)
+	_por_recado()
 	_recado.show()
 	_recado.modulate.a = 1.0
+	pular(_recado, 1.08)
 	if _some:
 		_some.kill()
 	_some = create_tween()
@@ -194,13 +311,94 @@ func escurecer(frase: String, no_escuro: Callable) -> Signal:
 ## Esconde os controles quando um painel abre, para nada ficar tocavel embaixo dele.
 func mostrar_controles(sim: bool) -> void:
 	_area.visible = sim
+	_por_recado()
+	if sim:
+		_ver_novidades()
+		if _virou:
+			_mostrar_estacao()
 
 
-func pular(c: Control) -> void:
+## A estacao nova: um cartao com o nome e as plantas que passam a dar. Some sozinho, e nao pega toque.
+func _mostrar_estacao() -> void:
+	if not _virou or mundo == null:
+		return
+	_virou = false
+	var e := Calendario.estacao(mundo.relogio.dia)
+	var cor := Color(Calendario.da_estacao(mundo.relogio.dia).copa)
+	VilaPecas.esvaziar(_chegou)
+	VilaPecas.pintar_painel(_chegou, cor.lerp(Color.WHITE, 0.72), 36, 8, 14)
+	var v := VilaPecas.coluna(0)
+	_chegou.add_child(v)
+	v.add_child(VilaPecas.ao_meio(Estilo.rotulo(CHEGOU[e], 38)))
+	var l := VilaPecas.linha(16, BoxContainer.ALIGNMENT_CENTER)
+	v.add_child(l)
+	for c in mundo.da_estacao():
+		var x := VilaPecas.coluna(-8)
+		var foto := Estilo.icone(c.id, 92)
+		foto.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		x.add_child(foto)
+		x.add_child(VilaPecas.ao_meio(Estilo.rotulo(c.nome, 25)))
+		l.add_child(x)
+	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("sementes novas no caixote", 23, Estilo.CLARO)))
+	_chegou.reset_size()
+	_avisos.modulate.a = 0.0                    # um de cada vez no mesmo lugar
+	_aviso.modulate.a = 0.0
+	VilaPecas.entrar(_chegou, 0.6, 0.7)
+	var some := _chegou.create_tween()
+	some.tween_interval(5.0)
+	some.tween_property(_chegou, "modulate:a", 0.0, 0.3)
+	some.tween_callback(_chegou.hide)
+	some.tween_property(_avisos, "modulate:a", 1.0, 0.2)
+	some.parallel().tween_property(_aviso, "modulate:a", 1.0, 0.2)
+
+
+## Jogando, em cima da barra; com uma tela aberta, no alto, onde as telas nao tem botao.
+func _por_recado() -> void:
+	var em_cima := not _area.visible
+	_recado.set_anchors_preset(Control.PRESET_CENTER_TOP if em_cima else Control.PRESET_CENTER_BOTTOM)
+	_recado.grow_vertical = Control.GROW_DIRECTION_END if em_cima else Control.GROW_DIRECTION_BEGIN
+	_recado.offset_top = 26.0 if em_cima else -156.0
+	_recado.offset_bottom = _recado.offset_top
+	_recado.offset_left = 0.0
+	_recado.offset_right = 0.0
+	_recado.reset_size()
+
+
+## Quebra a frase em linhas parecidas, para nao sobrar uma palavra sozinha no fim. Quem quebra e o jogo, e nao o Label:
+## o Label que quebra sozinho so sabe a propria altura depois de desenhado, e o balao abria enorme.
+static func _caber(l: Label, frase: String, largo := LARGO) -> void:
+	var letra := l.get_theme_font(&"font")
+	var tamanho := l.get_theme_font_size(&"font_size")
+	var pronto: Array[String] = []
+	for parte in frase.split("\n"):
+		var linhas := _quebrar(parte, letra, tamanho, largo)
+		var aperta := largo
+		while linhas.size() > 1 and aperta > largo * 0.5:       # a menor largura que ainda da as mesmas linhas
+			aperta -= 20.0
+			var x := _quebrar(parte, letra, tamanho, aperta)
+			if x.size() > linhas.size():
+				break
+			linhas = x
+		pronto.append_array(linhas)
+	l.text = "\n".join(pronto)
+
+
+static func _quebrar(frase: String, letra: Font, tamanho: int, largo: float) -> Array[String]:
+	var linhas: Array[String] = [""]
+	for palavra in frase.split(" "):
+		var junto := palavra if linhas[-1] == "" else linhas[-1] + " " + palavra
+		if linhas[-1] != "" and letra.get_string_size(junto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x > largo:
+			linhas.append(palavra)
+		else:
+			linhas[-1] = junto
+	return linhas
+
+
+func pular(c: Control, quanto := 1.22) -> void:
 	if _pulos.has(c) and _pulos[c]:
 		_pulos[c].kill()
-	c.pivot_offset = c.size * 0.5
-	c.scale = Vector2.ONE * 1.22
+	c.pivot_offset_ratio = Vector2(0.5, 0.5)
+	c.scale = Vector2.ONE * quanto
 	_pulos[c] = create_tween()
 	_pulos[c].tween_property(c, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -209,11 +407,14 @@ func pular(c: Control) -> void:
 func _fazer_topo() -> void:
 	var l := HBoxContainer.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_constant_override(&"separation", 14)
+	l.add_theme_constant_override(&"separation", 12)
 	_area.add_child(l)
+	_fichas = l
 	_anel = Anel.new()
-	_dia = Estilo.rotulo("Dia 1", 32)
-	l.add_child(_ficha([_anel, _dia]))
+	_dia = Estilo.rotulo("", 30)
+	_hoje = Estilo.icone("vila_festa", 50)
+	_hoje.hide()
+	l.add_child(_ficha([_anel, _dia, _hoje]))
 	_moedas = Estilo.rotulo("0", 32)
 	_moedas.custom_minimum_size.x = 44
 	l.add_child(_ficha([Estilo.icone("moeda", 48), _moedas]))
@@ -221,35 +422,39 @@ func _fazer_topo() -> void:
 	_mochila.custom_minimum_size.x = 24
 	l.add_child(_ficha([Estilo.icone("mochila", 48), _mochila]))
 
-	var pausa := Estilo.botao("")
-	pausa.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	pausa.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	pausa.pressed.connect(pausou.emit)
-	_por_no_meio(pausa, Estilo.icone("pausa", 52))
-	_area.add_child(pausa)
-	_construir = Estilo.botao("", Color("ffe2ae"))
-	_construir.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_construir.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_construir.offset_right = -Estilo.TOQUE - 16
-	_construir.offset_left = _construir.offset_right - Estilo.TOQUE
+	_de_cima("pausa", 52, 0, Estilo.CREME).pressed.connect(pausou.emit)
+	_construir = _de_cima("construir", 68, 1, VilaPecas.MEL)
 	_construir.pressed.connect(quis_construir.emit)
-	_por_no_meio(_construir, Estilo.icone("construir", 66))
-	_area.add_child(_construir)
 	_casas["construir"] = _construir
-	var caderno := Estilo.botao("", Color("ffe2ae"))
-	caderno.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	caderno.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	caderno.offset_right = -2 * (Estilo.TOQUE + 16)
-	caderno.offset_left = caderno.offset_right - Estilo.TOQUE
-	caderno.pressed.connect(quis_caderno.emit)
-	_por_no_meio(caderno, Estilo.icone("caderno", 62))
-	_area.add_child(caderno)
-	_casas["caderno"] = caderno
+	_caderno = _de_cima("caderno", 66, 2, VilaPecas.MEL)
+	_caderno.pressed.connect(_abriu_caderno)
+	_casas["caderno"] = _caderno
+	_bolinha = Panel.new()
+	_bolinha.add_theme_stylebox_override(&"panel", Estilo.bola(Estilo.CORAL, 4))
+	_bolinha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bolinha.position = Vector2(Estilo.TOQUE - 22, -8)
+	_bolinha.size = Vector2(32, 32)
+	_bolinha.hide()
+	_caderno.add_child(_bolinha)
+
+
+## Botao do canto de cima, contando da direita.
+func _de_cima(icone: String, lado: float, qual: int, cor: Color) -> Button:
+	var b := Estilo.botao("", cor)
+	b.material = VilaPecas.massa()
+	b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	b.offset_right = -qual * (Estilo.TOQUE + 16)
+	b.offset_left = b.offset_right - Estilo.TOQUE
+	_por_no_meio(b, Estilo.icone(icone, lado))
+	_area.add_child(b)
+	return b
 
 
 func _ficha(coisas: Array) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override(&"panel", Estilo.caixa(Estilo.CREME, 34, 6, 14))
+	p.material = VilaPecas.massa()
 	p.custom_minimum_size.y = 76
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := HBoxContainer.new()
@@ -261,38 +466,67 @@ func _ficha(coisas: Array) -> PanelContainer:
 	return p
 
 
+## A barra termina ao lado do botao pequeno, do lado do polegar.
 func _fazer_barra() -> void:
-	var l := HBoxContainer.new()
-	l.add_theme_constant_override(&"separation", 10)
-	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	l.anchor_left = 0.55
-	l.anchor_right = 0.55
-	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_area.add_child(l)
-	for id: String in BARRA:
+	_rola = ScrollContainer.new()
+	_rola.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_rola.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_rola.scroll_deadzone = 18
+	_rola.clip_contents = false
+	_rola.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_area.add_child(_rola)
+	_barra.add_theme_constant_override(&"separation", JUNTO)
+	_barra.mouse_filter = Control.MOUSE_FILTER_PASS
+	_rola.add_child(_barra)
+	_encher_barra()
+
+
+## Enxada e as sementes da estacao. So refaz quando a estacao muda.
+func _encher_barra() -> void:
+	var e := Calendario.estacao(mundo.relogio.dia) if mundo != null else -1
+	if _barra.get_child_count() > 0 and e == _estacao:
+		return
+	_estacao = e
+	VilaPecas.esvaziar(_barra)
+	var ids: Array[String] = [Mira.ENXADA]
+	if mundo != null:
+		for c in mundo.da_estacao():
+			ids.append(c.id)
+	for id: String in _contas:
+		_casas.erase(id)
+	_casas.erase(Mira.ENXADA)
+	_contas.clear()
+	for id in ids:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(108, 108)
-		_por_no_meio(b, Estilo.icone(id if id == "enxada" else "semente_" + id, 72))
-		if id != "enxada":
-			var n := Estilo.rotulo("0", 26)
-			n.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
-			n.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-			n.grow_vertical = Control.GROW_DIRECTION_BEGIN
-			n.add_theme_constant_override(&"outline_size", 10)
-			n.add_theme_color_override(&"font_outline_color", Estilo.CREME)
-			b.add_child(n)
-			_contas[id] = n
-		# button_down: escolher na hora em que o dedo encosta, sem esperar soltar
-		b.button_down.connect(escolheu.emit.bind(id))
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.custom_minimum_size = Vector2(CASA, CASA)
+		b.material = VilaPecas.massa()
+		_por_no_meio(b, Estilo.icone(id if id == Mira.ENXADA else "semente_" + id, 84))
+		if id != Mira.ENXADA:
+			_contas[id] = VilaPecas.ficha("0", 27)
+			b.add_child(_contas[id])
+		# escolher na hora em que o dedo encosta, sem esperar soltar; quando a barra rola, so ao soltar
+		(b.button_down if ids.size() <= CABEM + 1 else b.pressed).connect(escolheu.emit.bind(id))
 		Estilo.com_som(b, "escolher")
-		l.add_child(b)
+		_barra.add_child(b)
 		_casas[id] = b
+	var largo := mini(ids.size(), CABEM + 1) * (CASA + JUNTO) - JUNTO
+	_rola.clip_contents = ids.size() > CABEM + 1
+	_rola.offset_right = -14.0 - BOTAO - 18.0 - SEGUNDA - 22.0
+	_rola.offset_left = _rola.offset_right - largo
+	_rola.offset_top = -CASA - 4.0
+	_rola.offset_bottom = -4.0
+	if mundo != null:
+		for id in _contas:
+			_contar(id, mundo.economia.sementes[id])
+	if _escolha != "":
+		mostrar_escolha(_escolha)
 
 
 func _fazer_acao() -> void:
 	_acao = Estilo.redondo(Estilo.CORAL, BOTAO)
+	_acao.material = VilaPecas.massa()
 	_acao.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_acao.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_acao.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -303,7 +537,7 @@ func _fazer_acao() -> void:
 	_acao.button_down.connect(apertou.emit)
 	_acao.button_up.connect(soltou.emit)
 	_area.add_child(_acao)
-	_acao_icone = Estilo.icone("mao", 92)
+	_acao_icone = Estilo.icone("mao", 104)
 	_por_no_meio(_acao, _acao_icone)
 	_acao_icone.offset_top -= 22
 	_acao_icone.offset_bottom -= 22
@@ -314,15 +548,16 @@ func _fazer_acao() -> void:
 	_acao_nome.offset_bottom = -30
 	_acao_nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_acao.add_child(_acao_nome)
-	_segunda = Estilo.redondo(Color("ffe2ae"), 118)
+	_segunda = Estilo.redondo(VilaPecas.MEL, SEGUNDA)
+	_segunda.material = VilaPecas.massa()
 	_segunda.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_segunda.offset_right = -14 - BOTAO - 18
-	_segunda.offset_left = _segunda.offset_right - 118
+	_segunda.offset_left = _segunda.offset_right - SEGUNDA
 	_segunda.offset_bottom = -150
-	_segunda.offset_top = _segunda.offset_bottom - 118
+	_segunda.offset_top = _segunda.offset_bottom - SEGUNDA
 	_segunda.pressed.connect(apertou_segunda.emit)
 	_area.add_child(_segunda)
-	_segunda_icone = Estilo.icone("mao", 58)
+	_segunda_icone = Estilo.icone("mao", 66)
 	_por_no_meio(_segunda, _segunda_icone)
 	_segunda_icone.offset_top -= 12
 	_segunda_icone.offset_bottom -= 12
@@ -336,40 +571,50 @@ func _fazer_acao() -> void:
 
 
 func _fazer_avisos() -> void:
+	# a dica no meio, abaixo dos botoes de cima; o aviso na linha deles, ou em cima da dica: assim nunca encostam em nada
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override(&"separation", 10)
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	v.offset_top = TOPO
+	_area.add_child(v)
+	_chegou = VilaPecas.painel(Estilo.CREME, 14, 36, 8)
+	_chegou.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_chegou.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_chegou.offset_left = 117                   # o meio do que sobra entre as fichas e os botoes
+	_chegou.offset_right = 117
+	_chegou.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chegou.hide()
+	_area.add_child(_chegou)
+	_avisos = v
 	_aviso_texto = Estilo.rotulo("", 27, Color.WHITE)
-	_aviso = _ficha([Estilo.icone("farelo", 50), _aviso_texto])
+	_aviso = _ficha([Estilo.icone("farelo", 54), _aviso_texto])
 	_aviso.add_theme_stylebox_override(&"panel", Estilo.caixa(Estilo.CORAL, 34, 6, 16))
-	_aviso.position.y = 90
 	_aviso.hide()
 	_area.add_child(_aviso)
+	for c: Control in [_fichas, _area, _aviso]: # o dinheiro cresceu, a tela mudou, ou a frase
+		c.resized.connect(_por_aviso)
+	_dica_texto = Estilo.rotulo("", 28)
+	_dica = _balao(_dica_texto, VilaPecas.PAPEL)
+	_dica.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(_dica)
 
-	_dica = Estilo.painel(26)
-	_dica.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dica.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_dica.anchor_left = 0.62
-	_dica.anchor_right = 0.62
-	_dica.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_dica_texto = Estilo.rotulo("", 27)
-	_dica_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dica_texto.custom_minimum_size.x = 520
-	_dica_texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dica.add_child(_dica_texto)
-	_dica.hide()
-	_area.add_child(_dica)
-
-	_recado = Estilo.painel(26)
-	_recado.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_recado.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_recado.anchor_left = 0.55
-	_recado.anchor_right = 0.55
-	_recado.offset_bottom = -160
-	_recado.offset_top = -160
-	_recado.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_recado.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_recado_texto = Estilo.rotulo("", 28)
-	_recado.add_child(_recado_texto)
-	_recado.hide()
+	_recado = _balao(_recado_texto, Estilo.CREME)
+	_recado.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_recado.z_index = 5
 	raiz.add_child(_recado)                     # fora da area dos controles: tem que aparecer com painel aberto
+
+
+func _balao(texto: Label, cor: Color) -> PanelContainer:
+	var p := VilaPecas.painel(cor, 26, 32, 6)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	texto.add_theme_constant_override(&"line_spacing", -6)
+	p.add_child(texto)
+	p.hide()
+	return p
 
 
 func _fazer_cortina() -> void:

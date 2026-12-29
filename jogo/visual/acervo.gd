@@ -41,10 +41,10 @@ static func malha(peca: String) -> Mesh:
 	return _malhas[peca]
 
 
-## A figura de um item, construcao, roupa ou morador: o desenho em interface/icones, ou a foto da peca em interface/fotos.
+## A figura de um item, construcao, roupa ou morador: a foto da peca em interface/fotos. Do que e so um sinal, o desenho em interface/icones.
 static func figura(id: String) -> Texture2D:
 	if not _figuras.has(id):
-		for c: String in ["res://interface/icones/%s.svg" % id, "res://interface/fotos/%s.png" % id]:
+		for c: String in ["res://interface/fotos/%s.png" % id, "res://interface/icones/%s.svg" % id]:
 			if ResourceLoader.exists(c):
 				_figuras[id] = load(c)
 				break

@@ -6,11 +6,11 @@ const PRIMEIROS: Array[Vector2i] = [            ## os canteiros que ja vem com r
 const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar", &"caixote": "Caixote", &"dormir": "Dormir",
 	&"guardar": "Guardar", &"laboratorio": "Pesquisar", &"abastecer": "Abastecer", &"pegar": "Pegar", &"consertar": "Consertar",
 	&"conversar": "Conversar", &"presentear": "Presentear", &"mesa": "Mesa", &"banca": "Banca", &"carinho": "Carinho", &"entrar": "Entrar", &"sair": "Sair",
-	&"vestir": "Vestir", &"arrumar": "Arrumar"}
+	&"vestir": "Vestir", &"arrumar": "Arrumar", &"receitas": "Receitas"}
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
 const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abastecer", &"pegar", &"consertar", Mira.FECHAR,
-	&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair"] ## segurar nao repete
+	&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair", &"receitas"] ## segurar nao repete
 const SONS := {&"vendeu": "moeda", &"comprou": "comprar", &"comprou_terra": "comprar", &"comprou_peca": "comprar", &"pesquisou": "pesquisa", &"construiu": "construir",
 	&"moveu": "construir", &"retirou": "remover", &"girou": "girar", &"abasteceu": "abastecer", &"guardou": "abastecer", &"pegou": "pegar", &"consertou": "construir",
 	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher",
@@ -68,7 +68,7 @@ var _avisou_noite := false
 var vila_viva := VilaViva.new()
 var por_dentro := PorDentro.new()
 var telas: Dictionary[StringName, Painel] = {   ## as telas da V1: todas iguais por fora (interface/painel.gd)
-	&"conversa": PainelConversa.new(), &"mesa": PainelMesa.new(), &"caderno": PainelCaderno.new(), &"criar": PainelCriar.new()}
+	&"conversa": PainelConversa.new(), &"mesa": PainelMesa.new(), &"caderno": PainelCaderno.new(), &"criar": PainelCriar.new(), &"maquina": PainelMaquina.new()}
 var _camera_da_tela := false                    ## uma tela pediu a camera (conversa, personagem): ela nao segue o heroi
 var _segunda := &""                             ## o que o botao pequeno faz agora
 var _resumo := ["", {}]                         ## a frase da roca e o estrago da noite, para o resumo da manha
@@ -132,7 +132,10 @@ func _ready() -> void:
 	add_child(heroi)
 	heroi.montar(cenario.livre(onde))
 	add_child(hud)
+	hud.montar(mundo)
 	caixote.montar(mundo)
+	caixote.pediu.connect(_pediu)
+	laboratorio.pediu.connect(_pediu)
 	pausa.montar(opcoes)
 	pergunta.montar()
 	laboratorio.montar(mundo)
@@ -289,7 +292,11 @@ func _outra_coisa() -> StringName:
 		&"conversar": return &"presentear" if mundo.vila.chegou(_mira.id) else &""
 		&"dormir": return &"entrar" if not por_dentro.aberto else &""
 	var o := mundo.obras.em(_mira.q) if _mira.q != Grade.NADA else {}
-	return &"carinho" if not o.is_empty() and mundo.pode_carinho(_mira.q) else &""
+	if o.is_empty():
+		return &""
+	if _mira.acao != &"carinho" and mundo.pode_carinho(_mira.q):
+		return &"carinho"
+	return &"receitas" if _mira.acao not in [&"receitas", &"consertar"] and mundo.producao.e_maquina(o) else &""
 
 
 ## A maquina ou o laboratorio ao alcance, se ha o que fazer nele. Vazio quando nao.
@@ -303,6 +310,8 @@ func _obra_perto() -> Dictionary:
 			acao = mundo.acao_na_obra(o)
 		if acao == &"" and mundo.pode_carinho(q):
 			acao = &"carinho"
+		if acao == &"" and mundo.producao.e_maquina(o):
+			acao = &"receitas"
 		if acao == &"":
 			continue
 		var d := Obras.distancia(o, heroi.lugar())
@@ -322,6 +331,7 @@ func _icone(acao: StringName) -> String:
 		&"dormir", &"laboratorio", &"abastecer", &"pegar", &"consertar", &"conversar", &"presentear", &"mesa", &"banca", &"carinho", &"entrar", &"sair", &"vestir", &"arrumar":
 			return String(acao)
 		&"guardar": return "abastecer"
+		&"receitas": return "livro"
 	return "mao"
 
 
@@ -352,7 +362,7 @@ func _agir(toque: bool) -> void:
 		&"guardar", &"abastecer", &"pegar", &"consertar":
 			_segurando = false
 			_mexer_na_obra(acao, q)
-		&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair":
+		&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair", &"receitas":
 			_fazer(acao)
 		_:
 			_cavando = acao == Mira.ABRIR
@@ -368,6 +378,8 @@ func _fazer(acao: StringName) -> void:
 			_abrir_tela(&"conversa", {id = _mira.id, presente = acao == &"presentear", onde = vila_viva.onde(_mira.id)})
 		&"mesa", &"banca":
 			_abrir_tela(&"mesa", {aba = acao})
+		&"receitas":
+			_abrir_tela(&"maquina", {q = _mira.q})
 		&"carinho":
 			var q: Vector2i = _mira.q
 			heroi.agir(&"carinho", Obras.meio(mundo.obras.em(q)), "", func() -> void:
@@ -730,6 +742,7 @@ func _aplicar(chave: StringName, valor: Variant) -> void:
 		&"som": Som.ligar(&"Efeitos", valor)
 		&"musica": Som.ligar(&"Musica", valor)
 		&"grafico": _por_grafico(valor)
+		&"tremor": assistir.tremor = valor
 
 
 ## 0 bonito, 1 sem desfoque e com menos pontos na tela, 2 tambem sem sombra e sem mato.

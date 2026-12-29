@@ -145,6 +145,10 @@ func _ready() -> void:
 		await _vila(jogo, (a.vila as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")))
 		get_tree().quit()
 		return
+	if a.has("fazenda"):                         # fazenda=hud,caixote-cheio (cenas de fazenda_estados.gd), do mesmo jeito
+		await _vila(jogo, (a.fazenda as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")), "res://testes/fazenda_estados.gd")
+		get_tree().quit()
+		return
 	var n := int(a.get("quadros", "20"))
 	var fotos := int(a.get("fotos", "1"))
 	if a.has("perto"):
