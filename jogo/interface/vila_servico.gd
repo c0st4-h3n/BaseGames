@@ -29,7 +29,7 @@ func encher() -> void:
 	for m in mundo.ajustes.moradores:
 		if VilaFamilia.tem(mundo, m.id):
 			var n := mundo.vila.familia(m.id)
-			_pedido(l, m.id, "casa_" + m.id, "Casa %s %s" % [m.de, m.chama], "na fila" if e.tem(&"casa", m.id) else ("cheia" if not mundo.vila.pode_crescer(m.id) else "%d de 4 em casa" % n), casa.emit.bind(m.id))
+			_pedido(l, m.id, "casa_" + m.id, "Casa %s %s" % [m.de, m.chama], "na fila" if e.tem(&"casa", m.id) else ("cheia" if not mundo.vila.pode_crescer(m.id) else "%d de %d em casa" % [n, (Ajustes.familias()[m.especie].parentes as Array).size() + 1]), casa.emit.bind(m.id))
 	if l.get_child_count() == 1:                # nenhuma familia ainda: diz o que mais ele faz
 		var t := VilaPecas.texto("Quando chegar uma família, ele também aumenta a casa dela.", 28, Estilo.CLARO, -1)
 		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

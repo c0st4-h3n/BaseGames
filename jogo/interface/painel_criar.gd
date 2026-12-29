@@ -78,7 +78,7 @@ func montar(de: Mundo) -> void:
 		var i := Estilo.icone(x[1], 56)
 		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		c.add_child(i)
-		c.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[2], 23)))
+		c.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[2], 24)))
 		b.add_child(c)
 		b.pressed.connect(ver.bind(x[0]))
 		_tira.add_child(b)

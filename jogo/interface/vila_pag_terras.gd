@@ -38,10 +38,10 @@ func encher() -> void:
 		p.pressed.connect(escolher.bind(id))
 		_mapa.add_child(p)
 		pedacos[id] = p
+	_lado = VilaPecas.coluna(10, BoxContainer.ALIGNMENT_CENTER)
+	l.add_child(VilaPecas.esticar(_lado))
 	_mapa.resized.connect(_ladrilhar)
 	_ladrilhar()
-	_lado = VilaPecas.coluna(12, BoxContainer.ALIGNMENT_CENTER)
-	l.add_child(VilaPecas.esticar(_lado))
 	if not pedacos.has(escolhida) or t.vivas.has(escolhida):
 		escolhida = _a_proxima()
 	escolher(escolhida)
@@ -66,6 +66,8 @@ func _a_proxima() -> String:
 
 
 func _ladrilhar() -> void:
+	if _lado != null:                           # folha mais alta, respiro maior
+		_lado.add_theme_constant_override(&"separation", int(clampf(10.0 + (_mapa.size.y - 490.0) * 0.07, 10.0, 34.0)))
 	var u := minf(_mapa.size.x / 64.0, _mapa.size.y / 48.0)
 	var o := (_mapa.size - Vector2(64, 48) * u) * 0.5
 	for p: Pedaco in pedacos.values():
@@ -87,7 +89,7 @@ func escolher(id: String) -> void:
 	var obra := t.em_obra.has(id)
 	var topo := VilaPecas.linha(14, BoxContainer.ALIGNMENT_CENTER)
 	_lado.add_child(topo)
-	topo.add_child(Estilo.icone("vila_terras" if viva else ("obra" if obra else "vila_seca"), 74))
+	topo.add_child(Estilo.icone("vila_terras" if viva else ("obra" if obra else "vila_seca"), 68))
 	topo.add_child(Estilo.rotulo(d.get("nome", "A fazenda"), 42))
 	var ficha := VilaPecas.mancha(Estilo.VERDE if viva else (VilaPecas.OURO if obra else VilaPecas.APAGADO), 22, 4)
 	(ficha.get_theme_stylebox(&"panel") as StyleBoxFlat).content_margin_left = 16
@@ -168,7 +170,7 @@ func _seca(id: String, d: Dictionary) -> void:
 		var paga := VilaPecas.mancha(VilaPecas.TRIGO, 30, 10)
 		paga.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_lado.add_child(paga)
-		paga.add_child(VilaPecas.conta(mundo.economia, int(d.preco), d.get("custa", {}), 96))
+		paga.add_child(VilaPecas.conta(mundo.economia, int(d.preco), d.get("custa", {}), 96 if (d.get("custa", {}) as Dictionary).size() < 4 else 80))
 	if tem_joao and t.alcanca(id) and nao != "": # o que falta, em palavras
 		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto(nao, 27, Estilo.CORAL.darkened(0.2), -1)))
 	if mundo.vila.esperando == Empreitada.QUEM:
@@ -181,7 +183,7 @@ func _seca(id: String, d: Dictionary) -> void:
 	if not tem_joao:
 		return
 	reviver = VilaPecas.botao("Chamar o João", "machado", Estilo.VERDE, 400, 38)
-	reviver.custom_minimum_size.y = 104
+	reviver.custom_minimum_size.y = 100
 	reviver.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	VilaPecas.acender(reviver, nao == "", Estilo.VERDE)
 	reviver.pressed.connect(_reviver.bind(id))

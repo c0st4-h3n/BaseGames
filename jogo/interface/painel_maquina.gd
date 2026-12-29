@@ -55,7 +55,7 @@ func montar(de: Mundo) -> void:
 	v.add_child(_estado)
 	_dentro.custom_minimum_size.y = 62
 	v.add_child(_dentro)
-	_pegar = VilaPecas.botao("Pegar", "pegar", Estilo.VERDE, int(LADO), 32)
+	_pegar = VilaPecas.botao("Pegar", "mochila", Estilo.VERDE, int(LADO), 32)
 	_pegar.pressed.connect(_ao_pegar)
 	esq.add_child(_pegar)
 	_por = VilaPecas.botao("Pôr", "abastecer", Estilo.VERDE, int(LADO), 32)

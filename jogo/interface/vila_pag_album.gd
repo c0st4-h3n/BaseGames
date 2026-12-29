@@ -44,8 +44,8 @@ func encher() -> void:
 		var l := VilaPecas.linha(3, BoxContainer.ALIGNMENT_CENTER)
 		v.add_child(l)
 		l.add_child(Estilo.icone("confirmar" if p[0] >= p[1] else x[2], 42))
-		l.add_child(Estilo.rotulo("%d/%d" % [p[0], p[1]], 23, Estilo.CLARO))
-		v.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[1], 22)))
+		l.add_child(Estilo.rotulo("%d/%d" % [p[0], p[1]], 24, Estilo.CLARO))
+		v.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[1], 24)))
 		b.pressed.connect(func() -> void:
 			pagina = x[0]
 			caderno.reencher())
@@ -73,9 +73,11 @@ func encher() -> void:
 				if x.tipo == "enfeite":
 					_fila.append(_cola.bind(g, x.id, x.nome, a.enfeites.has(x.id), VilaPecas.de_onde(mundo, x), null, Callable(), x))
 		&"vizinhos":
+			g.columns = 8                       # os dezesseis de uma vez
+			g.add_theme_constant_override(&"h_separation", 6)
 			for m in mundo.ajustes.moradores:
 				var tem: bool = a.vizinhos.has(m.id)
-				_cola(g, "", m.chama, tem, "Esse ainda não chegou.", VilaPecas.retrato(m, 128, not tem), caderno.trocar.bind(&"vizinhos", m.id))
+				_cola(g, "", m.chama, tem, "Esse ainda não chegou.", VilaPecas.retrato(m, 120, not tem), caderno.trocar.bind(&"vizinhos", m.id))
 		&"festas":
 			g.columns = 4
 			for f: Dictionary in Ajustes.calendario().festas:
@@ -109,17 +111,17 @@ func _origem(x: Resource) -> Control:
 	if x is Construcao and x.festa != "":
 		var grandao: bool = x.festa == "grandao"
 		l.add_child(Estilo.icone("grandao" if grandao else "vila_festa", 34))
-		l.add_child(Estilo.rotulo("vencer" if grandao else "festa", 22, Estilo.CLARO))
+		l.add_child(Estilo.rotulo("vencer" if grandao else "festa", 24, Estilo.CLARO))
 	elif x is Construcao and not mundo.da_epoca(x):
 		l.add_child(Estilo.icone("vila_ano", 32))
-		l.add_child(Estilo.rotulo(Calendario.quando(x.estacao), 22, Estilo.CLARO))
+		l.add_child(Estilo.rotulo(Calendario.quando(x.estacao), 24, Estilo.CLARO))
 	elif VilaPecas.falta_amizade(mundo, x):
 		l.add_child(VilaPecas.retrato(mundo.ajustes.morador(x.morador), 36, not mundo.vila.chegou(x.morador)))
 		l.add_child(Estilo.icone("amado", 26))
 		l.add_child(Estilo.rotulo(str(x.nivel), 24, Estilo.CLARO))
 	else:
 		l.add_child(Estilo.icone("moeda", 28))
-		l.add_child(Estilo.rotulo(FazendaFolha.milhar(x.preco), 23, Estilo.CLARO))
+		l.add_child(Estilo.rotulo(FazendaFolha.milhar(x.preco), 24, Estilo.CLARO))
 	return l
 
 
@@ -128,7 +130,8 @@ func _cola(g: Control, figura: String, nome: String, tem: bool, dica: String, pr
 	var b := Figurinha.new()
 	b.montar(tem)
 	var v := VilaPecas.coluna(0, BoxContainer.ALIGNMENT_CENTER)
-	b.add_child(VilaPecas.cheio(v, Vector4(10, 12, 10, 12)))
+	var beira := 10.0 if pronta == null else 6.0
+	b.add_child(VilaPecas.cheio(v, Vector4(beira, 12, beira, 12)))
 	var i := pronta if pronta != null else Estilo.icone(figura, 116)
 	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if not tem and pronta == null:
@@ -137,10 +140,15 @@ func _cola(g: Control, figura: String, nome: String, tem: bool, dica: String, pr
 	if de != null and not tem:
 		v.add_child(_origem(de))
 	else:
-		var t := VilaPecas.ao_meio(Estilo.rotulo(nome if tem else "?", 23, Estilo.TINTA if tem else Estilo.CLARO))
+		var t := VilaPecas.ao_meio(Estilo.rotulo(nome if tem else "?", 25, Estilo.TINTA if tem else Estilo.CLARO))
 		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.add_child(t)
-		if tem and pronta == null and ConstruirLoja._duas_linhas(t, LARGURA / (g as GridContainer).columns - 30.0, [23, 22, 21, 20]): # a figura cede o lugar das outras linhas
+		if pronta != null:                      # o nome ganha sempre duas linhas: os rostos ficam alinhados
+			b.custom_minimum_size.y = 210
+			t.custom_minimum_size.y = 62
+			t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			ConstruirLoja._duas_linhas(t, LARGURA / (g as GridContainer).columns - 20.0, [25, 24])
+		if tem and pronta == null and ConstruirLoja._duas_linhas(t, LARGURA / (g as GridContainer).columns - 30.0, [25, 24]): # a figura cede o lugar das outras linhas
 			i.custom_minimum_size = Vector2.ONE * (94.0 if t.text.count("\n") == 1 else 72.0)
 	b.pressed.connect(faz if tem and faz.is_valid() else recado.bind(nome + "." if tem else dica))
 	g.add_child(b)
@@ -168,7 +176,7 @@ class Figurinha extends Button:
 		_tem = tem
 		focus_mode = Control.FOCUS_NONE
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		custom_minimum_size = Vector2(150, 178)
+		custom_minimum_size = Vector2(130, 186)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for e: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
 			add_theme_stylebox_override(e, StyleBoxEmpty.new())

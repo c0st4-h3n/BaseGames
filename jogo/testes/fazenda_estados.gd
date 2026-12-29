@@ -120,6 +120,23 @@ static func cena(jogo: Node, nome: String) -> void:
 			if x[0] == "mesa":
 				for id: String in ["pao_de_queijo", "pizza", "torta", "milho"]:
 					jogo.telas[&"mesa"]._por(id, 2)
+		"conversa":                                  # conversa-<quem>[-<nivel>: a festa da amizade | -cancao], com os dezesseis
+			dezesseis(m)
+			await _conversar(jogo, x[1])
+			if x.size() > 2:
+				if x[2] == "cancao":
+					jogo.telas[&"conversa"]._usar("cancao")
+				else:
+					jogo.telas[&"conversa"]._festejar(int(x[2]))
+		"serve":                                     # serve-<item>: a ficha de para que serve
+			dezesseis(m)
+			jogo._abrir_tela(&"mesa", {aba = &"banca"})
+			jogo.telas[&"mesa"]._para_que(x[1])
+		"album":                                     # album-<pagina>
+			dezesseis(m)
+			Vila_.ter(m, 2)
+			jogo._abrir_tela(&"caderno", {aba = &"album", id = x[1]})
+			jogo.telas[&"caderno"].paginas[&"album"]._montar()
 		"hoje":                                      # hoje-<como de terras> | hoje-cheio (os dezesseis, com tudo)
 			if x[1] == "cheio":
 				dezesseis(m)
@@ -176,6 +193,13 @@ static func cena(jogo: Node, nome: String) -> void:
 			elif x.size() > 4:
 				jogo.construir.painel._abrir_cores()
 				jogo.construir._pintar(int(x[4]))
+		"guardada":                                 # guardada-<aba do caderno>[-id]: a partida como veio do arquivo (partida=...), sem mexer em nada
+			jogo._abrir_tela(&"caderno", {aba = StringName(x[1]), id = "-".join(x.slice(2)).replace("_", "/")})
+		"loja":                                     # loja-<peca>: a loja do martelo com os dezesseis na vila
+			dezesseis(m)
+			jogo.construir.abrir(jogo.heroi.lugar(), "", "")
+			jogo._abriu_painel()
+			jogo.construir.painel.loja.abrir("", x[1])
 		"maquina":                                  # maquina-forno-como[-receita fixa]
 			var como := x[2] if x.size() > 2 else "cheio"
 			Vila_.morar(m, ["capivara", "tamandua"] if como != "comeco" else ["tamandua"], 2 if como != "longe" else 4, 10)
@@ -228,7 +252,7 @@ static func cena(jogo: Node, nome: String) -> void:
 				jogo._pensar_em_recomecar()
 			else:
 				jogo.pergunta.abrir("Ainda tem 14 plantas com sede e um ataque hoje à noite.\nDormir assim mesmo?", "Vou regar", "Dormir")
-		"manha":                                    # manha-ruim | manha-boa | manha-obra
+		"manha":                                    # manha-ruim | manha-boa | manha-obra | manha-catou
 			var frase := "Dia 12. 14 plantas cresceram, 6 no ponto de colher, 3 sem água não cresceram.\nApareceram pegadas secas na beirada de baixo da fazenda…"
 			if x[1] == "ruim":
 				m.vila.tarefas = {"tatu": Vector2i(22, 12), "capivara": Grade.NADA, "tamandua": Grade.NADA, "sapo": Grade.NADA}
@@ -236,7 +260,8 @@ static func cena(jogo: Node, nome: String) -> void:
 			else:
 				if x[1] == "obra":
 					terras(m, "obra")
-				jogo.manha.abrir({plantas = 0, maquinas = 0, itens = 0, cercas = 0, cairam = 4, vieram = 4}, m.ajustes, "Dia 5. 8 plantas cresceram.", m)
+				jogo.manha.abrir({plantas = 0, maquinas = 0, itens = 0, cercas = 0, cairam = 4, vieram = 4}, m.ajustes, "Dia 5. 8 plantas cresceram.", m,
+					[{de = "joao", tipo = &"catou", item = "madeira", n = 4, feito = true}] if x[1] == "catou" else [])
 			jogo._abriu_painel()
 
 

@@ -41,7 +41,7 @@ func encher() -> void:
 		var n := vila.presentes().size()
 		var janta := mini(vila.porcoes_na_mesa(), n)
 		if janta < n:
-			_bilhete(g, "mesa", _fig("mesa", "vila_prato"), "A mesa está vazia" if janta == 0 else "Faltam %d pratos na mesa" % (n - janta) if n - janta > 1 else "Falta 1 prato na mesa", "Quem janta gosta mais de você", caderno.ir.bind(&"tela", {qual = &"mesa", aba = &"mesa"}))
+			_bilhete(g, "mesa", _fig("mesa", "vila_prato"), "A mesa está vazia" if janta == 0 else "Faltam %d pratos na mesa" % (n - janta) if n - janta > 1 else "Falta 1 prato na mesa", "Quem janta produz mais", caderno.ir.bind(&"tela", {qual = &"mesa", aba = &"mesa"}))
 	_do_joao(g)
 	if bilhetes.is_empty():
 		g.columns = 1
@@ -61,9 +61,9 @@ func _do_joao(g: Control) -> void:
 	var e := mundo.empreitada
 	if not e.fila.is_empty():
 		var s := e.servico(0)
-		var frase := "O João %s." % {0: "acaba hoje", 1: "acaba amanhã"}.get(int(s.dias), "acaba em %d dias" % s.dias)
+		var frase := "%s." % {0: "Acaba hoje", 1: "Acaba amanhã"}.get(int(s.dias), "Acaba em %d dias" % s.dias)
 		if e.fila.size() > 1:
-			frase += " Mais %d na fila" % (e.fila.size() - 1)
+			frase += " +%d na fila" % (e.fila.size() - 1)
 		_bilhete(g, "obra", _com_o_joao(VilaObras.figura(s)), VilaObras.nome(mundo, s), frase,
 			caderno.trocar.bind(&"terras", s.id) if s.tipo == &"terra" else caderno.trocar.bind(&"vizinhos", s.id + "/familia"))
 		return

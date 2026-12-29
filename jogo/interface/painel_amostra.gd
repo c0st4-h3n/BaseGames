@@ -41,4 +41,4 @@ func montar(de: Mundo) -> void:
 		b.pressed.connect(func() -> void: pediu.emit(&"visitar", {estacao = i}))
 		l.add_child(b)
 		folhas.append(b)
-	c.add_child(VilaPecas.ao_meio(VilaPecas.texto("Os 12 vizinhos já moram lá, e à noite os Ressecados vêm. A sua fazenda fica guardada como está.", 27, Estilo.CLARO, 1240)))
+	c.add_child(VilaPecas.ao_meio(VilaPecas.texto("Os 16 vizinhos já moram lá, e à noite os Ressecados vêm. A sua fazenda fica guardada como está.", 27, Estilo.CLARO, 1240)))

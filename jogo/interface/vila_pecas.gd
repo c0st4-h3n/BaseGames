@@ -333,9 +333,9 @@ static func preco(e: Economia, moedas: int, itens: Dictionary, lado := 44.0, cob
 
 ## A mesma conta em fichas: figura grande em cima, o numero embaixo. O que falta fica vermelho, com quanto a pessoa tem.
 static func conta(e: Economia, moedas: int, itens: Dictionary, lado := 92.0) -> HBoxContainer:
-	var l := linha(8, BoxContainer.ALIGNMENT_CENTER)
 	var tudo := {"moeda": moedas} if moedas > 0 else {}
 	tudo.merge(itens)
+	var l := linha(8 if tudo.size() < 5 else 5, BoxContainer.ALIGNMENT_CENTER)
 	for id: String in tudo:
 		var n := int(tudo[id])
 		var tem := e.moedas if id == "moeda" else e.total(id)
@@ -418,6 +418,11 @@ static func usos(ajustes: Ajustes, item_id: String, maximo := 5) -> Array[Dictio
 				tipos[t] = tipos.get(t, 0) + 1
 				saida.append(x)
 	return saida
+
+
+## A figura de um uso: a dele, ou a do tipo quando ainda nao tem foto.
+static func figura_do_uso(u: Dictionary) -> String:
+	return u.id if tem_figura(u.id) else {"roupa": "linha", "terra": "vila_terras"}.get(u.get("tipo", ""), "construir")
 
 
 ## De onde vem uma roupa ou um enfeite, numa frase: a festa que da, a estacao em que se vende, quem libera e quanto custa.

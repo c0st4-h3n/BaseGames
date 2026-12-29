@@ -7,7 +7,7 @@ signal pediu(o_que: StringName, dados: Dictionary) ## vai para outra tela
 signal avisou(frase: String)
 
 const PALCO := 0.4                              ## da largura: a casa na roda
-const FOTO := 124.0
+const FOTO := 116.0
 
 var mundo: Mundo
 var id := ""
@@ -17,7 +17,7 @@ var voo: Control                                ## a camada do que voa, da tela
 var _palco: PecaPalco                           ## so nasce quando alguem abre a primeira familia
 var _janela := Panel.new()
 var _legenda: Label
-var _lado := VilaPecas.coluna(12, BoxContainer.ALIGNMENT_CENTER)
+var _lado := VilaPecas.coluna(10, BoxContainer.ALIGNMENT_CENTER)
 
 
 func montar(de: Mundo, camada: Control) -> void:
@@ -84,6 +84,7 @@ func limpar() -> void:
 
 
 func _medir() -> void:
+	_lado.add_theme_constant_override(&"separation", int(clampf(10.0 + (size.y - 490.0) * 0.07, 10.0, 34.0))) # folha mais alta, respiro maior
 	if _palco != null and _janela.size.x > 1.0:
 		_palco.olhar(Rect2(Vector2(6, 16), _janela.size - Vector2(12, 92)))
 

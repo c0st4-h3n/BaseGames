@@ -59,8 +59,8 @@ func montar() -> void:
 	b.add_child(ir)
 
 
-## `mundo` e para saber quem da vila esta ajudando; sem ele, so o ataque.
-func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null) -> void:
+## `mundo` e para saber quem da vila esta ajudando; sem ele, so o ataque. `ajudas` sao as da vila nesta manha: o Joao sem obra cata material.
+func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null, ajudas: Array = []) -> void:
 	for caixa: Container in [_linhas, _gente]:
 		for f in caixa.get_children():
 			caixa.remove_child(f)
@@ -84,7 +84,7 @@ func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null) -
 		_cartao("cerca" if e.cercas > 0 else "vaso", _quantas(n, "cerca", "cercas") if enfeites == 0 else _quantas(n, "enfeite", "enfeites") if e.cercas == 0 else "%d caídos" % n, "já está de pé" if n == 1 else "tudo de pé de novo")
 	_ajudou(e, mundo)
 	_vizinhos(ajustes, mundo)
-	_o_joao(mundo)
+	_o_joao(mundo, ajudas)
 	_gente.visible = _gente.get_child_count() > 0
 	var largura := LARGURA if _linhas.get_child_count() > 3 or _gente.get_child_count() > 1 else ESTREITA
 	_corpo.custom_minimum_size.x = largura
@@ -164,12 +164,17 @@ func _vizinhos(ajustes: Ajustes, mundo: Mundo) -> void:
 	_faixa(rostos.slice(0, 3), "A vila veio junto", _maiuscula(frase), AREIA)
 
 
-## A obra continua de manha: onde ele esta e quando acaba. So quando sobra lugar.
-func _o_joao(mundo: Mundo) -> void:
-	if mundo == null or mundo.empreitada.fila.is_empty() or _gente.get_child_count() > 1:
+## A obra continua de manha: onde ele esta e quando acaba. Sem obra, o que ele catou. So quando sobra lugar.
+func _o_joao(mundo: Mundo, ajudas: Array) -> void:
+	if mundo == null or _gente.get_child_count() > 1:
+		return
+	if mundo.empreitada.fila.is_empty():
+		for a: Dictionary in ajudas:
+			if a.tipo == &"catou":
+				_faixa(["joao", a.item], VilaObras.catou(mundo, a), "Está na banca, esperando você.", AREIA)
 		return
 	var s := mundo.empreitada.servico(0)
-	_faixa(["joao"], VilaObras.falta(s.dias), "O Mestre João já voltou ao serviço: %s." % VilaObras.nome(mundo, s), AREIA)
+	_faixa(["joao"], "%s: %s" % [VilaObras.nome(mundo, s), VilaObras.falta(s.dias).to_lower()], "O Mestre João já voltou ao serviço.", AREIA)
 
 
 static func _maiuscula(t: String) -> String:

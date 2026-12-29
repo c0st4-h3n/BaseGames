@@ -35,7 +35,7 @@ func encher() -> void:
 		var i := Estilo.icone(o.id if VilaPecas.tem_figura(o.id) else "vila_casa", 100)
 		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(i)
-		var t := VilaPecas.ao_meio(Estilo.rotulo(mundo.ajustes.morador(c.mora).chama if c.mora != "" else c.nome, 22))
+		var t := VilaPecas.ao_meio(Estilo.rotulo(mundo.ajustes.morador(c.mora).chama if c.mora != "" else c.nome, 25))
 		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.add_child(t)
 		if int(o.get("cor", -1)) >= 0:

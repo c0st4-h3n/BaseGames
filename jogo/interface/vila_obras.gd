@@ -48,7 +48,7 @@ static func fazendo(mundo: Mundo) -> String:
 	var e := mundo.empreitada
 	var a := e.agora()
 	if a.is_empty():
-		return "Está sem serviço. É só chamar."
+		return "É só chamar. Enquanto isso, ele cata madeira e pedra."
 	if not e.trabalha():
 		return "Hoje tem festa. Amanhã ele volta ao serviço."
 	if e.luz() <= 0:
@@ -59,13 +59,18 @@ static func fazendo(mundo: Mundo) -> String:
 	return "Está tirando %s." % _uma(mundo.objetos.lista[a.chave].nome) if a.chave != Grade.NADA else "Está acabando de limpar."
 
 
+## Sem obra, ele cata material: a ajuda {tipo = catou, item, n} que a vila conta de manha.
+static func catou(mundo: Mundo, a: Dictionary) -> String:
+	return "O Mestre João catou %s" % mundo.quantia(a.item, a.n)
+
+
 ## Enquanto ele nao mora na vila: o que falta para ele chegar. Vazio depois.
 static func quando_vem(mundo: Mundo) -> String:
 	var v := mundo.vila
 	if v.chegou(Empreitada.QUEM):
 		return ""
 	if v.esperando == Empreitada.QUEM:
-		return "Está no portão, esperando a casa."
+		return "Está esperando no portão."
 	var ordem: Array[String] = v.primeiro.duplicate()
 	for m in mundo.ajustes.moradores:
 		if m.id not in ordem:

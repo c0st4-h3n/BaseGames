@@ -84,7 +84,7 @@ func _o_dia(o: Dictionary, f: Dictionary, m: Morador, mora: bool, ao_pegar: Call
 	for id: String in o.saida:
 		n += int(o.saida[id])
 	if n > 0:
-		pegar = VilaPecas.botao("Pegar %d" % n, "pegar", Estilo.VERDE, int(LADO - 60), 36)
+		pegar = VilaPecas.botao("Pegar %d" % n, "mochila", Estilo.VERDE, int(LADO - 60), 36)
 		pegar.custom_minimum_size.y = 98
 		pegar.pressed.connect(ao_pegar)
 		_meio.add_child(pegar)
