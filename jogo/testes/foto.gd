@@ -2,6 +2,9 @@ extends Node
 ## Tira fotos da cena para conferencia. Precisa de tela (xvfb-run serve).
 ## Uso: godot --path jogo res://testes/foto.tscn -- saida=/tmp/a.png quadros=40 noite=1 andar=1,0 painel=1 aperto=12
 
+const Lugar := preload("res://testes/foto_lugar.gd")
+
+
 func _ready() -> void:
 	Salvamento.pasta = "user://foto_%d/" % OS.get_process_id()   # partida nova a cada foto
 	DirAccess.make_dir_recursive_absolute(Salvamento.pasta)
@@ -114,6 +117,8 @@ func _ready() -> void:
 		await _noite_de(jogo, a)
 	if a.has("pesar"):
 		await _pesar(a.pesar)
+	if a.keys().any(func(k: String) -> bool: return k.begins_with("lugar_")):
+		await _lugar(jogo, a)
 	if a.has("foco"):                            # foco=qualidade,forma do desfoque
 		RenderingServer.camera_attributes_set_dof_blur_quality(int(a.foco.split(",")[0]), false)
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(int(a.foco.split(",")[1]))
@@ -166,7 +171,92 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(nome)
 	print("GPU %s | %s | desenhos %d | triangulos %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	if a.has("lugar_peso"):
+		print("GPU %s | de verdade %d" % [Lugar.contar(get_viewport()), Lugar.de_verdade(jogo)])
+		if a.lugar_peso != "1":
+			for x: Array in Lugar.pesar(jogo, jogo.ambiente.camera).slice(0, int(a.lugar_peso)):
+				print("GPU   %6d = %3d x %5d  %s%s" % [x[0], x[1], x[2], x[3], "  sombra" if x[4] else ""])
 	get_tree().quit()
+
+
+## As cenas do lugar vivo: as chaves estao em foto_lugar.gd.
+func _lugar(jogo: Node, a: Dictionary) -> void:
+	var m: Mundo = jogo.mundo
+	for f: Array in Guia.PASSOS:
+		jogo.guia.feitos[f[0]] = 9
+	if not jogo.cenario.mudou_estacao.is_connected(jogo.ambiente.estacao): # ate a principal ligar
+		jogo.ambiente.ligar(jogo.cenario, m)
+	jogo.hud.visible = a.has("lugar_hud")
+	var olha := Vector2.INF
+	if a.has("lugar_estacao"):
+		m.relogio.dia = 1 + 14 * int(a.lugar_estacao)
+		jogo.cenario.estacao(int(a.lugar_estacao))
+	if a.has("lugar_vila"):
+		print("GPU obras %d" % Lugar.vila(m))
+	if a.has("lugar_cena"):
+		olha = Lugar.cena(m, a.lugar_cena, a.get("lugar_festa", ""))
+	if a.has("lugar_vivas"):
+		for id: String in a.lugar_vivas.split(","):
+			m.terras.vivas[id] = true
+	jogo.cenario.viver(m.terras.vivas.keys())
+	jogo.oficina.refazer()
+	jogo._por_lugar(false)
+	m.com_ataques = false
+	if a.has("lugar_noite"):
+		m.relogio.passos = m.relogio.duracao_dia + 10
+	if a.has("lugar_hora"):
+		m.relogio.passos = int(float(a.lugar_hora) * (m.relogio.duracao_dia + m.relogio.duracao_noite))
+	if a.has("lugar_em"):
+		olha = _par(a.lugar_em)
+	if olha != Vector2.INF:
+		jogo.heroi.levar(jogo.cenario.livre(olha))
+		jogo.roca.chegou(jogo.heroi.lugar())
+		jogo.ambiente.limite = Rect2(-40, -40, 80, 80)
+		jogo.ambiente.seguir(Vector3(olha.x, 0, olha.y), -1.0)
+	if a.has("lugar_lod"):
+		get_viewport().mesh_lod_threshold = float(a.lugar_lod)
+	if a.has("lugar_largura"):
+		jogo.ambiente.visitar(jogo.ambiente.alvo(), float(a.lugar_largura))
+	if a.has("lugar_roca"):
+		Lugar.roca(m, int(a.lugar_roca))
+	if a.has("lugar_tabela"):
+		jogo.hud.show()
+		await Lugar.tabela(jogo, [Vector2(0, 0), Vector2(-4, 4), Vector2(0, 17), Vector2(22, 0)] if m.terras.vivas.size() > 1 else [Vector2(0, 0), Vector2(-8, 4)])
+	if a.has("lugar_carinho"):
+		for q in m.obras.feitas:
+			if CriacaoViva.BICHOS.has(m.obras.feitas[q].id):
+				m.obras.feitas[q].carinho = m.relogio.dia
+	for i in int(a.get("lugar_poses", 0)):
+		Lugar.bater()
+	if a.has("lugar_obra"):                     # constroi agora: isca, esguicho e uma casa, que passa pelo andaime
+		for x: Array in [["isca", -4, 17], ["esguicho", -2, 18.5], ["casa_tatu", 2, 17.5], ["poste_luz", 5, 18]]:
+			Lugar._por(m, x[0], Vector2(x[1], x[2]))
+		var comida: Dictionary = Lugar._por(m, "isca", Vector2(-4, 19.5))
+		comida.caida = true
+		for i in int(a.lugar_obra):
+			Lugar.bater()
+	if a.has("lugar_colher"):                   # colhe em volta e para nesta pose, com um item indo para a mochila
+		var perto: Vector2 = jogo.heroi.lugar()
+		for q: Vector2i in m.cultivos.canteiros.keys():
+			if Grade.centro(q).distance_to(perto) < 2.6:
+				m.colher(q)
+				jogo.efeitos.levar(m.ajustes.itens()["ovo"].peca, Vector3(Grade.centro(q).x, 0.8, Grade.centro(q).y), Vector3(perto.x, 1.6, perto.y))
+		jogo.efeitos.confete(Vector3(perto.x + 3.0, 1.5, perto.y), 24)
+		for i in int(a.lugar_colher):
+			Lugar.bater()
+	if a.has("lugar_reviver"):
+		jogo.cenario.reviver_com_festa(a.lugar_reviver)
+		while jogo.cenario.festejando() and jogo.cenario._festa.pose < int(a.get("lugar_pose", 999)):
+			if jogo.cenario._fatiado:
+				await get_tree().process_frame
+			Lugar.bater()
+		jogo.ambiente.seguir(jogo.heroi.position, 9.0)
+	if a.has("lugar_virar"):
+		jogo.cenario.virar_estacao(int(a.lugar_virar))
+		for i in int(a.get("lugar_pose", 0)):
+			Lugar.bater()
+	if a.has("lugar_pose"):                     # congela aqui
+		Compasso.set_process(false)
 
 
 func _vila(jogo: Node, cenas: PackedStringArray, saida: String, recorte: int, quadros: int, de := "res://testes/vila_estados.gd") -> void:
