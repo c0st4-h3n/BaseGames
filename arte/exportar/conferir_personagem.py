@@ -223,7 +223,7 @@ def principal():
     tr = [i for i in PARTE if PARTE[i]['parte'] == 'tronco']; pe = [i for i in PARTE if PARTE[i]['parte'] == 'pernas']; g = GESTOS if not RAPIDO else ['parado', 'andar', 'cavar', 'sentar']
     print('== pele que atravessa o pano, pior pose (cm2)')
     for v in [('', t, 'jardineira', 'botina', '') for t in tr] + [('', 'camiseta', p, 'botina', '') for p in pe] + [('', '', p, 'galocha', '') for p in pe]:
-        for c in (['normal'] if RAPIDO else T['corpo']): f = furos(v, corpo=c, gestos=g if c == 'normal' else ['andar', 'cavar', 'sentar', 'comemorar', 'entregar']); print(f'  {c:9s} {" + ".join(x for x in v if x):40s} {f or 'nada'}'); [ruim(q[0] <= 8, 'fura o pano', c, v, x, q) for x, q in f.items()]
+        for c in (['normal'] if RAPIDO else T['corpo']): f = furos(v, corpo=c, gestos=g); print(f'  {c:9s} {" + ".join(x for x in v if x):40s} {f or 'nada'}'); [ruim(q[0] <= 8, 'fura o pano', c, v, x, q) for x, q in f.items()]
     print('== buraco: parte da silhueta que deixa ver atraves, pior pose')
     for v, cab in ((('chapeu_palha', 'camiseta', 'jardineira', 'botina', ''), 'curto'), (('bone', 'capa_chuva', 'bermuda', 'galocha', 'cachecol'), 'raspado'), (('chapeu_cangaceiro', 'camisa_xadrez', 'saia', 'botina', ''), 'trancas'), (('gorro', 'sueter', 'jardineira', 'galocha', ''), 'comprido'), (('', 'vestido', '', 'botina', ''), 'cacheado'), (('', 'camiseta_listrada', 'saia', 'botina', 'oculos'), 'black'), (('', '', '', '', ''), 'coque'), (('', 'camiseta', 'bermuda', '', ''), 'rabo')):
         b = buracos(v, cab, ['parado', 'andar', 'cavar', 'comemorar', 'sentar'] if not RAPIDO else ['parado']); print(f'  {" + ".join(x for x in v if x) or "nada":52s} {cab:9s} {b}'); ruim(b[0] <= .006, 'buraco', v, cab, b)

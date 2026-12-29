@@ -22,7 +22,7 @@
 {"id":"oculos","nome":"Óculos","parte":"extra","comeca":true},
 {"id":"cachecol","nome":"Cachecol","parte":"extra","preco":100,"custa":{"la":2,"linha":3},"morador":"arara","nivel":2}
 ],
-"pele":["#FFE0C2","#F7C9A0","#E8AC7C","#CF8F5D","#B0713F","#8C5530","#683C22","#4A2A1A"],
+"pele":["#FFE0C2","#F7C9A0","#E8AC7C","#CF8F5D","#B97A50","#8C5530","#683C22","#4A2A1A"],
 "cabelo":["raspado","curto","cacheado","black","trancas","coque","comprido","rabo"],
 "cor_cabelo":["#2B1C17","#4F2F1E","#7B4A28","#B5743A","#E0B15A","#C8472F","#8C8C94","#4A7FC1"],
 "olhos":["redondo","amendoa","sonolento","estrela"],

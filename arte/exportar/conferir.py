@@ -10,7 +10,7 @@ CEN = dict(Casa=9000, Torre=6000, Moinho=4500, Esteira=6000, Canteiro=1500, Ipe=
            Lampiao=700, Lago=1200, Caminho=600, Pedras_caminho=600, Broto=150, Milho_medio=900, Milho=900, Repolho_medio=800, Repolho=800, Abobora_media=800, Abobora=800, Abobora_amassada=500)
 ESPERA = dict(farelo={**{f'andar_{i}': 1500 for i in range(6)}, **{f'comer_{i}': 1500 for i in range(2)}, **{f'cheio_{i}': 1500 for i in range(6)}, **{f'cair_{i}': 1500 for i in range(4)}},
               torrao={**{f'andar_{i}': 2500 for i in range(6)}, **{f'bater_{i}': 2500 for i in range(3)}, **{f'cair_{i}': 2500 for i in range(4)}},
-              vaca={f'parada_{i}': 5000 for i in range(8)}, cenario=CEN, personagem={**{n: 9000 for n in ('Corpo', 'Olhos_abertos', 'Olhos_fechados', 'Boca_sorriso', 'Boca_aberta', 'Enxada')}, 'Regador': 400, 'Saquinho': 200})
+              vaca={f'parada_{i}': 5000 for i in range(8)}, cenario=CEN)      # personagem e roupas: conferir_personagem.py
 FAZ = dict(Terra=220, Terra_molhada=220, Semente=90, Broto_repolho=180, Broto_milho=180, Broto_abobora=180, Colhido_repolho=350, Colhido_milho=350, Colhido_abobora=350, Caixote=1800, Mira=160, Seta=120, Moeda=120, Gota=40, Bolinha=40,
            Coracao=120, Caminho_fazenda=1500, Flor_leve_branca=90, Flor_leve_rosa=90, Flor_leve_amarela=90)
 ESPERA['fazenda'] = FAZ
@@ -54,6 +54,7 @@ def poses(nome):
         J = np.stack([mundo(j) for j in sk['joints']]) @ ibm; q = {}
         for x in nos:
             if 'mesh' in x: at = d['meshes'][x['mesh']]['primitives'][0]['attributes']; v = np.c_[ac(at['POSITION']), np.ones(ac(at['POSITION']).shape[0])]; ju = ac(at['JOINTS_0'])[:, 0]; q[x['name']] = np.einsum('nij,nj->ni', J[ju], v)[:, :3]; q[x['name'] + ':osso'] = ju
+        c = [n for n in list(q) if n.startswith('Corpo_') and ':' not in n]; q['Corpo'] = np.concatenate([q[n] for n in c]); q['Corpo:osso'] = np.concatenate([q[n + ':osso'] for n in c])      # o corpo vem em pedacos
         q['ossos'] = {nos[j]['name']: i for i, j in enumerate(sk['joints'])}; out.append(q)
     return out
 
@@ -103,8 +104,6 @@ def crus():
             for n in ('Terra', 'Terra_molhada'):
                 p = ac(next(m for m in d['meshes'] if m['name'] == n)['primitives'][0]['attributes']['POSITION']); h = p[(abs(p[:, 0]) < .3) & (abs(p[:, 2]) < .06), 1]; print(f'  {n}: meio a {h.mean():.3f} m'); abs(h.mean() - .1) < .012 or erro(n, 'meio fora de altura', h)
             for n in ('Colhido_repolho', 'Colhido_milho', 'Colhido_abobora'): abs(MALHAS[n][1] + MALHAS[n][2]).max() < .02 or erro(n, 'fora do centro')
-        if nome == 'personagem':
-            tot = sum(len(ac(m['primitives'][0]['indices'])) // 3 for m in d['meshes']); print('  total', tot, '/ 9000'); tot <= 9000 or erro('personagem', tot)
     maquinas()
     j = json.load(open(os.path.join(ARTE, 'cenario.json'))); q = {}
     for i in j['instancias']: q[i['peca']] = q.get(i['peca'], 0) + 1
