@@ -34,6 +34,7 @@ var _ocupa: Dictionary[String, String] = {}     ## assento -> quem
 var _reserva: Dictionary[String, Vector2] = {}  ## quem -> onde vai ficar em pe
 var _tocos: Dictionary[String, Vector2] = {}
 var _sujo := true
+var _embala := false                            ## a oficina ja mexe balanco, rede e cadeira?
 var _jantam := []                               ## [chave, quem janta hoje]
 
 
@@ -42,6 +43,7 @@ func montar(de: VilaViva, cenario: Cenario) -> void:
 	mundo = de.mundo
 	_cenario = cenario
 	_pontos = JSON.parse_string(FileAccess.get_file_as_string("res://arte/casas.json"))
+	_embala = (Oficina as GDScript).get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "_mexer")
 	_balancam = JSON.parse_string(FileAccess.get_file_as_string("res://arte/enfeites.json"))
 
 
@@ -304,6 +306,25 @@ func _flor(_id: String, de: Vector2, ate: float, sorte: RandomNumberGenerator) -
 			if vv.caminhos.livre(f + d, 0.28):
 				return [f + d * 0.95, f]
 	return []
+
+
+## Balanco, rede e cadeira levam junto quem esta neles. A mesma conta de `Oficina._mexer`, que mexe a peca.
+func embalar(id: String, n: int) -> void:
+	var v := vv.gente[id]
+	v.embalo = Transform3D.IDENTITY
+	if not _embala or not v.sentado:
+		return
+	for a in _assentos:
+		if _ocupa.get(a.nome, "") != id or not a.tipo in ["balanco", "rede", "cadeira_balanco"] or v.lugar().distance_to(a.p) > 0.05:
+			continue
+		var o := mundo.obras.em(a.q)
+		var mexe: Dictionary = _balancam[Acervo.peca_de(o.id)].mexe
+		var acaso := absi(hash(o.q)) % 97
+		var t := 0.5 + 0.5 * sin((n / 2 + acaso) * TAU / (13 + acaso % 5))
+		var m := Obras.meio(o)
+		var ponto := Transform3D(Basis(Vector3.UP, -int(o.giro) * PI / 2), Vector3(m.x, 0, m.y)) * Transform3D(Basis.IDENTITY, Vector3(mexe.ponto[0], mexe.ponto[1], mexe.ponto[2]))
+		v.embalo = ponto * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lerpf(mexe.graus[0], mexe.graus[1], t))), Vector3.ZERO) * ponto.affine_inverse()
+		return
 
 
 # ------------------------------------------------------------------ pedacos de fila

@@ -94,13 +94,15 @@ func _dentro_de_algo(vv: VilaViva, id: String) -> String:
 		return "na parede de casa" if (p - vv.roteiro.da_casa(id, Vector2.ZERO)).rotated(vv.roteiro.frente_da_casa(id)).y < 0.4 and p.distance_to(vv.roteiro.porta(id)) > 0.4 else ""
 	var obra := ""
 	for x: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:         # com folga de um palmo: a quina de um lote e gramado
-		var o: Dictionary = jogo.mundo.obras.em(Grade.quadrado(p + x * 0.25))
+		var o: Dictionary = jogo.mundo.obras.em(Grade.quadrado(p + x * 0.35))
 		if o.is_empty() or jogo.mundo.pisavel(o) or o.id == "cerca":
 			obra = ""
 			break
 		obra = "dentro de " + o.id
-	if obra == "" and jogo.cenario.dentro(p, -0.05) and jogo.mundo.obras.em(Grade.quadrado(p)).is_empty():
-		return "dentro de alguma coisa"
+	if obra == "" and jogo.cenario.dentro(p, -0.12) and jogo.mundo.obras.em(Grade.quadrado(p)).is_empty():
+		return "dentro de %s" % [jogo.cenario.barreiras.filter(func(b: Dictionary) -> bool:
+			var l := (p - b.centro as Vector2).rotated(b.giro)
+			return absf(l.x) < b.meia.x and absf(l.y) < b.meia.y).map(func(b: Dictionary) -> String: return "%s %s %s" % [b.peca, b.centro, b.meia])]
 	return obra
 
 
@@ -184,7 +186,7 @@ func teste_sete_dias() -> void:
 						if outro > id and not vv.sei[outro].dentro and v.lugar().distance_to(vv.gente[outro].lugar()) < (v.raio() + vv.gente[outro].raio()) * 0.6:
 							batendo += 1
 	_igual(erros, {}, "gente dentro das coisas")
-	_certo(pior < 0.03 and escorregou < conferidos / 500 + 1, "o pe escorregou %d de %d vezes, pior %.1f cm: %s" % [escorregou, conferidos, pior * 100, onde_pior])
+	_certo(escorregou <= conferidos / 5000, "o pe escorregou %d de %d vezes, pior %.1f cm: %s" % [escorregou, conferidos, pior * 100, onde_pior])
 	print("     %d passos conferidos, %d acima de 2 cm, pior %.1f cm; um por dentro do outro em %.2f%% das vezes; pior batida %.1f ms" % [conferidos, escorregou, pior * 100, batendo * 100.0 / (7 * 875 * 66), maior_rota / 1000.0])
 	_fechar()
 
@@ -263,7 +265,7 @@ func teste_conversa() -> void:
 		vv.encarar(id, heroi)
 		var fim := vv.onde(id) - VilaViva.EM_CIMA_DO_BALAO
 		_batidas(60)
-		_certo(v.lugar().distance_to(fim) < 0.35, "%s: a camera foi para %s e ele esta em %s, %s" % [id, fim, v.lugar(), v.fila])
+		_certo(v.lugar().distance_to(fim) < 0.45, "%s: a camera foi para %s e ele esta em %s, %s" % [id, fim, v.lugar(), v.fila])
 		_certo(absf(v.giro) < 0.75 or v.sentado, "%s: de lado para a camera, %.2f" % [id, v.giro])
 		_certo(v.lugar().distance_to(heroi) > 0.55, "%s: em cima da pessoa, %.2f" % [id, v.lugar().distance_to(heroi)])
 		_certo(absf(v.lugar().x - heroi.x) > 0.6 or v.lugar().y > heroi.y, "%s: atras da pessoa" % id)

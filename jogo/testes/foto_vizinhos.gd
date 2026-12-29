@@ -48,8 +48,8 @@ static func por(m: Mundo, id: String, onde: Vector2, cenario: Cenario = null) ->
 					if absf(e.x) < 1.6 + b.meia.x and e.y > 0.5 and e.y < 5.0:
 						d += 2.5
 				for o: Dictionary in m.obras.feitas.values():
-					if o.lado.x == 3 and absf(Obras.meio(o).x - c.x) < 2.6 and absf(Obras.meio(o).y - c.y) < 5.5:
-						d += 7.0
+					if o.lado.x == 3 and absf(Obras.meio(o).x - c.x) < 3.6 and absf(Obras.meio(o).y - c.y) < 5.5:
+						d += 9.0 if absf(Obras.meio(o).y - c.y) > 4.2 or absf(Obras.meio(o).x - c.x) > 2.9 else 40.0
 				if absf(c.x) < 4.6 and c.y > 11.0 and c.y < 23.5:
 					d += 40.0
 			if d < perto and m.impede(id, p) == "":

@@ -237,6 +237,8 @@ func _reto(a: Vector2, b: Vector2, teto: float) -> bool:
 		var c := custo(p)
 		if c <= 0.0 or c >= CERCA or custo(p + lado) <= 0.0 or custo(p - lado) <= 0.0:
 			return false
+		if c == BEIRADA and _cenario.dentro(p, 0.14):
+			return false                        # a parede ou o tronco pega so um canto deste quadrado
 		soma += c
 		if soma * d / n > teto:
 			return false

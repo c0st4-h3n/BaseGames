@@ -35,6 +35,9 @@ var carrega := false                            ## anda com as duas maos na fren
 var _lento := false                             ## preguica e jabuti: com pressa dao dois passos onde os outros dao um e meio
 var pressa := false                             ## corre: tres poses em cada duas batidas
 var inclina := 0.0                              ## tombado para a frente, na janela
+var _vistos: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _largo_visto := 1.0
+var embalo := Transform3D.IDENTITY              ## o balanco leva quem esta sentado nele
 var desvio := Vector2.ZERO                      ## para que lado sair do caminho de outro vizinho
 var espera := 0                                 ## poses em que fica parado, dando passagem
 var _lugar := Vector2.ZERO
@@ -370,6 +373,7 @@ func montar(quem: String) -> void:
 	_cara(0, 0)
 	_mostrar_oficio(false)
 	_vestir_pose()
+	_ver_os_pes()
 
 
 func sombra(sim: bool) -> void:
@@ -476,6 +480,7 @@ func passo(ve := true) -> void:
 	else:
 		_passagem = 0
 		_segura = false
+	_ver_os_pes()
 	_posicionar()
 
 
@@ -557,7 +562,7 @@ func _andar(a: Dictionary) -> bool:
 		return true
 	var quer := atan2(d.x + desvio.x, d.y + desvio.y)
 	var dif := angle_difference(giro, quer)
-	if _nome != &"andar" and absf(dif) > 0.7 or absf(dif) > 1.5:
+	if _nome != &"andar" and absf(dif) > 0.5 or absf(dif) > 1.1:
 		if _nome == &"andar":
 			_por(&"parado")
 			return false
@@ -726,6 +731,7 @@ func assentar(nome: StringName, cima := &"") -> void:
 	sentado = nome == &"sentar"
 	if cima != &"":
 		_por_cima(cima, -1)
+	_ver_os_pes()
 
 
 ## O maior dos gestos: pula, da a volta no ar e cai comemorando.
@@ -805,7 +811,7 @@ func _guardar_pose() -> void:
 		p.append(_esqueleto.get_bone_pose_position(i))
 		r.append(_esqueleto.get_bone_pose_rotation(i))
 		e.append(_esqueleto.get_bone_pose_scale(i))
-	_de = [p, r, e, _pe_em(0), _pe_em(1)]
+	_de = [p, r, e, _vistos[0], _vistos[1]]
 
 
 # ------------------------------------------------------------------ os pes
@@ -815,11 +821,21 @@ func _pe_em(qual: int) -> Vector3:
 		return Vector3.ZERO
 	if qual == 2:
 		return (_pe_em(0) + _pe_em(1)) * 0.5
-	var p: Vector3 = _c.pes[_k * 2 + qual]
-	if _passagem == 1 and _de.size() == 5:
-		p = p.lerp(_de[3 + qual], 0.5)
+	var p := _pe_cru(qual)
 	var larga := _larga()
 	return Vector3(p.x * larga, p.y * _achatado(), p.z * larga)
+
+
+func _pe_cru(qual: int) -> Vector3:
+	var p: Vector3 = _c.pes[_k * 2 + qual]
+	return p.lerp(_de[3 + qual], 0.5) if _passagem == 1 and _de.size() == 5 else p
+
+
+## Guarda onde os pes ficaram na pose que acabou de aparecer: e dali que a proxima parte.
+func _ver_os_pes() -> void:
+	_vistos[0] = _pe_cru(0)
+	_vistos[1] = _pe_cru(1)
+	_largo_visto = _larga()
 
 
 func _achatado() -> float:
@@ -837,8 +853,8 @@ func _mais_baixo() -> int:
 func _cravar(qual: int) -> void:
 	_pe = qual
 	if qual >= 0:
-		var p := _pe_em(qual)
-		_cravo = _lugar + Vector2(p.x, p.z).rotated(-giro)
+		var p: Vector3 = _vistos[qual] if qual < 2 else (_vistos[0] + _vistos[1]) * 0.5
+		_cravo = _lugar + (Vector2(p.x, p.z) * _largo_visto).rotated(-giro)
 
 
 ## O pe no mundo, como esta desenhado, para os testes.
@@ -852,6 +868,8 @@ func _posicionar() -> void:
 		_lugar = _cravo - Vector2(p.x, p.z).rotated(-giro)
 	position = Vector3(_lugar.x, chao + _salto, _lugar.y)
 	basis = Basis(Vector3.UP, giro) if inclina == 0.0 else Basis(Vector3.UP, giro) * Basis(Vector3.RIGHT, inclina)
+	if embalo != Transform3D.IDENTITY:
+		transform = embalo * transform
 
 
 # ------------------------------------------------------------------ vestir a pose

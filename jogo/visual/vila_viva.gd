@@ -242,6 +242,10 @@ func _bateu(n: int) -> void:
 			_ver(id)
 		_notar(id, v, s)
 		v.fala = s.conversa and Som.falando()
+		if v.sentado and not s.longe:
+			roteiro.embalar(id, n)
+		elif v.embalo != Transform3D.IDENTITY:
+			v.embalo = Transform3D.IDENTITY
 		if v.andando() and not s.longe and not s.conversa:
 			_desviar(id, v)
 		for i in passos:
