@@ -366,7 +366,8 @@ func _mostrar_banca() -> void:
 		n.position = Vector2(0, 134)
 		n.size = Vector2(172, 34)
 		b.add_child(n)
-		b.modulate = Color(1, 1, 1, 0.4) if fantasma else Color.WHITE
+		if fantasma:                            # so a figura fica apagada: o nome tem de ser lido
+			f.modulate.a = 0.45
 		b.pressed.connect(_para_que.bind(id))
 		g.add_child(b)
 		produtos[id] = b
