@@ -190,6 +190,9 @@ func _ready() -> void:
 	pausa.pediu_replay.connect(_ver_replay)
 	assistir.quadro.connect(relatorio.no_ataque)
 	assistir.ajudou.connect(func() -> void: _gravar_em = ESPERA)
+	mundo.vila.mudou.connect(func() -> void:    # o que muda sem virar fato: tirar um prato, deixar ou nao o Quati vender
+		if _gravar_em < 0.0:
+			_gravar_em = ESPERA)
 	hud.apertou_segunda.connect(_agir_segunda)
 	hud.quis_caderno.connect(_abrir_tela.bind(&"caderno"))
 	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
@@ -712,17 +715,37 @@ func _virou_dia(r: Dictionary) -> void:
 	if r.com_sede > 0:
 		partes.append("%d sem água não cresceram" % r.com_sede if r.com_sede > 1 else "1 sem água não cresceu")
 	if r.presente > 0:
-		partes.append("deixaram %d sementes de repolho na sua porta" % r.presente)
-	var frase := "Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
+		partes.append("deixaram %d sementes de %s na sua porta" % [r.presente, mundo.mais_barata().nome.to_lower()])
+	var frase := "%s. %s." % [Hud.por_extenso(r.dia), ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
 	if Calendario.estacao(r.dia) != Calendario.estacao(maxi(r.dia - 1, 1)) and mundo.economia.sementes.keys().any(func(id: String) -> bool: return mundo.economia.sementes[id] > 0 and not mundo.na_estacao(id)):
 		frase += "\nAs sementes que sobraram ficam guardadas até a estação delas voltar."
+	var vizinhos := _de_madrugada(r)
+	for x in vizinhos:
+		frase += "\n" + x
 	var sinal := mundo.sinal()
 	if sinal.get("quando") in ["amanha", "depois"]:
 		var lado: String = ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][sinal.lados[0]]
 		frase += "\nApareceram pegadas secas %s da fazenda…" % lado if sinal.quando == "amanha" else "\nA Iara viu poeira %s. Eles chegam depois de amanhã." % lado
 	_resumo = [frase, r.ataque]
 	if (r.ataque as Dictionary).is_empty():
-		hud.recado(frase, 5.0)
+		hud.recado(frase, 5.0 + 1.5 * vizinhos.size())
+
+
+## O que os vizinhos mexeram nas coisas da pessoa enquanto ela dormia: sem isto, sumiria item da mochila sem ninguem contar.
+func _de_madrugada(r: Dictionary) -> Array[String]:
+	var frases: Array[String] = []
+	for a: Dictionary in r.vila.ajudas:
+		var m := ajustes.morador(a.de)
+		var quem := "%s %s" % [m.de.substr(1).to_upper(), m.chama]
+		match StringName(a.tipo):
+			&"vendeu":
+				frases.append("%s vendeu %s por %d moedas." % [quem, mundo.quantia(a.item, a.n), a.moedas])
+			&"trouxe":
+				var id: String = a.sementes.keys()[0]
+				frases.append("%s trouxe %d sementes de %s%s." % [quem, a.sementes[id], ajustes.cultivo(id).nome.to_lower(), " e terra para 1 canteiro" if a.terra > 0 else ""])
+			&"consertar" when (r.ataque as Dictionary).is_empty(): # na manha do ataque, o resumo ja mostra quem conserta
+				frases.append("%s consertou uma máquina." % quem)
+	return frases
 
 
 func _leu_o_resumo() -> void:

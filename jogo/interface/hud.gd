@@ -183,10 +183,15 @@ func _sem_estacao() -> void:
 	escolheu.emit(Mira.ENXADA)
 
 
+## "4 da Primavera": a mesma conta de dia em toda tela.
+static func por_extenso(numero: int) -> String:
+	return "%d %s" % [Calendario.dia_da_estacao(numero), DA_ESTACAO[Calendario.estacao(numero)]]
+
+
 func mostrar_dia(numero: int, parte: float, noite: float) -> void:
 	if numero != _numero:
 		_numero = numero
-		_dia.text = "%s · %d %s" % [Calendario.nome_do_dia(numero).left(3).capitalize(), Calendario.dia_da_estacao(numero), DA_ESTACAO[Calendario.estacao(numero)]]
+		_dia.text = "%s · %s" % [Calendario.nome_do_dia(numero).left(3).capitalize(), por_extenso(numero)]
 		var festa := not Calendario.festa(numero).is_empty()
 		var feira := Calendario.feira(numero) and mundo != null and mundo.vila.estado.has("quati")
 		_hoje.visible = festa or feira

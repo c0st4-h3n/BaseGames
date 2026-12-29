@@ -116,7 +116,7 @@ func ao_vivo(em_casa := false) -> void:
 	replay = false
 	mundo = _de_verdade
 	var o := mundo.ataque.onda
-	_comecar("Noite %d" % mundo.relogio.dia, PainelAssistir.Modo.JANELA if em_casa else PainelAssistir.Modo.RUA)
+	_comecar("Noite de %s" % Hud.por_extenso(mundo.relogio.dia), PainelAssistir.Modo.JANELA if em_casa else PainelAssistir.Modo.RUA)
 	na_rua = not em_casa
 	if em_casa:
 		ajudando.entrar()

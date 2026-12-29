@@ -862,6 +862,7 @@ func _jantar() -> Array[Dictionary]:
 			var melhor := INF
 			for id in fila:
 				var opcoes := mesa.keys().filter(func(x: String) -> bool: return gosto(id, x) == quer)
+				opcoes.sort()                   # no empate, a ordem em que a pessoa pos na mesa nao decide: ela se perde no arquivo
 				for x: String in opcoes:
 					var briga := fila.filter(func(o: String) -> bool: return gosto(o, x) == quer).size()
 					var custo := opcoes.size() * 1000.0 + briga * 100.0 + float(_ajustes.itens()[x].venda) / _ajustes.itens()[x].porcoes
