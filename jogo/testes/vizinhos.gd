@@ -15,7 +15,7 @@ func _um(id: String) -> Vizinho:
 func teste_o_corpo_inteiro_e_uma_malha() -> void:
 	for id: String in TODOS:
 		var v := _um(id)
-		_igual(v.find_children("*", "MeshInstance3D", true, false).size(), 1, "%s: malhas" % id)
+		_igual(v.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.visible).size(), 1, "%s: malhas" % id)
 		var m: ArrayMesh = v._corpo.mesh
 		_igual(m.get_surface_count(), 1, "%s: superficies" % id)
 		_certo(m.surface_get_array_index_len(0) / 3 > 2500, "%s: triangulos demais sumiram" % id)
@@ -406,6 +406,7 @@ func teste_festa() -> void:
 		_certo(not jogo.mundo.vila.festa.is_empty(), "dia %d e de festa" % dia)
 		_na_hora(0.5)
 		Fotos.camera(jogo, Vector2(0, 17), 40.0)
+		Som._musica[0].stop()                   # sem musica, conta pelas batidas: aqui elas correm mais que o relogio
 		var gestos := {}
 		for n in 300:
 			_batidas(1)
@@ -417,7 +418,7 @@ func teste_festa() -> void:
 			if vv.gente[id].fazendo() == &"dancar" and not vv.gente[id]._segura and not vv.gente[id].fila.is_empty():
 				var f: Callable = vv.gente[id].fila[0].fase
 				var longe := absf(vv.gente[id]._k - f.call() * vv.gente[id]._c.n)
-				_certo(minf(longe, vv.gente[id]._c.n - longe) <= 2.5, "%s danca fora do tempo" % id)
+				_certo(minf(longe, vv.gente[id]._c.n - longe) <= 1.5, "%s danca fora do tempo" % id)
 		_certo(gestos.has(&"dancar") and gestos.has(&"palma"), "dia %d: %s" % [dia, gestos.keys()])
 		_certo(ResourceLoader.exists("res://arte/sons/musica_festa_%s.ogg" % jogo.mundo.vila.festa.id) or VizinhoRoteiro.ANDAR_DA_MUSICA.has("musica_festa_" + jogo.mundo.vila.festa.id), "andamento da musica de " + jogo.mundo.vila.festa.id)
 		_fechar()

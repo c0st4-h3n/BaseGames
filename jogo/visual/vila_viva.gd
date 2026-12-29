@@ -47,6 +47,10 @@ func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos
 	_pecas.malhas = _malhas
 	_pecas.sombra = false
 	add_child(_pecas)
+	for peca: String in Materiais.malhas("res://arte/vizinhos.glb"):
+		if not peca.begins_with("Martelo"):     # o martelo vai na mao, nao no lote
+			_pecas.por(peca, Transform3D.IDENTITY)
+	_terminar_pecas()                           # os lotes nascem agora, e nao no meio da conversa
 	roteiro.montar(self, cenario)
 	vista.montar(de, cenario)
 	mundo.mudou_obra.connect(_mudou_obra)
@@ -457,4 +461,11 @@ func _desenhar_pecas() -> void:
 		var lado := -0.75 if s.conversa and heroi.x > gente[id].lugar().x else 0.75      # do lado de fora da conversa, sem tampar o rosto
 		_pecas.por("Balao_" + String(s.balao), Transform3D(Basis(Vector3.BACK, torto).scaled(Vector3.ONE * e * 0.92), gente[id].topo() + (Vector3(lado * gente[id].raio(), 0.1, 0.0) if not s.janela else Vector3(lado * 0.6, 0.3, 0.1))))
 	roteiro.desenhar(_pecas, _n)
+	_terminar_pecas()
+
+
+## Lote vazio tambem conta como desenho: fica escondido.
+func _terminar_pecas() -> void:
 	_pecas.terminar()
+	for no: MultiMeshInstance3D in _pecas.get_children():
+		no.visible = no.multimesh.visible_instance_count > 0

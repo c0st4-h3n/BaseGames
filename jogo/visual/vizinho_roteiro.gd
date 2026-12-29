@@ -237,6 +237,15 @@ func _assento(id: String, centro: Vector2, raio: float, quais := []) -> Dictiona
 	return melhor
 
 
+## Alguem ja sentado (ou indo sentar) encostado neste ponto?
+func _perto_de_sentado(id: String, p: Vector2, folga: float) -> bool:
+	for nome in _ocupa:
+		var outro: String = _ocupa[nome]
+		if outro != id and vv.gente.has(outro) and vv.sei[outro].fim.distance_to(p) < vv.gente[id].raio() + vv.gente[outro].raio() + folga:
+			return true
+	return false
+
+
 ## Um lugar vazio em volta de um ponto, longe de quem ja escolheu o seu.
 func _vaga(id: String, centro: Vector2, de: float, ate: float, sorte: RandomNumberGenerator) -> Vector2:
 	var meu := vv.gente[id].raio()
@@ -246,7 +255,7 @@ func _vaga(id: String, centro: Vector2, de: float, ate: float, sorte: RandomNumb
 		var p := centro + Vector2(cos(a), sin(a)) * sorte.randf_range(de, ate + i * 0.08)
 		if not vv.caminhos.livre(p, 0.34) or (tem_casa(id) and _no_lote(id, p)):
 			continue
-		var bom := true
+		var bom := not _perto_de_sentado(id, p, 0.15)
 		for outro in _reserva:
 			if outro != id and _reserva[outro].distance_to(p) < meu + vv.gente[outro].raio() + 0.3:
 				bom = false
@@ -1017,7 +1026,7 @@ func _na_festa(id: String, o: Dictionary, sorte: RandomNumberGenerator) -> Array
 			for k in 12:
 				var ang := (lugar * 5 + k) % 12 * TAU / 12.0 + 0.26
 				var x := c + Vector2(cos(ang) * 2.95, sin(ang) * 2.6)
-				var bom := vv.caminhos.livre(x, 0.26)
+				var bom := vv.caminhos.livre(x, 0.26) and not _perto_de_sentado(id, x, 0.2)
 				for outro in _reserva:
 					bom = bom and (outro == id or _reserva[outro].distance_to(x) > 0.95)
 				if bom:
