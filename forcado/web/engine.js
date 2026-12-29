@@ -18,7 +18,7 @@ const ENG = (() => {
   const FOG = `
   uniform vec3 uFogC,uFogC2,uFogDir; uniform vec2 uFog;
   vec3 fog(vec3 c, vec3 wp, float amt){ vec3 d=wp-cameraPosition; float l=length(d); float f=clamp((l-uFog.x)/(uFog.y-uFog.x),0.,1.); f=1.-(1.-f)*(1.-f); float m=dot(normalize(d),uFogDir)*.5+.5; return mix(c,mix(uFogC,uFogC2,m*m),f*amt); }`;
-  /* personagens: iluminação de Gouraud. A lanterna do jogador pinta de verde o lado esquerdo; a lua, de violeta o direito. */
+  /* personagens: iluminação de Gouraud, com a cor de cada peça reforçada para não se perder na luz. A lanterna do jogador pinta de verde o lado esquerdo; a lua, de violeta o direito. */
   function charMat(map, o = {}) {
     return new THREE.ShaderMaterial({
       uniforms: { ...U, map: { value: map }, uFlash: { value: 0 }, uFade: { value: 0 }, uGlow: { value: 1 }, uKey: { value: o.key ?? 1 }, uFill: { value: o.fill ?? 1 }, uWarm: { value: o.warm ?? 0 } },
@@ -36,7 +36,7 @@ const ENG = (() => {
         vL=mix(vec3(.004,.05,.035),vec3(.045,.06,.15),n.y*.5+.5) + uFill*vec3(.02,.47,.31)*gr + uKey*vec3(.42,.31,.86)*pow(vi,1.55) + vec3(.03,.05,.12)*tp + uWarm*vec3(.42,.17,.11)*(.35+.65*max(0.,v.z)) + min(pts(w.xyz,n,.25)*.42,vec3(.30));
         gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform sampler2D map,uDet; uniform float uFlash,uFade,uTime,uGlow; varying vec2 vUv; varying vec3 vL; varying vec3 vW; varying float vG; ${CAP} ${FOG}
-      void main(){ vec3 t=texture2D(map,vUv).rgb; float d=texture2D(uDet,vUv*5.).r*2.; vec3 c=cap(t*vL*2.45*mix(1.,d,.72),.37); c=mix(c,t*1.18*uGlow,vG); c+=uFlash*vec3(.9,.35,.45)*(t+.25);
+      void main(){ vec3 t=texture2D(map,vUv).rgb; float d=texture2D(uDet,vUv*5.).r*2.; vec3 s=max(mix(vec3(dot(t,vec3(.33))),t,1.7),0.); vec3 c=cap(s*mix(vec3(dot(vL,vec3(.33))),vL,.88)*2.15*mix(1.,d,.26),.33); c=mix(c,t*1.18*uGlow,vG); c+=uFlash*vec3(.9,.35,.45)*(t+.25);
         if(uFade>0.){ float h=fract(sin(dot(floor(vW*22.),vec3(12.9,78.2,37.7)))*43758.5); if(h<uFade) discard; c+=vec3(.2,1.,.7)*smoothstep(.12,.0,h-uFade)*step(.001,uFade); }
         gl_FragColor=vec4(fog(c,vW,1.-vG*.6),1.); }`,
       side: o.side ?? THREE.FrontSide
