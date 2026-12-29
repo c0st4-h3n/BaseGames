@@ -296,3 +296,199 @@ func _arrumar_a_vila() -> void:
 		if m.obras.todas(id).is_empty() and m.economia.pecas.get(id, 0) > 0:
 			await _construir(id, _vaga(id, Vector2i(12, 18)))
 	await _fechar_tela()
+
+
+# ------------------------------------------------------------------ o ataque
+## Do primeiro dia ate a tarde do ataque: a tela avisa na vespera, avisa no dia, e a besta fica do lado de onde eles vem.
+func _ate_a_tarde_do_ataque(bestas := 1) -> bool:
+	var m: Mundo = jogo.mundo
+	var avisou := false
+	while _dia() < 7 and not desistiu:
+		await _arrumar_a_vila()
+		var s := m.sinal()
+		if s.get("quando", "") == "hoje":
+			break
+		await _rotina("repolho", true, true)
+		if m.sinal().get("quando", "") == "amanha":
+			avisou = _le("pegadas")
+			_certo(avisou, "na véspera a tela fala das pegadas: %s" % [_escrito()])
+			await _foto("vespera")
+	_certo(m.sinal().get("quando", "") == "hoje", "o primeiro ataque vem na primeira semana (dia %d)" % _dia())
+	_certo(_le("Hoje à noite"), "no dia, o aviso fica na tela: %s" % [_escrito()])
+	await _colher_tudo()
+	await _replantar("repolho", true)
+	var lado: int = m.sinal().lados[0]
+	var perto := Vector2i(16, 13) + Vector2i((Mapa.RUMO[lado] * Vector2(8, 5)).round())
+	for i in bestas:
+		if m.economia.moedas >= 50:
+			await _construir("besta", _vaga("besta", perto))
+	if m.economia.moedas >= 15:
+		var q := _vaga("cerca", perto + Vector2i(2, 0))
+		await _riscar_no_chao("cerca", [q, q + Vector2i(1, 0), q + Vector2i(2, 0)] as Array[Vector2i])
+	await _fechar_tela()
+	_certo(not m.obras.todas("besta").is_empty(), "deu para construir ao menos uma besta antes da primeira noite")
+	print("       defesa: %d bestas, %d cercas, %d plantas, %d moedas [dia %d, %.0f s, %d toques]" % [m.obras.todas("besta").size(), m.obras.todas("cerca").size(), m.cultivos.canteiros.size(), m.economia.moedas, _dia(), _agora(), toques])
+	return not desistiu
+
+
+## A noite na rua, a manha com os numeros, o replay igualzinho, o conserto.
+func teste_ataque() -> void:
+	await _comecar(11)
+	var m: Mundo = jogo.mundo
+	await _ate_a_tarde_do_ataque()
+	await _ir_ate(Grade.centro(m.obras.todas("besta")[0].q) + Vector2(0, 1.4), 0.4)
+	await _esperar_a_noite()
+	_certo(jogo.assistir.na_rua, "quem está fora quando anoitece fica na rua, de lanterna")
+	var noite := {}
+	var comeco := relogio
+	await _quadros(60)
+	await _foto("rua")
+	var fez := await _ajudar_na_rua(noite)
+	var foi := m.estrago.duplicate() if m.ataque != null else {}
+	print("       na rua: %s em %.0f s, caíram %s de %s, %s plantas" % [fez, (relogio - comeco) / 60.0, foi.get("cairam"), foi.get("vieram"), foi.get("plantas")])
+	_certo(fez["Espantar"] > 0, "deu para espantar alguém com a lanterna")
+	var hoje := _dia()
+	await _ate(func() -> bool: return _dia() != hoje, 1200)
+	await _ate(func() -> bool: return jogo.manha.visible, 400)
+	await _quadros(60)
+	_certo(jogo.manha.visible, "de manhã o resumo da noite aparece")
+	await _foto("manha")
+	_certo(_le("%d de %d" % [foi.get("cairam", -1), foi.get("vieram", -1)]), "o resumo conta %s de %s: %s" % [foi.get("cairam"), foi.get("vieram"), _escrito()])
+	# o replay, em 4x, passo a passo igual ao que passou na tela
+	var antes: Dictionary = JSON.parse_string(JSON.stringify(m.para_dados()))
+	await _aperte("replay" if _tem_botao("Ver o replay") else "Rever a noite")
+	await _ate(func() -> bool: return jogo.assistir.aberto and jogo.assistir.replay, 60)
+	await _quadros(20)
+	await _foto("replay")
+	for i in 2:
+		await _aperte_este(jogo.assistir.painel._velocidade[1])
+	var visto := {}
+	for i in 5400:
+		if jogo.assistir.mundo == null or jogo.assistir.mundo.ataque == null or jogo.assistir.mundo.ataque.acabou:
+			break
+		_anotar_a_noite(visto)
+		await _quadros(1)
+	var iguais := 0
+	var outro := -1
+	for p: int in visto:
+		if noite.has(p):
+			iguais += 1
+			if visto[p] != noite[p] and (outro < 0 or p < outro):
+				outro = p
+	_certo(iguais > 50, "o replay mostra os mesmos passos da noite (%d em comum)" % iguais)
+	_igual(outro, -1, "e cada bicho está no mesmo lugar em cada um deles")
+	_igual(jogo.assistir.mundo.estrago.cairam, foi.get("cairam"), "o replay acaba com o mesmo número de caídos")
+	_igual(jogo.assistir.mundo.estrago.plantas, foi.get("plantas"), "e com as mesmas plantas perdidas")
+	_igual(_diferenca(antes, JSON.parse_string(JSON.stringify(m.para_dados())), ""), "", "ver o replay não muda nada na fazenda")
+	await _aperte("Fechar")
+	await _quadros(30)
+	if _com_tela():
+		await _fechar_tela()
+	await _consertar_tudo()
+	await _conferir_guardado("depois do ataque")
+	await _terminar()
+
+
+func _consertar_tudo() -> void:
+	var m: Mundo = jogo.mundo
+	for q: Vector2i in m.obras.feitas.keys():
+		if m.obras.feitas[q].rachada:
+			await _consertar(m.obras.em(q))
+			_marco("consertou %s" % m.obras.em(q).id)
+
+
+## A mesma noite sem ajuda: uma pela janela, outra dormindo. As duas tem que acabar igual.
+func teste_ataque_sem_ajuda() -> void:
+	var fim: Array[Dictionary] = []
+	for modo: String in ["janela", "dormindo"]:
+		await _comecar(11)
+		var m: Mundo = jogo.mundo
+		await _ate_a_tarde_do_ataque()
+		var hoje := _dia()
+		if modo == "janela":
+			await _esperar_a_noite()
+			await _aperte("Ver da janela")
+			await _quadros(30)
+			await _foto("janela")
+			_certo(not jogo.assistir.na_rua and _tem_botao("Sair e ajudar"), "da janela dá para voltar para a rua")
+			await _aperte("1x")
+			_certo(_tem_botao("2x"), "e para acelerar")
+			await _ate(func() -> bool: return _dia() != hoje, 9000)
+		else:
+			await _dormir_na_cama()
+		await _ate(func() -> bool: return jogo.manha.visible, 600)
+		await _quadros(60)
+		_certo(jogo.manha.visible, "%s: o resumo aparece de manhã" % modo)
+		await _foto("manha %s" % modo)
+		var e: Dictionary = m.foto.get("estrago", {}) if m.foto.has("estrago") else {}
+		fim.append({texto = " / ".join(_escrito()), plantas = m.cultivos.canteiros.values().map(func(c: Dictionary) -> String: return c.cultivo), raspas = m.economia.total("raspa"), e = e})
+		print("       %s: %s" % [modo, fim[-1].texto])
+		if _com_tela():
+			await _fechar_tela()
+		await _conferir_guardado("depois da noite %s" % modo)
+		await _terminar()
+	_igual(fim[0].texto, fim[1].texto, "ver da janela e dormir dão a mesma noite")
+	_igual(fim[0].plantas, fim[1].plantas, "com as mesmas plantas comidas")
+	_igual(fim[0].raspas, fim[1].raspas, "e as mesmas raspas")
+
+
+## A segunda semana traz o Grandao. No meio da noite o app fecha sem avisar: ao abrir, a mesma noite continua de onde estava.
+func teste_ataque_do_grandao() -> void:
+	await _comecar(11)
+	var m: Mundo = jogo.mundo
+	await _ate_a_tarde_do_ataque()
+	await _dormir_na_cama()
+	await _ate(func() -> bool: return jogo.manha.visible, 600)
+	while _dia() < 14 and m.sinal().get("quando", "") != "hoje" and not desistiu:
+		await _arrumar_a_vila()
+		await _consertar_tudo()
+		await _rotina("milho", true, true)
+	_certo(m.sinal().get("quando", "") == "hoje", "o segundo ataque vem na segunda semana (dia %d)" % _dia())
+	await _colher_tudo()
+	await _replantar("milho", true)
+	# cerca na frente de onde eles vem, e mais uma besta
+	var lado: int = m.sinal().lados[0]
+	var perto := Vector2i(16, 13) + Vector2i((Mapa.RUMO[lado] * Vector2(9, 6)).round())
+	await _construir("besta", _vaga("besta", perto))
+	var q := _vaga("cerca", perto + Vector2i(1, 1))
+	await _riscar_no_chao("cerca", [q, q + Vector2i(1, 0), q + Vector2i(2, 0), q + Vector2i(3, 0)] as Array[Vector2i])
+	await _fechar_tela()
+	await _ir_ate(Grade.centro(m.obras.todas("besta")[0].q) + Vector2(0, 1.4), 0.4)
+	await _esperar_a_noite()
+	await _quadros(60)
+	await _foto("grandao chegando")
+	var noite := {}
+	var fez := await _ajudar_na_rua(noite, 700)
+	var e := m.estrago.duplicate()
+	var passos: int = m.ataque.passos
+	_certo(not m.ataque.acabou, "a noite do Grandão ainda está no meio depois de %d passos" % passos)
+	_fechar_o_jogo(true)                        # saiu para atender: o sistema mata o app depois
+	await _reabrir()
+	m = jogo.mundo
+	_certo(m.ataque != null and jogo.assistir.aberto, "reabrindo no meio do ataque, a noite continua")
+	if m.ataque != null:
+		_certo(absi(m.ataque.passos - passos) < 12, "no mesmo passo: era %d, voltou no %d" % [passos, m.ataque.passos])
+		_igual(m.estrago.cairam, e.cairam, "com os mesmos caídos")
+		_igual(m.ajudas.size(), int(e.ajudas), "e as mesmas ajudas")
+	await _foto("noite reaberta")
+	if jogo.assistir.aberto and not jogo.assistir.na_rua:
+		await _aperte("Sair e ajudar")
+	var mais := await _ajudar_na_rua(noite)
+	for k: String in mais:
+		fez[k] += mais[k]
+	e = m.estrago.duplicate()
+	print("       Grandão: %s, caíram %d de %d, %d plantas, %d cercas, %d itens" % [fez, e.cairam, e.vieram, e.plantas, e.cercas, e.itens])
+	_certo(fez["Espantar"] > 0 and fez["Levantar"] > 0, "deu para espantar e para levantar cerca pelo botão: %s" % fez)
+	var hoje := _dia()
+	await _ate(func() -> bool: return _dia() != hoje, 1500)
+	await _ate(func() -> bool: return jogo.manha.visible, 400)
+	await _quadros(60)
+	await _foto("manha do grandao")
+	_certo(_le("%d de %d" % [e.cairam, e.vieram]), "o resumo conta %d de %d: %s" % [e.cairam, e.vieram, _escrito()])
+	if e.venceu:
+		_igual(m.economia.pecas.trofeu_grandao, 1, "venceu o Grandão: troféu guardado uma vez só")
+	await _fechar_tela()
+	await _consertar_tudo()
+	await _rotina("milho")
+	await _conferir_guardado("no dia seguinte ao Grandão")
+	await _terminar()

@@ -24,7 +24,6 @@ var sem_ordem := 0                              ## vezes em que a dica nao disse
 var parte := ""                                 ## so esta parte da jornada longa
 
 var _escuta := Escuta.new()
-var _preco_lido := 0
 var _antes := {}                                ## o que havia na tela na olhada passada: so confere o que parou de mexer
 var _olhadas: Dictionary[int, bool] = {}
 var _andando := false
@@ -467,9 +466,12 @@ func _com_tela() -> bool:
 # ------------------------------------------------------------------ andar
 
 func _direcional() -> VirtualJoystick:
-	for d: VirtualJoystick in [jogo.hud.direcional, jogo.assistir.painel.get(&"direcional")]:
-		if d != null and d.is_visible_in_tree():
-			return d
+	if jogo.hud.direcional.is_visible_in_tree():
+		return jogo.hud.direcional
+	if jogo.assistir.na_rua:                    # a noite tem o dela
+		for d: VirtualJoystick in jogo.assistir.painel._rua.find_children("*", "VirtualJoystick", true, false):
+			if d.is_visible_in_tree():
+				return d
 	return null
 
 
@@ -897,7 +899,13 @@ func _trazer_chao(q: Vector2i) -> bool:
 ## Abre o martelo e poe esta peca na mao, pela aba e pelo cartao.
 func _pegar_peca(id: String) -> bool:
 	if jogo.construir.aberto and jogo.construir.id == id:
-		return true                             # a conversa ja abriu com ela na mao
+		return true                             # a conversa ja abriu com ela na mao, ou acabou de por outra igual
+	if jogo.construir.aberto and jogo.construir.id != "":
+		for b: Dictionary in _olhar().botoes:   # larga a outra no X para a lista voltar
+			if b.textos.is_empty() and _e_o_xis(b.c):
+				await _aperte_este(b.c)
+				await _quadros(15)
+				break
 	if not jogo.construir.aberto:
 		await _aperte_este(jogo.hud._construir)
 		if not await _ate(func() -> bool: return jogo.construir.aberto, 60):
@@ -912,10 +920,6 @@ func _pegar_peca(id: String) -> bool:
 	if not p._casas.has(id):
 		return _falhou("não achei %s em nenhuma aba do construir" % id)
 	await _trazer(p._casas[id].botao)
-	_preco_lido = 0
-	for l: Dictionary in _olhar().textos:       # o preco embaixo da foto
-		if _preco_lido == 0 and l.botao != null and l.botao.c == p._casas[id].botao and l.texto.is_valid_int():
-			_preco_lido = int(l.texto)
 	await _aperte_este(p._casas[id].botao)
 	return jogo.construir.id == id or _falhou("toquei em %s e não veio para a mão: %s" % [id, p._dita])
 
@@ -936,10 +940,14 @@ func _construir(id: String, q: Vector2i, giro := 0) -> bool:
 		return _falhou("toquei no chão em %s e a peça foi para %s" % [q, c._q])
 	while c._giro != giro:
 		await _aperte_este(c.painel._botoes.girar)
-	var compra := "Construir" in _textos_de(c.painel._botoes.confirmar)
+	var preco := 0                              # o numero ao lado da moeda, embaixo do nome da peca
+	if "Construir" in _textos_de(c.painel._botoes.confirmar):
+		for l: Dictionary in _olhar().textos:
+			if preco == 0 and l.botao == null and l.texto.is_valid_int() and l.r.position.y > _tela().size.y * 0.7:
+				preco = int(l.texto)
 	var antes: int = jogo.mundo.economia.moedas
 	await _aperte_este(c.painel._botoes.confirmar)
-	_pagou(antes, -_preco_lido if compra else 0, "construir %s" % id)
+	_pagou(antes, -preco, "construir %s" % id)
 	return jogo.mundo.obras.id_em(q) == id or _falhou("não deu para pôr %s em %s: %s" % [id, q, c.painel._dita])
 
 
@@ -1542,6 +1550,65 @@ func _acordar(hoje: int) -> bool:
 		return _falhou("a cortina da noite não abriu")
 	await _quadros(12)
 	return true
+
+
+# ------------------------------------------------------------------ a noite
+## Uma linha para cada passo da noite que a tela mostrou: onde esta cada bicho e o que faz. Serve para comparar com o replay.
+func _anotar_a_noite(em: Dictionary) -> void:
+	var a: Ataque = jogo.assistir.mundo.ataque if jogo.assistir.mundo != null else null
+	if a == null or a.passos in em:
+		return
+	var l := []
+	for i in a.pos.size():
+		l.append([roundi(a.pos[i].x * 1000), roundi(a.pos[i].y * 1000), a.estado[i]])
+	em[a.passos] = hash(l)
+
+
+## Na rua, de lanterna: corre para quem ameaca, levanta o que caiu e recarrega a besta, sempre pelo botao grande.
+## Volta quando a noite acaba. `em` recebe as anotacoes da noite. Devolve {Espantar, Levantar, Recarregar}: quantas vezes.
+func _ajudar_na_rua(em: Dictionary, limite := 5400) -> Dictionary:
+	var assistir: Assistir = jogo.assistir
+	var fez := {"Espantar": 0, "Levantar": 0, "Recarregar": 0}
+	var solta := 0
+	for i in limite:
+		if not assistir.na_rua or assistir.mundo.ataque == null or assistir.mundo.ataque.acabou or desistiu:
+			break
+		_anotar_a_noite(em)
+		var a := assistir.mundo.ataque
+		var aqui: Vector2 = jogo.heroi.lugar()
+		var diz := assistir.painel._acao_nome.text
+		var alvo := Vector2.INF
+		for q in a.caidas:
+			if fez["Levantar"] < 2 and a._meio_de_pe(q).distance_to(aqui) < alvo.distance_to(aqui):
+				alvo = a._meio_de_pe(q)
+		if alvo == Vector2.INF and fez["Recarregar"] < 1 and fez["Espantar"] > 0:
+			for b in a.bestas:
+				if b.pode <= a.passos and b.p.distance_to(aqui) < alvo.distance_to(aqui):
+					alvo = b.p
+		if alvo == Vector2.INF:
+			for k in a.pos.size():
+				if a.na_fazenda(k) and a.estado[k] != Ataque.Estado.FUGINDO and a.pos[k].distance_to(aqui) < alvo.distance_to(aqui):
+					alvo = a.pos[k]
+		if diz != "" and solta <= 0 and not jogo.heroi.ocupado():
+			_andar(Vector2.ZERO)
+			await _aperte_este(assistir.painel._acao, 3)
+			fez[diz] = fez.get(diz, 0) + 1
+			solta = 40
+		elif alvo == Vector2.INF or aqui.distance_to(alvo) < 0.7:
+			_andar(Vector2.ZERO)
+		else:
+			var via := _caminho(aqui, alvo)
+			var vai := alvo if via.size() < 2 else via[1]
+			_andar((vai - aqui).normalized())
+		solta -= 1
+		await _quadros(1)
+	_andar(Vector2.ZERO)
+	return fez
+
+
+## Espera anoitecer do lado de fora, sem fazer nada. Verdade quando eles chegaram.
+func _esperar_a_noite() -> bool:
+	return await _ate(func() -> bool: return jogo.assistir.aberto, 20000) or _falhou("esperei anoitecer e o ataque não começou")
 
 
 # ------------------------------------------------------------------ o conferidor
