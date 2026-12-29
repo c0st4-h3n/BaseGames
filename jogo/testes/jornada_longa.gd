@@ -199,6 +199,85 @@ func teste_vila() -> void:
 	await _terminar()
 
 
+## Um dia inteiro olhando a rua: quem mora aqui anda, nao entra em obra nem some, e atende quando se chega perto, a qualquer hora.
+func teste_vizinhos_na_rua() -> void:
+	await _comecar(11)
+	var m: Mundo = jogo.mundo
+	if not _tem_rua():
+		print("       ninguém na rua nesta versão")
+		await _terminar()
+		return
+	await _rotina("repolho")
+	var chegou: Vector2 = jogo.vila_viva.onde(m.vila.esperando)
+	await _ir_ate(chegou + Vector2(0, -2.5), 0.4, Callable(), 900)
+	await _foto("no portao")
+	var alto := _tela().size.y
+	var pes: Vector2 = jogo.ambiente.camera.unproject_position(Vector3(chegou.x, 0.0, chegou.y))
+	print("       quem chegou está em %s: os pés aparecem em %s, numa tela de %.0f de alto" % [chegou, pes.round(), alto])
+	await _arrumar_a_vila()
+	while _dia() < 5 and not desistiu:
+		await _rotina("repolho")
+		await _arrumar_a_vila()
+	await _colher_tudo()
+	var v: Node = jogo.vila_viva
+	var quem: Array = m.vila.presentes()
+	_certo(not quem.is_empty(), "alguém já mora aqui no dia 5")
+	var andou := {}
+	var antes := {}
+	var parado := {}
+	var dentro := {}
+	var falou := 0
+	var proxima := 0.0
+	while m.relogio.parte() < 0.7 and not desistiu:
+		await _quadros(6)
+		for id: String in quem:
+			if v.em_casa(id):
+				antes.erase(id)
+				continue
+			var p: Vector2 = v.onde(id)
+			if antes.has(id):
+				var passo: float = p.distance_to(antes[id])
+				andou[id] = andou.get(id, 0.0) + passo
+				_certo_so_se(passo < 1.5, "%s pulou %.1f m de um lugar para outro" % [id, passo])
+			antes[id] = p
+			if jogo.cenario.dentro(p, -0.6):           # a frente da casa, em cima do piso dela, e lugar de ficar
+				var onde := "%s em (%.1f, %.1f)%s" % [_obra_em(p), p.x, p.y, " " + v.sei[id].assento if v.sei[id].assento != "" else ""]
+				dentro[id + ": " + onde] = dentro.get(id + ": " + onde, 0) + 1
+				if dentro[id + ": " + onde] == 12:
+					await _foto("dentro de obra " + id)
+		if m.relogio.parte() >= proxima:
+			proxima = m.relogio.parte() + 0.15
+			for id: String in quem:
+				if not v.em_casa(id):
+					var de := _agora()
+					if await _chamar(id):
+						await _ouvir_falas()
+						if _com_tela():
+							await _fechar_tela()
+						falou += 1
+						parado[id] = maxf(parado.get(id, 0.0), _agora() - de)
+					antes.clear()
+	print("       andaram %s m; conversas %d; a mais demorada, com a caminhada, %s s; dentro de obra %s" % [andou, falou, parado, dentro])
+	for id: String in quem:
+		_certo(andou.get(id, 0.0) > 3.0, "%s andou pela fazenda: %.1f m" % [id, andou.get(id, 0.0)])
+	_certo(dentro.is_empty(), "ninguém atravessou obra: %s" % [dentro])
+	_certo(falou >= quem.size() * 2, "deu para conversar ao longo do dia: %d vezes" % falou)
+	await _foto("na rua")
+	await _terminar()
+
+
+func _obra_em(p: Vector2) -> String:
+	for o: Dictionary in jogo.mundo.obras.feitas.values():
+		if Obras.distancia(o, p) < 0.3:
+			return o.id
+	return "coisa do cenário"
+
+
+func _certo_so_se(vale: bool, aviso: String) -> void:
+	if not vale:
+		_certo(false, aviso)
+
+
 ## Alguem no portao: com a rua viva, vai la conversar e escolhe o lugar pela conversa. Sem ela, pelo martelo, como a dica manda.
 func _receber(id: String, perto: Vector2i) -> void:
 	var c: PainelConversa = jogo.telas[&"conversa"]
