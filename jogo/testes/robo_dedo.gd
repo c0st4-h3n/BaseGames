@@ -176,6 +176,23 @@ func _riscar(pontos: Array[Vector2], quadros := 14, dedo := 1) -> void:
 	await _quadros(3)
 
 
+## Dois dedos juntos puxando o chao.
+func _com_dois_dedos(de: Vector2, quanto: Vector2) -> void:
+	var lado := Vector2(110, 0)
+	_desce(de, 1)
+	await _quadros(2)
+	_desce(de + lado, 2)
+	await _quadros(2)
+	for k in 16:
+		for x: Array in [[1, Vector2.ZERO], [2, lado]]:
+			_arrasta(de + x[1] + quanto * (k + 1.0) / 16.0, x[0])
+		await _quadros(1)
+	_sobe(de + quanto, 1)
+	await _quadros(1)
+	_sobe(de + lado + quanto, 2)
+	await _quadros(4)
+
+
 func _soltar_tudo() -> void:
 	_andar(Vector2.ZERO)
 	_largar_botao()
@@ -807,7 +824,11 @@ func _trazer_chao(q: Vector2i) -> bool:
 				break
 		if de == Vector2.INF:
 			de = _tela().size * Vector2(0.5, 0.45)
-		await _riscar([de, de + falta], 16)
+		var c := jogo.ajustes.construcao(jogo.construir.id) as Construcao
+		if c != null and (c.riscar or jogo.construir._fila):    # com um dedo so, risca. O mapa anda com dois
+			await _com_dois_dedos(de, falta)
+		else:
+			await _riscar([de, de + falta], 16)
 	return _chao_livre(_na_tela(q))
 
 
@@ -850,19 +871,24 @@ func _construir(id: String, q: Vector2i, giro := 0) -> bool:
 	return jogo.mundo.obras.id_em(q) == id or _falhou("não deu para pôr %s em %s: %s" % [id, q, c.painel._dita])
 
 
-## Risca com o dedo por estes quadrados (esteira, cerca, caminho).
+## Risca com o dedo por estes quadrados (esteira, cerca, caminho). Se nao cabe tudo na tela, risca por pedacos, emendando.
 func _riscar_no_chao(id: String, passos: Array[Vector2i]) -> bool:
 	if jogo.construir.id != id and not await _pegar_peca(id):
 		return false
-	if not await _trazer_chao(passos[passos.size() / 2]):
-		return _falhou("não consegui ver onde riscar %s" % id)
-	var pontos: Array[Vector2] = []
-	for q in passos:
-		pontos.append(_na_tela(q))
-		if not _chao_livre(pontos[-1]):
-			return _falhou("o quadrado %s está fora da tela ou coberto na hora de riscar" % q)
-	await _riscar(pontos, 5)
-	await _quadros(10)
+	var de := 0
+	while de < passos.size() - 1 and not desistiu:
+		await _trazer_chao(passos[mini(de + 4, passos.size() - 1)])
+		var pontos: Array[Vector2] = []
+		for i in range(de, passos.size()):
+			var p := _na_tela(passos[i])
+			if not _chao_livre(p):
+				break
+			pontos.append(p)
+		if pontos.size() < 2:
+			return _falhou("o quadrado %s está fora da tela ou coberto na hora de riscar" % passos[de])
+		await _riscar(pontos, 5)
+		await _quadros(10)
+		de += pontos.size() - 1
 	return true
 
 
@@ -1007,7 +1033,7 @@ func _obedecer(frase: String) -> bool:
 			return ganhou > 0
 		&"comprar":
 			var qual := _planta_citada(frase)
-			var n := await _comprar_semente(qual if qual != "" else "repolho", 4)
+			var n := await _comprar_semente(qual if qual != "" else m.da_estacao()[0].id, 4)
 			await _fechar_tela()
 			if n > 0 and qual != "":
 				await _escolher(qual)
@@ -1043,10 +1069,42 @@ func _obedecer(frase: String) -> bool:
 	return false
 
 
+## A planta desta estacao que acaba virando este item: ela mesma, ou o que a maquina certa faz com ela.
+func _planta_para(item: String, fundo := 0) -> String:
+	var m: Mundo = jogo.mundo
+	for c in m.da_estacao():
+		if c.id == item:
+			return c.id
+	if fundo < 4:
+		for r in jogo.ajustes.receitas:
+			if r.sai == item and not m.obras.todas(r.maquina).is_empty():
+				for entra: String in r.entra:
+					var p := _planta_para(entra, fundo + 1)
+					if p != "":
+						return p
+	return ""
+
+
+## Que semente a pessoa compraria depois de ler isto: a planta citada, ou a que vira o item citado.
+func _semente_para(frase: String) -> String:
+	var qual := _planta_citada(frase)
+	if qual != "" and jogo.mundo.na_estacao(qual):
+		return qual
+	var nomes := {}
+	for i: Item in jogo.ajustes.itens().values():
+		nomes[i.nome] = i.id
+		nomes[i.plural] = i.id
+	var item := _citado(frase, nomes)
+	qual = _planta_para(item) if item != "" else ""
+	return qual if qual != "" else jogo.mundo.da_estacao()[0].id
+
+
 ## Um dia comum: colhe, vende a sobra, enche os vazios, abastece o que da, rega e dorme.
 ## E o que resta fazer quando a dica nao manda nada.
-func _rotina(planta := "repolho", dorme := true) -> void:
+func _rotina(planta := "", dorme := true) -> void:
 	var m: Mundo = jogo.mundo
+	if planta == "" or not m.na_estacao(planta):
+		planta = m.da_estacao()[0].id
 	var sem := Guia.com_semente(m, jogo.na_mao)
 	if sem != "":
 		await _escolher(sem)
@@ -1190,7 +1248,7 @@ func _viver_pela_dica(ate: Callable, dias: int, conta := true) -> void:
 			teima = 0
 			await _ler(d)
 		if teima > 2 or not await _obedecer(d):
-			await _rotina(_planta_citada(d) if _planta_citada(d) != "" else "repolho")
+			await _rotina(_semente_para(d))
 			sem_ordem += 1
 		teima += 1
 
