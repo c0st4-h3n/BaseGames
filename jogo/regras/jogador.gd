@@ -449,7 +449,7 @@ func _enfeitar() -> void:
 	for vez in 3:
 		var melhor: Construcao = null
 		for c in m.ajustes.construcoes:
-			if c.tipo in ["enfeite", "movel", "chao"] and not m.tem_peca(c.id) and m.falta_para(c.id) == "" and _sobra_para(c.custa) >= 0 and (melhor == null or c.preco < melhor.preco):
+			if c.tipo in ["enfeite", "movel", "chao"] and not m.tem_peca(c.id) and m.falta_para(c.id) == "" and _sobra_para(c.custa) >= 0 and (melhor == null or _antes(c, melhor)):
 				melhor = c
 		if melhor == null or m.economia.moedas < melhor.preco + 60 + 4 * m.economia.terra or not m.comprar_peca(melhor.id):
 			break
@@ -458,6 +458,11 @@ func _enfeitar() -> void:
 	if viz != null:
 		_repetir()
 	_enfeitou = m.relogio.dia
+
+
+## O que a estacao leva embora vem antes do que se compra o ano todo; depois, o mais barato.
+static func _antes(a: Construcao, b: Construcao) -> bool:
+	return a.preco < b.preco if (a.estacao >= 0) == (b.estacao >= 0) else a.estacao >= 0
 
 
 ## Quanto do material mais apertado sobra depois disto, sem contar o que esta guardado para maquina, pesquisa e terra.

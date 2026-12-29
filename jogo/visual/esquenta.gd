@@ -6,11 +6,11 @@ extends Node3D
 ## e so quando a peca e desenhada. Ate ficar pronto ela sai escura, sem o sol: era assim que nascia o primeiro balao de maquina.
 ## Fontes e medida em docs/pesquisa/acabamento.md.
 
-const POSES := 12
+const QUADROS := 60                             ## desenhados: enquanto a tela de criar a pessoa apaga o mundo, a conta espera
 const LONGE := 16.0                             ## metros na frente da camera: ela so ve a partir de 12, e a pessoa esta a 30
 
 var graos: Array[MultiMeshInstance3D] = []
-var _resta := POSES
+var _resta := QUADROS
 
 
 func _init(malhas: Dictionary[String, Mesh], material: Material) -> void:
@@ -37,12 +37,11 @@ func _init(malhas: Dictionary[String, Mesh], material: Material) -> void:
 			no.position.x = luzes
 			add_child(no)
 			graos.append(no)
-	Compasso.bateu.connect(_bateu)
 
 
-func _bateu(_n: int) -> void:
+func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null:
+	if camera == null or get_viewport().disable_3d:
 		return
 	global_transform = camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(-1, 0, -LONGE))
 	_resta -= 1

@@ -11,6 +11,7 @@ signal quis_construir
 signal quis_caderno
 signal apertou_segunda                          ## o botao pequeno, em cima do grande
 
+const LER := 0.055                              ## segundos por letra de recado
 const BOTAO := 200.0
 const CASA := 108.0                             ## cada lugar da barra
 const JUNTO := 10
@@ -285,8 +286,9 @@ static func soltar_dedos() -> void:
 	Input.flush_buffered_events()
 
 
-## Recado curto que some sozinho.
-func recado(frase: String, segundos := 2.6) -> void:
+## Recado curto que some sozinho. Sem dizer quantos segundos, fica o tempo de ler.
+func recado(frase: String, segundos := 0.0) -> void:
+	segundos = segundos if segundos > 0.0 else maxf(2.6, frase.length() * LER)
 	var folhas := _em_folhas(frase)
 	_recado_texto.text = folhas[0]
 	_por_recado()

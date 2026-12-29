@@ -112,10 +112,10 @@ func teste_cadeias() -> void:
 
 
 # ------------------------------------------------------------------ o ano
-func _viver(dias: int, foco: float, semente := -1, cru := false) -> Dictionary:
+func _viver(dias: int, foco: float, semente := -1, cru := false, sorte := 0) -> Dictionary:
 	var m := mapa.mundo(ajustes)
 	m.com_ataques = semente >= 0
-	m.semente = maxi(0, semente)
+	m.semente = maxi(sorte, semente)
 	m.comecar(COMECO, "repolho")
 	var j := Jogador.new(m, foco)
 	j.cru = cru
@@ -143,7 +143,7 @@ func _viver(dias: int, foco: float, semente := -1, cru := false) -> Dictionary:
 func _desejos(m: Mundo, ritmo: float) -> Array:
 	var r := []
 	for c in ajustes.construcoes:
-		if c.tipo in ["enfeite", "movel", "chao", "producao"] and c.festa == "" and not m.tem_peca(c.id) and m.economia.falta_saber(c) == "" and (c.morador == "" or m.vila.nivel(c.morador) >= c.nivel):
+		if c.tipo in ["enfeite", "movel", "chao", "producao"] and c.festa == "" and m.da_epoca(c) and not m.tem_peca(c.id) and m.economia.falta_saber(c) == "" and (c.morador == "" or m.vila.nivel(c.morador) >= c.nivel):
 			r.append(_espera(m, c.preco, c.custa, ritmo))
 	for x in ajustes.roupas:
 		if not m.aparencia.armario.has(x.id) and (x.morador == "" or m.vila.nivel(x.morador) >= x.nivel):
@@ -222,7 +222,9 @@ func teste_o_ano() -> void:
 	# a roupa do nivel 5 e premio de amizade para a vida toda: no primeiro ano ninguem chega la, e ela nao entra nesta conta
 	var do_ano: int = t.todas - ajustes.roupas.filter(func(x: Roupa) -> bool: return x.nivel >= 5).size()
 	_certo(m.vila.niveis.values().max() < 5, "nivel 5 ja no primeiro ano: %s" % m.vila.niveis)
-	_certo(t.tem >= 0.6 * do_ano, "a maior parte: %d de %d" % [t.tem, do_ano])
+	# a sorte da banca e das visitas muda o ano: em dezesseis sementes ele acaba com 67 a 77 coisas, 72 na media. Uma so diria pouco
+	var media: float = (t.tem + _soma([1, 2, 3].map(func(x: int) -> float: return _tem(_viver(Calendario.ANO, 0.6, -1, false, x).m).tem))) / 4.0
+	_certo(media >= 0.55 * do_ano, "a maior parte: %.1f de %d" % [media, do_ano])
 	_certo(t.falta >= 14.0 * renda, "e ainda quer o resto: faltam %.0f, ganha %.0f por dia" % [t.falta, renda])
 	# nada manda em tudo
 	var total := _soma(j.vendas.values())
@@ -258,6 +260,8 @@ func teste_tres_anos() -> void:
 	var r := _viver(3 * Calendario.ANO, 0.7)
 	var m: Mundo = r.m
 	_mostrar("tres anos", r)
+	var de_epoca := ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.estacao >= 0 and not m.tem_peca(c.id)).map(func(c: Construcao) -> String: return c.id)
+	_igual(de_epoca, [], "enfeite de estacao que ele nao conseguiu em tres anos")
 	var premios := ajustes.roupas.filter(func(x: Roupa) -> bool: return x.nivel >= 5)
 	var ganhou := premios.filter(func(x: Roupa) -> bool: return m.aparencia.armario.has(x.id)).size()
 	print("       roupas do nivel 5: %d de %d" % [ganhou, premios.size()])

@@ -180,7 +180,7 @@ func teste_esquenta_ao_abrir() -> void:
 	if e == null:
 		_fechar()
 		return
-	e._bateu(0)
+	e._process(0.0)
 	var camera := get_viewport().get_camera_3d()
 	var luzes := e.find_children("*", "OmniLight3D", false, false)
 	var tem := {}
@@ -192,9 +192,10 @@ func teste_esquenta_ao_abrir() -> void:
 	for peca in jogo.efeitos._malhas:
 		for n in 3:
 			_certo(tem.has("%d %d" % [(jogo.efeitos._malhas[peca] as ArrayMesh).surface_get_format(0), n]), "%s com %d luzes" % [peca, n])
-	for i in Esquenta.POSES + 1:
-		if is_instance_valid(e):
-			e._bateu(0)
-	await _quadros(2)
+	get_viewport().disable_3d = true
+	await _quadros(Esquenta.QUADROS + 5)
+	_certo(is_instance_valid(e), "com o mundo apagado nada e desenhado: espera")
+	get_viewport().disable_3d = false
+	await _quadros(Esquenta.QUADROS + 5)
 	_certo(not is_instance_valid(e), "e some sozinho")
 	_fechar()

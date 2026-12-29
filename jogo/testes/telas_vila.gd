@@ -776,7 +776,8 @@ func teste_de_onde_vem() -> void:
 	var linhas: Array = m.ajustes.roupas.filter(func(r: Roupa) -> bool: return not r.comeca) + m.ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.tipo == "enfeite")
 	for x: Resource in linhas:
 		var frase := VilaPecas.de_onde(m, x)
-		_certo(frase.begins_with(x.nome + ": ") and frase.ends_with(".") and frase.length() < 125, "%d letras: %s" % [frase.length(), frase])
+		var folhas: Array[String] = jogo.hud._em_folhas(frase)
+		_certo(frase.begins_with(x.nome + ": ") and frase.ends_with(".") and folhas.size() == 1 and folhas[0].count("\n") <= 2, "nao cabe em tres linhas: %s" % frase)
 		if x is Construcao and x.festa != "":
 			_certo("Grandão" in frase if x.festa == "grandao" else "dia 14" in frase, frase)
 			continue
@@ -790,6 +791,17 @@ func teste_de_onde_vem() -> void:
 			_certo(not "amizade" in VilaPecas.de_onde(m, x), "ja e amigo: so o preco")
 			m.vila.niveis.erase(x.morador)
 	_igual(VilaPecas.de_onde(m, m.ajustes.construcao("guarda_sol")), "Guarda-sol: só no verão, por 200 moedas e 5 carretéis de linha.", "a frase inteira")
+	# frase comprida fica o tempo de ler, e nao tampa o toque nas medalhas atras dela
+	var c := _caderno()
+	jogo._abrir_tela(&"caderno", {aba = &"album", id = "roupas"})
+	await _quadros(20)
+	jogo.hud.recado(VilaPecas.de_onde(m, m.ajustes.roupa("capa_guara")))
+	await _quadros(5 * 60)
+	_certo(jogo.hud._recado.visible and jogo.hud._recado.modulate.a == 1.0, "cinco segundos depois ainda se le")
+	var a: VilaPagAlbum = c.paginas[&"album"]
+	_certo(jogo.hud._recado.get_global_rect().intersects((a.medalhas[&"enfeites"] as Control).get_global_rect()), "esta na frente da medalha")
+	await _apertar(a.medalhas[&"enfeites"])
+	_igual(a.pagina, &"enfeites", "e o toque passa por ele")
 	_fechar()
 
 

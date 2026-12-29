@@ -189,7 +189,7 @@ static func cena(jogo: Node, nome: String) -> void:
 						mesa._levar_na_festa(id, 99)
 			if p.size() > 1 and p[1] == "serve":
 				mesa._para_que(p[2])
-		"album":                                 # album-<pagina>-<vazia|meio|cheia>[-<quanto rolou>]
+		"album":                                 # album-<pagina>-<vazia|meio|cheia>[-<quanto rolou>[-<id da figurinha tocada>]]
 			if p[2] != "vazia":
 				cheia(m, 2)
 				ter(m, 2 if p[2] == "meio" else 1)
@@ -199,6 +199,8 @@ static func cena(jogo: Node, nome: String) -> void:
 				await t.process_frame
 				await t.process_frame
 				(cad.paginas[&"album"].get_child(0) as ScrollContainer).scroll_vertical = int(p[3])
+			if p.size() > 4:
+				jogo.hud.recado(VilaPecas.de_onde(m, m.ajustes.roupa(p[4]) if p[1] == "roupas" else m.ajustes.construcao(p[4])))
 		"caderno":                               # caderno-<aba>[-inicio|-<id>]
 			if p.size() > 2 and p[2] == "inicio":
 				pass
