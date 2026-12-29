@@ -39,6 +39,10 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 | `cenario.py` | Peças do cenário e `cenario.json` (a prova de velocidade usa os dois: não mexer) |
 | `fazenda.py` | Peças do Marco 1: terra, brotos, colheita, caixote, mira, seta, caminho, flor leve |
 | `maquinas.py` | Peças do Marco 2: máquinas, esteiras, defesa, itens, marcas do ataque, enfeites; e `maquinas.json` com os pontos de encaixe |
+| `criacao.py` | Cercados, bichos em troca de malha, tacho, queijeira e tear; e `criacao.json` com os pontos de encaixe |
+| `defesas.py` | Isca, esguicho e jato; e `defesas.json` |
+| `ressecados.py` | Casca, Poeira e Grandão com os 4 chapéus; e `poeira.json`, `grandao.json`. `conferir_criacao.py` confere os três |
+| `casas.py`, `estacoes.py` | As 12 casas, a praça, o quarto, as árvores por estação e a terra seca; `conferir_casas.py` confere |
 | `plantas.py`, `itens.py` | As 9 plantas novas em todas as idades, o que se colhe e os itens da esteira; `conferir_plantas.py` confere os dois |
 | `mapa.py` | O mapa jogável de 32 x 24 m, `fazenda.json`. Não precisa do Blender e roda na hora |
 | `icone.py` | Os quatro ícones em `jogo/icone*.png`, renderizados no Blender com o modelo cheio, não com a malha do jogo |

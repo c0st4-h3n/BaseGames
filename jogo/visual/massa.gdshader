@@ -13,6 +13,8 @@ uniform vec3 cor_fenda : source_color = vec3(0.27, 0.19, 0.15);
 uniform float brilho = 1.0;
 // 1 em quem esta se mexendo: a superficie muda um pouco a cada pose, como massa remexida a mao.
 instance uniform float vivo : hint_range(0.0, 1.0) = 0.0;
+// A cor escolhida para a parte marcada com UV2.x = 1 (pele, cabelo, roupa, parede). Entre 0 e 1, toma so um pouco da cor.
+instance uniform vec4 tom : source_color = vec4(1.0);
 
 varying float tipo;
 
@@ -34,7 +36,7 @@ void fragment() {
 	float polida = 1.0 - smoothstep(0.02, 0.3, abs(tipo - 0.5));
 	float acesa = 1.0 - smoothstep(0.02, 0.3, tipo);
 	float massa = (1.0 - polida) * (1.0 - acesa);
-	vec3 cor = COLOR.rgb;
+	vec3 cor = COLOR.rgb * mix(vec3(1.0), tom.rgb, UV2.x);
 	if (seca > 0.0) {
 		cor = mix(cor, cor_fenda * (0.4 + cor), (1.0 - texture(fendas, UV).r) * seca * massa);
 	}

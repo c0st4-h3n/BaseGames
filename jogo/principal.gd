@@ -118,6 +118,8 @@ func _ready() -> void:
 		relatorio.aberturas += 1
 	_ja_abriu = true
 
+	cenario.viver(mundo.terras.vivas.keys())
+	_por_lugar(true)
 	roca.montar(mundo, cenario)
 	add_child(roca)
 	efeitos.montar()
@@ -135,7 +137,7 @@ func _ready() -> void:
 	pergunta.montar()
 	laboratorio.montar(mundo)
 	add_child(construir)
-	construir.montar(mundo, ambiente, oficina, cenario.passeio)
+	construir.montar(mundo, ambiente, oficina, cenario)
 	add_child(assistir)
 	assistir.montar(mundo, mapa, ambiente, roca, oficina, efeitos, heroi, vila_viva)
 	manha.montar()
@@ -241,6 +243,13 @@ func _process(delta: float) -> void:
 		_gravar_em -= delta
 		if _gravar_em < 0.0:
 			gravar()
+
+
+## A estacao do dia e ate onde a camera vai, conforme as terras que ja reviveram.
+func _por_lugar(estacao: bool) -> void:
+	if estacao:
+		cenario.estacao(Calendario.estacao(mundo.relogio.dia))
+	ambiente.limite = cenario.passeio.grow_individual(-6.2, -4.2, -6.2, -3.0)
 
 
 func _olhar_o_ceu() -> void:
@@ -533,6 +542,9 @@ func _guiar(solto: bool) -> void:
 func _fato(nome: StringName, dados: Dictionary) -> void:
 	if SONS.has(nome):
 		Som.tocar(SONS[nome], 0.0, 0.0 if nome == &"pesquisou" else 0.06)
+	if nome == &"reviveu":
+		cenario.reviver(dados.terra)
+		_por_lugar(false)
 	if nome == &"produziu" and dados.espera:        # sem esteira, alguem tem que ir buscar
 		Som.tocar("pronto", -4.0)
 	if nome == &"vendeu":
@@ -580,6 +592,7 @@ func _dormir(na_cama: bool) -> void:
 		heroi.levar(_lugar_porta)
 		ambiente.seguir(heroi.position, -1.0)
 		_avisou_noite = false
+		_por_lugar(true)
 		_olhar_o_ceu()
 		roca.refazer()
 		oficina.refazer()

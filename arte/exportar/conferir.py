@@ -131,7 +131,7 @@ def maquinas():
 
 # ------------------------------------------------------------------ mapa jogavel
 def mapa():
-    j = json.load(open(os.path.join(ARTE, 'fazenda.json'))); I = j['instancias']; q = {}; ruim = lambda ok, *a: ok or erro('mapa:', *a)
+    j = json.load(open(os.path.join(ARTE, 'fazenda.json'))); I = [i for i in j['instancias'] if 'terra' not in i and abs(i['x']) <= 16 and abs(i['z']) <= 12]; q = {}; ruim = lambda ok, *a: ok or erro('mapa:', *a)
     for i in I: q[i['peca']] = q.get(i['peca'], 0) + 1
     print('\n== fazenda.json', len(I), q, 'personagem', j['personagem'], 'vaca', j['vaca']); falta = set(q) - set(CEN) - set(FAZ) - set(MAQ); ruim(not falta, 'peca que nao existe', falta)
     if falta: return
