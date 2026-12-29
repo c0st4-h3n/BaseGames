@@ -418,8 +418,8 @@ func reserva(id: String) -> int:
 	if ajustes.itens()[id].grupo == "vila":     # o que os vizinhos fizeram so se vende um por um, por querer
 		return economia.total(id)
 	var n := 0
-	for q in obras.feitas:
-		n += producao.gasta(obras.feitas[q], id, 2.0 * (ajustes.dia + ajustes.noite))
+	for o in producao.maquinas():
+		n += producao.gasta(o, id, 2.0 * (ajustes.dia + ajustes.noite))
 	for p in ajustes.pesquisas:
 		if not economia.sabe.get(p.id, false) and (p.antes == "" or economia.sabe.get(p.antes, false)):
 			n += custo(p.id).get(id, 0)

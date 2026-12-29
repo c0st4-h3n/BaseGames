@@ -105,6 +105,11 @@ func e_maquina(o: Dictionary) -> bool:
 	return not o.is_empty() and _receitas.has(o.id)
 
 
+## Todas as maquinas e criacoes postas, na ordem em que andam.
+func maquinas() -> Array[Dictionary]:
+	return _maquinas
+
+
 ## O bicho que vive nesta obra, ou vazio.
 func bicho(o: Dictionary) -> String:
 	return _bicho.get(o.id, "") if not o.is_empty() else ""

@@ -9,6 +9,7 @@ const PARADA := 6.0                             ## segundos para ir ate uma maqu
 const LUGAR := {moinho = Vector2i(16, 9), forno = Vector2i(20, 9)}
 ## A volta completa na fazenda de verdade: caixote, moinho, forno e de volta. [x, y, giro]
 const LINHA: Array[Array] = [[15, 8, 1], [15, 9, 0], [18, 9, 0], [19, 9, 0], [20, 11, 2], [19, 11, 2], [18, 11, 2], [17, 11, 2], [16, 11, 2], [15, 11, 2], [14, 11, 3], [14, 10, 3], [14, 9, 3]]
+const CHEIA := 5.0                              ## segundos por dia: com menos que isto, a maquina nao aguenta mais nada
 const OBRA := 12.0                              ## segundos de tela para cada construcao
 const PATIO := Rect2i(23, 9, 8, 9)              ## onde ficam as outras maquinas e a criacao
 const CEDO: Array[String] = ["moinho", "forno", "esteira", "irrigador", "virote"] ## os dez primeiros dias
@@ -24,12 +25,16 @@ var defende := true                             ## poe a besta que ja vem
 var enfeita := true                             ## gasta com enfeite, movel e pintura o que sobra
 var cru := false                                ## para comparar: nunca usa maquina, vende tudo como colheu
 var vendas: Dictionary[String, int] = {}        ## quanto cada item ja rendeu
+var repetidos: Dictionary[String, int] = {}     ## enfeites que comprou de novo
+var viz: Vizinhanca                             ## quem cuida dos vizinhos por ele. Sem ela, a casa fica no portao
 var _tempo := 0.0
 var _centro := Vector2i(18, 13)
 var noites: Array[Dictionary] = []              ## o estrago de cada ataque
 var reforcou: Array[int] = []                   ## dias seguintes a um ataque em que deu para comprar defesa
 var _apanhou := false
 var _enfeitou := 0
+var _destinos := {}                             ## o que ja se calculou em _destino, enquanto nenhuma maquina enche
+var _juntando := false                          ## guardando dinheiro para uma maquina
 
 
 func _init(mundo: Mundo, quanto_foca: float) -> void:
@@ -74,6 +79,7 @@ func viver_o_dia() -> void:
 	_cuidar_das_maquinas()
 	_gastar(PARADA)
 	m.arrumar()
+	_conviver()
 	_vender()
 	_consertar()
 	_progredir()
@@ -84,6 +90,31 @@ func viver_o_dia() -> void:
 	livre.append(_tempo)
 
 
+## O dia com os vizinhos, sem gastar o que a fazenda ainda vai usar nem o dinheiro da proxima maquina.
+func _conviver() -> void:
+	if viz == null:
+		return
+	viz.gasta = not _juntando
+	viz.cofre = _para_semear() + 100 + 6 * m.economia.terra
+	viz.guardar.clear()
+	for p in m.ajustes.pesquisas:
+		if not m.economia.sabe.get(p.id, false) and (p.antes == "" or m.economia.sabe.get(p.antes, false)):
+			_guardar_para(m.custo(p.id))
+	for id in DEPOIS:
+		if m.obras.todas(id).is_empty():
+			_guardar_para(m.ajustes.construcao(id).custa)
+	for id in m.terras.todas():
+		if not m.terras.vivas.has(id) and m.terras.alcanca(id):
+			_guardar_para(m.terras.dados(id).get("custa", {}))
+	viz.dia()
+	_gastar(minf(viz.segundos, _tempo))
+
+
+func _guardar_para(custa: Dictionary) -> void:
+	for id: String in custa:
+		viz.guardar[id] = viz.guardar.get(id, 0) + int(custa[id])
+
+
 ## Tudo que as maquinas nao usam. Antes do primeiro doce, guarda uma abobora para o forno que vem ai.
 func _vender() -> void:
 	if not m.economia.sabe.get("irrigador", false) and m.obras.todas("forno").is_empty() and m.economia.total("abobora") > 1:
@@ -92,11 +123,25 @@ func _vender() -> void:
 			if id != "abobora":
 				m.vender(id, m.economia.total(id) - m.reserva(id))
 	else:
-		m.vender_tudo()
+		var veste := _para_vestir()
+		if veste.is_empty():
+			m.vender_tudo()
+		for id in m.economia.mochila:
+			if not veste.is_empty() and m.economia.total(id) > m.reserva(id) + veste.get(id, 0):
+				m.vender(id, m.economia.total(id) - m.reserva(id) - veste.get(id, 0))
 	var quero := _para_semear() + _falta_cedo() # sem dinheiro para isso, vende ate o que guardava
 	for id in m.economia.mochila:
 		if id != "doce" and m.ajustes.itens()[id].grupo != "vila" and m.economia.moedas < quero:
 			m.vender(id, m.economia.total(id))
+
+
+## O que a proxima roupa pede: pano, la e oleo nao vao para a venda enquanto faltarem.
+func _para_vestir() -> Dictionary:
+	if viz != null and not m.obras.todas("tear").is_empty():
+		for r in m.ajustes.roupas:
+			if not m.aparencia.armario.has(r.id) and m.vila.nivel(r.morador) >= r.nivel:
+				return r.custa
+	return {}
 
 
 ## O preco da primeira maquina do comeco que ja sabe fazer e ainda nao tem.
@@ -138,6 +183,7 @@ func _plantar() -> void:
 	while m.cultivos.canteiros.size() < m.economia.terra and _gastar(ACAO):
 		if not m.abrir(_livre_perto(_centro, "vaso", 16)):
 			break
+	_destinos.clear()
 	var tempo := _tempo_das_maquinas()
 	var tem := {}                               # quantos pes de cada um
 	var vazios := 0
@@ -232,15 +278,19 @@ func _ocupar(c: Cultivo, tempo: Dictionary) -> void:
 	var r: Receita = _destino(c.id, tempo)[1]
 	if r != null:
 		tempo[r.maquina] -= r.segundos / r.entra[c.id] / c.dias
+		if tempo[r.maquina] < CHEIA:
+			_destinos.clear()
 
 
 ## A melhor coisa a fazer com um item: [quanto rende, Receita ou null].
 func _destino(id: String, tempo: Dictionary, fundo := 0) -> Array:
+	if fundo == 0 and _destinos.has(id):
+		return _destinos[id]
 	var melhor := [float(m.ajustes.itens()[id].venda), null]
 	if fundo > 3:
 		return melhor
 	for maquina: String in tempo:
-		if tempo[maquina] < 5.0:
+		if tempo[maquina] < CHEIA:
 			continue
 		for r: Receita in m.producao.receitas_de(maquina):
 			if not r.entra.has(id) or not m.producao.sabe(r) or not _alcanca(r, tempo):
@@ -251,6 +301,8 @@ func _destino(id: String, tempo: Dictionary, fundo := 0) -> Array:
 			var v: float = m.ajustes.itens()[id].venda * _destino(r.sai, tempo, fundo + 1)[0] * r.quantos_sai / soma
 			if v > melhor[0]:
 				melhor = [v, r]
+	if fundo == 0:
+		_destinos[id] = melhor
 	return melhor
 
 
@@ -302,8 +354,8 @@ func _progredir() -> void:
 	# a roca do comeco e a melhor compra que existe: 20 moedas por seis canteiros, com troco para semear
 	while m.economia.terra < m.ajustes.maximo and not m.obras.todas("forno").is_empty() and m.economia.moedas >= m.preco_da_terra() + _para_semear() + _falta_cedo() + 90 and m.comprar_terra():
 		pass
-	var esperando := _comprar_maquinas()
-	if esperando:
+	_juntando = _comprar_maquinas()
+	if _juntando:
 		return
 	while (cru or m.obras.todas("forno").size() > 0) and m.pode_comprar_terra() and m.economia.moedas > m.preco_da_terra() + 60 + 4 * m.economia.terra:
 		m.comprar_terra()
@@ -328,6 +380,10 @@ func _comprar_maquinas() -> bool:
 	var lista := (CEDO + DEPOIS).filter(func(id: String) -> bool: return m.obras.todas(id).is_empty() or _quer_outra(id))
 	for id: String in lista + _de_novo():
 		var c := m.ajustes.construcao(id)
+		if c.lado > 0 and id != "esteira" and m.economia.pecas[id] > 0: # comprou e nao teve tempo de por
+			if _gastar(OBRA):
+				m.construir(id, _lugar_de(id))
+			continue
 		if m.economia.falta_saber(c) != "" or not m.economia.tem_itens(c.custa) or (m.economia.pecas[id] > 0 and id != "esteira"):
 			continue
 		if m.economia.moedas - c.preco < maxi(24, _para_semear()):
@@ -350,6 +406,7 @@ func _de_novo() -> Array[String]:
 	var r: Array[String] = []
 	if m.economia.terra <= 24:
 		return r
+	_destinos.clear()
 	var tempo := _tempo_das_maquinas()
 	for q in m.cultivos.canteiros:
 		if not m.cultivos.vazio(q):
@@ -396,7 +453,33 @@ func _enfeitar() -> void:
 			break
 		if melhor.tipo == "enfeite" and _gastar(OBRA):
 			m.construir(melhor.id, _livre_perto(Vector2i(8, 13), melhor.id, 24))
+	if viz != null:
+		_repetir()
 	_enfeitou = m.relogio.dia
+
+
+## Quem ja tem um de cada continua enfeitando: por dia, ate dois a mais do que leva o material que esta sobrando, e uma mao de tinta.
+func _repetir() -> void:
+	for vez in 2:
+		var qual: Construcao = null
+		var menos := 99999
+		for c in m.ajustes.construcoes:
+			if c.unica or not c.tipo in ["enfeite", "movel", "chao"] or c.custa.is_empty() or not m.tem_peca(c.id) or m.falta_para(c.id) != "" or c.preco > (m.economia.moedas - 60 - 4 * m.economia.terra) / 8:
+				continue
+			var resta: int = c.custa.keys().map(func(x: String) -> int: return m.economia.total(x) - viz.guardar.get(x, 0) - int(c.custa[x])).min()
+			if resta >= 6 and repetidos.get(c.id, 0) < menos: # menos que isto nao e sobra
+				menos = repetidos.get(c.id, 0)
+				qual = c
+		if qual == null or not m.comprar_peca(qual.id):
+			break
+		repetidos[qual.id] = repetidos.get(qual.id, 0) + 1
+		if qual.tipo == "enfeite" and _gastar(OBRA):
+			m.construir(qual.id, _livre_perto(Vector2i(8, 13), qual.id, 24))
+	if m.economia.total("tinta") - viz.guardar.get("tinta", 0) > 4:
+		for q in m.obras.feitas:
+			if m.pode_pintar(q) and m.obras.feitas[q].cor < 0:
+				m.pintar(q, m.relogio.dia % 5)
+				break
 
 
 func _ligar_tudo() -> bool:
