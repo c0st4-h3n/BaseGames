@@ -162,6 +162,7 @@ func _ready() -> void:
 	sinais.montar(vaca)
 	add_child(vila_viva)
 	vila_viva.montar(mundo, cenario, ambiente, efeitos)
+	oficina.quem_esta = vila_viva.em_casa
 	add_child(por_dentro)
 	por_dentro.montar(mundo, ambiente, efeitos, self)
 	por_dentro.saiu.connect(func() -> void: heroi.levar(_lugar_porta); ambiente.seguir(heroi.position, -1.0))
@@ -290,6 +291,7 @@ func _olhar_o_ceu() -> void:
 	if absf(escuro - ambiente.noite) > 0.004 or (escuro != ambiente.noite and escuro in [0.0, 1.0]):
 		ambiente.noite = escuro
 	hud.mostrar_dia(r.dia, r.parte(), escuro)
+	vila_viva.chovendo = ambiente.ceu.garoa()
 	if escuro > 0.25 and not _avisou_noite:
 		_avisou_noite = true
 		hud.recado("Está anoitecendo. Regue o que falta e vá dormir." if mundo.sinal().get("quando") != "hoje" else "Está anoitecendo e eles vêm aí. Última chance de reforçar!", 4.0)
@@ -800,10 +802,10 @@ func _fechar_paineis() -> void:
 		_vendeu = false
 		heroi.agir(&"comemorar", heroi.lugar() + Vector2(0, 1), "", Callable())
 	if construir.aberto:
-		construir.fechar()
-		if cenario.dentro(heroi.lugar()):
-			heroi.levar(heroi.lugar())          # construiu em cima dele: sai para o lado
+		construir.fechar()                      # emite `fechou`, e volta aqui ja fechado
 		return
+	if not por_dentro.aberto and cenario.dentro(heroi.lugar()):
+		heroi.levar(heroi.lugar())              # construiu em cima dele: sai para o lado
 	for p in _paineis():
 		p.hide()
 	_camera_da_tela = false
