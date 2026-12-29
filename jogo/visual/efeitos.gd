@@ -31,6 +31,7 @@ func montar() -> void:
 	_lotes.material = Materiais.marcada()       # o que voa, a mira e a seta passam na frente da silhueta
 	add_child(_lotes)
 	_lotes.preparar(["Fumaca", "Gota", "Lasca", "Bolinha", "Coracao", "Confete", "Brilho", "Petala", "Folha_cai"])
+	add_child(Esquenta.new(_malhas, Materiais.marcada()))
 	for x: Array in [[_marca, "Mira"], [_seta, "Seta"], [_erguido, ""]]:
 		var no: MeshInstance3D = x[0]
 		no.material_override = Materiais.marcada()

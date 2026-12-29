@@ -170,3 +170,31 @@ func teste_quanto_custa() -> void:
 	_certo(mais <= 24, "e so enquanto esta escondida")
 	_certo(cada < 2000.0, "a conta cabe na pose: %.0f us" % cada)
 	_fechar()
+
+
+## Ao abrir, um grao de cada feitio de malha, com nenhuma, uma e varias luzes, na frente da camera: assim o primeiro balao ja nasce claro.
+func teste_esquenta_ao_abrir() -> void:
+	await _abrir()
+	var e: Esquenta = jogo.efeitos.find_children("*", "Esquenta", false, false)[0] if not jogo.efeitos.find_children("*", "Esquenta", false, false).is_empty() else null
+	_certo(e != null, "esta la quando o jogo abre")
+	if e == null:
+		_fechar()
+		return
+	e._bateu(0)
+	var camera := get_viewport().get_camera_3d()
+	var luzes := e.find_children("*", "OmniLight3D", false, false)
+	var tem := {}
+	for no in e.graos:
+		_certo(camera.is_position_in_frustum(no.global_position), "a camera ve, senao nada e compilado: %s, de %s a %s" % [camera.to_local(no.global_position), camera.near, camera.far])
+		_certo(no.material_override == Materiais.marcada(), "com o material dos baloes")
+		var perto := luzes.filter(func(l: OmniLight3D) -> bool: return l.global_position.distance_to(no.global_position) < l.omni_range).size()
+		tem["%d %d" % [(no.multimesh.mesh as ArrayMesh).surface_get_format(0), perto]] = true
+	for peca in jogo.efeitos._malhas:
+		for n in 3:
+			_certo(tem.has("%d %d" % [(jogo.efeitos._malhas[peca] as ArrayMesh).surface_get_format(0), n]), "%s com %d luzes" % [peca, n])
+	for i in Esquenta.POSES + 1:
+		if is_instance_valid(e):
+			e._bateu(0)
+	await _quadros(2)
+	_certo(not is_instance_valid(e), "e some sozinho")
+	_fechar()

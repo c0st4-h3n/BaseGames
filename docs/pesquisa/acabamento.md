@@ -22,7 +22,8 @@
 ## Tropeços
 - Quina dura na malha abre fresta na beirada engordada (a sola do sapato). Engordar menos perto do chão resolve.
 - Branco sem luz sai cinza, porque a exposição (AgX) baixa tudo. As cores do dia passam de 1.
-- Peça desenhada pela primeira vez pode sair sem sol, como já estava em `casa_dentro.md`: o balão saiu cinza numa foto e certo nas seguintes.
+- **Peça desenhada pela primeira vez sai escura, sem o sol** (já estava em `casa_dentro.md`). A Godot compila um programa por material, feitio de malha e quantidade de luzes em volta (nenhuma, uma, várias), só na hora de desenhar. O balão tem um feitio só dele e nascia cinza por 2 quadros; o material novo aumentou para 3. `visual/esquenta.gd` desenha um grão de cada caso ao abrir, e agora ele nasce claro. Aquecer só o feitio, sem as luzes, não adiantou.
+  https://raw.githubusercontent.com/godotengine/godot/4.8-stable/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp (`pipeline_specialization`)
 
 ## Não confirmado
 - Se comparar a profundidade ao contrário desliga o descarte rápido do Adreno (LRZ) ou da Mali. Não achei fonte direta. Por isso ela só existe enquanto precisa, e numa área do tamanho da pessoa.
