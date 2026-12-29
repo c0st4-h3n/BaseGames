@@ -167,23 +167,56 @@ func _lugar(jogo: Node, a: Dictionary) -> void:
 	var m: Mundo = jogo.mundo
 	for f: Array in Guia.PASSOS:
 		jogo.guia.feitos[f[0]] = 9
-	if a.has("lugar_vila"):
-		print("GPU obras %d" % Lugar.vila(m))
-		jogo.cenario.viver(m.terras.vivas.keys())
-	if a.has("lugar_vivas"):
-		for id: String in a.lugar_vivas.split(","):
-			m.terras.vivas[id] = true
-		jogo.cenario.viver(m.terras.vivas.keys())
+	if not jogo.cenario.mudou_estacao.is_connected(jogo.ambiente.estacao): # ate a principal ligar
+		jogo.ambiente.ligar(jogo.cenario, m)
+	jogo.hud.visible = a.has("lugar_hud")
+	var olha := Vector2.INF
 	if a.has("lugar_estacao"):
 		m.relogio.dia = 1 + 14 * int(a.lugar_estacao)
 		jogo.cenario.estacao(int(a.lugar_estacao))
+	if a.has("lugar_vila"):
+		print("GPU obras %d" % Lugar.vila(m))
+	if a.has("lugar_cena"):
+		olha = Lugar.cena(m, a.lugar_cena, a.get("lugar_festa", ""))
+	if a.has("lugar_vivas"):
+		for id: String in a.lugar_vivas.split(","):
+			m.terras.vivas[id] = true
+	jogo.cenario.viver(m.terras.vivas.keys())
+	jogo.oficina.refazer()
 	jogo._por_lugar(false)
+	m.com_ataques = false
 	if a.has("lugar_noite"):
-		m.com_ataques = false
 		m.relogio.passos = m.relogio.duracao_dia + 10
+	if a.has("lugar_hora"):
+		m.relogio.passos = int(float(a.lugar_hora) * (m.relogio.duracao_dia + m.relogio.duracao_noite))
 	if a.has("lugar_em"):
-		jogo.heroi.levar(jogo.cenario.livre(_par(a.lugar_em)))
-		jogo.ambiente.seguir(jogo.heroi.position, -1.0)
+		olha = _par(a.lugar_em)
+	if olha != Vector2.INF:
+		jogo.heroi.levar(jogo.cenario.livre(olha))
+		jogo.roca.chegou(jogo.heroi.lugar())
+		jogo.ambiente.limite = Rect2(-40, -40, 80, 80)
+		jogo.ambiente.seguir(Vector3(olha.x, 0, olha.y), -1.0)
+	if a.has("lugar_largura"):
+		jogo.ambiente.visitar(jogo.ambiente.alvo(), float(a.lugar_largura))
+	if a.has("lugar_carinho"):
+		for q in m.obras.feitas:
+			if CriacaoViva.BICHOS.has(m.obras.feitas[q].id):
+				m.obras.feitas[q].carinho = m.relogio.dia
+	for i in int(a.get("lugar_poses", 0)):
+		Lugar.bater()
+	if a.has("lugar_reviver"):
+		jogo.cenario.reviver_com_festa(a.lugar_reviver)
+		while jogo.cenario.festejando() and jogo.cenario._festa.pose < int(a.get("lugar_pose", 999)):
+			if jogo.cenario._fatiado:
+				await get_tree().process_frame
+			Lugar.bater()
+		jogo.ambiente.seguir(jogo.heroi.position, 9.0)
+	if a.has("lugar_virar"):
+		jogo.cenario.virar_estacao(int(a.lugar_virar))
+		for i in int(a.get("lugar_pose", 0)):
+			Lugar.bater()
+	if a.has("lugar_pose"):                     # congela aqui
+		Compasso.set_process(false)
 
 
 ## Uma linha inteira de producao e um pouco de cada coisa.

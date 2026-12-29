@@ -6,6 +6,15 @@ extends RefCounted
 ## lugar_noite=1       luz da noite
 ## lugar_em=x,y        a camera do jogo olhando para este ponto, em metros
 ## lugar_peso=1        conta desenhos e triangulos, e diz quem pesa
+## lugar_hora=0.5      parte do dia, 0 a 1
+## lugar_cena=praca    praca, criacao, maquinas, enfeites, roca: um canto montado para olhar de perto, na terra do sul
+## lugar_festa=flores  e dia desta festa
+## lugar_carinho=1     acabaram de fazer carinho nos bichos
+## lugar_reviver=leste lugar_pose=12    a terra revivendo, parada nesta pose
+## lugar_virar=2 lugar_pose=5           a estacao virando para o outono
+## lugar_hud=1         com os botoes na frente
+## lugar_largura=25    quantos metros a camera abre
+## lugar_poses=40      deixa passar estas poses antes da foto
 
 
 ## Vila cheia: as casas em volta da praca, a criacao, as maquinas e um pouco de cada enfeite.
@@ -79,3 +88,105 @@ static func contar(vp: Viewport) -> String:
 		r.append("%d/%d" % [RenderingServer.viewport_get_render_info(vp.get_viewport_rid(), t, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 			RenderingServer.viewport_get_render_info(vp.get_viewport_rid(), t, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
 	return "vista %s | sombra %s | tela %s" % r
+
+
+## Constroi no quadrado livre mais perto deste ponto, em metros.
+static func _por(m: Mundo, id: String, onde: Vector2, cor := -1, giro := 0) -> Dictionary:
+	var c := m.ajustes.construcao(id)
+	var q := Grade.quadrado(onde - Vector2.ONE * (c.lado - 1) * 0.5)
+	for raio in 6:
+		for y in range(-raio, raio + 1):
+			for x in range(-raio, raio + 1):
+				var aqui := q + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == raio and m.impede(id, aqui) == "":
+					m.construir(id, aqui, giro)
+					var o := m.obras.em(aqui)
+					if cor >= 0 and not o.is_empty():
+						o.cor = cor
+						m.mudou_obra.emit(aqui)
+					return o
+	print("GPU nao coube ", id)
+	return {}
+
+
+static func _rico(m: Mundo) -> void:
+	for id in m.economia.pecas:
+		m.economia.pecas[id] = 99
+	for p in m.ajustes.pesquisas:
+		m.economia.sabe[p.id] = true
+
+
+## Um canto montado, com o meio em (0, 17). Devolve para onde a camera olha.
+static func cena(m: Mundo, qual: String, festa := "") -> Vector2:
+	m.terras.vivas["sul"] = true
+	_rico(m)
+	m.economia.moedas = 2450
+	match qual:
+		"praca":
+			var gente := ["capivara", "tatu", "arara", "lobo", "onca"]
+			var onde := [Vector2(-6, 14.5), Vector2(6, 14.5), Vector2(-7, 19), Vector2(7, 19), Vector2(2, 21)]
+			for i in gente.size():
+				m.vila.estado[gente[i]] = Vila._novo(m.relogio.dia)
+				_por(m, "casa_" + gente[i], onde[i], [-1, 1, -1, 5, -1][i])
+			_por(m, "mesa", Vector2(-1, 17.5))
+			_por(m, "banca", Vector2(2.5, 16))
+			for x: Array in [["poste_luz", -3, 16], ["poste_luz", 4.5, 18], ["banco", -4, 20], ["vaso_girassol", 4, 14]]:
+				_por(m, x[0], Vector2(x[1], x[2]))
+			m.vila.mesa.assign({broa = 2, queijo = 1, geleia = 1, bolo = 2})
+			m.vila.banca.assign({pao_de_queijo = 2, fuba = 2, ovo = 1, la = 2})
+			if festa != "":
+				m.vila.festa = {id = festa, porcoes = 4, meta = 12, venceu = false}
+			return Vector2(0, 17)
+		"criacao":
+			for x: Array in [["galinheiro", -5, 15.5], ["curral", -1.5, 16], ["ovelheiro", 3, 16], ["galinheiro", 6.5, 15.5]]:
+				var o := _por(m, x[0], Vector2(x[1], x[2]))
+				o.receita = 0 if x[1] < 4 else -1
+				o.falta = 999999
+				if x[1] == -5:
+					o.saida = {"ovo": 2}
+			return Vector2(0.5, 16)
+		"maquinas":
+			for x: Array in [["tacho", -5, 15.5], ["queijeira", -1.5, 15.5], ["tear", 2, 15.5], ["forno", 5.5, 15.5], ["moinho", -4, 19], ["tacho", 0, 19], ["forno", 4, 19]]:
+				var o := _por(m, x[0], Vector2(x[1], x[2]))
+				if x[2] < 17:
+					o.receita = 0
+					o.falta = 999999
+				elif x[0] == "forno":
+					o.saida = {"broa": 3}
+				elif x[0] == "tacho":
+					o.entrada = {"tomate": 1}
+			var q := Grade.quadrado(Vector2(-6, 21.4))
+			for i in 12:
+				m.construir("esteira", q + Vector2i(i, 0), 0)
+				if m.obras.id_em(q + Vector2i(i, 0)) == "esteira":
+					m.obras.em(q + Vector2i(i, 0)).itens = [[["milho", "ovo", "leite", "farinha", "queijo", "la", "abobora", "tomate", "broa", "geleia", "molho", "trigo"][i], 5, 0]]
+			return Vector2(0, 18)
+		"enfeites":
+			var k := 0
+			for id: String in ["balanco", "fonte", "catavento", "galo_vento", "rede", "fogueira", "bandeirinhas", "pipa", "gangorra", "cadeira_balanco", "vaso_girassol", "lanterna_papel", "varal_luz", "roseira", "caixa_correio", "poco", "barril", "canteiro_rosa"]:
+				_por(m, id, Vector2(-6.5 + k % 7 * 2.1, 14.2 + k / 7 * 2.3), k % 9)
+				k += 1
+			for i in 12:
+				_por(m, ["caminho_terra", "caminho_pedra", "caminho_tijolo", "caminho_madeira", "caminho_flor"][i / 3], Vector2(-6 + i, 21), 2)
+			for i in 5:
+				_por(m, "cerquinha_branca", Vector2(-6 + i, 22.4), 5)
+				_por(m, "cerca_viva", Vector2(1 + i, 22.4))
+			return Vector2(0, 18)
+		"roca":
+			for y in 4:
+				for x in 9:
+					var q := Grade.quadrado(Vector2(-4.5 + x, 15.5 + y))
+					m.cultivos.abrir(q)
+					var c: Cultivo = m.ajustes.cultivos[(x / 3 + y / 2 * 3) % m.ajustes.cultivos.size()]
+					m.cultivos.plantar(q, c.id)
+					m.cultivos.canteiros[q].idade = 99
+					m.mudou_canteiro.emit(q)
+			return Vector2(0, 17)
+	return Vector2.ZERO
+
+
+## Uma batida do Compasso sem esperar o relogio: nas fotos cada quadro custa caro.
+static func bater() -> void:
+	Compasso.n += 1
+	RenderingServer.global_shader_parameter_set(&"pose", float(Compasso.n % 1024))
+	Compasso.bateu.emit(Compasso.n)

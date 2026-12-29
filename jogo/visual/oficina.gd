@@ -43,6 +43,7 @@ var _andando: Dictionary[Vector2i, bool] = {}   ## maquinas trabalhando
 var _andaimes: Dictionary[Vector2i, int] = {}   ## casa nova -> poses que faltam
 var _feitas: Dictionary[Vector2i, String] = {}  ## o que ja estava aqui, para saber o que e novo
 var _faltas: Dictionary[Vector2i, Array] = {}   ## maquina parada -> o que falta para ela andar
+var _pisos: Dictionary[Vector2i, float] = {}    ## quadrado de caminho -> altura da estrada embaixo
 var _sujo := true
 var _n := 0
 
@@ -91,6 +92,7 @@ func refazer() -> void:
 	_pulando.clear()
 	_andaimes.clear()
 	_feitas.clear()
+	_pisos.clear()
 	for q in mundo.obras.feitas:
 		_feitas[q] = mundo.obras.feitas[q].id
 		for s in Obras.quadrados(q, mundo.obras.feitas[q].lado):
@@ -285,14 +287,26 @@ func _desenhar_paradas() -> void:
 				continue
 		var trabalha := _trabalha(o)
 		_andando[q] = trabalha
+		var sobe := Transform3D(Basis.IDENTITY, Vector3(0, _piso(q), 0)) if _tipo(o.id) == "chao" else Transform3D.IDENTITY
 		for x: Array in partes(o, mundo):
-			(_fervendo if trabalha else _paradas).por(x[0], _por(o, x[1], pulo), cor)
+			(_fervendo if trabalha else _paradas).por(x[0], _por(o, sobe * x[1], pulo), cor)
 		_juntar_luz(o, luz)
 		if o.id in ["besta", "irrigador", "catavento", "esteira"] or mundo.producao.e_maquina(o) or tabela("enfeites").get(Acervo.peca_de(o.id), {}).has("mexe"):
 			_mexem.append(o)
 	_paradas.terminar()
 	_fervendo.terminar()
 	mudaram_luzes.emit(luz)
+
+
+## Ladrilho em cima da estrada sobe a altura dela, senao os dois brigam pelo mesmo lugar.
+func _piso(q: Vector2i) -> float:
+	if not _pisos.has(q):
+		var c := Grade.centro(q)
+		var alto := 0.0
+		for d: Vector2 in [Vector2.ZERO, Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4), Vector2(0.4, 0.4)]:
+			alto = maxf(alto, _cenario.piso(c + d))
+		_pisos[q] = alto
+	return _pisos[q]
 
 
 ## Maquina com a receita andando. Cercado nao conta: quem se mexe la sao os bichos.
@@ -559,7 +573,7 @@ func _pedir(o: Dictionary) -> void:
 	_itens.por("Balao", Transform3D(de_frente * Basis.from_scale(Vector3(0.12, 0.12, 1.0)), c + de_frente * Vector3(-0.32, -0.70, 0.04)))
 	for k in quais.size():
 		var peca: String = quais[k]
-		var t := Acervo.caber(peca, 0.44)
+		var t := Acervo.caber(peca, 0.5)
 		var meio := Acervo.caixa(peca).get_center()
 		_itens.por(peca, Transform3D(de_frente * Basis(Vector3.RIGHT, 0.35) * Basis(Vector3.UP, 0.3).scaled(Vector3.ONE * t), c + de_frente * Vector3((k - (quais.size() - 1) * 0.5) * 0.4, 0, 0.16)) * Transform3D(Basis.IDENTITY, -meio))
 

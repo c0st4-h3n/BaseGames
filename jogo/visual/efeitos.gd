@@ -25,10 +25,7 @@ var _n := 0
 
 
 func montar() -> void:
-	_malhas = Acervo.malhas()
-	if not _malhas.has("Confete"):
-		_malhas["Confete"] = _confete()
-		_malhas["Brilho"] = _estrela()
+	_malhas = com_pedacinhos(Acervo.malhas())
 	_lotes.malhas = _malhas
 	_lotes.sombra = false
 	add_child(_lotes)
@@ -183,6 +180,14 @@ func _andar_levado(s: Dictionary) -> void:
 		return
 	var e: float = s.tamanho
 	_lotes.por(s.peca, Transform3D(Basis.from_scale(Vector3(e / sqrt(estica), e * estica, e / sqrt(estica))) * Basis(Vector3.UP, s.giro + t * 5.0), s.p))
+
+
+## Junta as pecas feitas aqui mesmo: a rodelinha do confete e a estrelinha.
+static func com_pedacinhos(malhas: Dictionary[String, Mesh]) -> Dictionary[String, Mesh]:
+	if not malhas.has("Confete"):
+		malhas["Confete"] = _confete()
+		malhas["Brilho"] = _estrela()
+	return malhas
 
 
 ## Uma rodelinha de massa branca, tingida em cada copia.

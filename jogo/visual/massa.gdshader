@@ -32,7 +32,8 @@ varying float tipo;
 float desde(vec3 o) {
 	float longe = min(min(o.x - bordas.x, bordas.y - o.x), min(o.z - bordas.z, bordas.w - o.z));
 	float acaso = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5);
-	return mod(pose - abs(festa) + 1024.0, 1024.0) - floor(longe * passo + acaso * 7.0) - 3.0;
+	// quem nasce espera a grama assentar; quem some vai logo
+	return mod(pose - abs(festa) + 1024.0, 1024.0) - floor(longe * passo + acaso * (festa > 0.0 ? 7.0 : 2.0)) - (festa > 0.0 ? 3.0 : 0.0);
 }
 
 void vertex() {

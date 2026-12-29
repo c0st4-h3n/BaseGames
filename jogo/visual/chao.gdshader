@@ -37,10 +37,10 @@ float alto_da_grama(vec2 p) {
 	return mix(-0.30, 0.0, smoothstep(-0.4, 0.8, t)) + 0.26 * g * smoothstep(0.0, 1.6, t) * (1.0 - smoothstep(1.6, 6.5, t));
 }
 
-// A seca estufa e racha antes de a grama chegar.
+// A seca estufa e racha antes de a grama chegar, e afunda debaixo dela.
 float alto_da_seca(vec2 p) {
 	float t = desde(p);
-	return 0.07 * (0.5 + 0.5 * gomo(p * 2.6)) * smoothstep(-6.0, -1.0, t);
+	return 0.07 * (0.5 + 0.5 * gomo(p * 2.6)) * smoothstep(-6.0, -1.0, t) - 0.25 * smoothstep(0.5, 2.5, t);
 }
 
 void vertex() {

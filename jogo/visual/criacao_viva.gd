@@ -9,11 +9,11 @@ extends Node3D
 
 ## peca da malha, quantos moram ali, metros por pose andando, e o que faz parado e comendo (poses do ciclo X_0 a X_7)
 const BICHOS := {
-	galinheiro = {peca = "Galinha", quantos = 2, passo = 0.055, folga = 0.22,
+	galinheiro = {peca = "Galinha", quantos = 2, passo = 0.055, folga = 0.30,
 		parado = [0, 0, 0, 0, 1, 2, 1, 2, 0, 3, 4, 3, 4, 5, 5, 5, 6, 7, 6, 7, 6, 5, 5, 0], come = [6, 7, 6, 7, 6, 7, 5, 5, 6, 7, 6, 7, 0, 5]},
 	curral = {peca = "Vaquinha", quantos = 1, passo = 0.075, folga = 0.0,
 		parado = [0, 1, 2, 3, 4, 5, 6, 7], come = [0, 1, 7, 6, 5, 6, 7, 1]},
-	ovelheiro = {peca = "Ovelha", quantos = 2, passo = 0.07, folga = 0.45,
+	ovelheiro = {peca = "Ovelha", quantos = 2, passo = 0.07, folga = 0.95,
 		parado = [0, 0, 0, 1, 1, 0, 0, 2, 3, 2, 3, 0, 0, 0, 4, 4, 5, 6, 5, 6, 7, 0], come = [5, 6, 5, 6, 5, 6, 7, 7, 5, 6, 5, 4]},
 }
 const CICLO := 132                              ## poses de uma volta: passear, ficar um pouco, ir comer
@@ -84,7 +84,7 @@ func desenhar(n: int, olho: Rect2) -> void:
 static func pose(o: Dictionary, k: int, n: int, dorme: bool, come: bool, feliz: bool) -> Array:
 	var b: Dictionary = BICHOS[o.id]
 	var pontos: Dictionary = Oficina.tabela("criacao")[Acervo.peca_de(o.id)]
-	var acaso := absi(hash(o.q)) % 9973 + k * 379
+	var acaso := absi(hash(o.q)) % 9973
 	var ritmo := 0.93 + (acaso % 13) * 0.012     # um pouco mais rapido ou mais devagar que o cercado do lado
 	var m := int(n * ritmo) + acaso
 	if dorme:
@@ -102,8 +102,8 @@ static func pose(o: Dictionary, k: int, n: int, dorme: bool, come: bool, feliz: 
 	var para := _parada(o, k, volta + 1, pontos, b)
 	var ida := maxi(2, ceili(de.distance_to(meio) / b.passo))
 	var volta_ := maxi(2, ceili(meio.distance_to(para) / b.passo))
-	var sai := 34                               # quando larga o primeiro lugar
-	var torna := CICLO - volta_ - 14
+	var sai := 24 + 13 * k                      # quando larga o primeiro lugar
+	var torna := CICLO - volta_ - 6 - 11 * k
 	var onde := de
 	var olha := _rumo(o, k, volta)
 	var andando := false
@@ -133,7 +133,7 @@ static func pose(o: Dictionary, k: int, n: int, dorme: bool, come: bool, feliz: 
 		qual = "%s_anda_%d" % [b.peca, t % 4]
 	else:
 		var lista: Array = b.come if come and (volta + k) % 2 == 0 and t >= sai + ida and t < torna else b.parado
-		qual = "%s_%d" % [b.peca, lista[(m / 2) % lista.size()]]
+		qual = "%s_%d" % [b.peca, lista[(m / 2 + k * 9) % lista.size()]]
 	return [qual, Transform3D(Basis(Vector3.UP, olha), onde)]
 
 
@@ -143,7 +143,7 @@ static func _parada(o: Dictionary, k: int, vez: int, pontos: Dictionary, b: Dict
 	var meia := Oficina.vetor(pontos.anda_meia)
 	var x := (h % 200 - 100) * 0.01
 	if b.quantos > 1:
-		x = (x * 0.5 + 0.5) * (1.0 if k == 0 else -1.0)
+		x = (x * 0.5 + 0.5) * (0.5 if k == 0 else -0.4)
 	return Oficina.vetor(pontos.anda) + Vector3(x * meia.x + (b.folga * (0.5 - k) if b.quantos > 1 else 0.0), 0, (h / 200 % 200 - 100) * 0.01 * meia.z)
 
 

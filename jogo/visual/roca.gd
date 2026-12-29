@@ -2,10 +2,16 @@ class_name Roca
 extends Node3D
 ## Desenha os canteiros e as plantas. Um lote por peca: 36 canteiros custam o mesmo numero de desenhos que 1.
 ## Le o mundo e escuta os avisos. Quem muda da um pulinho, em passos de stop motion.
+##
+## chegou(lugar)      onde a pessoa esta. A planta pronta perto dela balanca de leve e brilha: da vontade de colher
+## Colher estica a planta e solta, com estrelinhas.
 
 const ALTURA_DA_GOTA := [0.32, 0.62, 0.7, 0.8]  ## por idade: logo acima da planta, para nao parecer do canteiro de tras
 const CHAO := 0.1                               ## a planta nasce no meio da terra fofa
 const PULO := [0.35, 0.8, 1.18, 0.94, 1.04, 1.0] ## tamanho em cada pose depois de mudar
+const PUXA := [1.18, 1.42, 1.62, 0.55]          ## a planta colhida: estica, estica, solta
+const PERTO := 2.3                              ## metros em que a planta pronta percebe a pessoa
+const BALANCA := [0.0, 0.10, 0.16, 0.08, -0.05, -0.12, -0.08, 0.03] ## quanto inclina em cada pose
 
 var mundo: Mundo
 var cenario: Cenario
@@ -15,6 +21,11 @@ var _abertos: Dictionary[Vector2i, bool] = {}   ## canteiros ja desenhados: so a
 var _novos: Dictionary[Vector2i, bool] = {}
 var _sujo := true
 var _balanco := 0                               ## a gota da sede sobe e desce
+var _pessoa := Vector2.INF
+var _animadas: Dictionary[Vector2i, bool] = {}  ## prontas e perto da pessoa
+var _prontas: Dictionary[Vector2i, Array] = {}  ## quadrado -> [peca, giro, tamanho] do que da para colher
+var _puxando: Dictionary[Vector2i, Array] = {}  ## quadrado -> [peca, giro, tamanho, pose] do que acabou de ser colhido
+var _n := 0
 
 
 func montar(de: Mundo, no: Cenario) -> void:
@@ -25,13 +36,15 @@ func montar(de: Mundo, no: Cenario) -> void:
 		for p in c.pecas:
 			if p not in nomes:
 				nomes.append(p)
+	var cabem := mundo.ajustes.maximo           # com todas as terras vivas
+	for id in mundo.terras.todas():
+		cabem += int(mundo.terras.dados(id).get("canteiros", 0))
 	for n in nomes:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = Acervo.malha(n)
-		mm.instance_count = mundo.ajustes.maximo
-		mm.visible_instance_count = 0
-		mm.custom_aabb = AABB(Vector3(-Grade.TAMANHO.x * 0.5, -0.2, -Grade.TAMANHO.y * 0.5), Vector3(Grade.TAMANHO.x, 2.4, Grade.TAMANHO.y))
+		mm.instance_count = cabem
+		mm.visible_instance_count = 0           # a caixa a Godot mesma mede: roca fora da tela nem e desenhada
 		var inst := MultiMeshInstance3D.new()
 		inst.name = n
 		inst.multimesh = mm
@@ -64,13 +77,41 @@ func refazer() -> void:
 	_pulando.clear()
 	_novos.clear()
 	_abertos.clear()
+	_animadas.clear()
+	_prontas.clear()
+	_puxando.clear()
 	for q in mundo.cultivos.canteiros:
 		_abertos[q] = true
 		cenario.limpar_mato(q)
 	_desenhar()
 
 
+## Chamar a cada quadro, com o lugar da pessoa. So trabalha quando ela mudou de vizinhanca.
+func chegou(lugar: Vector2) -> void:
+	if lugar.distance_squared_to(_pessoa) < 0.04:
+		return
+	_pessoa = lugar
+	_ver_perto()
+
+
+func _ver_perto() -> void:
+	for q: Vector2i in _animadas.keys():
+		if not _prontas.has(q) or Grade.centro(q).distance_to(_pessoa) > PERTO + 0.3:
+			_animadas.erase(q)
+			_sujo = true
+	for q in _prontas:
+		if not _animadas.has(q) and Grade.centro(q).distance_to(_pessoa) <= PERTO:
+			_animadas[q] = true
+
+
 func _mudou(q: Vector2i) -> void:
+	if _prontas.has(q) and not mundo.cultivos.pronto(q) and not mundo.restos.has(q):
+		_puxando[q] = _prontas[q] + [0]         # colheu agora
+		_prontas.erase(q)
+		_animadas.erase(q)
+		if cenario.efeitos:
+			var c := Grade.centro(q)
+			cenario.efeitos.brilhar(Vector3(c.x, 0.7, c.y), 5)
 	_pulando[q] = 0
 	_sujo = true
 	if not mundo.cultivos.tem(q):
@@ -82,6 +123,17 @@ func _mudou(q: Vector2i) -> void:
 
 
 func _bateu(n: int) -> void:
+	_n = n
+	for q: Vector2i in _puxando.keys():
+		_puxando[q][3] += 1
+		if _puxando[q][3] >= PUXA.size():
+			_puxando.erase(q)
+		_sujo = true
+	if not _animadas.is_empty():
+		_sujo = true
+		if n % 19 == 0 and cenario.efeitos:
+			var c := Grade.centro(_animadas.keys().pick_random())
+			cenario.efeitos.brilhar(Vector3(c.x + randf_range(-0.2, 0.2), 0.75, c.y + 0.15), 1)
 	if n % 5 == 0:
 		_balanco = n / 5 % 2
 		_sujo = true
@@ -103,6 +155,7 @@ func _process(_delta: float) -> void:
 
 func _desenhar() -> void:
 	_sujo = false
+	_prontas.clear()
 	var usados: Dictionary[String, int] = {}
 	for q in mundo.cultivos.canteiros:
 		var c := mundo.cultivos.canteiros[q]
@@ -119,14 +172,27 @@ func _desenhar() -> void:
 			var i := mini(c.idade, cv.pecas.size() - 1)
 			if mundo.cultivos.com_sede(q):
 				_por("Gota", usados, onde, 0.6, 1.0, ALTURA_DA_GOTA[i] + 0.06 * _balanco)
-			_por(cv.pecas[i], usados, onde, torto * 2.6, pulo * cv.escalas[i] * (0.95 + 0.1 * absf(torto)), CHAO)
+			var tamanho: float = cv.escalas[i] * (0.95 + 0.1 * absf(torto))
+			var inclina := 0.0
+			if mundo.cultivos.pronto(q):
+				_prontas[q] = [cv.pecas[i], torto * 2.6, tamanho]
+				if _animadas.has(q):            # cada uma no seu tempo: nao e um exercito
+					var k: int = (_n / 2 + acaso) % 23
+					inclina = BALANCA[k] if k < BALANCA.size() else 0.0
+					pulo *= 1.0 + absf(inclina) * 0.35
+			_por(cv.pecas[i], usados, onde, torto * 2.6, pulo * tamanho, CHAO, inclina)
+	for q in _puxando:
+		var x := _puxando[q]
+		_por(x[0], usados, Grade.centro(q), x[1], x[2], CHAO + 0.12 * x[3], 0.0, PUXA[x[3]])
+	_ver_perto()
 	for n in _lotes:
 		_lotes[n].visible_instance_count = usados.get(n, 0)
 
 
-func _por(peca: String, usados: Dictionary[String, int], onde: Vector2, giro: float, tamanho: float, altura := 0.0) -> void:
+func _por(peca: String, usados: Dictionary[String, int], onde: Vector2, giro: float, tamanho: float, altura := 0.0, inclina := 0.0, estica := 1.0) -> void:
 	var k: int = usados.get(peca, 0)
 	if k >= _lotes[peca].instance_count:
 		return
-	_lotes[peca].set_instance_transform(k, Transform3D(Basis(Vector3.UP, giro).scaled(Vector3(tamanho, tamanho, tamanho)), Vector3(onde.x, altura, onde.y)))
+	var largo := tamanho / sqrt(estica)
+	_lotes[peca].set_instance_transform(k, Transform3D(Basis(Vector3.BACK, inclina) * Basis(Vector3.UP, giro).scaled(Vector3(largo, tamanho * estica, largo)), Vector3(onde.x, altura, onde.y)))
 	usados[peca] = k + 1

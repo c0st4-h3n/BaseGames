@@ -463,7 +463,7 @@ func _prender(p: Vector2) -> Vector2:
 func estacao(qual: int) -> void:
 	_estacao = clampi(qual, 0, ESTACOES.size() - 1)
 	_virada = {}
-	grama(_grama_de(_estacao))
+	grama(grama_de(_estacao))
 	for x in _troca:
 		_vestir(x[0], x[1])
 		_apertar(x[2], 1.0)
@@ -483,7 +483,7 @@ func virar_estacao(qual: int) -> void:
 	if not _virada.is_empty():
 		estacao(_estacao)                       # a de antes nem tinha acabado
 	_estacao = qual
-	_virada = {de = _grama, para = _grama_de(qual), pose = 0}
+	_virada = {de = _grama, para = grama_de(qual), pose = 0}
 	Som.tocar("estacao")
 	mudou_estacao.emit(qual, true)
 
@@ -523,7 +523,7 @@ func _apertar(no: Variant, quanto: float) -> void:
 		(no as GeometryInstance3D).set_instance_shader_parameter(&"aperta", quanto)
 
 
-static func _grama_de(qual: int) -> Color:
+static func grama_de(qual: int) -> Color:
 	for e: Dictionary in Ajustes.calendario().get("estacoes", []):
 		if e.id == ESTACOES[qual]:
 			return Color(e.grama)
@@ -629,6 +629,24 @@ func limpar_mato(q: Vector2i) -> void:
 	for x: Array in _mato.get(q, []):
 		(x[0] as MultiMesh).set_instance_transform(x[1], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -5, 0)))
 	_mato.erase(q)
+
+
+## A altura da estrada ou do largo neste ponto: ladrilho posto ali tem que ficar por cima. Zero na grama.
+## Caro: olha os triangulos da peca. Perguntar so quando alguem constroi.
+func piso(p: Vector2) -> float:
+	var alto := 0.0
+	for i: Dictionary in dados.instancias:
+		if i.peca not in ["Caminho_fazenda", "Largo", "Pedras_fazenda"] or (i.has("terra") and (i.quando == "seca") == vivas.has(i.terra)):
+			continue
+		var malha: Mesh = _malha.get(i.peca)
+		var t := Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z))
+		var de := t.affine_inverse() * Vector3(p.x, 3.0, p.y)
+		if malha == null or not malha.get_aabb().grow(0.1).has_point(Vector3(de.x, malha.get_aabb().get_center().y, de.z)):
+			continue
+		var onde := malha.generate_triangle_mesh().intersect_ray(de, Vector3.DOWN)
+		if not onde.is_empty():
+			alto = maxf(alto, (t * (onde.position as Vector3)).y)
+	return alto
 
 
 ## Onde esta a primeira peca com este nome, em metros.
