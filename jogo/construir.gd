@@ -16,6 +16,7 @@ var ambiente: Ambiente
 var oficina: Oficina
 var aberto := false
 var id := ""                                    ## o que esta na mao, "guardar" ou nada
+var _da_loja := false                           ## a peca da mao veio da loja: desistir volta para la
 var _q := Grade.NADA                      ## onde esta a previa
 var _giro := 0
 var _cor := -1                                  ## tinta da previa: -1 e a de fabrica
@@ -54,7 +55,18 @@ func montar(de: Mundo, amb: Ambiente, ofi: Oficina, cenario: Cenario) -> void:
 	painel.montar(mundo)
 	painel.escolheu.connect(_escolher)
 	painel.confirmou.connect(_confirmar)
-	painel.cancelou.connect(func() -> void: _escolher(""))
+	painel.cancelou.connect(_desistir)
+	painel.quis_loja.connect(_abrir_loja)
+	painel.loja.saiu.connect(fechar)
+	painel.loja.arrumou.connect(_ao_chao)
+	painel.loja.levou.connect(func(qual: String) -> void:
+		_ao_chao(qual)
+		_da_loja = true)
+	painel.loja.comprou.connect(func(qual: String) -> void:
+		if mundo.comprar_peca(qual):
+			painel.loja.festejar()
+		else:
+			painel.loja.negar())
 	painel.girou.connect(_girar)
 	painel.guardou.connect(_guardar)
 	painel.moveu.connect(_mover)
@@ -98,14 +110,45 @@ func montar(de: Mundo, amb: Ambiente, ofi: Oficina, cenario: Cenario) -> void:
 	hide()
 
 
+## Abre na loja. Com `ja`, a peca ja vai para a mao, se der para por; senao a loja abre nela, com o motivo.
 func abrir(onde: Vector2, aba := "", ja := "") -> void:
 	aberto = true
 	_camera = onde
 	_dedos.clear()
 	_linha = 0
 	show()
-	painel.abrir(aba)
-	_escolher(ja)
+	var c := mundo.ajustes.construcao(ja)
+	if c != null and _no_chao(c) and _tem_mais(ja):
+		_ao_chao(ja)
+	else:
+		_abrir_loja(aba, ja)
+
+
+## A loja, sem nada na mao.
+func _abrir_loja(aba := "", ja := "") -> void:
+	_escolher("")
+	painel.abrir_loja(aba, ja)
+
+
+func _ao_chao(qual := "") -> void:
+	painel.ir_ao_chao()
+	_escolher(qual)
+
+
+## Largou o que tinha na mao: volta um passo, para onde a pegou.
+func _desistir() -> void:
+	if _da_loja:
+		_abrir_loja()
+	else:
+		_escolher("")
+
+
+## O botao de voltar do celular. Falso se so resta fechar tudo.
+func voltar() -> bool:
+	if painel.loja.visible or (id == "" and _movendo == Grade.NADA and _escolhida == Grade.NADA):
+		return false
+	_desistir()
+	return true
 
 
 func fechar() -> void:
@@ -145,12 +188,7 @@ func _levar_camera(p: Vector2) -> void:
 # ------------------------------------------------------------------ escolher
 func _escolher(novo: String) -> void:
 	var c := mundo.ajustes.construcao(novo)
-	if c != null and painel.preso(c):
-		id = ""
-		painel.escolher("")
-		_refazer_previa()
-		painel.mostrar(&"", mundo.falta_para(novo))
-		return
+	_da_loja = false
 	if novo != id:
 		_cor = -1
 		_giro = 0
@@ -160,8 +198,7 @@ func _escolher(novo: String) -> void:
 	_posta = Grade.NADA
 	_movendo = Grade.NADA
 	_escolhida = Grade.NADA
-	painel.escolher(novo)
-	if c != null and _no_chao(c) and not c.riscar:
+	if c != null and not c.riscar:
 		_q = _perto_que_cabe(Grade.quadrado(_camera) + Vector2i(2, 0), c)   # do lado, e nao em cima do heroi
 	_refazer_previa()
 	_falar()
@@ -190,8 +227,6 @@ func _falar() -> void:
 		painel.mostrar(&"guardar", "Passe o dedo no que quer tirar. A peça volta para a sua mão.")
 	elif c == null:
 		painel.mostrar(&"", "")
-	elif not _no_chao(c):
-		painel.mostrar(&"melhoria" if c.lado == 0 else &"movel", c.texto, mundo.falta_para(id) == "", id)
 	elif c.riscar or _fila:
 		var n: int = mundo.economia.pecas[id]
 		var frase := "Arraste um dedo no chão para pôr. Com dois dedos você move o mapa."
@@ -246,7 +281,7 @@ func _lado() -> Vector2i:
 ## Ha uma previa solta no chao, esperando confirmar?
 func _com_previa() -> bool:
 	var c := mundo.ajustes.construcao(id)
-	return _movendo != Grade.NADA or (c != null and _no_chao(c) and not c.riscar and not _fila)
+	return _movendo != Grade.NADA or (c != null and not c.riscar and not _fila)
 
 
 func _na_previa() -> String:
@@ -296,15 +331,16 @@ func _marcar_piso(onde: Vector2, lado: Vector2i, cor: Color) -> void:
 	_cor_piso.set_shader_parameter(&"lado", Vector2(lado))
 
 
-## Na aba de defesa, o alcance de todas as bestas que ja estao no chao.
+## Com uma defesa na mao, o alcance de todas as bestas que ja estao no chao.
 func _mostrar_alcances() -> void:
 	_aneis.comecar()
-	if painel.aba == "defesa":
+	var c := mundo.ajustes.construcao(_na_previa()) if _com_previa() else null
+	if c != null and c.tipo == "defesa":
 		for o in mundo.obras.todas("besta"):
 			if o.q == _movendo:
 				continue
-			var c := Obras.meio(o)
-			_aneis.por("Alcance", Transform3D(Basis.from_scale(Vector3(mundo.ajustes.alcance_besta, 1, mundo.ajustes.alcance_besta)), Vector3(c.x, 0.05, c.y)))
+			var p := Obras.meio(o)
+			_aneis.por("Alcance", Transform3D(Basis.from_scale(Vector3(mundo.ajustes.alcance_besta, 1, mundo.ajustes.alcance_besta)), Vector3(p.x, 0.05, p.y)))
 	_aneis.terminar()
 
 
@@ -516,7 +552,7 @@ func _confirmar() -> void:
 		return
 	if c == null:
 		return
-	if c.riscar or _fila or not _no_chao(c):
+	if c.riscar or _fila:
 		if mundo.comprar_peca(id):
 			painel.comprou()
 		_falar()

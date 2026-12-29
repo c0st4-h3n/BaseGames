@@ -3,7 +3,7 @@ extends VilaTela
 ## Arrumar a casa: na direita, o que da para por; no quarto, o dedo leva cada movel. Nada se perde: guardar volta para a mao,
 ## e desfazer volta um passo de cada vez.
 
-const LARGO := 500.0                            ## o painel da direita
+const LARGO := 540.0                            ## o painel da direita
 const TOQUE := 16.0                             ## menos que isso foi toque, e nao arrasto
 const PEGA := 0.85                              ## metros em volta da peca que esta na mao
 
@@ -17,7 +17,7 @@ var _lista: ScrollContainer
 var _corpo := MarginContainer.new()
 var _cartoes: Dictionary[String, Button] = {}
 var _painel: PanelContainer
-var _frase := VilaPecas.texto("", 27)
+var _frase := VilaPecas.texto("", 30)
 var _balao: PanelContainer
 var _botoes := VilaPecas.linha(12, BoxContainer.ALIGNMENT_CENTER)
 var _bolotas: Array[CriarBolota] = []
@@ -57,7 +57,7 @@ func montar(de: Mundo) -> void:
 		var i := Estilo.icone(x[1], 52)
 		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		c.add_child(i)
-		c.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[2], 23)))
+		c.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[2], 25)))
 		b.add_child(c)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.visible = x[0] == &"moveis" or arrumar_casa.casa.get(&"papel") != null
@@ -159,7 +159,7 @@ func _ver(qual: StringName) -> void:
 
 
 func _moveis() -> Control:
-	var g := VilaPecas.grade(3, 10)
+	var g := VilaPecas.grade(2, 10)
 	var lista := mundo.ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.tipo == "movel")
 	# o que ja e da pessoa vem na frente; depois o que da para comprar, do mais barato
 	lista.sort_custom(func(a: Construcao, b: Construcao) -> bool:
@@ -167,16 +167,19 @@ func _moveis() -> Control:
 		var tb: bool = mundo.economia.pecas.get(b.id, 0) > 0
 		return a.preco < b.preco if ta == tb else ta)
 	for c: Construcao in lista:
-		var b := VilaPecas.cartao(Vector2(146, 164), VilaPecas.TRIGO, 24)
+		var b := VilaPecas.cartao(Vector2(236, 212), VilaPecas.TRIGO, 28)
 		b.name = c.id
 		var v := VilaPecas.coluna(-4, BoxContainer.ALIGNMENT_CENTER)
-		VilaPecas.cheio(v, Vector4(4, 6, 4, 10))
+		VilaPecas.cheio(v, Vector4(6, 6, 6, 12))
 		b.add_child(v)
-		var i := Estilo.icone(c.id, 104)
+		var i := Estilo.icone(c.id, 122)
 		i.name = "I"
 		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(i)
-		var pe := VilaPecas.linha(4, BoxContainer.ALIGNMENT_CENTER)
+		var nome := VilaPecas.ao_meio(Estilo.rotulo("", 27))
+		ConstruirLoja._caber_na_linha(nome, c.nome, 216.0, 27, 24)
+		v.add_child(nome)
+		var pe := VilaPecas.linha(6, BoxContainer.ALIGNMENT_CENTER)
 		pe.name = "P"
 		v.add_child(pe)
 		b.pressed.connect(_pegar.bind(c.id))
@@ -190,13 +193,13 @@ func _estampas(campo: StringName, nomes: Array[String]) -> Control:
 	var g := VilaPecas.grade(3, 10)
 	v.add_child(g)
 	for i in nomes.size():
-		var b := VilaPecas.cartao(Vector2(146, 158), VilaPecas.TRIGO, 24)
+		var b := VilaPecas.cartao(Vector2(158, 168), VilaPecas.TRIGO, 24)
 		var c := VilaPecas.coluna(-2, BoxContainer.ALIGNMENT_CENTER)
 		VilaPecas.cheio(c, Vector4(6, 8, 6, 10))
 		b.add_child(c)
 		var a := ColorRect.new()
 		a.name = "A"
-		a.custom_minimum_size = Vector2(100, 100)
+		a.custom_minimum_size = Vector2(108, 108)
 		a.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		a.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var m := ShaderMaterial.new()
@@ -204,7 +207,7 @@ func _estampas(campo: StringName, nomes: Array[String]) -> Control:
 		m.set_shader_parameter(campo, i)
 		a.material = m
 		c.add_child(a)
-		c.add_child(VilaPecas.ao_meio(Estilo.rotulo(nomes[i], 23)))
+		c.add_child(VilaPecas.ao_meio(Estilo.rotulo(nomes[i], 24)))
 		b.pressed.connect(func() -> void:
 			if arrumar_casa.escolher(campo, i):
 				Som.tocar("construir", -6.0)
@@ -238,16 +241,16 @@ func _atualizar() -> void:
 			VilaPecas.esvaziar(pe)
 			(b.get_child(0).get_node(^"I") as Control).modulate.a = 1.0 if n > 0 or falta == "" else 0.5
 			if n > 0:
-				pe.add_child(Estilo.rotulo("tenho %d" % n, 25))
+				pe.add_child(Estilo.rotulo("tenho %d" % n, 27))
 			elif c.morador != "" and mundo.vila.nivel(c.morador) < c.nivel:
 				pe.add_child(VilaPecas.retrato(mundo.ajustes.morador(c.morador), 40, not mundo.vila.chegou(c.morador)))
-				pe.add_child(Estilo.icone("vila_coracao", 30))
-				pe.add_child(Estilo.rotulo(str(c.nivel), 25))
+				pe.add_child(Estilo.icone("vila_coracao", 34))
+				pe.add_child(Estilo.rotulo(str(c.nivel), 28))
 			else:
-				pe.add_child(Estilo.icone("moeda", 30))
-				pe.add_child(Estilo.rotulo(str(c.preco), 25, Estilo.TINTA if mundo.economia.moedas >= c.preco else Estilo.CORAL.darkened(0.12)))
+				pe.add_child(Estilo.icone("moeda", 36))
+				pe.add_child(Estilo.rotulo(FazendaFolha.milhar(c.preco), 28, Estilo.TINTA if mundo.economia.moedas >= c.preco else Estilo.CORAL.darkened(0.12)))
 			var mao: bool = na_mao.get("id", "") == id and (na_mao.de as Dictionary).is_empty()
-			VilaPecas.pintar_cartao(b, VilaPecas.MEL if mao or n > 0 else VilaPecas.TRIGO, 24, Estilo.CORAL if mao else Color.TRANSPARENT)
+			VilaPecas.pintar_cartao(b, VilaPecas.MEL if mao or n > 0 else VilaPecas.TRIGO, 28, Estilo.CORAL if mao else Color.TRANSPARENT)
 	elif aba == &"cor":
 		_mostrar_cores()
 	else:

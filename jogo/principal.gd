@@ -1001,7 +1001,7 @@ func _notification(o_que: int) -> void:
 				if assistir.replay:
 					assistir.fechar()
 			elif _com_painel():
-				if not telas.values().any(func(t: Painel) -> bool: return t.visible and t.voltar()):
+				if not (construir.aberto and construir.voltar()) and not telas.values().any(func(t: Painel) -> bool: return t.visible and t.voltar()):
 					_fechar_paineis()
 			else:
 				_abrir_pausa()

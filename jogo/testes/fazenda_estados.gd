@@ -114,9 +114,14 @@ static func cena(jogo: Node, nome: String) -> void:
 				rica(m)
 			elif como == "pouco":
 				Vila_.dar(m, {muda = 1, ferragem = 1}, 130)
-			jogo.construir.abrir(jogo.heroi.lugar(), x[1], x[3].replace(".", "_") if x.size() > 3 else "")
+			var peca := x[3].replace(".", "_") if x.size() > 3 else ""
+			jogo.construir.abrir(jogo.heroi.lugar(), x[1], peca if x.size() < 6 else "")
 			jogo._abriu_painel()
-			if x.size() > 4:
+			if x.size() > 5:                     # construir-aba-como-peca-0-loja: a peca na roda, e nao na mao
+				jogo.construir.painel.loja._trocar_aba(x[1], peca)
+				if x[5] == "arrumar":
+					jogo.construir._ao_chao()
+			elif x.size() > 4:
 				jogo.construir.painel._abrir_cores()
 				jogo.construir._pintar(int(x[4]))
 		"maquina":                                  # maquina-forno-como[-receita fixa]

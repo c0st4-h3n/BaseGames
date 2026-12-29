@@ -96,7 +96,7 @@ func bolsa(coisas: Array) -> void:
 		var l := VilaPecas.linha(6)
 		p.add_child(l)
 		l.add_child(Estilo.icone(id, 44))
-		var n := Estilo.rotulo(str(mundo.economia.moedas if id == "moeda" else mundo.economia.total(id)), 32)
+		var n := Estilo.rotulo(FazendaFolha.milhar(mundo.economia.moedas if id == "moeda" else mundo.economia.total(id)), 32)
 		n.custom_minimum_size.x = 30
 		l.add_child(n)
 		p.size_flags_vertical = Control.SIZE_SHRINK_CENTER

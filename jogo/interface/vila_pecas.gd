@@ -306,7 +306,7 @@ static func preco(e: Economia, moedas: int, itens: Dictionary, lado := 44.0, cob
 	var l := linha(8, BoxContainer.ALIGNMENT_CENTER)
 	if moedas > 0:
 		l.add_child(Estilo.icone("moeda", lado))
-		l.add_child(Estilo.rotulo(str(moedas), int(lado * 0.68), Estilo.TINTA if not cobra or e.moedas >= moedas else Estilo.CORAL.darkened(0.12)))
+		l.add_child(Estilo.rotulo(FazendaFolha.milhar(moedas), int(lado * 0.68), Estilo.TINTA if not cobra or e.moedas >= moedas else Estilo.CORAL.darkened(0.12)))
 	for id: String in itens:
 		var tem := e.total(id)
 		var n := int(itens[id])

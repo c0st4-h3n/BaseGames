@@ -49,6 +49,16 @@ func montar() -> void:
 	add_child(_vp)
 	texture = _vp.get_texture()
 
+	por_mesa(_vp, _prato, _camera)
+	_prato.add_child(boneco)
+	boneco.position.y = RODA
+	boneco.montar()
+	resized.connect(_medir)
+
+
+## A mesa de quem faz massinha dentro de um mundo a parte: o tampo, as ferramentas, a roda no `prato`, a luz e a lente.
+## Serve para o boneco e para as pecas da loja (PecaPalco).
+static func por_mesa(vp: SubViewport, prato: Node3D, camera: Camera3D) -> void:
 	var massas := Materiais.malhas("res://arte/criar_palco.glb")
 	for nome: String in massas:
 		var m := MeshInstance3D.new()
@@ -56,17 +66,13 @@ func montar() -> void:
 		m.mesh = massas[nome]
 		m.material_override = Materiais.fresca()
 		if nome == "Criar_roda":
-			_prato.add_child(m)
+			prato.add_child(m)
 			m.set_instance_shader_parameter(&"vivo", 0.6)
 		else:
-			_vp.add_child(m)
+			vp.add_child(m)
 			if nome == "Criar_tampo":
 				m.position.y = -0.16            # a peca vem com o topo nessa altura
-	_vp.add_child(_prato)
-	_prato.add_child(boneco)
-	boneco.position.y = RODA
-	boneco.montar()
-
+	vp.add_child(prato)
 	# a mesma luz do jogo: sol da esquerda, sombra na massa, e um rebatido quente do outro lado
 	var sol := DirectionalLight3D.new()
 	sol.look_at_from_position(Vector3.ZERO, Vector3(0.50, -0.74, -0.62))
@@ -78,12 +84,12 @@ func montar() -> void:
 	sol.shadow_bias = 0.03
 	sol.shadow_normal_bias = 1.0
 	sol.shadow_blur = 1.6
-	_vp.add_child(sol)
+	vp.add_child(sol)
 	var rebate := DirectionalLight3D.new()
 	rebate.look_at_from_position(Vector3.ZERO, Vector3(-0.86, -0.1, -0.35))
 	rebate.light_color = Color("ffc48c")
 	rebate.light_energy = 0.42
-	_vp.add_child(rebate)
+	vp.add_child(rebate)
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color("f3c98f")
@@ -92,18 +98,17 @@ func montar() -> void:
 	e.ambient_light_energy = 0.55
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
 	e.tonemap_agx_contrast = 1.45
-	_camera.environment = e
-	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
-	_camera.near = 4.0
-	_camera.far = 40.0
+	camera.environment = e
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.near = 4.0
+	camera.far = 40.0
 	var lentes := CameraAttributesPractical.new()
 	lentes.dof_blur_far_enabled = true
 	lentes.dof_blur_far_distance = LONGE + 0.9
 	lentes.dof_blur_far_transition = 2.5
 	lentes.dof_blur_amount = 0.06
-	_camera.attributes = lentes
-	_vp.add_child(_camera)
-	resized.connect(_medir)
+	camera.attributes = lentes
+	vp.add_child(camera)
 
 
 ## Liga ao abrir a tela e apaga ao fechar: apagado nao desenha, nao anima e nao segura a memoria da foto.

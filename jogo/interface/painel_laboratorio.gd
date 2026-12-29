@@ -265,7 +265,7 @@ func _ao_pesquisar() -> void:
 		return
 	var p := mundo.ajustes.pesquisa(_escolhida)
 	if _feita(p.id):
-		ir(&"construir", {aba = PainelConstruir.aba_de(mundo.ajustes.construcao(p.icone)), id = p.icone})
+		ir(&"construir", {aba = ConstruirLoja.aba_de(mundo.ajustes.construcao(p.icone)), id = p.icone})
 		return
 	if not mundo.pode_pesquisar(p.id):
 		VilaPecas.negar(_pesquisar)

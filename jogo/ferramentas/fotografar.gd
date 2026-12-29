@@ -5,6 +5,7 @@ extends Node
 
 const PASTA := "res://interface/fotos/"
 const LADO := 192
+const DE_COMPRAR := 256                         ## o que se escolhe na loja do martelo aparece maior
 const BUSTO := 256
 const GRANDE := 4                               ## fotografa maior e reduz: sem serrilhado
 ## Como a foto entra no jogo: webp com perda (uns 15 KB) e com as copias menores, porque a mesma foto aparece com 140 e com 44 pontos.
@@ -91,16 +92,16 @@ func _tudo() -> void:
 	for c in a.construcoes:
 		var cor := PecaInteira.cor(c.id)
 		if c.id == "virote":
-			await _foto(c.id, [["Virote_pedra", Transform3D.IDENTITY]])
+			await _foto(c.id, [["Virote_pedra", Transform3D.IDENTITY]], cor, Materiais.fresca(), rad_to_deg(CAMERA), DE_COMPRAR)
 			continue
 		if c.id == "cerca":                     # uma so parece um poste: duas ja sao uma cerca
 			var duas := []
 			for x: float in [-0.5, 0.5]:
 				for p: Array in PecaInteira.partes("cerca"):
 					duas.append([p[0], (p[1] as Transform3D).translated(Vector3(x, 0, 0))])
-			await _foto(c.id, duas)
+			await _foto(c.id, duas, cor, Materiais.fresca(), rad_to_deg(CAMERA), DE_COMPRAR)
 			continue
-		await _foto(c.id, PecaInteira.partes(c.id, 0, c.lado) + _dentro(c), cor)
+		await _foto(c.id, PecaInteira.partes(c.id, 0, c.lado) + PecaInteira.bicho(c), cor, Materiais.fresca(), rad_to_deg(CAMERA), DE_COMPRAR)
 	for x: Array in [["caixote", "Caixote"], ["laboratorio", "Laboratorio"],
 			["galinha", "Galinha_0"], ["vaca", "Vaquinha_0"], ["ovelha", "Ovelha_0"]]:
 		await _foto(x[0], [[x[1], Transform3D.IDENTITY]])
@@ -120,15 +121,6 @@ func _tudo() -> void:
 	for m in a.moradores:
 		if ResourceLoader.exists("res://arte/moradores/%s.glb" % m.id):
 			await _retrato(m.id)
-
-
-## O bicho mora na foto da casa dele: e o que diferencia o curral do cercado da ovelha de longe.
-func _dentro(c: Construcao) -> Array:
-	var bicho: String = {"galinha": "Galinha_0", "vaca": "Vaquinha_0", "ovelha": "Ovelha_0"}.get(c.criacao, "")
-	if bicho == "":
-		return []
-	var onde := PecaInteira._v((PecaInteira.pontos().get(c.peca, {}) as Dictionary).get("anda"))
-	return [[bicho, Transform3D(Basis(Vector3.UP, 0.5), onde)]]
 
 
 ## O saquinho que a pessoa leva na mao, com a planta colhida saindo da boca.
@@ -257,7 +249,7 @@ static func _sem_lasca(m: Mesh, maximo: int) -> Mesh:
 	return r
 
 
-func _foto(id: String, partes: Array, cor := Color.WHITE, material: Material = Materiais.fresca(), de_cima := rad_to_deg(CAMERA)) -> void:
+func _foto(id: String, partes: Array, cor := Color.WHITE, material: Material = Materiais.fresca(), de_cima := rad_to_deg(CAMERA), lado := LADO) -> void:
 	if not _quero(id):
 		return
 	for f in _palco.get_children():
@@ -282,7 +274,7 @@ func _foto(id: String, partes: Array, cor := Color.WHITE, material: Material = M
 	if (Boneco.dados().roupas.get(id, {}) as Dictionary).get("foto", "") == "costas": # mochila, capa e asa
 		giro += 180.0
 	_palco.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(DE_LADO.get(id, 0.0))) * Basis(Vector3.UP, deg_to_rad(giro)), Vector3.ZERO)
-	await _clicar(id, _palco.transform * caixa.get_center(), caixa.size.length() * 0.5, deg_to_rad(DE_CIMA.get(id, de_cima)), LADO)
+	await _clicar(id, _palco.transform * caixa.get_center(), caixa.size.length() * 0.5, deg_to_rad(DE_CIMA.get(id, de_cima)), lado)
 
 
 ## Busto do vizinho: a cabeca e os ombros, sorrindo, um pouco de lado.

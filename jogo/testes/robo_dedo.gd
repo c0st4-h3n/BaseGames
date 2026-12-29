@@ -901,32 +901,45 @@ func _trazer_chao(q: Vector2i) -> bool:
 	return _chao_livre(_na_tela(q))
 
 
-## Abre o martelo e poe esta peca na mao, pela aba e pelo cartao.
-func _pegar_peca(id: String) -> bool:
-	if jogo.construir.aberto and jogo.construir.id == id:
-		return true                             # a conversa ja abriu com ela na mao, ou acabou de por outra igual
-	if jogo.construir.aberto and jogo.construir.id != "":
-		for b: Dictionary in _olhar().botoes:   # larga a outra no X para a lista voltar
-			if b.textos.is_empty() and _e_o_xis(b.c):
-				await _aperte_este(b.c)
-				await _quadros(15)
-				break
+## Abre a loja do martelo e poe esta peca na roda, pela aba e pelo cartao.
+func _ver_peca(id: String) -> bool:
 	if not jogo.construir.aberto:
 		await _aperte_este(jogo.hud._construir)
 		if not await _ate(func() -> bool: return jogo.construir.aberto, 60):
 			return _falhou("o martelo não abriu o construir")
 		await _quadros(20)
 	var p: PainelConstruir = jogo.construir.painel
-	if not p._casas.has(id):
-		for x: Array in PainelConstruir.ABAS:
-			if PainelConstruir.aba_de(jogo.ajustes.construcao(id)) == x[0]:
-				await _aperte_este(p._abas[x[0]])
-		await _ate(func() -> bool: return p._casas.has(id), 90)
-	if not p._casas.has(id):
+	for vez in 3:
+		if p.loja.visible:
+			break
+		await _aperte_este(p._botoes.cancelar if jogo.construir.id != "" else p._botoes.loja) # larga a outra no X
+		await _quadros(20)
+	if not p.loja.visible:
+		return _falhou("não achei o caminho de volta para a loja")
+	if not p.loja._casas.has(id):
+		await _aperte_este(p.loja._abas[ConstruirLoja.aba_de(jogo.ajustes.construcao(id))])
+		await _ate(func() -> bool: return p.loja._casas.has(id), 90)
+	if not p.loja._casas.has(id):
 		return _falhou("não achei %s em nenhuma aba do construir" % id)
-	await _trazer(p._casas[id].botao)
-	await _aperte_este(p._casas[id].botao)
-	return jogo.construir.id == id or _falhou("toquei em %s e não veio para a mão: %s" % [id, p._dita])
+	if p.loja.escolhida != id:
+		await _trazer(p.loja._casas[id].botao)
+		await _aperte_este(p.loja._casas[id].botao)
+		await _quadros(6)
+	return p.loja.escolhida == id or _falhou("toquei em %s e a roda mostra %s" % [id, p.loja.escolhida])
+
+
+## Leva a peca da loja para o chao da fazenda.
+func _pegar_peca(id: String) -> bool:
+	if jogo.construir.aberto and jogo.construir.id == id:
+		return true                             # a conversa ja abriu com ela na mao, ou acabou de por outra igual
+	if not await _ver_peca(id):
+		return false
+	var loja: ConstruirLoja = jogo.construir.painel.loja
+	if loja._dita != "":
+		return _falhou("a loja não deixa levar %s: %s" % [id, loja._dita])
+	await _aperte_este(loja._botoes.levar)
+	await _quadros(20)
+	return jogo.construir.id == id or _falhou("escolhi %s e não veio para a mão" % id)
 
 
 ## Poe uma obra neste quadrado (o canto de cima, na esquerda) com o dedo, e confirma. Deixa a tela aberta.
@@ -948,8 +961,8 @@ func _construir(id: String, q: Vector2i, giro := 0) -> bool:
 	var preco := 0                              # o numero ao lado da moeda, embaixo do nome da peca
 	if "Construir" in _textos_de(c.painel._botoes.confirmar):
 		for l: Dictionary in _olhar().textos:
-			if preco == 0 and l.botao == null and l.texto.is_valid_int() and l.r.position.y > _tela().size.y * 0.7:
-				preco = int(l.texto)
+			if preco == 0 and l.botao == null and l.texto.replace(".", "").is_valid_int() and l.r.position.y > _tela().size.y * 0.7:
+				preco = int(l.texto.replace(".", ""))
 	var antes: int = jogo.mundo.economia.moedas
 	await _aperte_este(c.painel._botoes.confirmar)
 	_pagou(antes, -preco, "construir %s" % id)

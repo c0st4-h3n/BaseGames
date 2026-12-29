@@ -140,7 +140,7 @@ func _cola(g: Control, figura: String, nome: String, tem: bool, dica: String, pr
 		var t := VilaPecas.ao_meio(Estilo.rotulo(nome if tem else "?", 23, Estilo.TINTA if tem else Estilo.CLARO))
 		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.add_child(t)
-		if tem and pronta == null and PainelConstruir._duas_linhas(t, LARGURA / (g as GridContainer).columns - 30.0): # a figura cede o lugar das outras linhas
+		if tem and pronta == null and ConstruirLoja._duas_linhas(t, LARGURA / (g as GridContainer).columns - 30.0, [23, 22, 21, 20]): # a figura cede o lugar das outras linhas
 			i.custom_minimum_size = Vector2.ONE * (94.0 if t.text.count("\n") == 1 else 72.0)
 	b.pressed.connect(faz if tem and faz.is_valid() else recado.bind(nome + "." if tem else dica))
 	g.add_child(b)

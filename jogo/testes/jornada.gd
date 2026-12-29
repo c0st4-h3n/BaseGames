@@ -73,7 +73,7 @@ func teste_da_pesquisa_para_a_obra() -> void:
 	await _terminar()
 
 
-## Pos tudo que a vila deu e abriu o martelo de novo: a faixa nao pode voltar numa aba em que nada da para pegar.
+## Pos tudo que a vila deu e abriu o martelo de novo: a loja nao pode voltar numa aba em que nada da para pegar.
 func teste_martelo_depois_da_vila() -> void:
 	await _comecar(11)
 	await _rotina("repolho")
@@ -83,7 +83,7 @@ func teste_martelo_depois_da_vila() -> void:
 	await _fechar_tela()
 	await _aperte_este(jogo.hud._construir)
 	await _quadros(30)
-	var p: PainelConstruir = jogo.construir.painel
+	var p: ConstruirLoja = jogo.construir.painel.loja
 	_certo(p._casas.keys().any(func(id: String) -> bool: return not p.preso(jogo.ajustes.construcao(id))), "o martelo abre com alguma coisa que dá para pegar (aba %s)" % p.aba)
 	var acesas := p._abas.keys().filter(func(k: String) -> bool: return (p._abas[k].get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color.is_equal_approx(VilaPecas.MEL))
 	_igual(acesas, [p.aba], "uma aba só acesa, a que está aberta")

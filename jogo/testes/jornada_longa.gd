@@ -329,8 +329,8 @@ func _visitar(id: String) -> bool:
 		for x in m.vila.libera(id, m.vila.nivel(id)).slice(0, VilaMomento.CABEM):
 			_certo(falas.any(func(f: String) -> bool: return x.nome in f), "a festa mostra que abriu %s: %s" % [x.nome, falas])
 			if x.tipo == "construcao":
-				await _pegar_peca(x.id)
-				_certo(jogo.construir.id == x.id, "%s abriu no construir" % x.nome)
+				await _ver_peca(x.id)
+				_certo(not jogo.construir.painel.loja.preso(jogo.ajustes.construcao(x.id)), "%s abriu no construir" % x.nome)
 				await _fechar_tela()
 	return await _ate(func() -> bool: return not _com_tela(), 90) or _falhou("dei tchau para %s e a conversa não fechou" % id)
 

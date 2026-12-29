@@ -376,7 +376,8 @@ func teste_em_fila_e_cor() -> void:
 		m.economia.pecas[id] = 0
 	m.economia.mochila.tinta = 2
 	var c := await _construir("plantas")
-	await _apertar(c.painel._casas["vaso"].botao)
+	await _apertar(c.painel.loja._casas["vaso"].botao)
+	await _apertar(c.painel.loja._botoes.levar)
 	await _quadros(20)
 	_certo(c._com_previa(), "a previa aparece")
 	# duas em sequencia: a proxima previa segue a mesma direcao
@@ -397,6 +398,8 @@ func teste_em_fila_e_cor() -> void:
 	_igual(moedas - m.economia.moedas, 5 * m.ajustes.construcao("vaso").preco, "pagou as cinco")
 	# cor: na que ja esta no chao
 	await _apertar(c.painel._botoes.cancelar)
+	await _quadros(20)
+	await _apertar(c.painel.loja._botoes.arrumar)
 	await _quadros(30)
 	await _dedo([_na_tela(onde[2])])
 	_igual(c._escolhida, onde[2], "tocou no vaso")
@@ -432,7 +435,7 @@ func teste_cor_antes_de_por() -> void:
 	_certo(id != "", "ha enfeite que se pinta")
 	m.economia.mochila.tinta = 1
 	m.economia.caixote.tinta = 0
-	var c := await _construir(PainelConstruir.aba_de(m.ajustes.construcao(id)), id)
+	var c := await _construir(ConstruirLoja.aba_de(m.ajustes.construcao(id)), id)
 	await _apertar(c.painel._botoes.cor)
 	await _quadros(15)
 	_na_area(c.painel._cores, "a paleta")
@@ -455,24 +458,27 @@ func teste_peca_presa_e_nova() -> void:
 	m.economia.sabe.clear()
 	Vila_.dar(m, {}, 5000)
 	var c := await _construir("producao")
-	await _apertar(c.painel._casas["forno"].botao)
-	_igual(c.id, "", "peca presa nao vem para a mao")
-	_certo(c.painel._dita != "" and c.painel._frase.is_visible_in_tree(), "mas diz o que solta: %s" % c.painel._dita)
-	_certo(c.painel._novos.is_empty(), "na primeira vez nada e novo")
-	await _apertar(c.painel._botoes.pronto)
+	var loja := c.painel.loja
+	await _apertar(loja._casas["forno"].botao)
+	await _apertar(loja._casas["forno"].botao)
+	_igual([c.id, loja.escolhida, loja.visible], ["", "forno", true], "peca presa se ve na roda, mas nao vem para a mao")
+	_certo(loja._dita != "" and loja._porque.is_visible_in_tree() and not loja._botoes.levar.visible, "e diz o que solta: %s" % loja._dita)
+	_certo(c.painel.loja._novos.is_empty(), "na primeira vez nada e novo")
+	await _apertar(c.painel.loja._botoes.pronto)
 	await _quadros(3)
 	m.economia.sabe["forno"] = true
 	c = await _construir("producao")
-	_certo(c.painel._novos.has("forno"), "descobriu: o forno aparece como novo")
-	await _apertar(c.painel._abas["defesa"])
-	await _apertar(c.painel._abas["producao"])
-	_certo(not c.painel._novos.has("forno"), "viu, deixa de ser novo")
-	await _apertar(c.painel._botoes.pronto)
-	# caro demais: a mao pega, o botao verde apaga e diz o que falta
+	_certo(c.painel.loja._novos.has("forno"), "descobriu: o forno aparece como novo")
+	await _apertar(c.painel.loja._abas["defesa"])
+	await _apertar(c.painel.loja._abas["producao"])
+	_certo(not c.painel.loja._novos.has("forno"), "viu, deixa de ser novo")
+	await _apertar(c.painel.loja._botoes.pronto)
+	# caro demais: a loja abre nela e diz o que falta
 	m.economia.moedas = 3
+	m.economia.pecas.moinho = 0
 	c = await _construir("producao", "moinho")
-	_certo(not c.painel._botoes.confirmar.get_meta(&"aceso"), "sem dinheiro o verde apaga")
-	await _apertar(c.painel._botoes.confirmar)
+	_igual([c.id, loja.visible, loja.escolhida, loja._dita], ["", true, "moinho", "Faltam 57 moedas."], "sem dinheiro a loja diz quanto falta")
+	await _nervoso(loja._casas["moinho"].botao, 6)
 	_igual([m.economia.moedas, m.obras.todas("moinho").size()], [3, 0], "e nao leva nada")
 	_fechar()
 
@@ -485,24 +491,25 @@ func teste_enfeite_fora_da_estacao() -> void:
 	m.economia.pecas.pipa = 0
 	m.relogio.dia = 20
 	var c := await _construir("brincar")
-	c.painel.montar_tudo()
+	var loja := c.painel.loja
+	loja.montar_tudo()
 	await _quadros(3)
-	var casa: Dictionary = c.painel._casas["pipa"]
+	var casa: Dictionary = loja._casas["pipa"]
 	var diz := func() -> String: return (casa.linha as Control).get_children().map(func(x: Node) -> String: return x.text if x is Label else "").reduce(func(a: String, b: String) -> String: return a + b, "")
 	_igual(diz.call(), "volta no outono", "o cartao diz quando volta")
 	for id: String in ["pipa", "carrinho_mao", "pilha_lenha"]:
-		var l: Label = c.painel._casas[id].linha.get_child(0)
-		_certo(l.get_combined_minimum_size().x <= PainelConstruir.CARTAO.x - 12.0, "%s: a frase cabe no cartao" % l.text)
-	c.painel._rola.ensure_control_visible(casa.botao)
+		var l: Label = loja._casas[id].linha.get_child(0)
+		_certo(l.get_combined_minimum_size().x <= ConstruirLoja.LARGO - 12.0, "%s: a frase cabe no cartao" % l.text)
+	loja._rola.ensure_control_visible(casa.botao)
 	await _quadros(3)
 	await _apertar(casa.botao)
-	_igual([c.id, c.painel._dita], ["", "Volta no outono."], "nao vem para a mao")
+	_igual([c.id, loja.escolhida, loja._dita], ["", "pipa", "Volta no outono."], "nao vem para a mao")
 	await _nervoso(casa.botao, 8)
 	_igual([c.id, m.economia.moedas, m.economia.pecas.pipa], ["", 5000, 0], "nem com o dedo nervoso")
 	m.economia.pecas.pipa = 1
 	m.mudou_bolsa.emit()
 	await _quadros(2)
-	await _apertar(casa.botao)
+	await _apertar(loja._botoes.levar)
 	_igual(c.id, "pipa", "a que ja e da pessoa vem")
 	await _quadros(20)
 	var q := c._q
@@ -518,8 +525,8 @@ func teste_enfeite_que_chegou() -> void:
 	E.rica(m, 5000)
 	m.relogio.dia = Calendario.ESTACAO
 	var c := await _construir("sentar")
-	_certo(not c.painel._novos.has("guarda_sol"), "na primavera ainda nao")
-	await _apertar(c.painel._botoes.pronto)
+	_certo(not c.painel.loja._novos.has("guarda_sol"), "na primavera ainda nao")
+	await _apertar(c.painel.loja._botoes.pronto)
 	jogo.hud.mostrar_controles(true)
 	m.dormir()
 	await _quadros(40)
@@ -531,11 +538,11 @@ func teste_enfeite_que_chegou() -> void:
 	for ano in 2:
 		m.relogio.dia = Calendario.ESTACAO + 1 + ano * Calendario.ANO
 		c = await _construir("sentar")
-		_certo(c.painel._novos.has("guarda_sol") and c.painel._novos.has("mesa_piquenique"), "ano %d: o guarda-sol e novo: %s" % [ano + 1, c.painel._novos.keys()])
-		await _apertar(c.painel._abas["luz"])
-		await _apertar(c.painel._abas["sentar"])
-		_certo(not c.painel._novos.has("guarda_sol"), "viu, deixa de ser")
-		await _apertar(c.painel._botoes.pronto)
+		_certo(c.painel.loja._novos.has("guarda_sol") and c.painel.loja._novos.has("mesa_piquenique"), "ano %d: o guarda-sol e novo: %s" % [ano + 1, c.painel.loja._novos.keys()])
+		await _apertar(c.painel.loja._abas["luz"])
+		await _apertar(c.painel.loja._abas["sentar"])
+		_certo(not c.painel.loja._novos.has("guarda_sol"), "viu, deixa de ser")
+		await _apertar(c.painel.loja._botoes.pronto)
 		await _quadros(3)
 	_fechar()
 
@@ -554,20 +561,125 @@ func teste_todas_as_pecas() -> void:
 	var c := await _construir("producao")
 	var vistas := 0
 	var pior := 0.0
-	for x: Array in PainelConstruir.ABAS:
+	for x: Array in ConstruirLoja.ABAS:
 		var hora := Time.get_ticks_usec()
-		c.painel._trocar_aba(x[0])
+		c.painel.loja._trocar_aba(x[0])
 		pior = maxf(pior, (Time.get_ticks_usec() - hora) / 1000.0)
-		c.painel.montar_tudo()
-		for id: String in c.painel._casas.keys():
+		c.painel.loja.montar_tudo()
+		for id: String in c.painel.loja._casas.keys():
 			vistas += 1
+			if not ConstruirLoja._no_chao(m.ajustes.construcao(id)):
+				continue
 			c._escolher(id)
-			if c.id == id and c._com_previa():
+			if c._com_previa():
 				_certo(c._previa.get_child_count() > 0, "%s tem previa" % id)
 			c._escolher("")
 		await _quadros(1)
 	_igual(vistas, m.ajustes.construcoes.size(), "toda construcao esta em alguma aba")
 	print("       %d pecas; pior troca de aba %.1f ms" % [vistas, pior])
+	_fechar()
+
+
+## A loja inteira, em cada formato de tela: cada peca tem forma na roda, a ficha cabe, nada fica pequeno demais para ler ou tocar,
+## e o mundo de fora so volta a desenhar quando ela fecha.
+func teste_loja_do_martelo() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	Vila_.morar(m, ["capivara", "tamandua", "tucano", "sapo"], 2, 10)
+	var tela := get_tree().root.size
+	for tamanho: Vector2i in [Vector2i(1600, 720), Vector2i(1600, 900), Vector2i(1600, 1200)]:
+		get_tree().root.size = tamanho
+		await _quadros(4)
+		for cheio: bool in [true, false]:
+			if cheio:
+				E.rica(m, 99999)
+			else:
+				Vila_.dar(m, {}, 7)
+				for id: String in m.economia.mochila:
+					m.economia.mochila[id] = 0
+			var c := await _construir("producao")
+			var loja := c.painel.loja
+			_certo(get_viewport().disable_3d, "com a loja aberta o mundo nao desenha")
+			var util := loja._area.get_global_rect()
+			var nome := "%s %s" % [tamanho, "cheio" if cheio else "sem nada"]
+			_certo(util.grow(1.0).encloses(loja._painel.get_global_rect()), "%s: o painel cabe: %s" % [nome, loja._painel.get_global_rect()])
+			for x: Array in ConstruirLoja.ABAS:
+				loja._trocar_aba(x[0])
+				loja.montar_tudo()
+				await _quadros(1)
+				for id: String in loja._casas:
+					loja.escolher(id)
+					loja._medir()
+					var ficha := Rect2(loja._ficha.global_position, loja._ficha.get_combined_minimum_size())
+					_certo(ficha.size.x <= ConstruirLoja.LADO + 0.5, "%s: a ficha de %s nao estica: %s" % [nome, id, ficha.size])
+					_certo(loja._roda.size.y >= 250.0, "%s: sobra lugar para a peca %s: %s" % [nome, id, loja._roda.size])
+					_certo(loja.palco._peca.get_child_count() > 0 and not loja.palco._peca.get_children().any(func(n: MeshInstance3D) -> bool: return n.mesh == null), "%s tem forma na roda" % id)
+					_certo(loja._botoes.levar.visible != loja._porque.visible, "%s: ou o botao, ou o motivo" % id)
+					_certo(loja._texto.text != "", "%s diz o que faz" % id)
+			await _quadros(2)
+			for l: Label in loja.find_children("*", "Label", true, false):
+				if l.is_visible_in_tree() and l.text != "":
+					_certo(l.get_theme_font_size(&"font_size") >= 24, "%s: letra pequena em '%s': %d" % [nome, l.text, l.get_theme_font_size(&"font_size")])
+			for b: Button in loja.find_children("*", "Button", true, false):
+				if b.is_visible_in_tree():
+					_certo(b.size.x >= 84.0 and b.size.y >= 84.0, "%s: alvo do dedo pequeno: %s" % [nome, b.size])
+			_fechar_construir()
+			_certo(not get_viewport().disable_3d, "fechou, o mundo volta")
+	get_tree().root.size = tela
+	await _quadros(4)
+	_fechar()
+
+
+func _fechar_construir() -> void:
+	jogo._fechar_paineis()
+	_certo(not jogo.construir.aberto and not jogo.construir.painel.loja.visible and not jogo.construir.painel.loja.palco.ligado(), "a loja fechou por inteiro")
+
+
+## O dedo gira a peca; movel e melhoria se compram na loja mesmo; o voltar do celular anda um passo de cada vez.
+func teste_loja_girar_comprar_e_voltar() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	E.rica(m, 5000)
+	for id in m.economia.pecas:
+		m.economia.pecas[id] = 0
+	var c := await _construir("casa")
+	var loja := c.painel.loja
+	var antes := loja.palco.angulo()
+	await _quadros(120)
+	_certo(not is_equal_approx(antes, loja.palco.angulo()), "a roda gira sozinha")
+	antes = loja.palco.angulo()
+	var meio := loja._roda.get_global_rect().get_center()
+	await _dedo([meio, meio + Vector2(130, 0)], 6)
+	_certo(absf(loja.palco.angulo() - antes) > 0.6, "o dedo gira a peca: %.2f" % (loja.palco.angulo() - antes))
+	# movel: compra aqui, sem ir para o chao
+	var id := ""
+	for x: String in loja._casas:
+		if m.falta_para(x) == "":
+			id = x
+			break
+	await _apertar(loja._casas[id].botao)
+	await _apertar(loja._casas[id].botao)
+	_igual([m.economia.pecas[id], loja.visible], [0, true], "tocar de novo no cartao de um movel nao compra")
+	var moedas := m.economia.moedas
+	await _apertar(loja._botoes.levar)
+	_igual([m.economia.pecas[id], moedas - m.economia.moedas, loja.visible, c.id], [m.ajustes.construcao(id).lote, m.ajustes.construcao(id).preco, true, ""], "o botao grande compra %s" % id)
+	# voltar: da mao para a loja, da loja para a fazenda
+	await _apertar(loja._abas["plantas"])
+	await _apertar(loja._casas["vaso"].botao)
+	await _apertar(loja._botoes.levar)
+	_igual([c.id, loja.visible, get_viewport().disable_3d], ["vaso", false, false], "com o vaso na mao se ve a fazenda")
+	jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	_igual([c.id, loja.visible, loja.escolhida, loja.aba], ["", true, "vaso", "plantas"], "voltar devolve a loja, na mesma peca")
+	jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	_igual([c.aberto, get_viewport().disable_3d, jogo.hud._area.visible], [false, false, true], "e de novo, fecha")
+	# da conversa: a peca ja vem na mao, e largar deixa no chao
+	c = await _construir("", "vaso")
+	_igual([c.id, loja.visible], ["vaso", false], "a peca pedida ja vem na mao")
+	jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	_igual([c.aberto, c.id, loja.visible, c.painel._livre.visible], [true, "", false, true], "largou: sem nada na mao")
+	await _quadros(20)
+	await _apertar(c.painel._botoes.loja)
+	_certo(loja.visible, "e o botao leva para a loja")
 	_fechar()
 
 
@@ -638,7 +750,7 @@ func teste_abrir_e_fechar_trinta_vezes() -> void:
 		laboratorio = func(_i: int) -> void: jogo.laboratorio.abrir(),
 		maquina = func(_i: int) -> void: jogo.telas[&"maquina"].abrir({q = Vector2i(22, 12)}),
 		pausa = func(_i: int) -> void: jogo.pausa.abrir(true),
-		construir = func(i: int) -> void: jogo.construir.abrir(jogo.heroi.lugar(), PainelConstruir.ABAS[i % PainelConstruir.ABAS.size()][0], "vaso" if i % 2 else ""),
+		construir = func(i: int) -> void: jogo.construir.abrir(jogo.heroi.lugar(), ConstruirLoja.ABAS[i % ConstruirLoja.ABAS.size()][0], "vaso" if i % 2 else ""),
 	}
 	for nome: String in telas:
 		var nos: Array[int] = []
