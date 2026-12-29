@@ -143,6 +143,7 @@ func refazer() -> void:
 		return
 	_recolhidos = false
 	caminhos.sujar()
+	caminhos.atualizar()                        # ja: agora a tela esta escura ou abrindo
 	_chamar_gente()
 	roteiro.esquecer()
 	var cedo := mundo.relogio.passos < 40
@@ -234,14 +235,14 @@ func _bateu(n: int) -> void:
 		var v := gente[id]
 		var s := sei[id]
 		if s.dentro:
-			if _recolhidos:
+			if _recolhidos or (mundo.vila.ataque_em == 0 and mundo.vila.de_noite()):
 				roteiro.espiar(id, n)
 			continue
 		if n % 3 == 0 or s.conversa:
 			_ver(id)
 		_notar(id, v, s)
 		v.fala = s.conversa and Som.falando()
-		if v.andando() and not s.longe:
+		if v.andando() and not s.longe and not s.conversa:
 			_desviar(id, v)
 		for i in passos:
 			v.passo(not s.longe)
@@ -355,7 +356,7 @@ func _mudou_obra(q: Vector2i) -> void:
 		if sei[id].dentro or v.sentado or v.chao > 0.1 or sei[id].conversa or roteiro.no_oficio(id):
 			continue
 		var o := mundo.obras.em(Grade.quadrado(v.lugar()))
-		if o.is_empty() or mundo.pisavel(o) or o.id == "cerca":
+		if o.is_empty() or mundo.pisavel(o) or o.id in VizinhoCaminhos.CERCAS or o.id == "amarelinha":
 			continue
 		var p := caminhos.perto_de(v.lugar())
 		if p != Vector2.INF and p.distance_to(v.lugar()) < 5.0:

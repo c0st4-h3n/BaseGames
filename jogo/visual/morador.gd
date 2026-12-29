@@ -34,6 +34,7 @@ var fala := false                               ## a boca bate com a voz
 var carrega := false                            ## anda com as duas maos na frente, segurando o item
 var _lento := false                             ## preguica e jabuti: com pressa dao dois passos onde os outros dao um e meio
 var pressa := false                             ## corre: tres poses em cada duas batidas
+var inclina := 0.0                              ## tombado para a frente, na janela
 var desvio := Vector2.ZERO                      ## para que lado sair do caminho de outro vizinho
 var espera := 0                                 ## poses em que fica parado, dando passagem
 var _lugar := Vector2.ZERO
@@ -404,6 +405,7 @@ func levar(p: Vector2, para := 0.0, alto := 0.0) -> void:
 	_lugar = p
 	giro = para
 	chao = alto
+	inclina = 0.0
 	_pe = -1
 	_salto = 0.0
 	_passagem = 0
@@ -728,15 +730,16 @@ func assentar(nome: StringName, cima := &"") -> void:
 
 ## O maior dos gestos: pula, da a volta no ar e cai comemorando.
 func rodopiar() -> void:
-	if sentado:
-		_por_cima(&"comemorar", 3)
-		return
 	_cima = &""
+	var senta := sentado
 	var resto := fila.duplicate()
 	var r: Array[Dictionary] = []
 	for i in 2:
-		r.append({faz = &"pular", p = _lugar, giro = giro, alto = chao, volta = TAU, ar = 6, por_cima = 0.34, gesto = true})
-	r.append({faz = &"clipe", nome = &"comemorar", vezes = 3, gesto = true})
+		r.append({faz = &"pular", p = _lugar, giro = giro, alto = chao, volta = TAU, ar = 6, por_cima = 0.34, gesto = true, nome = &"sentar" if senta else &"parado"})
+	if senta:
+		r.append({faz = &"chamar", f = gesto.bind(&"comemorar", 3)})
+	else:
+		r.append({faz = &"clipe", nome = &"comemorar", vezes = 3, gesto = true})
 	if not resto.is_empty() and resto[0].faz == &"ficar":
 		resto[0].t = -1
 	fila.assign(r + resto)
@@ -848,7 +851,7 @@ func _posicionar() -> void:
 		var p := _pe_em(_pe)
 		_lugar = _cravo - Vector2(p.x, p.z).rotated(-giro)
 	position = Vector3(_lugar.x, chao + _salto, _lugar.y)
-	rotation.y = giro
+	basis = Basis(Vector3.UP, giro) if inclina == 0.0 else Basis(Vector3.UP, giro) * Basis(Vector3.RIGHT, inclina)
 
 
 # ------------------------------------------------------------------ vestir a pose
@@ -925,7 +928,7 @@ func _virar_a_cabeca(ix: Dictionary) -> void:
 		quer.y = 0.34
 	_olhar += (quer - _olhar).clamp(Vector2(-0.34, -0.2), Vector2(0.34, 0.2))
 	var y := _olhar.x
-	var x := _olhar.y
+	var x := _olhar.y - inclina * 0.75
 	if _balanca != &"":
 		var onda: float = [0.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 0.0][_kb]
 		if _balanca == &"nao":
@@ -984,4 +987,14 @@ func _levar_item(ix: Dictionary) -> void:
 
 ## Onde o balao encosta: em cima da cabeca, no mundo.
 func topo() -> Vector3:
-	return position + Vector3(0, float(ficha.altura) + 0.06, 0)
+	return position + basis * Vector3(0, float(ficha.altura) + 0.06, 0)
+
+
+## Debrucado numa janela: a cabeca neste ponto, do lado de fora, e o resto la dentro.
+func debrucar(cabeca: Vector3, para: float) -> void:
+	const TOMBO := 0.62
+	var h := float(ficha.altura) * 0.7
+	var f := Vector2(sin(para), cos(para))
+	levar(Vector2(cabeca.x, cabeca.z) - f * h * sin(TOMBO), para, cabeca.y - h * cos(TOMBO))
+	inclina = TOMBO
+	_posicionar()

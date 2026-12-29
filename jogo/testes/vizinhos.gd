@@ -62,9 +62,10 @@ var Fotos: GDScript = load("res://testes/foto_vizinhos.gd")
 
 
 ## Uma vila com esta gente, na hora pedida do dia (0 a 1; mais que 1 e noite).
-func _vila(quem: Array, hora := 0.35, dia := 20) -> VilaViva:
+func _vila(quem: Array, hora := 0.35, dia := 20, com_banca := true) -> VilaViva:
 	await _abrir()
-	Fotos.povoar(jogo, quem, 2, dia)
+	jogo.set_process(false)
+	Fotos.povoar(jogo, quem, 2, dia, Fotos.COISAS if com_banca else [["mesa", Vector2(0, 17)]])
 	return _na_hora(hora)
 
 
@@ -81,13 +82,400 @@ func _batidas(n: int) -> void:
 		Compasso.bateu.emit(Compasso.n)
 
 
-func teste_abre_com_todos() -> void:
-	var vv := await _vila(TODOS)
-	_igual(vv.gente.size(), 12, "quantos na tela")
-	_batidas(400)
+## Quem anda pela rua nao pode estar dentro de uma obra, da agua nem de uma arvore.
+func _dentro_de_algo(vv: VilaViva, id: String) -> String:
+	var v := vv.gente[id]
+	if vv.sei[id].dentro or vv.sei[id].janela or not v.visible or v.sentado or v.chao > 0.05 or (not v.fila.is_empty() and v.fila[0].faz == &"pular"):
+		return ""
+	var p := v.lugar()
+	if not p.is_finite():
+		return "sumiu do mapa"
+	if vv.roteiro._no_lote(id, p) and str(jogo.mundo.obras.em(Grade.quadrado(p)).get("id", "")) == "casa_" + id:              # no proprio quintal pode, so nao na parede
+		return "na parede de casa" if (p - vv.roteiro.da_casa(id, Vector2.ZERO)).rotated(vv.roteiro.frente_da_casa(id)).y < 0.4 and p.distance_to(vv.roteiro.porta(id)) > 0.4 else ""
+	var obra := ""
+	for x: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:         # com folga de um palmo: a quina de um lote e gramado
+		var o: Dictionary = jogo.mundo.obras.em(Grade.quadrado(p + x * 0.25))
+		if o.is_empty() or jogo.mundo.pisavel(o) or o.id == "cerca":
+			obra = ""
+			break
+		obra = "dentro de " + o.id
+	if obra == "" and jogo.cenario.dentro(p, -0.05) and jogo.mundo.obras.em(Grade.quadrado(p)).is_empty():
+		return "dentro de alguma coisa"
+	return obra
+
+
+## Cada um onde a rotina diz, em toda hora do dia, assim que a tela abre.
+func teste_cada_um_onde_a_rotina_diz() -> void:
+	var vv := await _vila(TODOS, 0.0, 22)
+	var r := vv.roteiro
+	var viu := {}
+	for hora: float in [0.1, 0.35, 0.55, 0.75, 0.9, 1.2]:
+		for dia: int in [20, 22, 23]:
+			jogo.mundo.relogio.dia = dia
+			_na_hora(hora)
+			for id in vv.gente:
+				var o := r.agora(id)
+				var p := vv.gente[id].lugar()
+				var onde := "%s, hora %.2f dia %d: %s %s em %s" % [id, hora, dia, o.lugar, o.fazendo, p]
+				viu["%s %s" % [o.lugar, o.fazendo]] = true
+				match o.lugar:
+					&"dentro": _certo(vv.sei[id].dentro and vv.onde(id) == Vector2.INF and vv.em_casa(id), onde)
+					&"praca", &"mesa": _certo(p.distance_to(r.praca()) < 9.0, onde)
+					&"oficio": _certo(p.distance_to(r.oficio(id)) < 0.3 and vv.gente[id].fazendo() in [&"trabalhar", &"parado"], onde)
+					&"casa": _certo(p.distance_to(r.da_casa(id, Vector2(0, 1.5))) < 4.5, onde)
+					&"passeio": _certo(p.is_finite() and not vv.sei[id].dentro, onde)
+				if o.fazendo == &"jantar" and o.lugar == &"mesa":
+					_certo(vv.gente[id].sentado, onde + " de pe")
+				_igual(_dentro_de_algo(vv, id), "", onde)
+	print("     situacoes vistas: ", viu.keys())
+	_fechar()
+
+
+## Sete dias inteiros: ninguem entra em obra, ninguem fica preso, e o pe que esta no chao nao escorrega.
+func teste_sete_dias() -> void:
+	var vv := await _vila(TODOS, 0.0, 21)
+	Fotos.camera(jogo, Vector2(0, 15), 60.0)    # todos a vista: e quando a pose conta
+	var m: Mundo = jogo.mundo
+	var erros := {}
+	var pior := 0.0
+	var onde_pior := ""
+	var escorregou := 0
+	var conferidos := 0
+	var saiu := {}
+	var batendo := 0
+	var maior_rota := 0
+	for d in 7:
+		m.relogio.dia = 21 + d
+		m.relogio.passos = 0
+		m.vila._abrir_festa()
+		vv.refazer()
+		var antes := {}
+		for n in 3500:
+			m.relogio.passos = mini(n * 10 / 12, m.relogio.duracao_dia + m.relogio.duracao_noite - 1)
+			var t := Time.get_ticks_usec()
+			_batidas(1)
+			t = Time.get_ticks_usec() - t
+			maior_rota = maxi(maior_rota, t)
+			if t > 5000:
+				print("     batida de %.1f ms: dia %d, %d, %s" % [t / 1000.0, d, n, vv.gente.keys()[vv._vez]])
+			for id in vv.gente:
+				var v := vv.gente[id]
+				if vv.sei[id].dentro:
+					saiu.erase(id)
+					antes.erase(id)
+					continue
+				if v._pe == 0 or v._pe == 1:
+					var pe := v.pe_no_mundo(v._pe)
+					if antes.has(id) and antes[id][0] == v._pe and v.andando() and maxf(pe.y, antes[id][1].y) < 0.022:
+						conferidos += 1
+						var l := Vector2(pe.x - antes[id][1].x, pe.z - antes[id][1].z).length()
+						escorregou += int(l > 0.02)
+						if l > pior:
+							pior = l
+							onde_pior = "%s dia %d batida %d %s k %d, antes %s, agora pe %d em %s, fila %s, pressa %s, longe %s" % [id, d, n, v.fazendo(), v._k, antes[id], v._pe, pe, v.fila.slice(0, 2), v.pressa, vv.sei[id].longe]
+					antes[id] = [v._pe, pe, v.fazendo(), v._k]
+				else:
+					antes.erase(id)
+				if n % 4 == 0:
+					var e := _dentro_de_algo(vv, id)
+					if e != "":
+						erros["%s %s" % [id, e]] = "dia %d batida %d em %s, %s, fila %s" % [d, n, v.lugar(), vv.sei[id].chave, v.fila.slice(0, 1)]
+					for outro in vv.gente:
+						if outro > id and not vv.sei[outro].dentro and v.lugar().distance_to(vv.gente[outro].lugar()) < (v.raio() + vv.gente[outro].raio()) * 0.6:
+							batendo += 1
+	_igual(erros, {}, "gente dentro das coisas")
+	_certo(pior < 0.03 and escorregou < conferidos / 500 + 1, "o pe escorregou %d de %d vezes, pior %.1f cm: %s" % [escorregou, conferidos, pior * 100, onde_pior])
+	print("     %d passos conferidos, %d acima de 2 cm, pior %.1f cm; um por dentro do outro em %.2f%% das vezes; pior batida %.1f ms" % [conferidos, escorregou, pior * 100, batendo * 100.0 / (7 * 875 * 66), maior_rota / 1000.0])
+	_fechar()
+
+
+## O gesto certo para cada reacao, na ordem certa: primeiro recebe, depois mostra o que achou.
+## O que ele faz agora, contando o gesto da cintura para cima.
+func _gesto(v: Vizinho) -> StringName:
+	return v._cima if v._cima != &"" else v.fazendo()
+
+
+func teste_reacoes() -> void:
+	var vv := await _vila(["capivara", "sapo", "quati"], 0.35, 22)
+	Fotos.camera(jogo, vv.gente.capivara.lugar(), 30.0)
+	_batidas(4)
+	for x: Array in [[&"ama", &"comemorar", &"coracao"], [&"gosta", &"comemorar", &"coracao"], [&"normal", &"conversar", &"brilho"], [&"nao_curte", &"assustar", &"gota"], [&"pedido", &"dancar", &"brilho"], [&"subiu", &"comemorar", &"coracao"]]:
+		var v := vv.gente["capivara"]
+		var heroi: Vector2 = v.lugar() + Vector2(0.9, 0.3)
+		vv.encarar("capivara", heroi)
+		_batidas(40)
+		if x[0] == &"pedido":
+			jogo.mundo.vila.fato.emit(&"pedido_feito", {morador = "capivara", item = "bolo"})
+		else:
+			jogo.mundo.vila.fato.emit(&"presenteou", {morador = "capivara", item = "bolo", reacao = x[0]})
+		vv.reagir("capivara", &"presente", "bolo")
+		if x[0] == &"subiu":
+			vv.sei.capivara.pendente = &""
+			jogo.mundo.vila.fato.emit(&"subiu", {morador = "capivara", nivel = 3})
+			vv.sei.capivara.gestos.clear()
+		else:
+			vv.reagir("capivara", &"conversar")      # a fala que vem junto nao apaga a reacao
+		_batidas(2)
+		_igual(_gesto(v), &"presente", "%s: recebe" % x[0])
+		_certo(v.segurando(), "%s: com o presente na mao" % x[0])
+		if x[0] == &"subiu":
+			vv.reagir("capivara", &"comemorar")
+		var gestos := {}
+		var baloes := {}
+		var deu_volta := 0.0
+		var giro := v.giro
+		var poses := 0
+		for i in 130:
+			_batidas(1)
+			gestos[_gesto(v)] = true
+			baloes[vv.sei.capivara.balao] = true
+			deu_volta += absf(angle_difference(giro, v.giro))
+			giro = v.giro
+			poses += int(v.em_gesto())
+		_certo(gestos.has(x[1]), "%s: fez %s" % [x[0], gestos.keys()])
+		_certo(baloes.has(x[2]), "%s: balao %s" % [x[0], baloes.keys()])
+		if x[0] == &"subiu":
+			_certo(deu_volta > TAU, "subiu de nivel e nao rodopiou: %.1f" % deu_volta)
+		_certo(not v.segurando(), "%s: ainda com o presente na mao" % x[0])
+		vv.encarar("", Vector2.INF)
+		_batidas(30)
+	_fechar()
+
+
+## Na conversa ele fica ao lado da pessoa, de frente para a camera, e a boca so mexe com a voz.
+func teste_conversa() -> void:
+	var vv := await _vila(TODOS, 0.55, 22)
+	Fotos.camera(jogo, Vector2(0, 17), 60.0)
+	_batidas(60)
+	for id: String in TODOS:
+		var v := vv.gente[id]
+		if vv.sei[id].dentro:
+			continue
+		var heroi := Vector2.INF
+		for g: float in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, PI]:
+			var p := v.lugar() + v.frente().rotated(g) * 1.0
+			if vv.caminhos.livre(p, 0.24):
+				heroi = p
+				break
+		if heroi == Vector2.INF:
+			continue
+		_certo(not vv.perto(heroi, (v.lugar() - heroi).normalized()).is_empty(), "%s: da para conversar" % id)
+		vv.encarar(id, heroi)
+		var fim := vv.onde(id) - VilaViva.EM_CIMA_DO_BALAO
+		_batidas(60)
+		_certo(v.lugar().distance_to(fim) < 0.35, "%s: a camera foi para %s e ele esta em %s, %s" % [id, fim, v.lugar(), v.fila])
+		_certo(absf(v.giro) < 0.75 or v.sentado, "%s: de lado para a camera, %.2f" % [id, v.giro])
+		_certo(v.lugar().distance_to(heroi) > 0.55, "%s: em cima da pessoa, %.2f" % [id, v.lugar().distance_to(heroi)])
+		_certo(absf(v.lugar().x - heroi.x) > 0.6 or v.lugar().y > heroi.y, "%s: atras da pessoa" % id)
+		vv.encarar("", Vector2.INF)
+		_certo(not vv.sei[id].conversa, "soltou")
+		_batidas(20)
+	_certo(vv.vista._fora.is_empty() or vv.vista._volta, "a vista ficou aberta")
+	_fechar()
+
+
+## Um aceno por encontro: chegou perto, acena; ficou ali, nao acena de novo; saiu e voltou, acena.
+func teste_um_aceno_por_encontro() -> void:
+	var vv := await _vila(["capivara"], 0.3, 22)
+	var v := vv.gente["capivara"]
+	Fotos.camera(jogo, v.lugar(), 40.0)
+	vv.heroi = v.lugar() + Vector2(30, 0)
+	_batidas(30)
+	var acenos := [0]
+	var acenando := [false]
+	var contar := func(n: int) -> void:
+		for i in n:
+			_batidas(1)
+			var a := v.fazendo() == &"acenar" or v._cima == &"acenar"
+			acenos[0] += int(a and not acenando[0])
+			acenando[0] = a
+	for volta in 2:
+		vv.heroi = v.lugar() + v.frente() * 1.8
+		contar.call(150)
+		_igual(acenos[0], volta + 1, "acenos")
+		vv.heroi = v.lugar() + Vector2(30, 0)
+		contar.call(10)
+	_fechar()
+
+
+## Doze na mesa, cada um no seu lugar, sem encostar.
+func teste_doze_na_mesa() -> void:
+	var L := VizinhoRoteiro.MESA
+	_igual(L.size(), 12, "lugares")
+	for i in 12:
+		for j in i:
+			_certo((L[i][0] as Vector2).distance_to(L[j][0]) > 0.8, "lugares %d e %d" % [i, j])
+	var vv := await _vila(TODOS, 0.5, 22, false)
+	Fotos._por_na_mesa(jogo.mundo)
+	_certo(jogo.mundo.vila.porcoes_na_mesa() >= 12, "tem comida para doze: %d" % jogo.mundo.vila.porcoes_na_mesa())
+	_na_hora(0.84)
+	Fotos.camera(jogo, Vector2(0, 17), 40.0)
+	var c := vv.roteiro.praca()
+	var gestos := {}
+	for n in 400:
+		_batidas(1)
+		for id in vv.gente:
+			gestos[vv.gente[id]._cima] = true
+	var sentados := 0
 	for id in vv.gente:
-		var o: Dictionary = jogo.mundo.vila.onde(id)
-		print("     ", id, " ", o, " ", vv.gente[id].lugar(), " ", vv.gente[id].fazendo(), " ", vv.sei[id].fim)
+		var v := vv.gente[id]
+		sentados += int(v.sentado and v.lugar().distance_to(c) < 2.3)
+		for outro in vv.gente:
+			if outro > id:
+				var d := v.lugar().distance_to(vv.gente[outro].lugar())
+				_certo(d > v.raio() + vv.gente[outro].raio(), "%s encosta em %s: %.2f" % [id, outro, d])
+	_igual(sentados, 12, "sentados na mesa")
+	if sentados < 12:
+		print("     mesa em ", c, " ", jogo.cenario.barreiras.filter(func(b: Dictionary) -> bool: return b.centro.distance_to(c) < 3.0))
+		for i in 12:
+			print("     lugar %d livre %s, custo %.1f, de %s" % [i, vv.caminhos.livre(c + L[i][0], 0.24), vv.caminhos.custo(c + L[i][0]), vv.roteiro._ocupa.get("mesa %d" % i, "-")])
+	_certo(gestos.has(&"comer") and gestos.has(&"rir") and gestos.has(&"conversar"), "comem, riem e conversam: %s" % [gestos.keys()])
+	_fechar()
+
+
+## Na festa todos em volta da mesa, dancando e batendo palma no tempo da musica.
+func teste_festa() -> void:
+	for dia: int in [14, 42, 70, 98]:
+		var vv := await _vila(TODOS, 0.5, dia, false)
+		jogo.mundo.vila._abrir_festa()
+		_certo(not jogo.mundo.vila.festa.is_empty(), "dia %d e de festa" % dia)
+		_na_hora(0.5)
+		Fotos.camera(jogo, Vector2(0, 17), 40.0)
+		var gestos := {}
+		for n in 300:
+			_batidas(1)
+			for id in vv.gente:
+				gestos[vv.gente[id].fazendo()] = true
+				gestos[vv.gente[id]._cima] = true
+		for id in vv.gente:
+			_certo(vv.gente[id].lugar().distance_to(vv.roteiro.praca()) < 5.0, "%s longe da festa: %s" % [id, vv.gente[id].lugar()])
+			if vv.gente[id].fazendo() == &"dancar" and not vv.gente[id]._segura and not vv.gente[id].fila.is_empty():
+				var f: Callable = vv.gente[id].fila[0].fase
+				var longe := absf(vv.gente[id]._k - f.call() * vv.gente[id]._c.n)
+				_certo(minf(longe, vv.gente[id]._c.n - longe) <= 2.5, "%s danca fora do tempo" % id)
+		_certo(gestos.has(&"dancar") and gestos.has(&"palma"), "dia %d: %s" % [dia, gestos.keys()])
+		_certo(ResourceLoader.exists("res://arte/sons/musica_festa_%s.ogg" % jogo.mundo.vila.festa.id) or VizinhoRoteiro.ANDAR_DA_MUSICA.has("musica_festa_" + jogo.mundo.vila.festa.id), "andamento da musica de " + jogo.mundo.vila.festa.id)
+		_fechar()
+
+
+## Quem chega espera no portao com a malinha, acena, e quando a casa fica pronta corre ate ela.
+func teste_portao() -> void:
+	var vv := await _vila(["capivara", "tatu"], 0.3, 22)
+	jogo.mundo.vila.esperando = "lobo"
+	_na_hora(0.3)
+	_certo(vv.gente.has("lobo"), "esta la")
+	var v := vv.gente["lobo"]
+	Fotos.camera(jogo, v.lugar(), 60.0)
+	vv.heroi = v.lugar() + Vector2(0, -6)
+	_certo(v.lugar().distance_to(vv.roteiro.portao()) < 0.5, "no portao: %s" % v.lugar())
+	var acenou := false
+	for n in 170:
+		_batidas(1)
+		acenou = acenou or v.fazendo() == &"acenar"
+	_certo(acenou, "acena de longe")
+	Fotos.por(jogo.mundo, "casa_lobo", Vector2(5, 14))
+	jogo.mundo.vila.conferir()
+	_certo(jogo.mundo.vila.chegou("lobo"), "mudou")
+	_batidas(2)
+	_certo(v.pressa or v.fazendo() == &"comemorar", "saiu correndo")
+	var festejou := 0
+	for n in 420:
+		_batidas(1)
+		if v.lugar().distance_to(vv.roteiro.porta("lobo")) < 2.0:
+			festejou += int(v.fazendo() == &"comemorar")
+	_certo(festejou > 10, "festejou na porta de casa: %d" % festejou)
+	_certo(not v.pressa, "parou de correr")
+	_fechar()
+
+
+## A tarde do ataque alguem reforca a cerca; a noite estao todos dentro, espiando; de manha quem ajuda bate martelo ao lado da obra.
+func teste_ataque() -> void:
+	var vv := await _vila(TODOS, 0.5, 22, false)
+	Fotos.situar(jogo.mundo, {ataque = "0"})
+	_na_hora(0.72)
+	Fotos.camera(jogo, Vector2.ZERO, 60.0)
+	var quem := {}
+	for n in 200:
+		_batidas(1)
+		for id in vv.gente:
+			if vv.gente[id]._cima == &"martelo":
+				quem[id] = true
+	var batem := quem.keys()
+	_igual(batem.size(), 2, "reforcam a cerca")
+	for id: String in batem:
+		var perto := INF
+		for o: Dictionary in jogo.mundo.obras.todas("cerca"):
+			perto = minf(perto, Obras.meio(o).distance_to(vv.gente[id].lugar()))
+		_certo(perto < 1.2, "%s longe da cerca: %.2f" % [id, perto])
+	_na_hora(1.05)
+	var espiaram := {}
+	for n in 260:
+		_batidas(1)
+		for id in vv.gente:
+			_certo(vv.sei[id].dentro and vv.onde(id) == Vector2.INF, id + " na rua")
+			if vv.gente[id].visible:
+				espiaram[id] = true
+	_certo(espiaram.size() >= 10, "espiam pela janela: %s" % [espiaram.keys()])
+	_igual(vv.perto(vv.roteiro.porta("tatu"), Vector2(0, -1)), {}, "ninguem para conversar")
+	jogo.mundo.vila.ataque_em = -1
+	jogo.mundo.vila.tarefas["tatu"] = jogo.mundo.obras.todas("cerca")[0].q
+	jogo.mundo.relogio.dia += 1
+	jogo.mundo.relogio.passos = 0
+	vv.refazer()
+	for n in 700:
+		_batidas(1)
+		if vv.gente["tatu"]._cima == &"martelo":
+			break
+	_igual(vv.gente["tatu"]._cima, &"martelo", "tatu bate martelo")
+	_certo(vv.gente["tatu"].lugar().distance_to(Obras.meio(jogo.mundo.obras.todas("cerca")[0])) < 1.2, "ao lado da obra")
+	vv.recolher(true)
+	for id in vv.gente:
+		_certo(vv.em_casa(id), id + " recolhido")
+	jogo.mundo.relogio.passos = 1200
+	vv.recolher(false)
+	_certo(vv.gente.values().any(func(v: Vizinho) -> bool: return v.visible), "voltaram")
+	_fechar()
+
+
+## Salvar no meio do caminho e abrir de novo: cada um aparece num lugar que vale.
+func teste_salvar_no_meio() -> void:
+	var vv := await _vila(TODOS, 0.69, 22)
+	_batidas(100)
+	jogo.mundo.relogio.passos = int(0.705 * jogo.mundo.relogio.duracao_dia)
+	_batidas(60)
+	_certo(vv.gente.values().any(func(v: Vizinho) -> bool: return v.andando()), "alguem no caminho")
+	_certo(jogo.gravar(), "gravou")
+	jogo.free()
+	await _abrir(false)
+	vv = jogo.vila_viva
+	_igual(vv.gente.size(), 12, "todos voltaram")
+	for id in vv.gente:
+		_igual(_dentro_de_algo(vv, id), "", id)
+	_batidas(30)
+	_fechar()
+
+
+## Cinquenta vezes de novo, e nenhum no a mais.
+func teste_refazer_nao_deixa_resto() -> void:
+	var vv := await _vila(TODOS, 0.5, 22)
+	_batidas(40)
+	await _quadros(2)
+	var antes := vv.find_children("*", "", true, false).size()
+	for i in 50:
+		_na_hora([0.05, 0.35, 0.6, 0.84, 1.1][i % 5])
+		_batidas(3)
+	_na_hora(0.5)
+	_batidas(40)
+	await _quadros(2)
+	var depois := vv.find_children("*", "", true, false).size()
+	_certo(depois <= antes + 12 + VizinhoRoteiro.MESA.size(), "nos: %d antes, %d depois" % [antes, depois])   # o que cada um segura e as pecas soltas sao feitos uma vez so
+	for i in 50:
+		_na_hora([0.05, 0.35, 0.6, 0.84, 1.1][i % 5])
+		_batidas(3)
+	_na_hora(0.5)
+	_batidas(40)
+	await _quadros(2)
+	_igual(vv.find_children("*", "", true, false).size(), depois, "nos depois de outras cinquenta")
 	_fechar()
 
 
@@ -96,7 +484,7 @@ func teste_peso() -> void:
 	for h: float in [0.35, 0.6, 0.76, 0.84]:
 		var vv := await _vila(TODOS, h, 22)
 		_batidas(200)
-		for longe in [false, true]:
+		for longe: bool in [false, true]:
 			Fotos.camera(jogo, Vector2(0, 17) if not longe else Vector2(200, 200), 60.0)
 			_batidas(4)
 			var t := Time.get_ticks_usec()
@@ -107,4 +495,5 @@ func teste_peso() -> void:
 				pior = maxi(pior, Time.get_ticks_usec() - a)
 			var media := (Time.get_ticks_usec() - t) / 240.0
 			print("     hora %.2f %s: %.2f ms por batida (pior %.1f), %.2f ms por quadro" % [h, "longe" if longe else "perto", media / 1000.0, pior / 1000.0, media / 5000.0])
+			_certo(media / 5000.0 < 1.5, "pesado: %.2f ms por quadro" % (media / 5000.0))
 		_fechar()

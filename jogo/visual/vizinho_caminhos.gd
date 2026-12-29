@@ -18,6 +18,7 @@ const DE_TERRA := [Vector2(-6.75, -3.92), Vector2(-5.45, -3.92), Vector2(-4.95, 
 	Vector2(0.75, 19), Vector2(-0.75, 19), Vector2(-0.85, 15.2), Vector2(-1.0, 12.2), Vector2(-1.2, 9.6), Vector2(-1.48, 7.3), Vector2(-1.85, 5.3), Vector2(-2.22, 3.5), Vector2(-2.36, 1.8),
 	Vector2(-2.32, 0.45), Vector2(-2.75, -0.62), Vector2(-3.85, -1.18), Vector2(-5.15, -1.72), Vector2(-6.15, -2.5), Vector2(-6.8, -3.25)] ## o desenho da peca Caminho_fazenda (arte/exportar/mapa.py)
 const FOLGA := 0.24
+const CERCAS := ["cerca", "cerquinha_branca", "cerca_viva"] ## as que se pulam
 
 var mundo: Mundo
 var _cenario: Cenario
@@ -87,8 +88,10 @@ func _quanto_custa(q: Vector2i) -> float:
 		return 0.0
 	var o := mundo.obras.em(q)
 	if not o.is_empty():
-		if o.id == "cerca":
+		if o.id in CERCAS:
 			return CERCA
+		if o.id == "amarelinha":
+			return CALCADA                      # ninguem resiste
 		if o.id == "esteira":
 			return ESTEIRA
 		if mundo.pisavel(o):

@@ -20,7 +20,7 @@ static func povoar(jogo: Node3D, quem: Array, nivel := 2, dia := 20, coisas := C
 	for x: Array in coisas:
 		por(m, x[0], x[1])
 	for x in 7:
-		por(m, "caminho_pedra", Vector2(-0.5, 12.5 + x * 0.0) + Vector2(x - 3, 3.0))
+		por(m, "caminho_pedra", Vector2(x - 3.5, 14.5))
 	for id: String in quem:
 		por(m, "casa_" + id, CASAS[id], jogo.cenario)
 	(load("res://testes/vila_estados.gd") as GDScript).morar(m, quem, nivel, dia)
@@ -49,9 +49,9 @@ static func por(m: Mundo, id: String, onde: Vector2, cenario: Cenario = null) ->
 						d += 2.5
 				for o: Dictionary in m.obras.feitas.values():
 					if o.lado.x == 3 and absf(Obras.meio(o).x - c.x) < 2.6 and absf(Obras.meio(o).y - c.y) < 5.5:
-						d += 3.0
+						d += 7.0
 				if absf(c.x) < 4.6 and c.y > 11.0 and c.y < 23.5:
-					d += 8.0
+					d += 40.0
 			if d < perto and m.impede(id, p) == "":
 				perto = d
 				melhor = p
@@ -99,6 +99,12 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 			batidas(int(a.get("espera", "200")))
 			if a.has("limpa"):
 				jogo.hud.hide()
+			if a.has("janela"):                     # todos na janela de uma vez
+				for id: String in jogo.vila_viva.gente:
+					jogo.vila_viva.roteiro.por_na_janela(id)
+					jogo.vila_viva.sei[id].parte_em = Compasso.n + 9999
+					jogo.vila_viva.sei[id].chave = "janela"
+				batidas(3)
 			if a.has("cada"):
 				await _cada(jogo, float(a.cada), a.saida)
 			if a.has("quem_fala"):
@@ -116,7 +122,8 @@ static func _cada(jogo: Node3D, metros: float, saida: String) -> void:
 		camera(jogo, v.lugar(), metros * 2.2, 36.0)
 		for id: String in ids:
 			jogo.vila_viva._ver(id)
-		batidas(2)
+		jogo.vila_viva.vista.abrir(v.lugar())
+		batidas(3)
 		for k in 3:
 			await jogo.get_tree().process_frame
 		await RenderingServer.frame_post_draw

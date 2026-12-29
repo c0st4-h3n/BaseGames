@@ -14,6 +14,9 @@ const MESA := [[Vector2(-0.45, -0.80), 0.37, 0.0, false], [Vector2(0.45, -0.80),
 	[Vector2(-1.25, -1.42), 0.25, 0.75, true], [Vector2(1.25, -1.42), 0.25, -0.75, true], [Vector2(-0.45, 0.80), 0.37, PI, false], [Vector2(0.45, 0.80), 0.37, PI, false],
 	[Vector2(-1.25, 1.48), 0.25, 2.4, true], [Vector2(1.25, 1.48), 0.25, -2.4, true]]
 const AO_LADO: Array[Vector2] = [Vector2(-0.8, -0.15), Vector2(0.8, -0.15), Vector2(-0.8, 0.2), Vector2(0.8, 0.2), Vector2(-0.65, -0.6), Vector2(0.65, -0.6), Vector2(-1.1, 0.0), Vector2(1.1, 0.0)] ## mais o raio dele, para o lado
+## O vidro da janela de cada casa, medido na malha: x, altura do rosto, z.
+const JANELAS := {"capivara": Vector3(0.48, 0.92, 0.65), "tatu": Vector3(0.02, 0.74, 0.56), "angola": Vector3(0.45, 0.93, 0.44), "tamandua": Vector3(0.55, 0.9, 0.62), "quati": Vector3(-0.5, 1.05, 0.7), "arara": Vector3(0.62, 0.93, 0.42),
+	"tucano": Vector3(0.52, 0.95, 0.52), "sapo": Vector3(0.0, 0.85, 0.66), "preguica": Vector3(0.5, 0.95, 0.27), "onca": Vector3(0.42, 0.93, 0.46), "jabuti": Vector3(0.2, 0.72, 0.88), "lobo": Vector3(0.0, 0.6, 0.6)}
 const HORA_DE_JANTAR := 0.82                    ## do dia: da tempo de chegar antes de escurecer
 const FLORES: Array[String] = ["canteiro_margarida", "canteiro_rosa", "canteiro_lavanda", "roseira", "vaso", "vaso_girassol", "arco_flor", "bromelia", "muda_ipe"]
 const ANDAR_DA_MUSICA := {"musica_festa_flores": 108.0, "musica_festa_luau": 90.0, "musica_festa_colheita": 116.0, "musica_festa_junina": 102.0, "musica_feira": 94.0,
@@ -150,7 +153,25 @@ func oficio(id: String) -> Vector2:
 
 ## Logo depois do lote, na calcada em frente.
 func _calcada(id: String, x: float, z := 1.95) -> Vector2:
-	return da_casa(id, Vector2(x, z))
+	for d: Vector2 in [Vector2.ZERO, Vector2(0, -0.22), Vector2(-0.6, 0), Vector2(0.6, 0), Vector2(-1.2, 0), Vector2(1.2, 0)]:
+		var p := da_casa(id, Vector2(x, z) + d)
+		if vv.caminhos.livre(p, 0.2):
+			return p
+	var perto := vv.caminhos.perto_de(da_casa(id, Vector2(x, z)), 0.24)
+	return perto if perto != Vector2.INF else da_casa(id, Vector2(x, z))
+
+
+## Do lote para a calcada: se a frente esta tampada, primeiro anda de lado, rente a propria casa.
+func _saida(id: String, x: float, c: Vector2) -> PackedVector2Array:
+	var l := (c - da_casa(id, Vector2.ZERO)).rotated(frente_da_casa(id))
+	if absf(l.x - x) < 0.3:
+		return PackedVector2Array([c])
+	return PackedVector2Array([da_casa(id, Vector2(clampf(l.x, -1.4, 1.4), 1.32)), c])
+
+
+func _entrada(id: String, x: float, c: Vector2, ate: Vector2) -> PackedVector2Array:
+	var t := _saida(id, x, c)
+	return PackedVector2Array([ate]) if t.size() == 1 else PackedVector2Array([t[0], ate])
 
 
 func _no_lote(id: String, p: Vector2) -> bool:
@@ -233,13 +254,17 @@ func _vaga(id: String, centro: Vector2, de: float, ate: float, sorte: RandomNumb
 
 
 ## A beira d'agua mais bonita: do lado de la do lago, de frente para a camera, se der.
-func _beira(id: String, sorte: RandomNumberGenerator) -> Array:
+func _beira(id: String, sorte: RandomNumberGenerator, de := Vector2.INF) -> Array:
 	var aguas: Array[Vector2] = [Vector2(11.2, 8.0)]
 	if mundo.pisa(Grade.quadrado(Vector2(21.0, 10.0))):
 		aguas.append(Vector2(24.9, 7.0))
 	for q in ["laguinho", "fonte"]:
 		for o in mundo.obras.todas(q):
 			aguas.append(Obras.meio(o))
+	if de != Vector2.INF:                       # quem devia estar na praca nao vai longe
+		aguas.assign(aguas.filter(func(p: Vector2) -> bool: return p.distance_to(de) < 13.0))
+	if aguas.is_empty():
+		return []
 	var c := aguas[sorte.randi() % aguas.size()]
 	var melhor := []
 	var nota := INF
@@ -263,7 +288,7 @@ func _beira(id: String, sorte: RandomNumberGenerator) -> Array:
 
 
 ## Uma flor para cheirar: canteiro plantado, vaso ou roseira. [onde ficar, onde esta a flor]
-func _flor(_id: String, de: Vector2, sorte: RandomNumberGenerator) -> Array:
+func _flor(_id: String, de: Vector2, ate: float, sorte: RandomNumberGenerator) -> Array:
 	var todas: Array[Vector2] = []
 	for q in mundo.obras.feitas:
 		if mundo.obras.feitas[q].id in FLORES:
@@ -273,7 +298,7 @@ func _flor(_id: String, de: Vector2, sorte: RandomNumberGenerator) -> Array:
 			todas.append(Grade.centro(q))
 	for i in mini(todas.size(), 8):
 		var f := todas[sorte.randi() % todas.size()]
-		if f.distance_to(de) > 16.0:
+		if f.distance_to(de) > ate:
 			continue
 		for d: Vector2 in [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1)]:
 			if vv.caminhos.livre(f + d, 0.28):
@@ -298,7 +323,7 @@ func _ir(id: String, p: Vector2) -> Array[Dictionary]:
 	if _no_lote(id, de):
 		var l := (de - da_casa(id, Vector2.ZERO)).rotated(frente_da_casa(id))
 		de = _calcada(id, l.x)
-		r.append({faz = &"ir", pontos = PackedVector2Array([de])})
+		r.append({faz = &"ir", pontos = _saida(id, l.x, de)})
 	var anda := vv.caminhos.rota(de, p)
 	if anda.is_empty():                         # nao tem como chegar: some numa fumacinha e aparece la
 		r.append({faz = &"levar", p = p})
@@ -324,8 +349,16 @@ func _ao_lote(id: String, ponto: Vector2) -> Array[Dictionary]:
 	var p := da_casa(id, ponto)
 	if vv.gente[id].lugar().distance_to(p) < 0.12 and not vv.gente[id].sentado:
 		return []
-	var r := _ir(id, _calcada(id, ponto.x))
-	r.append({faz = &"ir", pontos = PackedVector2Array([p])})
+	return _pelo_lote(id, ponto.x, p)
+
+
+## Ate um ponto do proprio lote: direto, se ja esta nele; senao, pela calcada.
+func _pelo_lote(id: String, x: float, p: Vector2) -> Array[Dictionary]:
+	if _no_lote(id, vv.gente[id].lugar()) and not vv.gente[id].sentado:
+		return [{faz = &"ir", pontos = PackedVector2Array([p])}]
+	var c := _calcada(id, x)
+	var r := _ir(id, c)
+	r.append({faz = &"ir", pontos = _entrada(id, x, c, p)})
 	return _emendar(r)
 
 
@@ -370,6 +403,9 @@ func comecar(id: String, o: Dictionary) -> void:
 	var v := vv.gente[id]
 	var s := vv.sei[id]
 	var sorte := _sorte(id, s.vez)
+	if s.janela and o.fazendo == &"janela":     # ja esta la: fica olhando a rua
+		v.mandar([{faz = &"ficar", nome = &"parado", poses = 90}] as Array[Dictionary])
+		return
 	if s.vez == 0:
 		soltar_lugar(id)
 		v.segurar(null)
@@ -378,6 +414,8 @@ func comecar(id: String, o: Dictionary) -> void:
 	if o.lugar == &"dentro" or s.janela:
 		if s.dentro and o.lugar == &"dentro":
 			return
+		if s.janela:                            # sai da janela e aparece na porta
+			s.dentro = true
 		s.janela = false
 	if s.dentro:
 		_sair(id)
@@ -402,8 +440,8 @@ func comecar(id: String, o: Dictionary) -> void:
 			&"conversar": r = _prosear(id, o, sorte)
 			&"comer": r = _comer(id, sorte)
 			&"sentar", &"cochilar": r = _sentar(id, o, sorte)
-			&"olhar_agua": r = _na_agua(id, sorte)
-			&"flores": r = _nas_flores(id, sorte)
+			&"olhar_agua": r = _na_agua(id, o, sorte)
+			&"flores": r = _nas_flores(id, o, sorte)
 			&"tocar", &"dancar": r = _tocar(id, sorte)
 			&"vigiar": r = _vigiar(id, o, sorte)
 			&"vender", &"comprar": r = _na_feira(id, o.fazendo, sorte)
@@ -473,10 +511,7 @@ func guardar(id: String) -> void:
 func _entrar(id: String) -> Array[Dictionary]:
 	var r: Array[Dictionary] = []
 	if tem_casa(id):
-		var p := _da_ficha(id, "porta")
-		r = _ir(id, _calcada(id, p.x))
-		r.append({faz = &"ir", pontos = PackedVector2Array([porta(id)])})
-		r = _emendar(r)
+		r = _pelo_lote(id, _da_ficha(id, "porta").x, porta(id))
 	else:                                       # ainda nao tem casa: dorme do lado de fora do portao
 		r = _ir(id, vv.caminhos.perto_de(PORTAO + Vector2(0.4, 1.6)))
 	r.append({faz = &"chamar", f = guardar.bind(id)})
@@ -490,7 +525,10 @@ func _vai_a_banca(id: String) -> bool:
 		return false
 	if not mundo.vila.tem_banca() or not tem_casa(id) or mundo.vila.visita.get("de", "") == id:
 		return false
-	return int(mundo.vila.banca.get(mundo.ajustes.morador(id).produz, 0)) > 0
+	if int(mundo.vila.banca.get(mundo.ajustes.morador(id).produz, 0)) <= 0:
+		return false
+	var c := Obras.meio(mundo.obras.todas("banca")[0])          # tres de cada vez, para nao virar fila
+	return _reserva.keys().filter(func(x: String) -> bool: return x != id and _reserva[x].distance_to(c) < 3.0).size() < 3
 
 
 func _pela_banca(id: String, sorte: RandomNumberGenerator) -> Array[Dictionary]:
@@ -527,9 +565,11 @@ func _martelar(id: String, alvo: Vector2i) -> Array[Dictionary]:
 	var melhor := Vector2.INF
 	var nota := INF
 	for x: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-1, -0.5), Vector2(1, 0.5)]:
-		var p := c + x * (meia + Vector2.ONE * 0.42)
-		if not vv.caminhos.livre(p, 0.24):
-			continue
+		var p := c + x * (meia + Vector2.ONE * 0.24)            # bem encostado, para o martelo chegar
+		if not vv.caminhos.livre(p, 0.12) or Grade.quadrado(p) == alvo:
+			p = c + x * (meia + Vector2.ONE * 0.42)
+			if not vv.caminhos.livre(p, 0.22):
+				continue
 		var n := p.distance_to(v.lugar()) * 0.2 + (2.0 if x.y > 0.6 else 0.0) + (1.0 if x.y < -0.6 else 0.0)
 		for outro in _reserva:
 			if outro != id and _reserva[outro].distance_to(p) < 0.8:
@@ -599,8 +639,6 @@ func _na_porta(id: String, o_que: StringName, sorte: RandomNumberGenerator) -> A
 
 ## Entra e aparece na janela, com os cotovelos para fora.
 func _na_janela(id: String) -> Array[Dictionary]:
-	if vv.sei[id].janela:
-		return [{faz = &"ficar", nome = &"parado", poses = 90}]
 	var r := _entrar(id)
 	r.resize(r.size() - 2)
 	r.append({faz = &"chamar", f = por_na_janela.bind(id)})
@@ -610,10 +648,11 @@ func _na_janela(id: String) -> Array[Dictionary]:
 
 func por_na_janela(id: String) -> void:
 	var v := vv.gente[id]
-	var l: Array = _pontos.casas[id].luz[0]
+	var j: Vector3 = JANELAS[id]
+	var p := da_casa(id, Vector2(j.x, j.z + 0.04))
 	v.mandar([{faz = &"ficar", nome = &"parado", poses = 90}] as Array[Dictionary])
 	v.assentar(&"parado")
-	v.levar(da_casa(id, Vector2(l[0], l[2] - 0.12)), frente_da_casa(id), float(l[1]) - v.altura() * 0.72)
+	v.debrucar(Vector3(p.x, j.y, p.y), frente_da_casa(id))
 	v.show()
 	vv.sei[id].dentro = false
 	vv.sei[id].janela = true
@@ -770,12 +809,12 @@ func _comer(id: String, sorte: RandomNumberGenerator) -> Array[Dictionary]:
 	return r
 
 
-func _na_agua(id: String, sorte: RandomNumberGenerator) -> Array[Dictionary]:
+func _na_agua(id: String, o: Dictionary, sorte: RandomNumberGenerator) -> Array[Dictionary]:
 	var r: Array[Dictionary] = []
-	if vv.sei[id].vez == 0:
-		var b := _beira(id, sorte)
+	if vv.sei[id].vez == 0 or not _reserva.has(id):
+		var b := _beira(id, sorte, praca() if o.lugar == &"praca" else Vector2.INF)
 		if b.is_empty():
-			return _passear(id, {lugar = &"passeio"}, sorte)
+			return _sentar(id, o, sorte)
 		_reserva[id] = b[0]
 		r = _ir(id, b[0])
 		r.append({faz = &"virar", giro = b[1]})
@@ -784,11 +823,11 @@ func _na_agua(id: String, sorte: RandomNumberGenerator) -> Array[Dictionary]:
 	return r
 
 
-func _nas_flores(id: String, sorte: RandomNumberGenerator) -> Array[Dictionary]:
+func _nas_flores(id: String, o: Dictionary, sorte: RandomNumberGenerator) -> Array[Dictionary]:
 	var v := vv.gente[id]
-	var f := _flor(id, v.lugar(), sorte)
+	var f := _flor(id, praca() if o.lugar == &"praca" else v.lugar(), 7.0 if o.lugar == &"praca" else 16.0, sorte)
 	if f.is_empty():
-		return _passear(id, {lugar = &"passeio"}, sorte)
+		return _passear(id, o, sorte)
 	_reserva[id] = f[0]
 	var r := _ir(id, f[0])
 	var d: Vector2 = f[1] - f[0]
@@ -1008,6 +1047,7 @@ func conversar(id: String, onde: Vector2) -> void:
 			r.append({faz = &"pular", p = p, giro = 0.0, alto = 0.0})
 			r.append({faz = &"chamar", f = _largar_toco.bind(id)})
 		elif p.distance_to(v.lugar()) > 0.15:
+			r.append({faz = &"virar", giro = atan2(p.x - v.lugar().x, p.y - v.lugar().y)})    # vira antes, para chegar no ponto certo
 			r.append({faz = &"ir", pontos = PackedVector2Array([p])})
 		var olha := onde - p
 		r.append({faz = &"virar", giro = clampf(atan2(olha.x, olha.y + 0.6), -0.6, 0.6)})
