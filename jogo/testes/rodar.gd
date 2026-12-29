@@ -2,7 +2,7 @@ extends Node
 ## Testes sem tela. Uso: godot --headless --fixed-fps 60 --path jogo res://testes/rodar.tscn [-- so=salvar]
 ## O que demora fica fora da lista e so roda quando pedido, uma parte por vez: so=jornada_longa:estacao
 
-const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "dez_dias", "revisao", "folego", "da_prova", "textos", "pecas_da_roca", "vila", "casa_e_roupa", "falas", "ajuda", "sons", "mapa", "pecas_da_criacao", "pecas_de_enfeite", "estacoes", "criacao", "terras", "guia", "caos", "equilibrio", "noite", "telas_vila", "telas_fazenda", "moradores", "boneco", "criar", "por_dentro", "lugar", "vizinhos", "jornada", "revisao_v1", "revisao_v1_jogo", "silhueta", "amostra"]
+const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "dez_dias", "revisao", "folego", "da_prova", "textos", "pecas_da_roca", "vila", "casa_e_roupa", "falas", "ajuda", "sons", "mapa", "pecas_da_criacao", "pecas_de_enfeite", "estacoes", "criacao", "terras", "guia", "caos", "equilibrio", "noite", "telas_vila", "telas_fazenda", "moradores", "boneco", "criar", "por_dentro", "lugar", "vizinhos", "jornada", "revisao_v1", "revisao_v1_jogo", "silhueta", "amostra", "partida_antiga"]
 
 
 ## Um erro de script interrompe o teste no meio sem nenhuma conferencia falhar. Aqui ele vira falha.
@@ -20,12 +20,15 @@ class Ouvido extends Logger:
 func _ready() -> void:
 	var ouvido := Ouvido.new()
 	OS.add_logger(ouvido)
-	if DisplayServer.get_name() == "headless":
-		get_window().size = Vector2i(1600, 720)     # sem tela, a janela nasce quadrada. Com tela, vale o --resolution
 	var so := ""
+	var tamanho := Vector2i(1600, 720)
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("so="):
 			so = x.trim_prefix("so=")
+		if x.begins_with("tamanho="):               # tamanho=1600x1200: como num tablet
+			tamanho = Vector2i(int(x.get_slice("=", 1).get_slice("x", 0)), int(x.get_slice("x", 1)))
+	if DisplayServer.get_name() == "headless":
+		get_window().size = tamanho                 # sem tela, a janela nasce quadrada. Com tela, vale o --resolution
 	# nunca encostar na partida de quem esta desenvolvendo
 	Salvamento.pasta = "user://teste%s/" % so.replace(":", "_")     # cada parte na sua pasta, para rodar juntas
 	DirAccess.make_dir_recursive_absolute(Salvamento.pasta)

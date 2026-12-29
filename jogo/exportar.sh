@@ -19,7 +19,7 @@ testar() {  # testar <pasta do jogo> <partes...>
   for p in "$@"; do
     while [ "$(jobs -rp | wc -l)" -ge "$(nproc)" ]; do wait -n; done
     mkdir -p "$dentro/dados/$p"
-    XDG_DATA_HOME="$dentro/dados/$p" timeout 240 "$GODOT" --headless --fixed-fps 60 --path "$onde" res://testes/rodar.tscn -- so="$p" >"$diario.$p" 2>&1 &
+    XDG_DATA_HOME="$dentro/dados/$p" timeout 240 "$GODOT" --headless --fixed-fps 60 --path "$onde" res://testes/rodar.tscn -- so="$p" tamanho="${TAMANHO:-1600x720}" >"$diario.$p" 2>&1 &
   done
   wait
   for p in "$@"; do cat "$diario.$p"; rm -f "$diario.$p"; done >"$diario"
@@ -29,6 +29,7 @@ testar() {  # testar <pasta do jogo> <partes...>
   grep -E "^ok|conferencias" "$diario"
 }
 testar . "${partes[@]}"
+[ -n "${PARTES:-}" ] || { echo "Em tela de tablet:"; TAMANHO=1600x1200 testar . telas telas_vila telas_fazenda criar por_dentro noite; }
 
 # a Godot guarda copia das cenas ja exportadas e nao percebe quando um script muda de pasta: comecar sempre do zero
 rm -rf .godot/exported
@@ -47,5 +48,5 @@ XDG_DATA_HOME="$dentro/abre" timeout 60 "$GODOT" --headless --fixed-fps 60 --pat
 grep "^ABRIU" "$diario"
 grep -q "^ABRIU CERTO" "$diario" || { mv "$saida" "$saida.ruim"; parar "o APK nao abre na fazenda (guardado em $saida.ruim)"; }
 echo "Dentro do APK:"
-testar "$dentro/apk/assets" jogo telas telas_fazenda telas_vila noite criar por_dentro lugar jornada textos sons dez_dias revisao folego amostra
+testar "$dentro/apk/assets" jogo vizinhos silhueta telas telas_fazenda telas_vila noite criar por_dentro lugar jornada textos sons dez_dias revisao folego amostra partida_antiga
 ls -la "$saida"

@@ -98,12 +98,14 @@ Cada fase termina num **APK que você joga**. Só passa para a próxima quando a
 
 | Fase | O que você recebe | Pergunta que responde | Tempo meu |
 |---|---|---|---|
-| **0. V0 na mão** | O 0.2.2, já entregue | O básico está gostoso? | pronto |
+| **0. V0 na mão** | O 0.2.2, já entregue | O básico está gostoso? | feito |
 | **1. O primeiro vizinho** | 2 moradores, casa, pedidos, e você ajudando no ataque | Dá vontade de voltar para ver os moradores? | 4 a 6 h |
 | **2. Com a minha cara** | Criar personagem, roupas, enfeites, casa por dentro, mapa maior | A pessoa enfeita sem ninguém mandar? | 6 a 9 h |
 | **3. A vila viva** | Os 12 moradores, amizade, loja, feira, criação | A vila parece viva depois de cinco horas? | 8 a 12 h |
 | **4. O ano inteiro** | Estações, festas, plantas, receitas e inimigos que faltam | Dá para jogar um ano do jogo sem enjoar? | 8 a 12 h |
 | **5. Pronto para vender** | Celular barato, inglês, página da loja e teste fechado | Quem não conhece a gente paga e gosta? | 4 a 6 h, mais 14 dias do Google |
+
+**As fases 1 a 4 saem juntas no [0.3.0](V030.md), a seu pedido.** O jogo delas está pronto e testado por robô. As perguntas da terceira coluna continuam abertas: só quem joga responde.
 
 *Tempo meu é trabalho direto. Estimei pela V0, que levou umas 8 horas, e ainda não inclui o tempo de você jogar e responder. É isso que manda no calendário.*
 
@@ -119,7 +121,7 @@ Cada fase termina num **APK que você joga**. Só passa para a próxima quando a
 - **Se não passar:** o ataque fica mais leve e mais raro antes de qualquer coisa nova.
 
 ### Fase 2 · Com a minha cara
-- Criar o personagem, 20 roupas, 40 enfeites com cor, caminhos e a sua casa por dentro.
+- Criar o personagem, as primeiras 20 roupas, enfeites com cor, caminhos e a sua casa por dentro.
 - O mapa cresce, e a terra seca volta a viver.
 - **Passa se:** a pessoa gasta com enfeite sem precisar, e ninguém se perde no menu de construir.
 
@@ -196,7 +198,7 @@ Conferido em 28/12/2026, nas páginas do Google:
 ## O que falta decidir
 
 - **O nome do jogo.** "Fazenda de Massinha" é provisório. Preciso dele até a Fase 5.
-- **O que o seu teste do 0.2.2 disser.** Pode mudar a Fase 1.
+- **O que o seu teste do 0.3.0 disser.** Pode mudar números, ritmo e falas antes da Fase 5.
 
 ## De onde veio
 

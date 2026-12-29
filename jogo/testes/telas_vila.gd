@@ -831,7 +831,7 @@ func teste_a_fala_cabe() -> void:
 				if c._texto.text.length() > 80:
 					_certo(c._texto.get_line_count() <= 3 and c._texto.get_visible_line_count() == c._texto.get_line_count() and c._balao.size.y <= 226.0,
 						"%s, recorte %d: nao cabe (%d linhas, %s): %s" % [id, recorte, c._texto.get_line_count(), c._balao.size, c._texto.text])
-			_certo(c._balao.get_global_rect().end.y <= 720.0 - 40.0, "o balao fica longe da beirada")
+			_certo(c._balao.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y - 40.0, "o balao fica longe da beirada")
 	_fechar()
 
 

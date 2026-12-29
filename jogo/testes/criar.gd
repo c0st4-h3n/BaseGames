@@ -307,7 +307,7 @@ func teste_teclado() -> void:
 		for h: int in [0, 180, 330, 430]:
 			alto[0] = h
 			await _quadros(50)
-			_certo(c.get_global_rect().end.y <= 720.0 - h - 10.0 and c.get_global_rect().position.y >= -4.0, "%s com teclado de %d: %s" % [campo, h, c.get_global_rect()])
+			_certo(c.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y - h - 10.0 and c.get_global_rect().position.y >= -4.0, "%s com teclado de %d: %s" % [campo, h, c.get_global_rect()])
 	alto[0] = 0
 	t._largar_campo()
 	await _quadros(50)
@@ -337,7 +337,7 @@ func teste_tamanho_do_dedo() -> void:
 					var onde := "%s, %s, %s: %s %s" % [modo, aba, vaga[0], b.name, r]
 					_certo(r.size.x >= 95.0 and r.size.y >= 95.0, "pequeno para o dedo em " + onde)
 					if not b.get_parent().get_parent() is ScrollContainer:
-						_certo(r.position.x >= 100.0 and r.end.x <= 1500.0 and r.position.y >= 0.0 and r.end.y <= 720.0, "fora da tela em " + onde)
+						_certo(r.position.x >= 100.0 and r.end.x <= 1500.0 and r.position.y >= 0.0 and r.end.y <= get_viewport().get_visible_rect().size.y, "fora da tela em " + onde)
 		_fechar()
 
 
@@ -380,7 +380,7 @@ func teste_pressa_na_primeira_vez() -> void:
 	_igual(jogo.mundo.economia.moedas, passo, "sem gastar nada")
 	jogo._abrir_tela(&"criar", {primeira = false})
 	await _quadros(30)
-	_certo(Rect2(0, 0, 1600, 720).encloses(t._painel.get_global_rect()), "e o painel volta para o lugar dele")
+	_certo(get_viewport().get_visible_rect().encloses(t._painel.get_global_rect()), "e o painel volta para o lugar dele")
 	_fechar()
 
 

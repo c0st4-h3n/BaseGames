@@ -12,6 +12,8 @@ func _ready() -> void:
 	for x in OS.get_cmdline_user_args():
 		var kv := x.split("=")
 		a[kv[0]] = kv[1]
+	if a.has("partida"):                         # partida=/caminho/x.save: abre esta fazenda guardada
+		DirAccess.copy_absolute(a.partida, Salvamento.new().atual())
 	Amostra.visitando = int(a.get("amostra", "-1")) # amostra=0..3: a vila pronta desta estacao; as chaves lugar_* valem nela
 	var jogo: Node3D = load("res://prova/cena.tscn" if a.has("prova") else "res://principal.tscn").instantiate()
 	add_child(jogo)

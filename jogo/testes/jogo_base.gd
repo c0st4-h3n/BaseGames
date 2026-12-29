@@ -83,7 +83,7 @@ func _encostar(p: Vector2, desce: bool, dedo: int) -> void:
 
 
 func _apertar(c: Control) -> void:
-	_certo(c.is_visible_in_tree() and Rect2(Vector2.ZERO, Vector2(1600, 720)).encloses(c.get_global_rect()), "%s tem que estar inteiro na tela: %s" % [c.get("text"), c.get_global_rect()])
+	_certo(c.is_visible_in_tree() and get_viewport().get_visible_rect().encloses(c.get_global_rect()), "%s tem que estar inteiro na tela: %s" % [c.get("text"), c.get_global_rect()])
 	_certo(not (c is Button and c.disabled), "%s tem que estar ligado" % c.get("text"))
 	await _dedo([c.get_global_rect().get_center()])
 
