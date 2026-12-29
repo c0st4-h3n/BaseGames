@@ -550,7 +550,8 @@ func _deitar() -> void:
 	var q: Vector2i = cama.q if not cama.is_empty() else chao.cama_no_chao
 	if q == Casa.NADA:
 		return
-	_heroi.deitar(chao.origem + MovelPecas.meio(q) + Vector2(0, 0.42), 0.42 if not cama.is_empty() else 0.2)
+	var giro := MovelPecas.girado(cama.get("giro", 0))
+	_heroi.deitar(chao.origem + MovelPecas.meio(q) + Vector2(0, 0.40).rotated(-giro), 0.42 if not cama.is_empty() else 0.2, giro)
 
 
 # ------------------------------------------------------------------ cada quadro

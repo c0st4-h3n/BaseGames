@@ -3,6 +3,7 @@ extends Node3D
 ## Anda liso pelo mapa, mas o corpo troca de pose a 12 por segundo.
 
 const VELOCIDADE := 3.0
+const DEITADO := 0.95                           ## quanto o corpo se recosta na cama
 const POSES_POR_SEGUNDO := 12.0                 ## como a animacao foi feita no Blender
 const CONTATO := 2.0                            ## em toda acao, a pose em que encosta no alvo
 const BOM_DE_AGIR := Vector2(0.66, 0.84)        ## metros ate o alvo em que o gesto alcanca
@@ -88,10 +89,11 @@ func pousar(gesto: StringName, onde: Vector2, giro: float, alto := 0.0) -> void:
 	_corpo.tocar(gesto)
 
 
-## Deitado de barriga para cima, com a cabeca para o fundo e o olho fechado. `alto` = altura do colchao.
-func deitar(pes: Vector2, alto: float) -> void:
-	pousar(&"parado", pes, 0.0, alto)
-	_corpo.rotation.x = -PI / 2
+## Recostado no travesseiro, com os pes em `pes`, virados para `giro`, e o olho fechado. `alto` = altura do colchao.
+## Esticado, a cabeca entraria na parede: a cama tem um metro.
+func deitar(pes: Vector2, alto: float, giro := 0.0) -> void:
+	pousar(&"parado", pes, giro, alto)
+	_corpo.rotation.x = -DEITADO
 	_trocar_rosto(true)
 	_piscar = 9999
 

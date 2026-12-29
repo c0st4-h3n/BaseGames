@@ -88,7 +88,12 @@ static func cena(jogo: Node, nome: String) -> void:
 			await pesar(jogo, "criando")
 		"sentado":
 			d.usar(m.casa.moveis[Vector2i(5, 2) if p.size() < 2 else Vector2i(3, 4)])
-		"deitado":
+		"deitado":                              # deitado, deitado-1..3 (a cama girada), deitado-chao
+			if p.size() > 1:
+				for x: Dictionary in m.casa.todos():
+					m.casa.tirar(x.q)
+				if p[1] != "chao":
+					mobiliar(m, [["cama", 3, 2, int(p[1]), 3]])
 			d._deitar()
 		"visita":
 			d.visitas(["capivara", "sapo", "onca"])
