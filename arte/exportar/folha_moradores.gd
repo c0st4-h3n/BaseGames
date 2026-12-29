@@ -1,7 +1,9 @@
 extends SceneTree
 ## Folha de poses dos moradores na Godot, com a luz, a massa e a camera do jogo.
 ## Uso: godot --path jogo --rendering-method mobile --resolution 1800x900 -s <este arquivo> -- saida=/tmp/a.png bicho=tatu anim=andar
-##   anim=a,b,c (uma linha por animacao)  poses=0,3,6  passo=2 (de quantas em quantas)  colunas=8  giro=-25  incl=43  largura=12  celula=1.5  oficio=1  noite=1
+##   bicho=a,b                           varios bichos, uma linha para cada
+##   anim=a,b,c (uma linha por animacao)  poses=0,3,6  passo=2 (de quantas em quantas)  quantas=7 (espalhadas)  colunas=8  giro=-25  incl=43  largura=12  celula=1.5  oficio=1  noite=1
+##   avesso=1                            buraco na malha aparece em rosa
 ##   grupo=1 [so=capivara,tatu]           todos lado a lado, com o personagem no fim
 
 const GRAMA := Color("8cc465")
@@ -64,8 +66,17 @@ func _abrir(caminho: String) -> Node3D:
 	var n: Node3D = doc.generate_scene(est, 12.0, false, false)
 	root.add_child(n)
 	for x: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		x.material_override = Materiais.fresca()
+		x.material_override = _avesso() if a.has("avesso") else Materiais.fresca()
 	return n
+
+
+## avesso=1: pinta de rosa o lado de dentro da massa. Rosa a vista e buraco (conferir_moradores.py conta os pontos).
+func _avesso() -> ShaderMaterial:
+	var s := Shader.new()
+	s.code = "shader_type spatial; render_mode cull_disabled, unshaded; void fragment() { ALBEDO = FRONT_FACING ? vec3(0.2) : vec3(1.0, 0.0, 1.0); }"
+	var m := ShaderMaterial.new()
+	m.shader = s
+	return m
 
 
 func _por(id: String, anim: String, pose: int, onde: Vector3, giro: float) -> Node3D:
@@ -104,14 +115,19 @@ func _letra(t: String, onde: Vector3) -> void:
 
 
 func _poses(cel: float, incl: float) -> Vector2:
-	var id: String = a.bicho
 	var x := 0
 	var z := 0
 	var col := int(a.get("colunas", "8"))
 	var alto := cel * 1.05 / sin(incl) if incl > 0.6 else cel * 1.9
 	var lin := 0
 	var primeira := true
-	for anim: String in String(a.get("anim", "parado")).split(","):
+	var linhas: Array[PackedStringArray] = []       # bicho=a,b anim=x,y: uma linha para cada par
+	for id in String(a.bicho).split(","):
+		for anim in String(a.get("anim", "parado")).split(","):
+			linhas.append(PackedStringArray([id, anim]))
+	for linha in linhas:
+		var id := linha[0]
+		var anim := linha[1]
 		if not primeira and x > 0:
 			x = 0
 			z += 1
@@ -122,12 +138,16 @@ func _poses(cel: float, incl: float) -> Vector2:
 				quais.append(int(k))
 		else:
 			var n := int(fichas[id].poses[anim]) if fichas.has(id) else int(a.get("n", "8"))
-			for k in range(0, n, int(a.get("passo", "1"))):
-				quais.append(k)
+			if a.has("quantas"):
+				for k in int(a.quantas):
+					quais.append(k * n / int(a.quantas))
+			else:
+				for k in range(0, n, int(a.get("passo", "1"))):
+					quais.append(k)
 		for k in quais:
 			var onde := Vector3(x * cel, 0, z * alto)
 			_por(id, anim, k, onde, float(a.get("giro", "-25")))
-			_letra("%s %d" % [anim, k], onde + Vector3(0, 0.02, cel * 0.36))
+			_letra("%s %d" % [anim, k] if id == String(a.bicho) else "%s %s %d" % [id, anim, k], onde + Vector3(0, 0.02, cel * 0.36))
 			lin = maxi(lin, z)
 			x += 1
 			if x >= col:

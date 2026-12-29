@@ -5,7 +5,7 @@ e moradores_gestos.py (as animacoes, compartilhadas e com o jeito de cada bicho)
 
 Uso: python moradores.py [capivara tatu ...]        sem nada, gera os 12 e o moradores.json
 """
-import contextlib, json, os, sys
+import contextlib, glob, json, os, re, sys
 import numpy as np
 from massa import *
 import glb
@@ -29,7 +29,7 @@ class Bicho:
         s.fundo = .9                          # tronco: fundo / largura
         s.ombro = (C * .80, 0, T * .80)       # no espaco do tronco
         s.braco = (.17, .17)                  # braco e antebraco
-        s.quadril_x, s.pe_x, s.abre = C * .50, C * .55, 10
+        s.quadril_x, s.quadril_z, s.pe_x, s.abre = C * .50, .06, C * .55, 10
         s.tornozelo, s.pe_y = .09, (.12, .07)  # altura do tornozelo; da ponta do pe e do calcanhar ate o eixo
         s.boca = (0, -.3, .2)                 # no espaco da cabeca
         s.asa = False                         # braco chato: controla para onde a pena aponta
@@ -42,20 +42,22 @@ class Bicho:
 
     def j(s, nome, padrao): return s.jeito.get(nome, padrao)
 
+    def canela(s): return max(.06 * s.k, s.L + s.quadril_z - s.tornozelo)
+
     def medir(s, pecas):
         """Escala tudo por igual para o topo (cabeca, orelha, chapeu; rabo nao conta) dar a altura da tabela."""
-        for n in ('L', 'T', 'C', 'ombro', 'braco', 'quadril_x', 'pe_x', 'tornozelo', 'pe_y'): setattr(s, n, s.solto[n])
+        for n in ('L', 'T', 'C', 'ombro', 'braco', 'quadril_x', 'quadril_z', 'pe_x', 'tornozelo', 'pe_y'): setattr(s, n, s.solto[n])
         s.k = 1.; s.u = s.T / .45; G0 = globais(pose(s)); topo = max(p.mover(G0[OSSOS[p.junta][0]]).v[:, 2].max() for p in pecas if p.malha == 'Corpo' and not OSSOS[p.junta][0].startswith('rabo')); k = s.k = s.altura / topo
         vezes = lambda x: tuple(vezes(a) for a in x) if isinstance(x, tuple) else x * k
-        for n in ('L', 'T', 'C', 'ombro', 'braco', 'quadril_x', 'pe_x', 'tornozelo', 'pe_y'): setattr(s, n, vezes(s.solto[n]))
+        for n in ('L', 'T', 'C', 'ombro', 'braco', 'quadril_x', 'quadril_z', 'pe_x', 'tornozelo', 'pe_y'): setattr(s, n, vezes(s.solto[n]))
         s.boca = vezes(tuple(s.boca)); s.piv = {n: vezes(tuple(x)) for n, x in s.piv.items()}; s.u *= k
         for p in pecas: p.v = p.v * k
 
 
 # ------------------------------------------------------------------ pose: parametros -> matriz de cada osso
 SOLTA = (.40, .10, -.86)                      # mao caida ao lado do corpo
-BASE = dict(quadril=0., sx=0., vai=0., pulo=0., sz=1., incl=0., giro=0., tomba=0., cab=(0., 0., 0.), pesc=(0., 0.), csz=1., chapeu=0., mao_e=None, mao_d=None, pes=((0., 0., 0.), (0., 0., 0.)), lado_pe=0.,
-            rabo=(0., 0., 0.), rabo2=(0., 0., 0.), orelha=((0., 0.), (0., 0.)), ferr=None, ferr_d=None, sz_ferr=1., banca=0., obra=(0., 0., 0., 1., 1., 1.), giro_obra=0., olho=0, boca=0)
+BASE = dict(palma=(0, 0), quadril=0., sx=0., vai=0., pulo=0., sz=1., incl=0., giro=0., tomba=0., cab=(0., 0., 0.), pesc=(0., 0.), csz=1., chapeu=0., mao_e=None, mao_d=None, pes=((0., 0., 0.), (0., 0., 0.)), lado_pe=0.,
+            rabo=(0., 0., 0.), rabo2=(0., 0., 0.), orelha=((0., 0.), (0., 0.)), ferr=None, ferr_d=None, sz_ferr=1., banca=0., obra=(0., 0., 0., 1., 1., 1.), giro_pe=0., giro_obra=0., olho=0, boca=0)
 SECOS = ('olho', 'boca')                      # nao interpolam: o rosto troca de peca
 
 
@@ -86,6 +88,13 @@ def onde(b, m, s, Mt, Mc, Mi):
     r = sum(b.braco); o = V(b.ombro); return Mt @ (V((o.x * s, o.y, o.z)) + V((s * m[0], -m[1], m[2])) * r)
 
 
+def fora_da_barriga(b, p, folga):
+    """Empurra um ponto (no espaco do tronco) para fora do corpo gordinho."""
+    h = p.z / b.T; r = b.C * (1. if h < .5 else max(.55, 1 - (h - .5) * .75)) + folga; d = math.hypot(p.x, p.y / b.fundo)
+    if h < -.35 or h > 1.05 or d >= r or d < 1e-4: return p
+    return V((p.x * r / d, p.y * r / d, p.z))
+
+
 def pose(b, **p):
     """Um conjunto de parametros vira a matriz local de cada osso."""
     p = dict(BASE, **p); u = b.u; sz = p['sz']; k = 1 / math.sqrt(sz); M = {'raiz': np.eye(4), 'corpo': mtr(0, -p['vai'] * u, p['pulo'] * u) @ np.diag([k, k, sz, 1])}
@@ -97,11 +106,12 @@ def pose(b, **p):
         l1, l2 = b.braco; o = V(b.ombro); o = Mt @ V((o.x * s, o.y, o.z)); m = onde(b, mao or solta, s, Mt, Mc, Mi); r = l1 + l2
         esticada = (m - o).length / r
         if esticada > 1.45: m = o + (m - o) * (1.45 / esticada)                   # massa estica ate um ponto
-        c = An.braco(o, m, l1, l2, V((s * .75, .45, -.6))); pena = Mt.to_3x3() @ V((0, .75, -.66)) if b.asa else None
+        Ti = Mt.inverted(); m = Mt @ fora_da_barriga(b, Ti @ m, .040 * b.k); m.z = max(m.z, (b.j('palma', .085) * b.k + p['palma'][s < 0] - p['pulo'] * u) / sz); c = An.braco(o, m, l1, l2, V((s * .75, .45, -.6))); c = Mt @ fora_da_barriga(b, Ti @ c, .055 * b.k)      # nem a mao nem o cotovelo entram na barriga
+        pena = Mt.to_3x3() @ V((0, .75, -.66)) if b.asa else None
         M['braco_' + l], M['antebraco_' + l] = entre(o, c, l1, pena), entre(c, m, l2, pena)
         M['mao_' + l] = mtr(*m) @ livre @ mrot(0, 0, ferr[2] + p['giro']) @ mrot(ferr[0], ferr[1]) @ mesc(max(.001, p['sz_ferr'] if s > 0 else 1))
-        F = mtr(s * (b.pe_x + p['lado_pe'] * u), -pe[0] * u, pe[1] * u) @ mrot(0, 0, s * b.abre) @ em((0, -b.pe_y[0] if pe[2] > 0 else b.pe_y[1], 0), mrot(pe[2])); M['pe_' + l] = F
-        t = F @ np.array([0, 0, b.tornozelo, 1]); M['perna_' + l] = entre(Mt @ V((s * b.quadril_x, 0, .03)), V(t[:3]), max(.06, b.L + .03 - b.tornozelo))
+        F = mrot(0, 0, p['giro_pe']) @ mtr(s * (b.pe_x + p['lado_pe'] * u), -pe[0] * u, pe[1] * u) @ mrot(0, 0, s * b.abre) @ em((0, -b.pe_y[0] if pe[2] > 0 else b.pe_y[1], 0), mrot(pe[2])); M['pe_' + l] = F
+        t = F @ np.array([0, 0, b.tornozelo, 1]); M['perna_' + l] = entre(Mt @ V((s * b.quadril_x, 0, b.quadril_z)), V(t[:3]), b.canela())
     r1, r2 = p['rabo'], p['rabo2']; M['rabo'] = mtr(*pv('rabo')) @ mrot(*r1); M['rabo2'] = mtr(*(np.array(pv('rabo2')) - pv('rabo'))) @ mrot(*r2)
     for s, l, o in ((1, 'E', p['orelha'][0]), (-1, 'D', p['orelha'][1])): M['orelha_' + l] = mtr(*pv('orelha_' + l)) @ mrot(o[0], s * o[1], 0)
     e = max(p['banca'], .001); M['bancada'] = mtr(*pv('bancada')) @ mesc(e); x, f, z, a, c, d = p['obra']
@@ -322,14 +332,28 @@ def modelar_bicho(b, corpos):
     return out
 
 
-def montar(b, quadros):
-    """Parametros -> matrizes, com a sola nunca abaixo do chao."""
-    out = []
+def montar(b, quadros, senta=False):
+    """Parametros -> matrizes. A sola, a barriga e o rabo nunca passam do chao; sentado, a barriga encosta nele."""
+    out = []; baixo = lambda M, ossos: min((globais(M)[o] @ b.malha_do[o].T)[2].min() for o in ossos if o in b.malha_do)
     for p in quadros:
-        M = pose(b, **{k: x for k, x in p.items() if k not in SECOS})
+        p = {k: x for k, x in p.items() if k not in SECOS}; M = pose(b, **p)
+        for _ in range(4):
+            z = baixo(M, ('tronco', 'cabeca'))
+            if z > -.002 and not (senta and z > .004): break
+            p['quadril'] += -z / b.u / p['sz']; M = pose(b, **p)
+        for _ in range(14):
+            if baixo(M, ('rabo', 'rabo2', 'tronco')) > -.004: break
+            p['rabo'] = (p['rabo'][0] + 6,) + tuple(p['rabo'][1:]); M = pose(b, **p)
+        for _ in range(6):
+            z = [baixo(M, ('antebraco_' + l,)) for l in 'ED']
+            if min(z) > -.004: break
+            p['palma'] = tuple(a + max(0, -x) * 1.1 for a, x in zip(p.get('palma', (0, 0)), z)); M = pose(b, **p)
         for l in 'ED':
-            z = (globais(M)['pe_' + l] @ b.sola[l].T)[2].min()
+            z = baixo(M, ('pe_' + l,))
             if z < 0: M['pe_' + l] = mtr(0, 0, -z) @ M['pe_' + l]
+            for _ in range(20):                       # perna amassada engorda: afina ate caber entre o corpo e o chao
+                if baixo(M, ('perna_' + l,)) > -.008: break
+                M['perna_' + l] = M['perna_' + l] @ mesc(.86, .86, .97)
         out.append(M)
     return out
 
@@ -354,8 +378,8 @@ def exportar(b, corpos, gestos, salvar=True):
         q = {}
         for p in ps: k = (OSSOS[p.junta][0].replace('_D', '_E'), p.malha[:9], p.nomecor); q[k] = q.get(k, 0) + len(p.t)
         print('\n'.join('   %5d %s' % (x, ' '.join(k)) for k, x in sorted(q.items(), key=lambda x: -x[1])[:28]))
-    b.sola = {l: np.c_[np.concatenate([p.v for p in ps if p.junta == IND['pe_' + l]]), np.ones(sum(len(p.v) for p in ps if p.junta == IND['pe_' + l]))] for l in 'ED'}
-    quadros = gestos.do_bicho(b); M_ = {k: montar(b, x) for k, x in quadros.items()}
+    b.malha_do = {OSSOS[j][0]: np.concatenate([np.c_[p.v, np.ones(len(p.v))] for p in ps if p.junta == j and p.malha == 'Corpo']) for j in {p.junta for p in ps if p.malha == 'Corpo'}}
+    quadros = gestos.do_bicho(b); M_ = {k: montar(b, x, k == 'sentar') for k, x in quadros.items()}
     rep = {}
     for n_, M in M_['parado'][0].items(): t, _, _ = glb.decompor(M); r = M[:3, :3] / np.linalg.norm(M[:3, :3], axis=0); m = np.eye(4); m[:3, :3] = r; m[:3, 3] = t; rep[n_] = m
     G0 = globais(rep); no_lugar = lambda qs: [p.mover(G0[OSSOS[p.junta][0]]) for p in qs]; g = GlbLeve(); osso = {}; raiz = g.no(b.id.capitalize(), raiz=True)
@@ -390,13 +414,25 @@ def medidas(b, corpo, M_, quadros):
                 rosto={k: dict(olhos=''.join(str(int(q.get('olho', 0))) for q in x), boca=''.join(str(int(q.get('boca', 0))) for q in x)) for k, x in quadros.items() if any(q.get('olho') or q.get('boca') for q in x)}, poses={k: len(x) for k, x in quadros.items()})
 
 
+IMPORTAR = {'animation/fps': '12', 'animation/remove_immutable_tracks': 'false'}      # sem a segunda, osso parado perde a faixa e fica com a pose da animacao anterior
+
+
+def acertar_import(gestos):
+    """Acerta os .glb.import que a Godot ja criou: 12 poses por segundo, nenhuma faixa jogada fora e laco onde e laco. Depois, `godot --import` de novo."""
+    lacos = '_subresources={"animations": {' + ', '.join('"%s": {"settings/loop_mode": 1}' % n for n in gestos.LACOS) + '}}'
+    for a in sorted(glob.glob(os.path.join(PASTA, '*.glb.import'))):
+        velho = open(a).read(); novo = re.sub(r'_subresources=\{.*?\}(?=\n[a-z]+/|\n*\Z)', lambda m: lacos, velho, flags=re.S)
+        for k, v in IMPORTAR.items(): novo = re.sub(r'(?m)^' + re.escape(k) + '=.*$', f'{k}={v}', novo)
+        if novo != velho: open(a, 'w').write(novo); print('import acertado:', os.path.basename(a))
+
+
 def principal(ids=()):
     import moradores_corpos as C_, moradores_gestos as Ge
     arq = os.path.join(PASTA, 'moradores.json'); fichas = json.load(open(arq)) if os.path.exists(arq) else {}; tabela = {m['id']: m for m in json.load(open(os.path.join(SAIDA, '..', 'dados', 'conteudo', 'moradores.json')))}
     for i in ids or tabela:
         if i not in C_.BICHOS: print(i, 'ainda nao existe'); continue
         fichas[i] = exportar(C_.BICHOS[i], C_.CORPOS, Ge)
-    fichas = {i: fichas[i] for i in tabela if i in fichas}; os.makedirs(PASTA, exist_ok=True); open(arq, 'w').write('{\n' + ',\n'.join(f'"{i}": {json.dumps(x, separators=(",", ":"))}' for i, x in fichas.items()) + '\n}\n')
+    fichas = {i: fichas[i] for i in tabela if i in fichas}; os.makedirs(PASTA, exist_ok=True); open(arq, 'w').write('{\n' + ',\n'.join(f'"{i}": {json.dumps(x, separators=(",", ":"))}' for i, x in fichas.items()) + '\n}\n'); acertar_import(Ge)
 
 
 if __name__ == '__main__':

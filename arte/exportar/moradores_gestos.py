@@ -79,12 +79,13 @@ def parado(b):
         soma(q, rabo=(0, 0, ab * math.sin(a * b.j('abana_vezes', 2))), rabo2=(0, 0, ab * 1.3 * math.sin(a * b.j('abana_vezes', 2) - .8)))
         for t, qual, graus in tique:
             if f == round(t * b.j('tempo', 1.)): o = [list(x) for x in q['orelha']]; o[qual][0] += graus; q['orelha'] = tuple(map(tuple, o))
-        q['olho'] = int(f / n * fim in b.j('pisca_em', ()))
+        q['olho'] = int(int(f * fim / n + 1e-6) in b.j('pisca_em', ()))
     return b.j('mania', lambda b, qs: qs)(b, qs)
 
 
 def andar(b):
     """Dois passos. Enquanto apoiado, o pe anda para tras sempre o mesmo tanto por pose: na velocidade certa, ele nao escorrega."""
+    if b.j('anda', '') == 'pulo': return andar_pulando(b)
     n, S = b.j('poses_passo', 8), b.j('passo', .26) * b.k; h = n // 2; vivo, peso = b.j('vivo', 1.), b.j('peso', 1.); b.anda = S / h * FPS; S = S / b.u; alto = b.j('alto_pe', .10); solta = b.j('solta', SOLTA)
     gin, br, peito = b.j('ginga', 3.), b.j('bracos', .42), b.j('peito', 5.); cat = b.j('cabeceio', 0.)
     sobe = An.canal((0, -.020), (.25, -.060), (.5, .0), (.75, .040), (1, -.020)); est = An.canal((0, 1.0), (.25, 1 - .055 * peso), (.5, 1.0), (.75, 1 + .035 * peso), (1, 1.0)); out = []
@@ -99,6 +100,15 @@ def andar(b):
                         chapeu=max(0, .014 * math.sin(2 * math.pi * (k - .5))), mao_e=mao(c2), mao_d=mao(-c2), pes=(pe(i), pe(i + h)), ferr=b.ferr, ferr_d=b.j('ferr_d', (0, 0, 0))))
         soma(out[-1], rabo=(0, 0, -9 * c * b.j('rabo_mole', 1.)), rabo2=(0, 0, -14 * math.cos(2 * math.pi * (i - 1) / n) * b.j('rabo_mole', 1.)))
     return out
+
+
+def andar_pulando(b):
+    """Sapo: encolhe, empurra, voa de perna mole e amassa ao cair. No chao o pe anda para tras sempre o mesmo tanto por pose."""
+    n = 8; S = b.j('passo', .62) * b.k; b.anda = S / n * FPS; S = S / b.u; e = S / n; v = b.j('vivo', 1.); atras, frente = (.62, -.30, -.50), (.70, .45, .05)
+    ps = (dict(quadril=-.06, sz=.89, incl=9, cab=(-6, 0, 0), maos=atras, pes=((0, 0, 0),) * 2), dict(quadril=-.03, sz=.96, incl=12, cab=(-9, 0, 0), maos=(.60, -.34, -.40), pes=((-e, 0, 6),) * 2), dict(quadril=.05, sz=1.14, incl=13, cab=(-13, 0, 0), maos=(.55, .20, -.40), pes=((-2 * e, 0, 30),) * 2),
+          dict(pulo=.12 * v, quadril=.04, sz=1.16, incl=9, cab=(-12, 0, 0), maos=(.62, .60, .20), pes=((-.20 * S, .0, 44),) * 2, chapeu=.01), dict(pulo=.18 * v, quadril=.0, sz=1.0, incl=0, cab=(-6, 0, 0), maos=(.90, .30, .35), pes=((.02 * S, .035, 12),) * 2, chapeu=.02), dict(pulo=.09 * v, quadril=.02, sz=1.05, incl=-6, cab=(2, 0, 0), maos=frente, pes=((.30 * S, .0, -18),) * 2, chapeu=.03),
+          dict(pulo=0, chapeu=0, quadril=-.04, sz=.92, incl=-2, cab=(6, 0, 0), maos=(.72, .40, -.20), pes=((2 * e / 1.043, 0, 0),) * 2), dict(quadril=-.10, sz=.80, incl=5, cab=(4, 0, 0), maos=(.74, .10, -.52), pes=((e / 1.118, 0, 0),) * 2))      # amassado, o corpo inteiro alarga: o passo desconta
+    return chaves(b, n, *enumerate(ps), laco=True, tempo=1.)
 
 
 def acenar(b):
@@ -146,7 +156,7 @@ def roda(b):
     v = b.j('vivo', 1.); q = lambda g, x, **k: dict(giro=g, quadril=x, sz=1 + 1.1 * x, **k); ab = (.98, .10, .12)
     qs = chaves(b, 18, (0, q(0, -.06, maos=('peito', .06, .05, .0), cab=(8, 0, 0), olho=1)), (2, q(-24, -.04, mao_e=(.7, .4, -.1), mao_d=ab, cab=(0, 0, 14), olho=0, boca=1)), (4, q(60, .05, maos=ab, cab=(-6, 6, 12))), (6, q(170, .06, maos=(.98, .0, .35))), (8, q(285, .05, maos=ab)), (10, q(360, -.05, maos=(.8, .4, -.2), cab=(4, 0, 0))), (12, q(372, .03, mao_e=(.5, .2, .9), mao_d=(.6, .1, -.6), tomba=-6, cab=(-8, -8, 0), olho=1)), (14, q(352, -.03, tomba=0, cab=(4, 0, 0), olho=0)), (16, q(348, .03, mao_d=(.5, .2, .9), mao_e=(.6, .1, -.6), tomba=6, cab=(-8, 8, 0))), laco=False)
     for f, x in enumerate(qs):
-        g = x['giro']; x['pes'] = tuple(((.07 * math.cos(math.radians(g) * 2 + s) * v * (4 <= f / b.j('tempo', 1.) < 11), .05 * v * max(0, math.sin(math.radians(g) * 2 + s)) * (4 <= f / b.j('tempo', 1.) < 11), 18 if x['quadril'] > .03 else 0)) for s in (0, math.pi))
+        g = x['giro_pe'] = x['giro']; x['pes'] = tuple(((.07 * math.cos(math.radians(g) * 2 + s) * v * (4 <= f / b.j('tempo', 1.) < 11), .05 * v * max(0, math.sin(math.radians(g) * 2 + s)) * (4 <= f / b.j('tempo', 1.) < 11), 18 if x['quadril'] > .03 else 0)) for s in (0, math.pi))
     return qs
 
 
@@ -256,7 +266,7 @@ def t_tucano(b):
 
 def t_sapo(b):
     """Toca viola: batida para baixo e para cima, pe marcando, e um verso de peito cheio no fim."""
-    T, C = b.T, b.C; rasga = lambda h: ('peito', .060 / 1, .075, h); br = ('peito', .235, .02, .115); base_ = dict(mao_e=br, banca=1.); nota = lambda u: (.02 + .06 * math.sin(u * 5), 0, .34 * u, .6 + .7 * u, .6 + .7 * u, .6 + .7 * u) if u >= 0 else (0, 0, 0, .01, .01, .01); pe = lambda a: ((0, 0, 0), (0, 0, -a))
+    T, C = b.T, b.C; rasga = lambda h: ('peito', .060 / 1, .075, h); br = ('peito', .235, .02, .115); base_ = dict(mao_e=br, banca=1.); nota = lambda u: (.14 + .06 * math.sin(u * 5), 0, .34 * u, .6 + .7 * u, .6 + .7 * u, .6 + .7 * u) if u >= 0 else (0, 0, 0, .01, .01, .01); pe = lambda a: ((0, 0, 0), (0, 0, -a))
     return chaves(b, 24, (0, dict(base_, mao_d=rasga(-.02), quadril=-.03, sz=.95, tomba=-5, cab=(6, -6, 0), pes=pe(0), obra=nota(-1))), (1, dict(mao_d=rasga(-.10), pes=pe(24), sz=1.03, quadril=.01)), (3, dict(mao_d=rasga(.02), pes=pe(0), sz=.95, quadril=-.03, tomba=5, cab=(6, 6, 0), obra=nota(0))), (4, dict(mao_d=rasga(-.10), pes=pe(24), sz=1.03, quadril=.01, obra=nota(.3))), (6, dict(mao_d=rasga(.02), pes=pe(0), sz=.95, quadril=-.03, tomba=-5, cab=(6, -6, 0), obra=nota(.8))), (7, dict(mao_d=rasga(-.10), pes=pe(24), sz=1.03, quadril=.01, obra=nota(1.))), (8, dict(obra=nota(-1))),
                   (9, dict(mao_d=rasga(.02), pes=pe(0), sz=.95, quadril=-.03, tomba=5, cab=(6, 6, 0))), (11, dict(mao_d=(.80, .40, .10), sz=1.16, quadril=.03, tomba=0, incl=-12, cab=(-18, 0, 0), csz=1.06, boca=1, olho=1, obra=nota(0))), (13, dict(mao_d=(.95, .30, .35), cab=(-18, 8, 0), obra=nota(.35))), (15, dict(cab=(-18, -8, 0), sz=1.12, obra=nota(.7))), (17, dict(cab=(-16, 6, 0), obra=nota(1.))), (18, dict(obra=nota(-1))), (19, dict(mao_d=rasga(-.10), sz=.90, quadril=-.05, incl=4, cab=(8, 0, 0), csz=1., boca=0, olho=0)), (21, dict(sz=1.02, quadril=0, mao_d=rasga(.02), pes=pe(24), incl=0)), (23, dict(mao_d=rasga(-.06), pes=pe(0), sz=.98)), laco=True)
 
@@ -270,7 +280,7 @@ def t_preguica(b):
 
 def t_onca(b):
     """Pe na pedra, luneta no olho, varre o horizonte; acha alguma coisa, espreme o olho e apita."""
-    pe = ((.24, .13, 0), (-.04, 0, 0)); olha = dict(mao_e=('boca', .115, .075, .145), ferr=(-2, 0, 0), mao_d=(.42, -.05, -.40), pes=pe, incl=3, quadril=.0)
+    pe = ((.17, .13, 0), (-.04, 0, 0)); olha = dict(mao_e=('boca', .128, .125, .135), ferr=(-2, 0, 0), mao_d=(.42, -.05, -.40), pes=pe, incl=3, quadril=.0)
     return chaves(b, 26, (0, dict(olha, banca=1., giro=26, cab=(-2, 0, 6), obra=(0, 0, 0, 1, 1, 1))), (4, dict(giro=26, sz=1.02, cab=(-2, 3, 8))), (7, dict(giro=-4, cab=(-2, 0, 0), sz=.98)), (10, dict(giro=-28, cab=(-2, -3, -8), sz=1.02)), (12, dict(giro=-28, vai=.05, incl=9, sz=.96, cab=(-6, 0, -8))), (13, dict(cab=(-6, 0, -9))), (14, dict(mao_e=(.62, .45, -.20), ferr=(-20, 10, 0), vai=0, sz=1.10, pulo=.03, incl=-7, cab=(-6, 0, -8))), (15, dict(pulo=0, sz=.96)),
                   (17, dict(mao_d=('boca', .01, .035, -.03), sz=1.06, incl=-9, cab=(-8, 0, -8), olho=1)), (18, dict(sz=.92, incl=6, cab=(4, 0, -8), quadril=-.02)), (20, dict(sz=.95, cab=(3, 0, -7))), (22, dict(olho=0, sz=1.03, quadril=0, incl=0, giro=-10, cab=(-4, 0, 0), mao_d=(.42, -.05, -.40))), laco=True)
 
@@ -285,7 +295,7 @@ def t_jabuti(b):
 def t_lobo(b):
     """Le o mapa, levanta o focinho para o vento, aponta o cajado para longe e finca no chao."""
     mapa = dict(mao_d=('peito', .02, .155, .10), ferr_d=(-30, 0, 0)); finca = dict(mao_e=(.62, .40, -.38), ferr=(0, 0, 0))
-    return chaves(b, 24, (0, dict(mapa, **finca, banca=1., cab=(16, 0, -8), obra=(0, 0, 0, 1, 1, 1))), (4, dict(cab=(16, 4, 4))), (6, dict(sz=1.04, quadril=.01, cab=(-14, 0, 14), incl=-4, orelha=((-8, 0), (-8, 0)))), (8, dict(cab=(-18, 0, 18), orelha=((10, 6), (10, 6)), olho=1)), (10, dict(cab=(-18, 0, 10), orelha=((0, 0), (0, 0)), olho=0)), (12, dict(quadril=-.05, sz=.93, incl=4, cab=(0, 0, 20), mao_e=(.40, .20, -.30), ferr=(20, 0, 0), mao_d=(.40, .55, -.45))), (13, dict(quadril=.02, sz=1.08, incl=-4, giro=24, tomba=3, cab=(-8, 0, 14), mao_e=(.95, .75, .30), ferr=(72, 18, 0), boca=1)), (17, dict(sz=1.06, mao_e=(.95, .75, .34))),
+    return chaves(b, 24, (0, dict(mapa, **finca, banca=1., cab=(16, 0, -8), obra=(0, 0, 0, 1, 1, 1))), (4, dict(cab=(16, 4, 4))), (6, dict(sz=1.04, quadril=.01, cab=(-14, 0, 14), incl=-4, orelha=((-8, 0), (-8, 0)))), (8, dict(cab=(-18, 0, 18), orelha=((10, 6), (10, 6)), olho=1)), (10, dict(cab=(-18, 0, 10), orelha=((0, 0), (0, 0)), olho=0)), (12, dict(quadril=-.05, sz=.93, incl=4, cab=(0, 0, 20), mao_e=(.45, .10, -.25), ferr=(8, 0, 0), mao_d=(.40, .55, -.45))), (13, dict(quadril=.02, sz=1.08, incl=-4, giro=24, tomba=3, cab=(-8, 0, 14), mao_e=(.80, .80, .22), ferr=(-78, 0, -8), boca=1)), (17, dict(sz=1.06, mao_e=(.80, .80, .26))),
                   (19, dict(giro=0, tomba=0, sz=1.05, quadril=.02, mao_e=(.62, .42, -.08), ferr=(0, 0, 0), incl=0, cab=(0, 0, 0), boca=0)), (20, dict(finca, sz=.91, quadril=-.05, cab=(6, 0, 0), olho=1, obra=(0, 0, .02, 1.15, 1.15, .8))), (21, dict(sz=.97, quadril=-.02, obra=(0, 0, 0, 1, 1, 1))), (22, dict(mapa, olho=0, sz=1., quadril=0, cab=(10, 0, -4))), laco=True)
 
 
@@ -299,6 +309,12 @@ def susto_tatu(b):
     return chaves(b, 18, (0, dict(boca=1)), (1, dict(quadril=-.05, sz=.92, cab=(4, 0, 0))), (2, dict(pulo=.14, quadril=.02, sz=1.14, incl=-10, cab=(-12, 0, 0), maos=(1., .2, .5), pes=((0, 0, 20), (0, 0, 20)))), (4, dict(bola_, pulo=.06)), (5, dict(pulo=0, sz=.80)), (6, dict(sz=.88, tomba=7)), (8, dict(tomba=-6)), (10, dict(tomba=3)), (11, dict(tomba=0)), (13, dict(incl=30, cab=(20, 0, 18), olho=0)), (14, dict(cab=(20, 0, -18))), (16, dict(quadril=-.03, sz=1.05, incl=4, cab=(4, 0, 0), maos=(.45, .2, -.6), orelha=((0, 0), (0, 0)), pes=((0, 0, 0), (0, 0, 0)))), (17, dict(BASE, maos=None)))
 
 
+def susto_jabuti(b):
+    """Recolhe o pescoco para dentro do casco, espera, e sobe o olho devagar para ver se ja passou."""
+    dentro = dict(pesc=(-.03, -.20), csz=.92, quadril=-.08, sz=.90, incl=6, cab=(4, 0, 0), maos=('peito', .10, .0, .06), pes=((0, 0, 0), (0, 0, 0)))
+    return chaves(b, 16, (0, dict(boca=1)), (1, dict(quadril=.02, pulo=.10, sz=1.12, incl=-8, cab=(-10, 0, 0), pesc=(.02, .10), maos=(1., .2, .5), pes=((0, 0, 22), (0, 0, 22)))), (3, dict(dentro, pulo=0, boca=0, olho=1)), (4, dict(sz=.95)), (5, dict(sz=.90)), (8, dict(olho=0, pesc=(-.02, -.12), cab=(-4, 0, 22))), (10, dict(cab=(-4, 0, -22))), (12, dict(pesc=(.02, .05), sz=1.05, quadril=0, incl=-3, cab=(-8, 0, 0), maos=(.6, .3, -.3))), (13, dict(olho=1)), (14, dict(olho=0)), (15, dict(BASE, maos=None)))
+
+
 def mania_tatu(b, qs):
     """La pelo meio cruza os bracos e bate o pe; depois disfarca e solta."""
     n = len(qs); a, z = round(n * .42), round(n * .86); x = (('peito', -.05, .055, .015), ('peito', -.04, .035, -.035))
@@ -309,7 +325,7 @@ def mania_tatu(b, qs):
     return qs
 
 
-PROPRIOS = dict(tatu=dict(assustar=susto_tatu))
+PROPRIOS = dict(tatu=dict(assustar=susto_tatu), jabuti=dict(assustar=susto_jabuti))
 
 
 def do_bicho(b):

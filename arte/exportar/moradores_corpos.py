@@ -24,11 +24,11 @@ def corpo(b, c, perfil, manchas=(), centro=0, **k):
 
 
 def membros(b, pele_, r1=.075, r2=.066, mao=.082, manga=None, luva=None, perna=None, rp=.088, pe=None, pe_r=(.10, .15, .07), dedos=0, dedo_cor=None, dedo_pe=0, garra=1.):
-    l1, l2 = b.braco; lp = max(.06, b.L + .03 - b.tornozelo)
+    l1, l2 = b.braco; lp = b.canela()
     for s, l in ((1, 'E'), (-1, 'D')):
         with no('braco_' + l): g = G(manga or pele_); g.membro((0, 0, 0), (0, 0, l1), r1 * (1.1 if manga else 1), r1 * .96 * (1.08 if manga else 1)); g.fim()
         with no('antebraco_' + l):
-            g = G(pele_); g.membro((0, 0, 0), (0, 0, l2), r1 * .95, r2); g.fim(); g = G(luva or pele_); g.bola(mao, (0, 0, l2 + mao * .15), (1, 1, 1.05)); g.fim()
+            g = G(pele_); g.membro((0, 0, 0), (0, 0, l2), r1 * (.82 if manga else .95), r2); g.fim(); g = G(luva or pele_); g.bola(mao, (0, 0, l2 + mao * .15), (1, 1, 1.05)); g.fim()
             if dedos:
                 g = G(dedo_cor or luva or pele_)
                 for i in range(dedos): a = R((i - (dedos - 1) / 2) * 52); g.membro((math.sin(a) * mao * .55, 0, l2 + mao * (.25 + .5 * math.cos(a))), (math.sin(a) * mao * 1.02, 0, l2 + mao * (.35 + .95 * math.cos(a) * garra)), mao * .27, mao * .17)
@@ -207,7 +207,7 @@ def asas(b, c, ponta, larg=.085, mao_c=None):
 
 def pes_ave(b, c, r=.032, dedo=.095):
     """Canela fina e tres dedos."""
-    lp = max(.06, b.L + .03 - b.tornozelo)
+    lp = b.canela()
     for l in 'ED':
         with no('perna_' + l): g = G(c); g.membro((0, 0, 0), (0, 0, lp), r); g.fim()
         with no('pe_' + l):
@@ -226,7 +226,7 @@ def bico_baixo(b, pts, raios, c, abre, piv, lingua=None):
 
 
 # ------------------------------------------------------------------ angola, tamandua, quati, arara, tucano
-@bicho(altura=1.15, L=.19, T=.40, C=.315, fundo=1.04, braco=(.125, .125), pe_x=.115, quadril_x=.115, abre=8, tornozelo=.07, pe_y=(.09, .05), asa=True, ombro=(.265, -.02, .285), nariz_alto=6,
+@bicho(altura=1.15, L=.19, T=.40, C=.315, fundo=1.04, braco=(.125, .125), pe_x=.115, quadril_x=.115, abre=8, tornozelo=.07, pe_y=(.09, .05), asa=True, quadril_z=.11, ombro=(.265, -.02, .285), nariz_alto=6,
        jeito=dict(vivo=1.15, peso=.8, tempo=.8, passo=.20, poses_passo=6, alto_pe=.09, ginga=6., bracos=.22, peito=4., cabeceio=7., danca='roda', abana=5, rabo_mole=1.2, folegos=2, pisca_em=(8, 16), solta=(.30, -.06, -.80), solta_ferr=0,
        olhada=[(0, 0, 0, 0), (2, 26, -4, 10), (6, 28, -4, 10), (7, -24, 4, -10), (10, -26, 4, -12), (11, 0, 30, 0), (12, 0, -6, 0), (13, 0, 28, 0), (14, 4, -6, 0), (18, 34, 0, 14), (21, 30, 0, 14), (24, 0, 0, 0)]))
 def angola(b):
@@ -360,7 +360,7 @@ def estrela(c, pos, r1, r2, n, esp, alfa=None):
     return guardar(Prim(v, t, cor(c), c, 0, 50, cn=normais(v, t, 50)), alfa)
 
 
-@bicho(altura=1.30, L=.15, T=.41, C=.25, fundo=.95, braco=(.160, .155), pe_x=.105, quadril_x=.10, abre=12, tornozelo=.07, pe_y=(.09, .05), asa=True, ombro=(.225, -.01, .325), nariz_alto=6,
+@bicho(altura=1.30, L=.15, T=.41, C=.25, fundo=.95, braco=(.160, .155), pe_x=.105, quadril_x=.10, abre=12, tornozelo=.07, pe_y=(.09, .05), asa=True, quadril_z=.11, ombro=(.225, -.01, .325), nariz_alto=6,
        jeito=dict(vivo=1.05, peso=.8, tempo=1.05, passo=.26, poses_passo=8, alto_pe=.08, ginga=8., bracos=.26, peito=-6., cabeceio=2., danca='roda', abana=4, rabo_mole=.7, ar=1.3, pisca_em=(5, 15, 16), solta=(.40, .02, -.80),
        olhada=[(0, 0, -6, 0), (3, 0, -10, 0), (6, 28, -14, 8), (12, 30, -16, 10), (14, 10, 4, -6), (17, -26, -10, -10), (21, -28, -12, -12), (24, 0, -6, 0)]))
 def arara(b):
@@ -397,7 +397,7 @@ def arara(b):
     with no('obra', 'Oficio', piv=(0, -.62, .33)): g = G('#8E4FA8'); g.torno([(.070, .345), (.090, .335), (.150, .235), (.195, .135), (.180, .125), (.10, .20)], pos=(0, -.62, 0), segs=12, gomos=0); g.fim(bevel=0); g = G('#FFD23F'); [g.bola(.030, (.168 * math.sin(R(a)), -.62 - .168 * math.cos(R(a)), .165), (1, 1, .8), irr=0) for a in (-70, -35, 0, 35, 70)]; g.fim()
 
 
-@bicho(altura=1.20, L=.14, T=.38, C=.25, fundo=.95, braco=(.145, .140), pe_x=.105, quadril_x=.10, abre=12, tornozelo=.07, pe_y=(.09, .05), asa=True, ombro=(.222, -.01, .300), nariz_alto=8,
+@bicho(altura=1.20, L=.14, T=.38, C=.25, fundo=.95, braco=(.145, .140), pe_x=.105, quadril_x=.10, abre=12, tornozelo=.07, pe_y=(.09, .05), asa=True, quadril_z=.11, ombro=(.222, -.01, .300), nariz_alto=8,
        jeito=dict(vivo=.95, peso=.9, tempo=1.1, passo=.24, poses_passo=8, alto_pe=.09, ginga=7., bracos=.26, peito=4., cabeceio=5., danca='pulinho', abana=4, pisca_em=(4, 13, 14), solta=(.40, .04, -.80),
        olhada=[(0, 0, 0, 0), (3, 0, -4, 0), (6, 22, -8, 16), (12, 24, -8, 18), (15, 24, -4, 18), (17, -14, 2, -12), (22, -16, 0, -14), (24, 0, 0, 0)]))
 def tucano(b):
@@ -429,7 +429,7 @@ def tucano(b):
 
 # ------------------------------------------------------------------ sapo, preguica, onca, jabuti, lobo
 @bicho(altura=1.00, L=.10, T=.27, C=.290, fundo=.92, braco=(.145, .145), pe_x=.185, quadril_x=.17, abre=30, tornozelo=.06, pe_y=(.14, .06), nariz_alto=15, ombro=(.225, -.03, .20),
-       jeito=dict(vivo=1.3, peso=1.5, tempo=1., passo=.52, poses_passo=8, anda='pulo', danca='pulinho', ar=2.0, folegos=3, pisca_em=(7, 15, 16), solta=(.50, .26, -.60), assento=.07,
+       jeito=dict(vivo=1.3, peso=1.5, tempo=1., passo=.62, anda='pulo', danca='pulinho', ar=2.0, folegos=3, pisca_em=(7, 15, 16), solta=(.50, .26, -.60), assento=.07,
        olhada=[(0, 0, 0, 0), (3, 0, -6, 0), (5, 22, -6, 8), (9, 24, -4, 8), (12, 0, 4, 0), (15, -22, -6, -8), (20, -24, -4, -8), (24, 0, 0, 0)]))
 def sapo(b):
     """Musico de festa: mais largo que alto, olho em cima da cabeca, boca de orelha a orelha, gravata e viola."""
@@ -513,10 +513,11 @@ def onca(b):
     with no('tronco'):
         p, m = p0.polar(0, 0, (0, 0, .50 * T)); M = base_em(p + m * .022, m); g = G('#D2452F'); [g.fio([V(q_) + V(m_) * .013 for q_, m_ in (p0.polar(s * 24, 0, (0, 0, .90 * T)), p0.polar(s * 13, 0, (0, 0, .70 * T)), (p, m))], .010) for s in (-1, 1)]; g.fim(); g = G('ouro'); g.bola(.034, (-.008, 0, 0), (1, 1, .8), M=M, irr=0); g.caixa((.060, .030, .030), (.036, .016, 0), M=M); g.fim(bevel=.006)
     with no('mao_E', 'Oficio'):      # luneta: Y para a frente, o olho atras
-        g = G('ouro'); g.membro((0, .115, .02), (0, .10, .02), .046); g.membro((0, -.10, .02), (0, -.095, .02), .058); g.membro((0, -.255, .02), (0, -.25, .02), .070); g.fim(); g = G('#7A4A2E'); g.cone(.040, .046, .20, (0, .11, .02), (90, 0, 0), segs=10); g.cone(.052, .058, .15, (0, -.095, .02), (90, 0, 0), segs=10); g.fim(bevel=.004); g = G('#A9D8EE', POLIDA); g.bola(.056, (0, -.270, .02), (1, .30, 1), irr=0); g.fim()
+        z = .100; g = G('#2F6F9A'); g.cone(.046, .050, .20, (0, .10, z), (90, 0, 0), segs=9); g.cone(.056, .062, .17, (0, -.10, z), (90, 0, 0), segs=9); g.fim(bevel=0)
+        g = G('ouro'); g.cone(.056, .056, .040, (0, .125, z), (90, 0, 0), segs=9); g.cone(.068, .068, .036, (0, -.080, z), (90, 0, 0), segs=9); g.cone(.078, .078, .050, (0, -.262, z), (90, 0, 0), segs=9); g.fim(bevel=.006); g = G('#A9D8EE', POLIDA); g.bola(.062, (0, -.306, z), (1, .34, 1), irr=0); g.fim()
     z = b.alto_mesa
     with no('bancada', 'Oficio', piv=(.0, -.46, 0)):
-        with redondo(8): g = G('pedra'); g.bola(.165, (.15, -.44, .045), (1.15, .92, .72), (0, 0, 20), quad=.85, irr=.05); g.bola(.075, (-.05, -.50, .02), (1.1, .9, .7), irr=.05); g.fim(); g = G('copa'); [g.membro((x, -.36, 0), (x + d, -.40, .12), .014, .006) for x, d in ((-.08, -.03), (-.055, .02), (.34, .03), (.31, -.01))]; g.fim()
+        with redondo(8): g = G('pedra'); g.bola(.165, (.15, -.37, .045), (1.15, .92, .72), (0, 0, 20), quad=.85, irr=.05); g.bola(.075, (-.05, -.43, .02), (1.1, .9, .7), irr=.05); g.fim(); g = G('copa'); [g.membro((x, -.36, 0), (x + d, -.40, .12), .014, .006) for x, d in ((-.08, -.03), (-.055, .02), (.34, .03), (.31, -.01))]; g.fim()
     with no('obra', 'Oficio', piv=(0, -.4, .3)): g = G('pedra'); g.bola(.03, (.15, -.44, .02), irr=0); g.fim()
 
 
@@ -531,6 +532,7 @@ def jabuti(b):
         cc = (0, .10, .46 * T); g = G(casco); g.bola(.365, cc, (1.02, .74, .98), quad=.95); cas = g.fim(); d = Pele(cas, 0, cc)
         with redondo(10): g = G(creme); g.fio([V(cc) + V((math.sin(R(a)) * .375, -.055, math.cos(R(a)) * .360)) for a in range(0, 361, 30)], .034); g.fim()
         with redondo(6): g = G(placa_); [grudar(g, r, d.raio(cc, (math.sin(R(az)) * math.cos(R(el)), math.cos(R(az)) * math.cos(R(el)), math.sin(R(el)))), (1, 1, .32), gira=30) for az, el, r in ((0, 2, .105), (0, 44, .092), (0, -38, .085), (52, 24, .092), (-52, 24, .092), (50, -20, .085), (-50, -20, .085), (40, 62, .070), (-40, 62, .070))]; g.fim()
+    for p in PECAS: p.v[:, 2] = np.maximum(p.v[:, 2], .035 - b.L)      # casco de fundo chato: nao entra no chao quando ele abaixa
     membros(b, pele_, .070, .066, .072, perna=pele_, rp=.090, pe=pele_, pe_r=(.092, .112, .062), dedo_cor=creme, dedo_pe=3)
     for l in 'ED':
         with no('antebraco_' + l): pinta([(V((.064 * math.cos(R(a)), .064 * math.sin(R(a)), z)), V((math.cos(R(a)), math.sin(R(a)), 0))) for a, z in ((-90, .06), (0, .09), (180, .09))], .024, coral, 6, .4)
@@ -555,7 +557,7 @@ def jabuti(b):
     with no('obra', 'Oficio', piv=(.27, -.46, .18)): g = G('#FFF4E2'); g.torno([(.030, .16), (.045, .165), (.050, .235), (.040, .23), (0, .20)], pos=(.27, -.46, 0), segs=9); g.membro((.315, -.46, .185), (.335, -.46, .205), .009); g.fim(bevel=0)
 
 
-@bicho(altura=1.55, L=.33, T=.37, C=.215, fundo=.92, braco=(.180, .175), pe_x=.100, quadril_x=.095, tornozelo=.08, nariz_alto=4, jeito=dict(vivo=.95, peso=.7, tempo=1.2, passo=.62, poses_passo=10, alto_pe=.16, ginga=2.5, bracos=.42, peito=4., danca='forro', abana=6, abana_vezes=1, orelha_tique=((5, 0, 24), (13, 1, 26), (14, 1, 10)), pisca_em=(4, 17), solta=(.38, .10, -.86), assento=.11, perna_sentado=.12, orelha_mole=1.3,
+@bicho(altura=1.55, L=.33, T=.37, C=.215, fundo=.92, braco=(.180, .175), pe_x=.100, quadril_x=.095, quadril_z=.03, tornozelo=.08, nariz_alto=4, jeito=dict(vivo=.95, peso=.7, tempo=1.2, passo=.62, poses_passo=10, alto_pe=.16, ginga=2.5, bracos=.42, peito=4., danca='forro', abana=6, abana_vezes=1, orelha_tique=((5, 0, 24), (13, 1, 26), (14, 1, 10)), pisca_em=(4, 17), solta=(.38, .10, -.86), assento=.11, perna_sentado=.12, orelha_mole=1.3,
        olhada=[(0, 0, 0, 0), (4, 0, -10, 0), (8, 26, -14, 0), (15, 30, -14, 0), (18, 0, 4, 0), (24, 0, 0, 0)]))
 def lobo(b):
     """Andarilho: pernas compridas de meia preta, orelhao, crina escura e a trouxa nas costas."""
@@ -583,5 +585,5 @@ def lobo(b):
     with no('mao_D', 'Oficio'):      # mapa aberto
         g = G('#EBD3A0'); g.caixa((.250, .016, .190), (0, -.025, .055)); [g.membro((-.120, -.025, h), (.120, -.025, h), .021) for h in (-.045, .155)]; g.fim(bevel=.005); g = G('#5BAA62'); g.bola(.038, (-.055, -.036, .085), (1.2, .22, .8), irr=0); g.fim(); g = G('#D2452F'); g.bola(.016, (.070, -.036, .040), (1, .4, 1), irr=0); g.fio([(-.03, -.036, .055), (.015, -.036, .020), (.055, -.036, .035)], .006); g.fim()
     with no('bancada', 'Oficio', piv=(0, -.50, 0)):      # pedrinhas marcando o caminho
-        g = G('pedra'); [g.bola(r, (x, y, r * .5), (1.15, 1, .75), irr=.05) for x, y, r in ((-.24, -.50, .062), (-.24, -.50, .001), (.02, -.62, .046))]; g.bola(.042, (-.24, -.50, .072), (1.1, 1, .75), irr=.05); g.bola(.028, (-.235, -.50, .115), (1.1, 1, .75), irr=.05); g.fim()
+        g = G('pedra'); [g.bola(r, (x, y, r * .5), (1.15, 1, .75), irr=.05) for x, y, r in ((-.24, -.46, .095), (.04, -.60, .062))]; g.bola(.066, (-.24, -.46, .108), (1.1, 1, .75), irr=.05); g.bola(.044, (-.232, -.46, .176), (1.1, 1, .75), irr=.05); g.fim()
     with no('obra', 'Oficio', piv=(0, -.50, 0)): g = G('verde_folha'); g.membro((.05, -.66, 0), (.055, -.66, .07), .010); g.bola(.034, (.082, -.66, .080), (1.1, .6, .35), (0, -24, 0), irr=0); g.fim()
