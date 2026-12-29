@@ -30,3 +30,6 @@
 - Quanto custa o `SubViewport` num Android de verdade: aqui só há Vulkan por software. Medi número de desenhos e de triângulos, não milissegundos de celular.
 - Mesa giratória e bolotas: não achei texto que compare com outros jeitos.
 - O teclado abrindo num aparelho: a altura foi testada com um valor de mentira no lugar do que o Android manda.
+
+## Acrescentado na integração
+- **A primeira vez que uma peça é desenhada sai sem o sol.** Medido num teste à parte com oito fotos iguais: a primeira saiu com a pele 23% mais escura (0,435 contra 0,566); refeita alguns quadros depois, igual às outras; e com 60 quadros de espera antes, nenhuma saiu errada. É o tempo em que a Godot 4.8 (Mobile) ainda compila o programa de vídeo da peça. Quem desenha uma vez só (as fotinhas de `criar_vitrine.gd`) refaz a foto 0,4 s e 1,5 s depois. Não achei relato igual no GitHub da Godot (busca em 29/12/2026). Visto no Vulkan por software; no celular, não sei.

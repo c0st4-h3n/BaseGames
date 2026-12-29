@@ -2,9 +2,12 @@ class_name CriarVitrine
 extends Node
 ## As amostras da tela de criar: o proprio boneco da pessoa com cada opcao, fotografado uma vez a cada troca.
 ## Um mundo so, oito cameras. Depois da foto nada disto desenha nem se mexe.
+## Na primeira vez que uma peca e desenhada, a Godot 4.8 (Mobile) ainda esta compilando o programa de video dela e a pele sai sem o sol.
+## Por isso cada foto e refeita um pouco depois (REVER), sem ninguem pedir.
 ## Os bonecos nascem com a tela aberta, um por quadro para ninguem sentir, e `soltar` os libera quando ela fecha.
 
 const LUGARES := 8
+const REVER: Array[float] = [0.4, 1.5]           ## segundos depois do ultimo pedido
 const LADO := 216                               ## pontos da foto
 ## parte -> [altura do meio, metros de alto, giro do boneco]
 const FOTO := {"corpo": [0.98, 2.15, 0.0], "olhos": [1.21, 1.14, 0.0], "marca": [1.12, 0.92, 0.0], "cabelo": [1.24, 1.60, 0.5], "cabeca": [1.40, 1.42, 0.35], "tronco": [0.70, 1.10, 0.25],
@@ -14,6 +17,8 @@ var _mundo := World3D.new()
 var _vps: Array[SubViewport] = []
 var _bonecos: Array[Boneco] = []
 var _cameras: Array[Camera3D] = []
+var _espera := 0.0                              ## quanto falta para rever as fotos
+var _revistas := REVER.size()                   ## quantas vezes ja reviu
 var _pedidos: Dictionary[int, Array] = {}       ## lugar -> [ficha, FOTO da parte], a espera do boneco
 
 
@@ -61,11 +66,22 @@ func tirar(fichas: Array, parte: String) -> Array[Texture2D]:
 		r.append(_vps[i].get_texture())
 	while not _pedidos.is_empty() and _pedidos.keys().min() < _bonecos.size():
 		_foto(_pedidos.keys().min())
-	set_process(not _pedidos.is_empty())
+	_revistas = 0
+	_espera = REVER[0]
+	set_process(true)
 	return r
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _pedidos.is_empty():
+		_espera -= delta
+		if _espera <= 0.0:
+			for i in _bonecos.size():
+				_vps[i].render_target_update_mode = SubViewport.UPDATE_ONCE
+			_revistas += 1
+			_espera = REVER[_revistas] - REVER[_revistas - 1] if _revistas < REVER.size() else 0.0
+			set_process(_revistas < REVER.size())
+		return
 	var i := _bonecos.size()
 	var b := Boneco.new()
 	b.position = Vector3(i * 6.0, 0, 0)         # longe um do outro: cada camera so ve o seu
@@ -74,7 +90,6 @@ func _process(_delta: float) -> void:
 	_bonecos.append(b)
 	if _pedidos.has(i):
 		_foto(i)
-	set_process(not _pedidos.is_empty())
 
 
 func _foto(i: int) -> void:
@@ -92,6 +107,7 @@ func _foto(i: int) -> void:
 
 func soltar() -> void:
 	_pedidos.clear()
+	_revistas = REVER.size()
 	for b in _bonecos:
 		b.queue_free()
 	_bonecos.clear()

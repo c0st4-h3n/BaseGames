@@ -63,6 +63,8 @@ func teste_laco_ligado_no_que_repete() -> void:
 
 ## Quem escreveu Som.tocar("x") em algum lugar do jogo tem que ter o x gravado.
 func teste_o_codigo_so_pede_o_que_existe() -> void:
+	if not FileAccess.file_exists("res://principal.gd"):     # dentro do APK o codigo vai compilado: este so vale no projeto
+		return
 	var pede := RegEx.create_from_string("Som\\.(tocar|laco|musica|ambiente)\\(\"([a-z_0-9]+)\"")
 	var vistos := 0
 	for c: String in _roteiros("res://"):
