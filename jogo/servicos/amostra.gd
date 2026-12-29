@@ -8,6 +8,7 @@ const CHEGADA := Vector2(4.0, 17.4)             ## na praca, com a mesa e as cas
 const HERANCA := ["sul", "leste", "oeste", "norte"]
 ## o dia em que o grandao de cada estacao vem com esta semente; a festa e no dia 14
 const DIAS := [12, 24, 40, 53]
+const HORA := 0.47                              ## logo antes de a vila ir para a praca
 const AMIZADE := {capivara = 4, tatu = 3, angola = 3, tamandua = 3, quati = 2, arara = 4, tucano = 2, sapo = 3, preguica = 2, onca = 3, jabuti = 2, lobo = 1}
 
 ## peca x y [giro] [cor]
@@ -39,7 +40,7 @@ irrigador 23 5
 irrigador 26 5
 irrigador 28 11
 besta 8 25
-besta 28 30
+besta 29 31
 besta 43 8
 besta 43 14
 besta -14 6
@@ -156,6 +157,9 @@ static func montar(m: Mundo, estacao: int) -> void:
 			e.pecas[c.id] = 0 if c.tipo == "vila" else mini(e.pecas[c.id], 2)
 	_bolsa(m, estacao)
 	m.dormir()
+	var ate := int(m.relogio.duracao_dia * HORA) # de manha cedo todos ainda estao em casa: chega com a praca enchendo
+	m.producao.correr(ate - m.relogio.passos)
+	m.relogio.passos = ate
 
 
 static func _por(m: Mundo, p: PackedStringArray) -> bool:
@@ -225,8 +229,8 @@ static func _bolsa(m: Mundo, estacao: int) -> void:
 			e.mochila[id] = 4
 	for x in m.ajustes.moradores:
 		e.mochila[x.produz] = 6
-	e.caixote.milho = 24
-	e.caixote.fuba = 6
+	for id: String in ["milho", "tomate"]:      # moinho e forno vivem do milho, o tacho do tomate: da para mais de tres dias de visita
+		e.caixote[id] = 300
 	for id: String in ["pao_de_queijo", "bolo", "torta", "pizza", "suco_melancia", "milho"]:
 		if e.mochila.has(id):
 			m.vila.mesa[id] = 3

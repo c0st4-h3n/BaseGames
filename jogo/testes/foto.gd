@@ -129,6 +129,8 @@ func _ready() -> void:
 	if a.has("foco"):                            # foco=qualidade,forma do desfoque
 		RenderingServer.camera_attributes_set_dof_blur_quality(int(a.foco.split(",")[0]), false)
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(int(a.foco.split(",")[1]))
+	if a.has("vizinhos"):                       # as situacoes de foto_vizinhos.gd
+		await (load("res://testes/foto_vizinhos.gd") as GDScript).cena(jogo, a.vizinhos, a)
 	if a.has("escala"):
 		get_viewport().scaling_3d_scale = float(a.escala)
 	if a.has("tomba"):

@@ -2,7 +2,7 @@ extends Node
 ## Testes sem tela. Uso: godot --headless --fixed-fps 60 --path jogo res://testes/rodar.tscn [-- so=salvar]
 ## O que demora fica fora da lista e so roda quando pedido, uma parte por vez: so=jornada_longa:estacao
 
-const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "dez_dias", "revisao", "folego", "da_prova", "textos", "pecas_da_roca", "vila", "casa_e_roupa", "falas", "ajuda", "sons", "mapa", "pecas_da_criacao", "pecas_de_enfeite", "estacoes", "criacao", "terras", "guia", "caos", "equilibrio", "noite", "telas_vila", "telas_fazenda", "moradores", "boneco", "criar", "por_dentro", "lugar", "jornada", "revisao_v1", "revisao_v1_jogo", "silhueta", "amostra"]
+const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "dez_dias", "revisao", "folego", "da_prova", "textos", "pecas_da_roca", "vila", "casa_e_roupa", "falas", "ajuda", "sons", "mapa", "pecas_da_criacao", "pecas_de_enfeite", "estacoes", "criacao", "terras", "guia", "caos", "equilibrio", "noite", "telas_vila", "telas_fazenda", "moradores", "boneco", "criar", "por_dentro", "lugar", "vizinhos", "jornada", "revisao_v1", "revisao_v1_jogo", "silhueta", "amostra"]
 
 
 ## Um erro de script interrompe o teste no meio sem nenhuma conferencia falhar. Aqui ele vira falha.

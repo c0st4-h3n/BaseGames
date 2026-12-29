@@ -29,11 +29,13 @@ func teste_a_fabrica_anda() -> void:
 	var m := _montada(0)
 	for q: Vector2i in [Vector2i(13, 11), Vector2i(17, 11), Vector2i(21, 11)]:
 		_certo(m.producao.tem_saida(q), "%s entrega na esteira" % m.obras.id_em(q))
-	var antes: int = m.economia.caixote.broa
-	m.economia.caixote.milho = 20
-	for i in 2000:
-		m.producao.passo()
-	_certo(m.economia.caixote.broa > antes, "saiu broa sem ninguem carregar")
+	for dia in 3:                               # do jeito que a vila abre, e nos dias seguintes, sem ninguem por nada
+		var broa: int = m.economia.caixote.broa
+		var molho: int = m.economia.caixote.molho
+		for i in 1200:
+			m.producao.passo()
+		_certo(m.economia.caixote.broa > broa and m.economia.caixote.molho > molho, "dia %d: saiu broa e molho sem ninguem carregar" % dia)
+		m.dormir()
 
 
 ## Da para viver nela: dois dias com ataque, e a vila segue de pe.

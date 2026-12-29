@@ -70,7 +70,7 @@ func teste_aviso_nunca_cobre_botao() -> void:
 		h.recado(LONGA, 60.0)
 		h.aviso("Hoje à noite, pela esquerda e pela direita")
 		h.dica(LONGA)
-		h.mostrar_segunda("presentear", "Presentear")
+		h.mostrar_segunda("presentear", "Presente")
 		await _quadros(20)
 		var botoes: Array[Control] = [h._acao, h._segunda, h._construir, h._caderno]
 		for id in h._casas:

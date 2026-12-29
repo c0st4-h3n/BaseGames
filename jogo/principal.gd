@@ -5,7 +5,7 @@ const PRIMEIROS: Array[Vector2i] = [            ## os canteiros que ja vem com r
 	Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
 const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar", &"caixote": "Caixote", &"dormir": "Dormir",
 	&"guardar": "Guardar", &"laboratorio": "Pesquisar", &"abastecer": "Abastecer", &"pegar": "Pegar", &"consertar": "Consertar",
-	&"conversar": "Conversar", &"presentear": "Presentear", &"mesa": "Mesa", &"banca": "Banca", &"carinho": "Carinho", &"entrar": "Entrar", &"sair": "Sair",
+	&"conversar": "Conversar", &"presentear": "Presente", &"mesa": "Mesa", &"banca": "Banca", &"carinho": "Carinho", &"entrar": "Entrar", &"sair": "Sair",
 	&"vestir": "Vestir", &"arrumar": "Arrumar", &"receitas": "Receitas"}
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
@@ -115,6 +115,7 @@ func _ready() -> void:
 			guia.feitos[x[0]] = x[1]
 		guia.feitos[&"construiu_besta"] = 1
 		guia.feitos[&"colheu_de_novo"] = 1
+		guia.feitos[&"pos_na_mesa"] = 1         # a mesa ja vem posta: a dica comeca pela banca cheia
 	elif guardado.get("mundo") is Dictionary and mundo.de_dados(guardado.mundo):
 		var l: Variant = guardado.get("lugar")
 		if l is Array and l.size() == 2 and l[0] is float and l[1] is float:
@@ -162,6 +163,7 @@ func _ready() -> void:
 	sinais.montar(vaca)
 	add_child(vila_viva)
 	vila_viva.montar(mundo, cenario, ambiente, efeitos)
+	oficina.quem_esta = vila_viva.em_casa
 	add_child(por_dentro)
 	por_dentro.montar(mundo, ambiente, efeitos, self)
 	por_dentro.saiu.connect(func() -> void: heroi.levar(_lugar_porta); ambiente.seguir(heroi.position, -1.0))
@@ -290,6 +292,7 @@ func _olhar_o_ceu() -> void:
 	if absf(escuro - ambiente.noite) > 0.004 or (escuro != ambiente.noite and escuro in [0.0, 1.0]):
 		ambiente.noite = escuro
 	hud.mostrar_dia(r.dia, r.parte(), escuro)
+	vila_viva.chovendo = ambiente.ceu.garoa()
 	if escuro > 0.25 and not _avisou_noite:
 		_avisou_noite = true
 		hud.recado("Está anoitecendo. Regue o que falta e vá dormir." if mundo.sinal().get("quando") != "hoje" else "Está anoitecendo e eles vêm aí. Última chance de reforçar!", 4.0)
@@ -406,6 +409,8 @@ func _fazer(acao: StringName) -> void:
 	match acao:
 		&"conversar", &"presentear":
 			vila_viva.encarar(_mira.id, heroi.lugar())
+			if vila_viva.sei.has(_mira.id):
+				heroi.conversar(vila_viva.sei[_mira.id].fim)
 			_abrir_tela(&"conversa", {id = _mira.id, presente = acao == &"presentear", onde = vila_viva.onde(_mira.id)})
 		&"mesa", &"banca":
 			_abrir_tela(&"mesa", {aba = acao})
@@ -454,7 +459,7 @@ func _pediu(o_que: StringName, d: Dictionary) -> void:
 		&"camera":
 			_camera_da_tela = d.has("onde")
 			if _camera_da_tela:
-				ambiente.chegar_perto(d.onde, d.get("largura", 6.0))
+				vila_viva.chegar_perto(d.onde, d.get("largura", 6.0))
 		&"construir":
 			_sem_festa()
 			_fechar_paineis()
@@ -800,14 +805,15 @@ func _fechar_paineis() -> void:
 		_vendeu = false
 		heroi.agir(&"comemorar", heroi.lugar() + Vector2(0, 1), "", Callable())
 	if construir.aberto:
-		construir.fechar()
-		if cenario.dentro(heroi.lugar()):
-			heroi.levar(heroi.lugar())          # construiu em cima dele: sai para o lado
+		construir.fechar()                      # emite `fechou`, e volta aqui ja fechado
 		return
+	if not por_dentro.aberto and cenario.dentro(heroi.lugar()):
+		heroi.levar(heroi.lugar())              # construiu em cima dele: sai para o lado
 	for p in _paineis():
 		p.hide()
 	_camera_da_tela = false
 	vila_viva.encarar("", Vector2.INF)
+	heroi.conversar(Vector2.INF)
 	heroi.show()
 	sinais.show()
 	ambiente.noite = mundo.relogio.escuro()

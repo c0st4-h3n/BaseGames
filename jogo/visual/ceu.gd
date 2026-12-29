@@ -85,6 +85,11 @@ func _bateu(n: int) -> void:
 		_nevoa.set_instance_shader_parameter(&"forca", _forca)
 
 
+## Garoando agora? Quem passeia se abriga.
+func garoa() -> bool:
+	return qual == 3 and mundo != null and _chove()
+
+
 ## A garoa vem e vai: umas horas sim, outras nao. O resto cai o dia inteiro.
 func _chove() -> bool:
 	if qual != 3 or mundo == null:

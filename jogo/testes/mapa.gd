@@ -2,8 +2,8 @@ extends "res://testes/base.gd"
 ## O mapa de 64 x 48: a fazenda do comeco igual a de sempre, vaos livres, caminho ate a roca e lugar para construir.
 
 const ROCA := Vector2i(18, 13)                  ## no meio da roca do comeco
-## Os quadrados fechados da fazenda antes do mapa grande: 0 livre, 1 fechado, 2 so para passar; primeiro obra, depois chao.
-const FAZENDA := "977332a8dee05cd23ae59096a8ba7ab3"
+## Os quadrados fechados da fazenda antes do mapa grande, mais o vao embaixo do arco do portao: 0 livre, 1 fechado, 2 so para passar; primeiro obra, depois chao.
+const FAZENDA := "0e2f2175fb8095cb67aa4898f3a6395e"
 const PERTO: Array[String] = ["sul", "leste", "oeste", "norte"]
 const DO_ANO: Array[String] = ["Arvore", "Mangueira", "Ipe", "Arbusto", "Tufo"]
 
@@ -29,6 +29,19 @@ func _mundo(vivas: Array[String]) -> Mundo:
 
 func teste_fazenda_igual() -> void:
 	_igual(digital(_mapa), FAZENDA, "os quadrados da fazenda do comeco nao mudaram")
+
+
+## Embaixo do arco passa a vila inteira: nada em cima, so caminho e esteira. Quem ja plantava ali recebe a planta de volta.
+func teste_portao_livre() -> void:
+	var m := _mundo([])
+	var q := Grade.quadrado(Vector2(_mapa.dados.lugares.portao[0], _mapa.dados.lugares.portao[1]))
+	_certo("Precisa ficar livre" in m.impede("casa_capivara", q - Vector2i(1, 1)) and "Precisa ficar livre" in m.impede("besta", q), "casa e besta nao: %s" % m.impede("besta", q))
+	_igual([m.impede("caminho_terra", q), m.impede("esteira", q), m.pode_abrir(q)], ["", "", false], "caminho e esteira, sim")
+	var velho := m.para_dados()
+	velho.canteiros = [[q.x, q.y, "repolho", 9, false], [18, 13, "repolho", 1, false]]
+	var semente: int = m.economia.mochila.repolho
+	_certo(m.de_dados(JSON.parse_string(JSON.stringify(velho))), "a partida velha abre")
+	_igual([m.cultivos.canteiros.size(), m.economia.mochila.repolho - semente], [1, 1], "o canteiro do arco volta para a mao, colhido")
 
 
 func teste_instancias() -> void:
