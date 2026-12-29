@@ -314,6 +314,35 @@
    ],
    "natural": "#EBA23A",
    "folga": 1.13
+  },
+  "capacete_forno": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#D9964F"
+  },
+  "cesta_ovos": {
+   "parte": "extra",
+   "osso": "tronco",
+   "esconde": [],
+   "natural": "#2FA5A0",
+   "foto": "costas"
+  },
+  "vestido_leiteria": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_quadril"
+   ],
+   "natural": "#6C7FD8",
+   "rodada": true
+  },
+  "gorro_novelo": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#B8537F"
   }
  },
  "corpos": {

@@ -1,4 +1,4 @@
-"""As 40 roupas, amarradas no mesmo esqueleto do personagem: jogo/arte/roupas.glb e roupas.json.
+"""As 44 roupas, amarradas no mesmo esqueleto do personagem: jogo/arte/roupas.glb e roupas.json.
 
 Cada pedaco gruda num osso so, como massa em boneco: por isso a pele nunca atravessa. A barra da saia e do vestido gruda no `corpo` e a
 cintura no `tronco`, entao o pano estica entre os dois. Parte principal na cor `tinge`; botao, fivela, fita, sola e forro tem cor propria.
@@ -426,6 +426,33 @@ def capacete_tatu():
     return out + escama(no_aro(0, -1.225, .32), dir_aro(0, -1, .35), H * .22, H * .07, 'ouro', 'ouro', 8)
 
 
+def capacete_forno():
+    """O capacete do Mestre Joao e o proprio ninho: barro posto as bolotas, a porta em arco na testa e alguem espiando de dentro."""
+    pr = ((1.0, -.02), (1.13, -.02), (1.18, .20), (1.13, .44), (.95, .68), (.62, .87), (0, .97)); out = lata(H_(*pr), 15, M=ARO, onda=lambda i, j: 1 + .035 * math.sin(j * 2.4 + i * 1.9) if 1 < i < 6 else 1, nome='forno', suave=180)
+    def pala(v): fr = np.clip(-v[:, 1] / (np.hypot(v[:, 0], v[:, 1]) + 1e-9), 0, 1) ** 2; r = np.hypot(v[:, 0], v[:, 1]) / H; return v + np.stack([0 * r, -fr * np.clip(r - 1.12, 0, 1) * H * .75, -fr * np.clip(r - 1.12, 0, 1) * H * .28], 1)
+    out += lata(H_((1.02, -.10), (1.34, -.11), (1.40, -.04), (1.30, .035), (1.10, .05)), 15, M=ARO, cor='tinge3', forma=pala, nome='aba', suave=80)
+    e = dir_aro(0, -1, .46).normalized(); u, w, _ = eixos(e); c = no_aro(0, -1.07, .37); r = H * .37; arco = lambda k, q, h: c + u * (math.cos(R(k)) * r * q) + w * (math.sin(R(k)) * r * q * 1.12) + e * h
+    beira = [(-30, 1), (0, 1), (32, 1), (62, 1), (90, 1), (118, 1), (148, 1), (180, 1), (210, 1)]; out.append(solido([c + e * H * .085] + [arco(k, .96, H * .055) for k, _ in beira], [(0, 1 + i, 2 + i) for i in range(len(beira) - 1)] + [(0, len(beira), 1)], 'cabelo', 'porta'))
+    out.append(cordel([arco(k, 1.06, H * .06) for k, _ in beira], H * .105, 'tinge2', 4, tuple(e), nome='labio'))
+    b = c + e * H * .03 - w * H * .12; out.append(calota(H * .27, b, (1, .8, 1), eixo=tuple(e + w * .25), cor='joao', n=8, aneis=(50, 95), nome='dono')); out.append(solido([b + e * H * .46 - w * H * .02] + [b + e * H * .20 + u * (math.cos(R(a)) * H * .100) + w * (math.sin(R(a)) * H * .060 - H * .03) for a in (90, 210, 330)], [(0, 1, 2), (0, 2, 3), (0, 3, 1)], 'madeira2', 'bico'))
+    for q in (-1, 1): p = b + e * H * .205 + u * (q * H * .125) + w * H * .085; out.append(leque(p, e + u * q * .4 + w * .3, H * .070, 'olho', 5, .5, .3, nome='olho')); out.append(cordel([p + u * (-q * H * .06) + w * H * .080 + e * H * .02, p + u * (q * H * .08) + w * H * .088 - e * H * .02], H * .028, 'cal', 3, tuple(e), nome='sobrancelha'))
+    for az, z, g in ((44, .40, 20), (92, .28, -15), (110, .62, 60), (150, .40, 10), (-172, .66, 80), (-140, .26, -30), (-96, .52, 35), (-52, .30, -10), (-48, .74, 70), (40, .80, 120)): x, y, q = math.sin(R(az)), -math.cos(R(az)), np.interp(z, [x[1] for x in pr], [x[0] for x in pr]); out.append(leque(no_aro(x * q * 1.01, y * q * 1.01, z), dir_aro(x, y, .1 + max(0, z - .3) * 1.8), H * .15, 'palha', 4, .22, .10, giro=g, esc=(1.1, .30), nome='palhinha'))
+    for az, z, l, g in ((62, .52, .36, 40), (74, .34, .30, -10), (-150, .50, .34, 30)): x, y = math.sin(R(az)), -math.cos(R(az)); a = no_aro(x * 1.05, y * 1.05, z); d = dir_aro(x, y, math.sin(R(g))); out.append(cordel([a, a + d * H * l], [H * .05, H * .028], 'amarelo', 3, ponta=True, nome='palha'))
+    return out
+
+
+def gorro_novelo():
+    """Um novelo inteiro na cabeca, com as duas agulhas espetadas e o fio que escapou."""
+    out = lata(H_((1.0, -.13), (1.13, -.12), (1.18, .02), (1.02, .12)), 14, M=ARO, cor=lambda i, j: 'tinge3' if j % 2 else 'tinge2', nome='barra'); c = no_aro(0, .02, .40); r = H * 1.16; m = 9
+    q = Matrix.Translation(c) @ Matrix.Rotation(R(-38), 4, 'Y') @ Matrix.Rotation(R(-20), 4, 'X'); bola = lata([(math.sin(math.pi * i / m) * r * (1.03 if i % 2 else .975), -math.cos(math.pi * i / m) * r * .99) for i in range(m + 1)], 13, M=q, cor=lambda i, j: 'tinge2' if i % 2 else 'tinge', nome='novelo', suave=180)
+    x = V(dir_aro(.80, -.42, .42)).normalized(); faixa = lata([(math.cos(R(a)) * r * k, math.sin(R(a)) * r * k) for a, k in ((-25, .94), (-17, 1.07), (-8.5, 1.02), (0, 1.08), (8.5, 1.02), (17, 1.07), (25, .94))], 14, M=Matrix.Translation(c) @ V((0, 0, 1)).rotation_difference(x).to_matrix().to_4x4(), cor=lambda i, j: 'tinge3' if i in (1, 3, 5) else 'tinge', nome='volta', suave=180)
+    for p in bola + faixa:      # o fundo do novelo para na barra, sem ponta caindo na testa
+        w = np.c_[p.v, np.ones(len(p.v))] @ DO_ARO.T; p = p.copia((w[p.t][:, :, 2] > H * .06).any(1)); w = np.c_[p.v, np.ones(len(p.v))] @ DO_ARO.T; b = w[:, 2] < H * .06; w[b, 2] = H * .06; w[b, :2] *= np.minimum(1, H * 1.05 / np.hypot(w[b, 0], w[b, 1]))[:, None]
+        p.v = (w @ ARO.T)[:, :3]; p.cn = normais(p.v, p.t, 180); out.append(p)
+    for a, b, k in (((-1.22, -1.02, .30), (.92, .10, 1.92), 'vermelho'), ((1.26, -.98, .36), (-.96, .16, 1.84), 'agua')): a, b = no_aro(*a), no_aro(*b); out.append(cordel([a, b], [H * .050, H * .062], 'palha', 4, ponta=True, nome='agulha')); out.append(calota(H * .15, b, eixo=tuple(b - a), cor=k, n=7, aneis=(55, 115), nome='cabeca'))
+    out.append(cordel([no_aro(1.10, .10, .22), no_aro(1.24, .06, -.10), no_aro(1.12, -.02, -.38), no_aro(1.26, -.06, -.62)], H * .055, 'tinge', 3, ponta=True, nome='fio')); return out
+
+
 # tronco
 def camisa_florida():
     """Camisao solto de feira: reto embaixo, gola aberta e flor grauda grudada por todo lado."""
@@ -479,6 +506,26 @@ def fantasia_onca():
     for a, z, r in ((-50, .415, .034), (44, .415, .036), (-104, .06, .036), (180, .27, .046), (112, .36, .032), (178, .40, .034)): out.append(leque(em_volta(a, z, em(z), f, .002), de_fora(a, .1 if z < .35 else .7, f), r, 'cabelo', 5, .22, .06, giro=a, esc=(1.15, .85), nome='pinta'))
     r = [V((0, CC * .86, .03)), V((.02, CC * 1.50, .015)), V((.17, CC * 1.95, .10)), V((.33, CC * 1.75, .30))]; out.append(cordel(r, [.062, .058, .056, .054], 'tinge', 5, (0, 0, 1), nome='rabo')); out.append(cordel([r[-1], r[-1] + V((.055, -.05, .085))], [.068, .060], 'cabelo', 5, (0, 0, 1), ponta=True, nome='ponta'))
     return out + lata(C_((.44, .49), (.66, .55), (.90, .49), (.80, .455)), 10, (1, .9, 1), 'cal', nome='gola', suave=180)
+
+
+def vestido_leiteria(sentada=False):
+    """Vestido da Mimosa: avental com a garrafa no bolso, sino no pescoco e a barra malhada como a dona."""
+    cs, zs = (1.54, 1.50, 1.34, 1.0), (-.062, .012, .082, .135); em = lambda z: float(np.interp(z, zs, cs)); fu = lambda z: float(np.interp(z, (.05, .15), (.94, PROF)))
+    out = lata(C_((.985, .13), (1.0, .28), (.89, .42), (.46, .505)), 13, (1, PROF, 1), nome='corpete')
+    if sentada: out += lata(C_((0, -.06), (.80, -.056), (1.07, .03), (1.03, .12)), 14, (1, PROF, 1), nome='quadril')
+    else:
+        out += lata([(0, -.02), (CC * 1.44, -.052)] + [(CC * r, z) for r, z in zip(cs, zs)][:-1] + [(CC * .94, .138)], 18, (1, .94, 1), lambda i, j: 'cal' if i in (1, 2) else 'tinge', onda=lambda i, j: (1.015 if j % 2 else .985) if 0 < i < 4 else 1, nome='saia', suave=80)
+        for a, z, r, g, l in ((-14, -.028, .034, 10, 1.4), (24, -.022, .036, 165, 1.4), (62, -.028, .036, 20, 1.5), (106, -.020, .034, 150, 1.4), (146, -.028, .036, 30, 1.4), (-168, -.022, .036, 10, 1.4), (-120, -.028, .036, 160, 1.5), (-62, -.022, .036, 25, 1.4)): out.append(leque(em_volta(a, z, em(z), .94, .006), de_fora(a, .08, .94), r, 'malhada', 6, .14, .06, giro=g, esc=(l, .85), nome='malha'))
+    out += lata(C_((1.0, .108), (1.10, .132), (1.0, .166)), 12, (1, PROF, 1), 'cal', nome='cinto')
+    out += pano(lambda u, v: em_volta(u * (34 - 8 * v), .150 + .245 * v, 1.035 - .075 * v * v, PROF), 2, 2, .016, 'cal', verso=False, nome='peito')
+    if sentada: out += pano(lambda u, v: em_volta(u * (42 - 8 * v), .004 + .140 * v, float(np.interp(v, (0, .5, 1), (1.13, 1.14, 1.09))), PROF), 4, 2, .016, 'cal', nome='saiote', verso=False)
+    else: out += pano(lambda u, v: em_volta(u * (44 - 10 * v), .034 + .110 * v, em(.034 + .110 * v) * 1.03 + .02, fu(.034 + .110 * v)), 4, 2, .016, 'cal', verso=False, nome='saiote')
+    p, e = (em_volta(17, .080, 1.14, PROF, .018), de_fora(17)) if sentada else (em_volta(17, .105, 1.24, .92, .026), de_fora(17, .35)); out += bolso(p, e, .130, .100, .038, 'tinge2', None)
+    if not sentada: out += lata([(.040, -.03), (.040, .062), (.020, .098), (.027, .124), (0, .128)], 6, M=Matrix.Translation(p + V((0, .004, .010))) @ Matrix.Rotation(R(10), 4, 'Y'), cor=lambda i, j: 'azul2' if i > 1 else 'papel', nome='garrafa')
+    c = V((0, CC * PROF * 1.05, .140))
+    for s in (-1, 1): out.append(pena(c, c + V((s * .150, .035, .050)), .115, 'cal', (0, 1, 0), .034, ((.0, .5), (.6, 1.), (1., .7)), nome='laco')); out.append(cordel([em_volta(s * 22, .385, .97, PROF), V((s * CC * .50, -CC * .08, .518)), V((s * CC * .42, CC * .78, .360)), V((s * CC * .26, CC * .90, .160))], .024, 'cal', 3, (0, 0, 1), .8, nome='alca'))
+    g = V((0, -CC * .90, .375)); out += lata(C_((.50, .488), (.66, .505), (.56, .535)), 9, (1, .92, 1), 'vermelho', nome='fita'); out.append(leque(g + V((0, -.010, -.034)), (0, -.5, -1), .020, 'cabelo', 4, 1.1, nome='badalo'))
+    out += lata([(.030, -.030), (.056, -.028), (.038, .010), (.030, .040), (0, .050)], 6, (1, .8, 1), M=Matrix.Translation(g) @ Matrix.Rotation(R(-14), 4, 'X'), cor='ouro', nome='sino'); return out
 
 
 # pernas
@@ -602,6 +649,19 @@ def casco_jabuti():
     return out
 
 
+def cesta_ovos():
+    """Mochila de balaio com os ovos do dia, forrada de pano, e um pintinho que nasceu no caminho."""
+    M = Matrix.Translation((0, CC * 1.24, .075)) @ Matrix.Rotation(R(-7), 4, 'X') @ Matrix.Diagonal(V((1.14, .84, 1, 1)))
+    out = lata([(0, .0), (.150, .0), (.200, .085), (.215, .165), (.210, .225)], 10, M=M, cor=lambda i, j: 'madeira2' if i == 0 or (i + j) % 2 else 'palha', nome='balaio')
+    out += lata([(.244, .165), (.240, .262), (.165, .236), (0, .225)], 10, M=M, cor=lambda i, j: 'palha' if i == 2 else 'tinge', forma=lambda v: v - np.stack([0 * v[:, 0], 0 * v[:, 0], np.where((v[:, 2] < .18) & (np.arange(len(v)) % 2 == 0), .045, 0)], 1), nome='pano')
+    for x, y, z, r, k in ((-.115, .045, .270, .068, 'papel'), (.120, .050, .268, .070, 'cal'), (.085, -.080, .275, .064, 'papel2'), (-.075, -.080, .272, .064, 'cal')): out.append(calota(r, M @ V((x, y, z)), (1, 1, 1.28), eixo=(x * 2, y * 2 + .1, 1), cor=k, n=6, aneis=(45, 100), nome='ovo'))
+    p = M @ V((.004, .075, .300)); out.append(calota(.070, p, eixo=(0, .5, 1), cor='amarelo', n=6, aneis=(50, 105), nome='pinto')); out.append(solido([p + V(x) for x in ((0, .108, .012), (-.022, .062, .012), (.022, .062, .012), (0, .060, .038))], [(0, 1, 3), (0, 3, 2), (0, 2, 1)], 'laranja', 'bico'))
+    for s in (-1, 1):
+        out.append(leque(p + V((s * .034, .056, .034)), (s * .5, 1, .5), .014, 'olho', 4, .5, nome='olho'))
+        out.append(cordel([V((s * CC * .50, CC * .90, .300)), V((s * CC * .52, CC * .40, .490)), V((s * CC * .56, -CC * .12, .515)), V((s * CC * .62, -CC * .86, .33)), V((s * CC * .84, -CC * .70, .17)), V((s * CC * 1.0, -CC * .05, .10))], .044, 'tinge2', 3, (0, -1, .4), .55, nome='alca'))
+    return out
+
+
 def colar_semente():
     """Semente grauda que o Lobo achou no caminho, uma de cada, e uma folha no meio."""
     cor = ('tinge', 'cal', 'cabelo', 'tinge', 'amarelo', 'tinge', 'cabelo', 'cal', 'tinge'); out = []
@@ -674,12 +734,18 @@ ROUPAS = {      # id: (parte, osso principal, o que esconde do corpo, cor de fab
     'calca_brejo': ('pernas', 'tronco', [QUA], '#6DAA3F', [TRO(calca_brejo)] + nos_dois('perna', lambda: perna_brejo()), 452, None),
     'pantufa': ('pes', 'pe_E', [PES], '#B98F62', PE(pantufa), 474, assentar),
     'fantasia_onca': ('tronco', 'tronco', [TOD, BRA, QUA, PER], '#EBA23A', [TRO(fantasia_onca)] + nos_dois('braco', manga(a_ * 1.14, a_ * 1.12, .26, 7)) + nos_dois('antebraco', punho(a_ * 1.16, .0, .150, 7, gordo=.010)) + nos_dois('perna', perna_calca(a_ * 1.30, a_ * 1.27, .20, barra=.012, n=8)), 900, None),
+    # as dos quatro que chegaram depois
+    'capacete_forno': ('cabeca', 'chapeu', [], '#D9964F', CHAP(capacete_forno), 494, None),
+    'cesta_ovos': ('extra', 'tronco', [], '#2FA5A0', [('tronco', cesta_ovos)], 284, None),
+    'vestido_leiteria': ('tronco', 'tronco', [TOD, QUA], '#6C7FD8', [TRO(vestido_leiteria)] + nos_dois('braco', manga(a_ * 1.26, a_ * 1.24, .09, 7, punho=-.006, cor_punho='cal')) + nos_dois('perna', calcola('cal', 'cal', 7)), 900, None),
+    'gorro_novelo': ('cabeca', 'chapeu', [], '#B8537F', CHAP(gorro_novelo), 494, None),
 }
 SENTADA = {      # id: pedacos da versao para quem senta ou agacha (mesmo limite e ajuste)
     'saia': [('tronco', saia, True)] + nos_dois('perna', sino()),
     'vestido': [('tronco', vestido, True)] + nos_dois('braco', manga(a_ * 1.22, a_ * 1.24, .09, punho=-.006, cor_punho='branco_pano')) + nos_dois('perna', sino(barra='branco_pano')),
     'saia_petala': [('tronco', saia_petala, True)] + nos_dois('perna', perna_petala),
     'avental': [('tronco', avental, True)],
+    'vestido_leiteria': [('tronco', vestido_leiteria, True)] + nos_dois('braco', manga(a_ * 1.26, a_ * 1.24, .09, 7, punho=-.006, cor_punho='cal')) + nos_dois('perna', sino(barra='cal')),
 }
 # escala por osso, no eixo da Godot (y = ao longo do osso). O `corpo` leva tudo junto: bracos, pernas, roupa e ferramenta; a cabeca desfaz a parte dela.
 CORPOS = dict(
@@ -693,8 +759,8 @@ CHAPEU_NO_CABELO = dict(raspado=.96, curto=1.0, cacheado=1.10, black=1.22, tranc
 
 # o que uma roupa conta para a outra: quanto o extra das costas e do peito cresce por cima de casaco largo, quem tem cano alto e quem tem barra rodada
 FOLGA = {'capa_chuva': 1.24, 'camisa_florida': 1.15, 'casaco_bolsos': 1.22, 'fantasia_onca': 1.13, 'calca_oficina': 1.15}
-FOTO = {'casco_jabuti': 'costas', 'asas_arara': 'costas', 'capa_guara': 'costas', 'avental': 'peito', 'colar_semente': 'peito'}      # de onde a tela de roupa olha, quando nao e do jeito da vaga
-POR_BAIXO = {'calca_oficina': .84, 'jardineira': .84}; CINTURA = ('avental',); CANO = ('galocha', 'bota_biqueira'); RODADA = ('saia', 'vestido', 'saia_petala')
+FOTO = {'casco_jabuti': 'costas', 'asas_arara': 'costas', 'capa_guara': 'costas', 'avental': 'peito', 'colar_semente': 'peito', 'cesta_ovos': 'costas'}      # de onde a tela de roupa olha, quando nao e do jeito da vaga
+POR_BAIXO = {'calca_oficina': .84, 'jardineira': .84}; CINTURA = ('avental',); CANO = ('galocha', 'bota_biqueira'); RODADA = ('saia', 'vestido', 'saia_petala', 'vestido_leiteria')
 
 
 def ficha(i):
@@ -712,7 +778,7 @@ def modelo_roupa(i, sentada=False): return peca(SENTADA[i] if sentada else ROUPA
 
 
 def principal():
-    comecar(); cores_novas(); B.E.cores.update(uva='#7A4B9E'); Q.minimo = 6; Q.bisel = 1; anim = todas_as_poses(); arq = Arquivo('Roupas', repouso(anim[0][1][0])); so = os.environ.get('SO', '').split(',') if os.environ.get('SO') else None
+    comecar(); cores_novas(); B.E.cores.update(uva='#7A4B9E', joao='#8E4A2B', malhada='#6B3E27'); Q.minimo = 6; Q.bisel = 1; anim = todas_as_poses(); arq = Arquivo('Roupas', repouso(anim[0][1][0])); so = os.environ.get('SO', '').split(',') if os.environ.get('SO') else None
     corpo = [q for ps in corpo_modelado().values() for q in arq.no_lugar(ps)]
     for i in ROUPAS: arq.malha('Roupa_' + i, modelo_roupa(i), corpo)
     for i in SENTADA: arq.malha(f'Roupa_{i}_sentada', modelo_roupa(i, True), corpo)

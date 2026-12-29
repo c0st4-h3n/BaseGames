@@ -8,7 +8,7 @@
 
 ### Você
 - Criar o personagem: 8 tons de pele, 8 cabelos em 8 cores, 4 olhos, 4 marcas no rosto, 4 corpos e nome
-- 40 roupas, com 10 cores para tingir
+- 44 roupas, com 10 cores para tingir
 - Gestos para tudo: cavar, regar, colher, consertar, fazer carinho, dançar, sentar, bater palma, dar presente
 
 ### Roça
