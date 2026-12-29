@@ -128,22 +128,9 @@ def acordar():
     m.por(.53, silaba([(0, 600), (.18, 740), (.55, 700), (.8, 610), (1, 470)], .78, O, (0, 0), (.08, 1), (.5, .9), (.8, .55), (1, 0)), 1, eco=.12); return pontas(m.sai(.3), .002, .1)
 
 
-def mugido(nome, f, d, forca, treme=0):
-    r = dado(nome); n = quadros(d); t = np.arange(n) / SR; f0 = curva(n, *f) * (1 + treme * np.sin(2 * np.pi * 8.5 * t)); u = np.linspace(0, 1, n); abre = curva(n, (0, 0), (.12, 0), (.35, 1), (.75, .9), (1, .1))
-    return voz(f0, [(300 + 170 * abre, 110, 1), (650 + 330 * abre, 160, .15 + .55 * abre), (2100, 350, .05)], curva(n, *forca), r, .03, -4)
-
-
-def vaca(): return mugido('vaca', [(0, 175), (.3, 215), (.65, 205), (1, 160)], .95, [(0, 0), (.12, .55), (.35, 1), (.7, .85), (1, 0)])
-
-
-def vaca_nervosa():
-    a = mugido('vaca_n1', [(0, 235), (.5, 290), (1, 265)], .24, [(0, 0), (.2, .9), (.7, .9), (1, 0)], .012); b = mugido('vaca_n2', [(0, 250), (.3, 335), (.7, 300), (1, 220)], .56, [(0, 0), (.15, 1), (.6, .9), (1, 0)], .03)
-    return junta(.86, (0, a, .8), (.27, b, 1))
-
-
 # ---- ataque
 def aviso():
-    """O sininho da vaca e tres notas graves de madeira. Serio, mas de brinquedo."""
+    """Um sininho e tres notas graves de madeira. Serio, mas de brinquedo."""
     r = dado('aviso'); m = Mesa(1.5); sino = lambda f: modos(f, [(1, 1, .16), (1.48, .7, .12), (2.1, .3, .07), (3.0, .12, .04)], .6, .2, r)
     for t, f, g in ((0, 540, .55), (.09, 575, .35), (.19, 540, .5)): m.por(t, sino(f), g, eco=.15)
     for t, n, g in ((.34, 'A3', .9), (.60, 'A3', .8), (.86, 'C4', 1)): m.por(t, marimba(hz(n), r, .6), g, eco=.3); m.por(t, marimba(hz(n) * 2, r, .5), .35 * g, eco=.3); m.por(t, batida(r, 165, .16, .05), .55 * g)
@@ -231,7 +218,7 @@ def fim():
 
 
 EFEITOS = {**{f'passo_{k}': (lambda k=k: passo(k)) for k in (1, 2, 3)}, **{f'cavar_{k}': (lambda k=k: cavar(k)) for k in (1, 2)}, **{f'colher_{k}': (lambda k=k: colher(k)) for k in (1, 2, 3)}}
-for _f in (plantar, regar, tapar, moeda, comprar, erro, toque, abrir, fechar, escolher, construir, remover, girar, abastecer, pegar, pronto, pesquisa, dormir, acordar, vaca, vaca_nervosa, aviso, pegada, besta_tiro, besta_acerto,
+for _f in (plantar, regar, tapar, moeda, comprar, erro, toque, abrir, fechar, escolher, construir, remover, girar, abastecer, pegar, pronto, pesquisa, dormir, acordar, aviso, pegada, besta_tiro, besta_acerto,
            farelo_come, farelo_cai, farelo_ri, torrao_passo, torrao_bate, torrao_cai, cerca_bate, cerca_quebra, racha, defendeu, estrago, fim): EFEITOS[_f.__name__] = _f
 LACOS = dict(moinho_laco=moinho_laco, forno_laco=forno_laco)
 # Volume percebido (LUFS no trecho mais alto). O que se repete o tempo todo fica um pouco abaixo.

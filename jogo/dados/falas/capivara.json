@@ -57,7 +57,7 @@
 {"quando": {"sobre": "jabuti"}, "texto": ["O Vô Tomé diz que comeu o primeiro pão da minha avó. Eu fiz a conta. Não fecha.", "Mas ele descreveu o dente da colher direitinho."], "gesto": "conversar"},
 {"quando": {"sobre": "lobo"}, "texto": ["Toda sexta eu esqueço uma broa na janela que dá para a estrada. Esqueço de propósito.", "O Rudá nunca disse nada. Só começou a deixar uma pedra bonita no lugar."], "gesto": "conversar"},
 {"quando": {"terra": "sul"}, "texto": ["Levei a massa para descansar na terra de baixo, no solzinho. Voltou com sotaque."], "gesto": "conversar"},
-{"quando": {"terra": "oeste"}, "texto": ["Fui ver o campo do pasto. A Mimosa comeu, deitou e continuou comendo. Que exemplo!"], "gesto": "conversar"},
+{"quando": {"terra": "oeste"}, "texto": ["Fui ver o campo do oeste. Estendi a toalha, sentei e só lembrei do forno de noite. Uai!"], "gesto": "conversar"},
 {"quando": {"evento": "presente_ama"}, "texto": ["Ai, meu bem. Isso é {item}? Deixa eu sentar.", "Minha avó fechava a padaria mais cedo quando tinha isso em casa."], "gesto": "presente"},
 {"quando": {"evento": "presente_ama"}, "texto": ["Hoje o pão que espere. Vou tirar o sapato, fechar a cortina e comer isso de olho fechado."], "gesto": "presente"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Que beleza, já vai para a massa de amanhã. Se sair bom, a culpa é sua."], "gesto": "presente"},
@@ -102,5 +102,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Fiz sopa para um só. Não sei fazer sopa para um só, meu bem. Sobrou panela e meia."], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem alguém repetiu três vezes e eu não digo quem foi. Fui eu."], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Ô, coisa boa. Isso eu ponho na massa, no café e, se ninguém olhar, direto na boca."], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["E eu com a mão toda de farinha! Põe aqui no bolso do avental, meu bem. No outro, no fundo."], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["E eu com a mão toda de farinha! Põe aqui no bolso do avental, meu bem. No outro, no fundo."], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["O Mestre João elogiou o meu forno, meu bem. Depois a massa. Depois a parede.", "Uai, acho que era tudo o mesmo elogio."], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["A Filó me dá um ovo a mais e eu dou um pão. Aí ela traz um ovo pelo pão. Uai, quem para?"], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["Ofereci bolo para a Mimosa às três. Às cinco ela aceitou. Já era outro bolo, meu bem."], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["A Dalva senta do lado do forno e some no casaco. Eu ponho o chá e espero o nariz."], "gesto": "conversar"}
 ]

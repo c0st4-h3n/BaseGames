@@ -1,8 +1,8 @@
-"""Efeitos da vila, dos bichos de criacao, das maquinas novas e dos Ressecados novos. Mesma familia de efeitos.py: bolha, massa, madeira, kalimba, marimba, ukulele, assobio.
+"""Efeitos da vila, das maquinas novas e dos Ressecados novos. Os da obra e das tres oficinas estao em efeitos_obra.py. Mesma familia de efeitos.py: bolha, massa, madeira, kalimba, marimba, ukulele, assobio.
 O que tem nota fica em do maior."""
 import numpy as np
 from sintese import *
-from efeitos import junta, melodia, mugido
+from efeitos import junta, melodia
 from vozes import silaba
 
 
@@ -126,13 +126,6 @@ def estacao():
     rasga(m, 1.30, 'G4 C5 E5 G5', r, .32, .03, .4); m.por(1.30, assobio(hz('G5'), .8, hz('F5'), r), .13, eco=.5); return pontas(m.sai(.8), .002, .7)
 
 
-def carinho(k):
-    """Mao que alisa duas vezes, e um ronronzinho satisfeito."""
-    r = dado(f'carinho{k}'); f = (1, 1.12)[k - 1]; m = Mesa(.72)
-    for t, g in ((0, .8), (.20, .7)): m.por(t, vento(r, .20, ((0, 420 * f), (.5, 800 * f), (1, 480 * f)), 260, ((0, 0), (.4, 1), (1, 0)), 1500), g)
-    m.por(.30, silaba(dict(f0=300 * f, garganta=1.05, tilt=-6, pulsa=(24, .45), ar=.04), 'mu', .34, ((0, .92), (.5, 1.08), (1, 1.0)), ((0, 0), (.25, 1), (.7, .8), (1, 0)), r), .55); m.por(.40, kalimba(hz(('E5', 'G5')[k - 1]), r, .3), .20, eco=.3); return pontas(m.sai(.3), .002, .1)
-
-
 def morador_chegou():
     """Toc-toc no portao, o comeco do tema assobiado, e a vila responde."""
     r = dado('chegou'); m = Mesa(2.95); b = 60 / 132
@@ -163,24 +156,6 @@ def bater_palma(k):
         passo, t, f = r.uniform(.17, .23), r.uniform(0, .10), r.uniform(.85, 1.2)
         while t < .80: p = palma(r)[:quadros(.10)]; p = p * np.linspace(1, 0, len(p)) ** 1.5; m.por(t, np.interp(np.arange(int(len(p) / f)) * f, np.arange(len(p)), p), r.uniform(.22, .42) * (1 - .45 * t), eco=.2); m.por(t, batida(r, 260 * f, .06, .014), .25 * (1 - .45 * t)); t += passo * r.uniform(.92, 1.08)
     return pontas(m.sai(.25), .001, .2)
-
-
-# ---- bichos de criacao
-GALINHA = dict(f0=430, garganta=1.10, tilt=-5, ar=.03, solto=.010, estalo=.5, peso=(1, .7, .12))
-OVELHA = dict(f0=310, garganta=1.02, tilt=-4.2, solto=.006, treme=(9.5, .045), peso=(1, .8, .2), massinha=.08)
-
-
-def galinha(k):
-    r = dado(f'galinha{k}'); co = lambda t, d, a, z, g, s='ko': (t, silaba(GALINHA, s, d, ((0, a), (1, z)), r=r), g)
-    return junta(*((.40, co(0, .08, 1, .92, .8), co(.14, .08, 1.02, .94, .9), co(.27, .10, .98, .84, .8)), (.62, co(0, .07, .98, .92, .7), co(.12, .07, 1, .94, .8), co(.24, .34, 1.12, 1.62, 1, 'kO')), (.34, co(0, .16, .92, 1.12, .7, 'mu'), co(.20, .09, 1.05, .9, .8)))[k - 1], sala=.15, eco=.08)
-
-
-def ovelha(k):
-    r = dado(f'ovelha{k}'); f, d = ((.98, .62), (1.16, .50))[k - 1]; n = quadros(d); x = silaba(OVELHA, 'mE', d, ((0, .90 * f), (.25, 1.04 * f), (.7, 1.0 * f), (1, .86 * f)), ((0, 0), (.12, .8), (.4, 1), (.75, .8), (1, 0)), r)
-    return x * (1 - .38 * (.5 + .5 * np.sin(2 * np.pi * 9.5 * np.arange(n) / SR)) * np.clip(np.arange(n) / quadros(.15), 0, 1))
-
-
-def vaquinha(k): f = (1.30, 1.48)[k - 1]; return mugido(f'vaquinha{k}', [(0, 175 * f), (.3, 218 * f), (.65, 208 * f), (1, 165 * f)], (.72, .56)[k - 1], [(0, 0), (.12, .55), (.35, 1), (.7, .85), (1, 0)], .004)
 
 
 # ---- ajuda na noite
@@ -337,9 +312,9 @@ def agua_laco():
 EFEITOS = {}
 for _f in (presente, coracao, subiu_nivel, carta, selo, mesa, banca, pedido, pedido_feito, vestir, tingir, terra_revive, estacao, lanterna, apito, recarregar, levantar, casca_quebra, poeira_voa, poeira_solta, grandao_bate, grandao_cai,
            esguicho, isca_come, porta, movel, foto, morador_chegou, conquista): EFEITOS[_f.__name__] = _f
-for _f, _n in ((carinho, 2), (galinha, 3), (ovelha, 2), (vaquinha, 2), (casca_rola, 2), (grandao_passo, 2), (bater_palma, 2)): EFEITOS.update({f'{_f.__name__}_{k}': (lambda f=_f, k=k: f(k)) for k in range(1, _n + 1)})
+for _f, _n in ((casca_rola, 2), (grandao_passo, 2), (bater_palma, 2)): EFEITOS.update({f'{_f.__name__}_{k}': (lambda f=_f, k=k: f(k)) for k in range(1, _n + 1)})
 LACOS = dict(tacho_laco=tacho_laco, queijeira_laco=queijeira_laco, tear_laco=tear_laco, fogueira_laco=fogueira_laco, agua_laco=agua_laco)
 LONGOS = ('presente', 'pedido_feito', 'subiu_nivel', 'terra_revive', 'estacao', 'morador_chegou', 'conquista', 'grandao_cai', 'poeira_voa', 'bater_palma_1', 'bater_palma_2')      # um segundo ou mais: vao em ogg
-ALVO = dict(coracao=-20, mesa=-20, banca=-20, carta=-20, selo=-19, vestir=-20, carinho_1=-22, carinho_2=-22, galinha_1=-23, galinha_2=-22, galinha_3=-23, ovelha_1=-22, ovelha_2=-22, vaquinha_1=-21, vaquinha_2=-21, lanterna=-19, apito=-20,
+ALVO = dict(coracao=-20, mesa=-20, banca=-20, carta=-20, selo=-19, vestir=-20, lanterna=-19, apito=-20,
             casca_rola_1=-23, casca_rola_2=-23, poeira_voa=-23, grandao_passo_1=-18, grandao_passo_2=-18, grandao_bate=-16, grandao_cai=-17.5, esguicho=-22, isca_come=-21, porta=-20, movel=-20, foto=-20, bater_palma_1=-21, bater_palma_2=-21, pedido=-20,
             terra_revive=-16, tacho_laco=-30, queijeira_laco=-30, tear_laco=-30, fogueira_laco=-31, agua_laco=-32)

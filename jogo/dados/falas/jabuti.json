@@ -104,5 +104,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Jantei uma bala que achei no casco. Era de um tio meu. Ainda tinha gosto de tio."], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem na mesa tinha gente do meu lado. Dos dois lados, criança. Dos dois."], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Isso eu comi no dia em que inventaram a terça-feira. Era igualzinho. O prato, não."], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["Que beleza. Para que serve? Não, não conta. Eu tenho tempo, eu descubro."], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["Que beleza. Para que serve? Não, não conta. Eu tenho tempo, eu descubro."], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["O Mestre João quis saber quem fez a minha casa. Já veio assim. Ele pediu para visitar."], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["A Filó me conta todo dia, criança. No meu tempo eu também contava. Contava era caso."], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["Comecei um caso em março e a Mimosa fez a pergunta em maio. Isso é que é ouvir, criança."], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["A Dalva foi me medir para um cachecol. Estiquei mais um tiquinho. Deu nove metros."], "gesto": "conversar"}
 ]

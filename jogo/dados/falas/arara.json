@@ -106,5 +106,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Mesa vazia é plateia vazia, tesouro. Fiz o meu número assim mesmo. Com sobremesa."], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem caiu molho na minha gola e eu não gritei. Ou eu mudei, ou o molho estava divino."], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Isto combina comigo, com a cortina e com a hora! Fique aí, vou buscar uma bandeja!"], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["Vou pôr no alto do armário, com uma luz em cima. Tudo melhora com uma luz em cima."], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["Vou pôr no alto do armário, com uma luz em cima. Tudo melhora com uma luz em cima."], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["Pedi ao Mestre João um corredor de nove passos meus. Ele se emocionou, tesouro.", "Ou era o pó."], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["Convidei a Filó para dar um grito em cena. No ensaio, divina! Na estreia: \"oi, gente\"."], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["A Mimosa fez a pausa mais longa do teatro, tesouro. Um chorou. Outro foi jantar e voltou."], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["A Dalva fez o papel de almofada, tesouro. Quase me sentei nela. Isso, sim, é atuar!"], "gesto": "conversar"}
 ]

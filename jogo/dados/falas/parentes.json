@@ -1,0 +1,79 @@
+{
+"vaca": [
+  {"nome": "Canjica", "traco": "Fala por três e termina a frase da Mimosa.", "falas": [
+    "Oi! A Mimosa ia dizer oi também. Eu já disse por mim e por ela.",
+    "Ela pensa, eu falo. Lá em casa ninguém fica sem assunto e ninguém fica sem silêncio.",
+    "Se a Mimosa disser \"hum\", é sim. Se disser \"hum\" mais comprido, é sim com queijo.",
+    "Contei até dez antes de falar. Aí falei os dez também.",
+    "Aprendi a fazer queijo! A parte de esperar eu faço conversando com ele.",
+    "Fiquei em silêncio ontem, das três às três e um. Perguntaram se eu tinha febre.",
+    "Perdi o fio da conversa e continuei sem ele. Nem fez falta.",
+    "Sabe aquela história da ponte? Não? Que bom, senta aí!"]},
+  {"nome": "Sossego", "traco": "Tem esse nome e não para no lugar.", "falas": [
+    "Meu nome é Sossego. Foi antes de me conhecerem.",
+    "Já fui e já voltei. Aonde? Não reparei. Fui correndo.",
+    "Bato o creme em dois minutos! A manteiga ainda fica tonta.",
+    "Aposto uma corrida até o poço! Já! Ganhei! De novo!",
+    "A Mimosa mandou eu ficar sem me mexer. Consegui! Só o pé que não.",
+    "Dormi oito horas ontem. Foi num minuto só. Eu durmo muito rápido.",
+    "Vou ali e já... pronto. Voltei. Do que a gente estava falando?"]},
+  {"nome": "Pingo", "traco": "Pergunta tudo e não espera a resposta.", "falas": [
+    "Por que o queijo tem buraco? Quem comeu? Foi você? Você tem cara de queijo.",
+    "Se a sombra é minha, por que ela não carrega nada?",
+    "Eu perguntei uma coisa para a Mimosa na segunda. Hoje ela respondeu. Era \"talvez\".",
+    "O portão fica aberto. Aí ele é portão ou é caminho?",
+    "Quantas perguntas eu posso fazer? Essa contou? E essa?",
+    "Vou ter leiteria também. Do meu tamanho. Só com queijo que cabe na mão.",
+    "Você é gente grande? Desde quando? Doeu?",
+    "Guardei uma resposta aqui. Agora falta achar a pergunta dela."]}],
+"galinha": [
+  {"nome": "Neném", "traco": "O nome ficou da época do berço. O resto cresceu.", "falas": [
+    "Neném é o meu nome. Quer dizer, ficou sendo. Ninguém avisou que eu cresci.",
+    "Carrego doze caixas de uma vez. A Filó vai atrás perguntando se eu lanchei.",
+    "Já lanchei. Três vezes. Pode contar para ela, que ela vai conferir.",
+    "Sou de falar pouco. É que eu estou de boca cheia. Ela não para de me dar bolo.",
+    "Ela me chamou de Neném na frente da vila inteira. Eu estava levantando uma carroça.",
+    "Pega leve com a caixa, que tem ovo. Pega leve comigo, que tem Neném.",
+    "Eu não levo susto. Eu levo a caixa. Do susto a Filó cuida."]},
+  {"nome": "Pipoca", "traco": "Pula de alegria, de susto e no meio da frase.", "falas": [
+    "Oi! Ai! Oi! Desculpa, você chegou e o meu pé pulou.",
+    "Lá em casa um pula e todos pulam. Ontem foi por causa de um botão.",
+    "Aprendi a embalar ovo sem pular! Um. Aprendi com um. Falta o resto.",
+    "Subi no banco, subi na cerca e subi de cargo: agora eu carrego a palha!",
+    "Se eu contar até três sem pular, ganho um bolo. Um! Dois! Ai! Quase!",
+    "Eu falo baixinho quando durmo. A Filó vem conferir se estou bem. Aí eu acordo no pulo.",
+    "Tenho duas alturas: a minha e a de quando eu estou feliz."]},
+  {"nome": "Treze", "traco": "É quem sobra da dúzia, com muito orgulho.", "falas": [
+    "A Filó contou doze e aí eu apareci. Por isso é Treze.",
+    "Toda dúzia nossa vem com um a mais. Sou eu, em forma de ideia.",
+    "Eu ajudo a contar. Ela fala o número e eu falo \"isso!\". É trabalho sério.",
+    "Me escondi e ela contou doze. Que gritaria! Não faço mais. Hoje.",
+    "Quando eu crescer, vou ser Catorze.",
+    "Fiquei no fim da fila. Do outro lado, eu sou o começo.",
+    "Sei contar até mim! Doze, eu!"]}],
+"ovelha": [
+  {"nome": "Cochicho", "traco": "Tenta falar baixo e a vila inteira escuta.", "falas": [
+    "OI! Desculpa. Oi. Isso já era eu cochichando.",
+    "A Dalva me contou uma piada e eu ri! Aí o sino tocou. Acho que fui eu.",
+    "Eu sei guardar segredo. O que eu não sei é o volume.",
+    "Vou falar no seu ouvido. ATCHIM! Pronto, era isso.",
+    "Ela me pede silêncio com tanto jeito que eu respondo gritando que sim.",
+    "Repito as piadas da Dalva para quem não ouviu. Agora ela tem fama!",
+    "Fiar é bom porque a roda faz barulho. A gente canta dueto."]},
+  {"nome": "Retalho", "traco": "Junta pedacinho de tudo e remenda até conversa.", "falas": [
+    "Este bolso era de uma cortina. Esta manga era de outra manga.",
+    "Não joga fora! O quê? Não sei. Mas não joga.",
+    "Tenho um pedacinho de pano de cada casa da vila. Você tem uma meia furada? Não? Pena.",
+    "Emendei a manta com a toalha. Agora a gente janta com o pé quentinho.",
+    "Do novelo da Dalva eu fico com o finalzinho. Todo mundo quer o começo, coitado dele.",
+    "Se a conversa rasgar, eu remendo. Do que a gente estava falando mesmo? Pronto.",
+    "Costurei um botão no seu dia. Agora ele fecha direitinho."]},
+  {"nome": "Fiapo", "traco": "Anda com linha até na sobrancelha e se enrosca em tudo.", "falas": [
+    "Eu ia ali, mas a minha manga ficou aqui. Espera um pouquinho.",
+    "Achei a ponta do novelo! Achei o meio também. Estou dentro dele.",
+    "Tem linha na minha sopa. Tem sopa na minha linha. Hoje foi assim.",
+    "Fiz um cachecol! Tem quatro pontos. Serve para um dedo que sente frio.",
+    "Puxa aqui para mim? Não, aí é o cabelo. Aí é o meu pé. Aí!",
+    "A Dalva me acha pelo fio. É só ir enrolando que eu apareço.",
+    "Eu sou bem fininho de sono. Qualquer coisa me... opa. Dormi."]}]
+}

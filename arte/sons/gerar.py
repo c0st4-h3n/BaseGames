@@ -1,18 +1,18 @@
 """Gera jogo/som/: efeitos em WAV, musica e efeito comprido em Ogg. Uso: python gerar.py [nomes ou comeco de nome] [--saida PASTA] [--falta]"""
 import argparse, os, struct, subprocess, sys, tempfile, time
 import numpy as np
-import efeitos, efeitos_vila, estacoes_e_festas, musicas, vozes
+import efeitos, efeitos_obra, efeitos_vila, estacoes_e_festas, musicas, vozes
 from sintese import SR, filtra, pa, pb, pontas, quadros, segura, volume, volume_medio
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.normpath(os.path.join(AQUI, '..', '..', 'jogo', 'som'))
-CURTOS = {**efeitos.EFEITOS, **efeitos_vila.EFEITOS, **vozes.VOZES}
-LACOS = {**efeitos.LACOS, **efeitos_vila.LACOS}
+CURTOS = {**efeitos.EFEITOS, **efeitos_vila.EFEITOS, **efeitos_obra.EFEITOS, **vozes.VOZES}
+LACOS = {**efeitos.LACOS, **efeitos_vila.LACOS, **efeitos_obra.LACOS}
 LONGOS = {**musicas.MUSICAS, **estacoes_e_festas.MUSICAS}
-ALVO = {**efeitos.ALVO, **efeitos_vila.ALVO, **vozes.ALVO, **musicas.ALVO, **estacoes_e_festas.ALVO}
-EM_OGG = efeitos_vila.LONGOS + tuple(efeitos_vila.LACOS) + tuple(n for n in vozes.VOZES if not n[-1].isdigit())      # raro e comprido, laco novo, risada e susto: mono, dez vezes menor
+ALVO = {**efeitos.ALVO, **efeitos_vila.ALVO, **efeitos_obra.ALVO, **vozes.ALVO, **musicas.ALVO, **estacoes_e_festas.ALVO}
+EM_OGG = efeitos_vila.LONGOS + efeitos_obra.LONGOS + tuple(efeitos_vila.LACOS) + tuple(efeitos_obra.LACOS) + tuple(n for n in vozes.VOZES if not n[-1].isdigit())      # raro e comprido, laco novo, risada e susto: mono, dez vezes menor
 QUALIDADE = {**{n: 3 for n in [*musicas.MUSICAS, *EM_OGG]}, **{n: 1 for n in estacoes_e_festas.MUSICAS}, 'ambiente_dia': 1, 'ambiente_noite': 1}                       # Vorbis -q
 EM_32 = 32000                                                     # os Ogg novos: 11% menores que em 44,1 kHz e com menos erro, medido em musica_dia
-MEIA = [n for n in [*efeitos_vila.EFEITOS, *vozes.VOZES] if n not in EM_OGG]                                      # estes podem ir em 22 kHz, se nao perderem nada (ver taxa_de)
+MEIA = [n for n in [*efeitos_vila.EFEITOS, *efeitos_obra.EFEITOS, *vozes.VOZES] if n not in EM_OGG]                                      # estes podem ir em 22 kHz, se nao perderem nada (ver taxa_de)
 # Como a Godot deve importar os lacos; o resto dos campos ela completa. Nos demais WAV vale o padrao dela (QOA).
 IMPORTA = {'.ogg': '[remap]\n\nimporter="oggvorbisstr"\ntype="AudioStreamOggVorbis"\n\n[params]\n\nloop=true\n',
            'ogg_sem_laco': '[remap]\n\nimporter="oggvorbisstr"\ntype="AudioStreamOggVorbis"\n\n[params]\n\nloop=false\n',

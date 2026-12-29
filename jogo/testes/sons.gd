@@ -1,19 +1,24 @@
 extends "res://testes/base.gd"
 ## Os sons: todo nome combinado existe e abre, a conversa nao rouba voz de ninguem, e a musica nunca toca em dobro nem deixa buraco.
 
-const EFEITOS := ["presente", "coracao", "subiu_nivel", "carta", "selo", "mesa", "banca", "pedido", "pedido_feito", "vestir", "tingir", "terra_revive", "estacao", "carinho",
-	"galinha", "ovelha", "vaquinha", "lanterna", "apito", "recarregar", "levantar", "casca_rola", "casca_quebra", "poeira_voa", "poeira_solta", "grandao_passo", "grandao_bate", "grandao_cai",
+const EFEITOS := ["presente", "coracao", "subiu_nivel", "carta", "selo", "mesa", "banca", "pedido", "pedido_feito", "vestir", "tingir", "terra_revive", "estacao", "lanterna", "apito", "recarregar", "levantar", "casca_rola", "casca_quebra", "poeira_voa", "poeira_solta", "grandao_passo", "grandao_bate", "grandao_cai",
 	"esguicho", "isca_come", "porta", "movel", "foto", "morador_chegou", "conquista", "bater_palma",
 	"toque", "escolher", "erro", "abrir", "fechar", "moeda", "comprar", "pronto", "pesquisa", "construir", "remover", "girar", "abastecer", "pegar", "plantar", "regar", "colher", "cavar", "tapar",
-	"dormir", "acordar", "vaca", "vaca_nervosa", "aviso", "passo", "racha", "defendeu", "estrago", "fim"]
-const LACOS := ["moinho_laco", "forno_laco", "tacho_laco", "queijeira_laco", "tear_laco", "fogueira_laco", "agua_laco"]
+	"dormir", "acordar", "aviso", "passo", "racha", "defendeu", "estrago", "fim",
+	"machado", "picareta", "moita_sai", "arvore_cai", "pedra_quebra", "madeira_pega", "martelo_joao", "assobio_joao", "casa_cresce", "catavento", "cuco"]
+const LACOS := ["moinho_laco", "forno_laco", "tacho_laco", "queijeira_laco", "tear_laco", "fogueira_laco", "agua_laco", "granja_laco", "leiteria_laco", "fiacao_laco"]
 const MUSICAS := ["musica_dia", "musica_noite", "musica_ataque", "musica_fim", "musica_dia_primavera", "musica_dia_verao", "musica_dia_outono", "musica_dia_inverno", "musica_feira", "musica_dentro",
 	"musica_festa_flores", "musica_festa_luau", "musica_festa_colheita", "musica_festa_junina", "musica_grandao",
 	"ambiente_dia", "ambiente_noite", "ambiente_dia_verao", "ambiente_dia_outono", "ambiente_dia_inverno"]
 
 
+## Os de moradores.json e os quatro da 0.4, que podem ainda nao estar na tabela.
 func _moradores() -> Array:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://dados/conteudo/moradores.json"))
+	var r: Array = JSON.parse_string(FileAccess.get_file_as_string("res://dados/conteudo/moradores.json"))
+	for id: String in ["joao", "galinha", "vaca", "ovelha"]:
+		if not r.any(func(m: Dictionary) -> bool: return m.id == id):
+			r.append({id = id})
+	return r
 
 
 func _tocando(par: Array[AudioStreamPlayer]) -> int:
@@ -48,15 +53,24 @@ func teste_todo_nome_existe_e_abre() -> void:
 			_certo(som != null, "voz_%s_%s existe" % [m.id, k])
 			if som != null and k.is_valid_int():
 				_certo(som.get_length() > 0.055 and som.get_length() < 0.145, "silaba curta: voz_%s_%s tem %.3f s" % [m.id, k, som.get_length()])
+	_igual(Som.FALAS.size(), 16, "um jeito de falar por vizinho, e nenhum sobrando")
 	for nome: String in Som.VARIOS:
 		_certo(Som._pegar("%s_%d" % [nome, Som.VARIOS[nome] + 1]) == null, "nao sobra gravacao de %s sem tocar" % nome)
+
+
+## Vaca, galinha e ovelha viraram vizinhas: falam, e nenhum mugido sobrou no jogo.
+func teste_nao_sobrou_som_de_criacao() -> void:
+	for nome: String in ["vaca", "vaca_nervosa", "vaquinha_1", "galinha_1", "ovelha_1", "carinho_1"]:
+		_certo(Som._pegar(nome) == null, nome + " saiu")
+	for nome: String in ["vaca", "galinha", "ovelha", "vaquinha", "carinho"]:
+		_certo(not Som.VARIOS.has(nome) and not Som.DESCANSO.has(nome), nome + " saiu das tabelas")
 
 
 func teste_laco_ligado_no_que_repete() -> void:
 	for nome: String in LACOS + MUSICAS:
 		var som: AudioStream = Som._pegar(nome)
 		_certo(som.loop if som is AudioStreamOggVorbis else (som as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, nome + " da a volta")
-	for nome: String in ["presente", "terra_revive", "grandao_cai", "voz_lobo_ri", "toque", "porta"]:
+	for nome: String in ["presente", "terra_revive", "grandao_cai", "voz_lobo_ri", "toque", "porta", "arvore_cai", "assobio_joao", "casa_cresce", "machado_1"]:
 		var som: AudioStream = Som._pegar(nome)
 		_certo(not som.loop if som is AudioStreamOggVorbis else (som as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_DISABLED, nome + " toca uma vez so")
 
@@ -230,8 +244,8 @@ func teste_iguais_nao_enchem_as_vozes() -> void:
 		Som.tocar("farelo_cai")
 	_certo(_tocando(Som._vozes) <= Som.IGUAIS, "no maximo %d do mesmo" % Som.IGUAIS)
 	for i in 3:
-		Som.tocar("galinha")
-	_igual(Som._nomes.count("galinha"), 1, "galinha tem descanso")
+		Som.tocar("catavento")
+	_igual(Som._nomes.count("catavento"), 1, "o cata-vento tem descanso")
 	for nome: String in EFEITOS:
 		Som.tocar(nome)
 	_certo(_tocando(Som._vozes) <= Som.VOZES, "cabe tudo nas vozes que existem")
