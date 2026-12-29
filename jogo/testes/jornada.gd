@@ -69,3 +69,23 @@ func teste_da_pesquisa_para_a_obra() -> void:
 	_igual(jogo.mundo.economia.moedas, caderneta, "o forno custou o que o cartão dizia")
 	await _fechar_tela()
 	await _terminar()
+
+
+## Pos tudo que a vila deu e abriu o martelo de novo: a faixa nao pode voltar numa aba em que nada da para pegar.
+func teste_martelo_depois_da_vila() -> void:
+	await _comecar(11)
+	await _rotina("repolho")
+	var perto := {"casa_capivara": Vector2i(12, 14), "mesa": Vector2i(12, 18), "banca": Vector2i(12, 18)}
+	for id: String in perto:
+		await _construir(id, _vaga(id, perto[id]))
+	await _fechar_tela()
+	await _aperte_este(jogo.hud._construir)
+	await _quadros(30)
+	var p: PainelConstruir = jogo.construir.painel
+	_certo(p._casas.keys().any(func(id: String) -> bool: return not p.preso(jogo.ajustes.construcao(id))), "o martelo abre com alguma coisa que dá para pegar (aba %s)" % p.aba)
+	await _aperte_este(p._abas["vila"])
+	await _quadros(20)
+	for id: String in ["mesa", "banca"]:
+		_certo("no lugar" in _textos_de(p._casas[id].botao), "%s já está na fazenda, e o cartão diz isso: %s" % [id, _textos_de(p._casas[id].botao)])
+	await _fechar_tela()
+	await _terminar()

@@ -85,6 +85,8 @@ func abrir(qual := "") -> void:
 	_ler_novos()
 	if qual != "":
 		aba = "plantas" if qual == "enfeite" else qual
+	elif not mundo.ajustes.construcoes.any(func(c: Construcao) -> bool: return aba_de(c) == aba and not preso(c)):
+		aba = "producao"                        # na ultima aba nao sobrou nada para pegar: a da vila, com tudo no lugar
 	_modo = &"?"
 	_trocar_aba(aba)
 	mostrar(&"", "")
@@ -382,7 +384,7 @@ func _por_que_presa(l: HBoxContainer, c: Construcao) -> void:
 		l.add_child(Estilo.icone("vila_festa", 36))
 		l.add_child(Estilo.rotulo("prêmio", 22, Estilo.CLARO))
 	elif c.tipo == "vila":
-		l.add_child(Estilo.rotulo("no lugar" if c.mora != "" and mundo.vila.chegou(c.mora) else "ainda vem", 22, Estilo.CLARO))
+		l.add_child(Estilo.rotulo("no lugar" if (mundo.vila.chegou(c.mora) if c.mora != "" else mundo.tem_peca(c.id)) else "ainda vem", 22, Estilo.CLARO))
 	elif mundo.economia.falta_saber(c) != "":
 		l.add_child(Estilo.icone("pesquisa", 34))
 		l.add_child(Estilo.rotulo("pesquise", 21, Estilo.CLARO))
