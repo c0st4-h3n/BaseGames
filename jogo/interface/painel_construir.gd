@@ -83,10 +83,13 @@ func abrir(qual := "") -> void:
 	show()
 	_casas.clear()                              # os cartoes sao de outra visita: nao contam como vistos agora
 	_ler_novos()
+	var vai := aba
 	if qual != "":
-		aba = "plantas" if qual == "enfeite" else qual
+		vai = "plantas" if qual == "enfeite" else qual
+	elif not mundo.ajustes.construcoes.any(func(c: Construcao) -> bool: return aba_de(c) == aba and not preso(c)):
+		vai = "producao"                        # na ultima aba nao sobrou nada para pegar: a da vila, com tudo no lugar
 	_modo = &"?"
-	_trocar_aba(aba)
+	_trocar_aba(vai)
 	mostrar(&"", "")
 	VilaPecas.entrar(_faixa, 0.0, 0.94)
 
@@ -382,7 +385,7 @@ func _por_que_presa(l: HBoxContainer, c: Construcao) -> void:
 		l.add_child(Estilo.icone("vila_festa", 36))
 		l.add_child(Estilo.rotulo("prêmio", 22, Estilo.CLARO))
 	elif c.tipo == "vila":
-		l.add_child(Estilo.rotulo("no lugar" if c.mora != "" and mundo.vila.chegou(c.mora) else "ainda vem", 22, Estilo.CLARO))
+		l.add_child(Estilo.rotulo("no lugar" if (mundo.vila.chegou(c.mora) if c.mora != "" else mundo.tem_peca(c.id)) else "ainda vem", 22, Estilo.CLARO))
 	elif mundo.economia.falta_saber(c) != "":
 		l.add_child(Estilo.icone("pesquisa", 34))
 		l.add_child(Estilo.rotulo("pesquise", 21, Estilo.CLARO))
@@ -592,12 +595,17 @@ func _fazer_mao() -> void:
 	_botoes.cancelar = fecha
 	var ok := VilaPecas.botao(" ", "confirmar", Estilo.VERDE, 236, 32)
 	ok.custom_minimum_size.y = 104
+	var folego := Timer.new()                   # a proxima da serie ja aparece do lado: um toque duplo compraria duas
+	folego.one_shot = true
+	folego.wait_time = 0.3
+	add_child(folego)
 	ok.pressed.connect(func() -> void:
 		var porque: String = ok.get_meta(&"porque", "")
 		if porque != "":
 			VilaPecas.negar(ok)
 			_por_frase(porque, true)
-		else:
+		elif folego.is_stopped():
+			folego.start()
 			confirmou.emit())
 	l.add_child(ok)
 	_botoes.confirmar = ok

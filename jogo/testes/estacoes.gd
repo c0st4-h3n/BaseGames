@@ -129,4 +129,4 @@ func teste_guia_pela_estacao() -> void:
 	m.construir("moinho", Vector2i(9, 9))
 	_certo("moinho" not in g.dizer(m, "tomate").frase, "no verao nada vai ao moinho: %s" % g.dizer(m, "tomate").frase)
 	m.relogio.dia = 30
-	_certo("girassóis" in g.dizer(m, "tomate").frase, "no outono e girassol: %s" % g.dizer(m, "tomate").frase)
+	_certo("girassol" in g.dizer(m, "tomate").frase, "no outono e girassol: %s" % g.dizer(m, "tomate").frase)

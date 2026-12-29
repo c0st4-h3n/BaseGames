@@ -67,9 +67,24 @@ func teste_processar_e_criar() -> void:
 	var g := _sabido(m, Guia.PASSOS.size())
 	_certo(g.acabou(), "sabe o comeco todo")
 	_certo("1 doce de abóbora" in g.dizer(m, "").frase and "irrigador" in g.dizer(m, "").frase, "o irrigador: %s" % g.dizer(m, "").frase)
+	m.economia.sabe.forno = true
+	m.economia.moedas = 300
+	m.comprar_peca("forno"); m.construir("forno", _lugar(m, "forno"))
+	_certo("Compre semente de abóbora" in g.dizer(m, "").frase, "e com o forno de pe, como se faz: %s" % g.dizer(m, "").frase)
+	for i in Guia.LER:                          # tres dias lendo "compre semente": cansou
+		g.dizer(m, "")
+		m.dormir()
+	_certo("irrigador" not in g.dizer(m, "").frase, "quem nao liga para a dica fica em paz: %s" % g.dizer(m, "").frase)
+	m.abrir(Vector2i(18, 12))
+	m.economia.sementes.abobora = 1
+	m.plantar(Vector2i(18, 12), "abobora")
+	_certo("irrigador" in g.dizer(m, "").frase, "mas quem deu o passo ouve o seguinte: %s" % g.dizer(m, "").frase)
 	m.economia.mochila.doce = 1
 	_igual(g.dizer(m, "").alvo, &"laboratorio", "ja da: aponta o laboratorio")
 	m.pesquisar("irrigador")
+	m.economia.moedas = 500
+	_certo("Terras" in g.dizer(m, "").frase, "com moeda para a terra, ela vem antes dos outros desejos: %s" % g.dizer(m, "").frase)
+	g.feitos[&"dica_terra_ja"] = Guia.LER       # tres dias depois, os desejos de sempre
 	m.economia.moedas = 10
 	_certo("Faltam 50 moedas" in g.dizer(m, "").frase, "diz quanto falta: %s" % g.dizer(m, "").frase)
 	m.economia.moedas = 9999
@@ -81,7 +96,7 @@ func teste_processar_e_criar() -> void:
 	m.comprar_peca("galinheiro")
 	var q := _lugar(m, "galinheiro")
 	m.construir("galinheiro", q)
-	_certo("galinheiro usa milhos" in g.dizer(m, "").frase, "o que ele come: %s" % g.dizer(m, "").frase)
+	_certo("galinheiro usa milho." in g.dizer(m, "").frase, "o que ele come: %s" % g.dizer(m, "").frase)
 	m.economia.mochila.milho = 4
 	_igual(g.dizer(m, "").alvo, &"galinheiro", "leve o milho")
 	m.abastecer(q)
@@ -94,6 +109,9 @@ func teste_processar_e_criar() -> void:
 	for id: String in ["tacho", "curral", "queijeira", "ovelheiro", "tear"]:
 		m.economia.moedas = 9999
 		m.comprar_peca(id); m.construir(id, _lugar(m, id))
+	for id: String in ajustes.itens():          # com tudo de pe, explicar qualquer item acaba (nenhuma receita da volta)
+		_certo(Guia._como(m, id).frase.length() < 60, "como arranjar %s: %s" % [id, Guia._como(m, id).frase])
+	m.economia.moedas = 100
 	for i in 20:
 		m.dormir()
 		g.dizer(m, "")
@@ -101,8 +119,35 @@ func teste_processar_e_criar() -> void:
 	m.economia.moedas = 100
 	_certo("Terra de baixo: faltam 300 moedas." in g.dizer(m, "").frase, "por fim a terra: %s" % g.dizer(m, "").frase)
 	m.economia.moedas = 9999
+	_certo("abra o caderno, em Terras." in g.dizer(m, "").frase and g.dizer(m, "").barra == "caderno", "e onde se revive: %s" % g.dizer(m, ""))
 	m.reviver("sul")
 	_igual(g.dizer(m, "").frase, "", "e depois se cala")
+
+
+## Falta item para a pesquisa: a dica diz o que fazer agora para arranjar, e so o que da para fazer.
+func teste_como_arranjar() -> void:
+	var m := _mundo()
+	var g := _sabido(m, Guia.PASSOS.map(func(p: Array) -> StringName: return p[0]).find(&"pesquisou_forno"))
+	for id: String in ["moinho"]:
+		m.economia.moedas = 999
+		m.comprar_peca(id); m.construir(id, _lugar(m, id))
+	m.economia.mochila.clear()
+	m.economia.sementes.milho = 0
+	var d := g.dizer(m, "")
+	_certo("Junte 2 sacos de fubá" in d.frase and "Compre semente de milho no caixote." in d.frase and d.alvo == &"caixote", "sem nada: a semente (%s)" % d)
+	m.economia.sementes.milho = 3
+	_certo("Plante milho e leve ao moinho." in g.dizer(m, "").frase, "com semente: plantar (%s)" % g.dizer(m, "").frase)
+	m.abrir(Vector2i(18, 12))
+	m.plantar(Vector2i(18, 12), "milho")
+	_certo("Quando der para colher milho, leve ao moinho." in g.dizer(m, "").frase, "plantado: esperar (%s)" % g.dizer(m, "").frase)
+	m.economia.mochila.milho = 5
+	d = g.dizer(m, "")
+	_certo("Leve milho ao moinho." in d.frase and d.alvo == &"moinho", "colhido: levar (%s)" % d)
+	m.abastecer(m.obras.todas("moinho")[0].q)
+	for i in 400:
+		m.passo()
+	d = g.dizer(m, "")
+	_certo("Tem fubá para pegar no moinho." in d.frase and d.alvo == &"moinho", "feito: pegar (%s)" % d)
 
 
 ## Um ano ao lado do jogador automatico: toda dica cabe em duas linhas, aponta para o que existe e nao se repete por semanas.

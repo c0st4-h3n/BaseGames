@@ -261,11 +261,12 @@ func apontar_fora(alvo: Vector2, heroi: Vector2, ligada: bool) -> void:
 ## Aponta uma casa da barra, ou nenhuma.
 func apontar_barra(id: String) -> void:
 	_rumo_barra.visible = _casas.has(id)
-	_rumo_barra.rotation = PI / 2 if id != "construir" else -PI / 2      # o martelo fica em cima: a seta sobe
+	var em_cima := id in ["construir", "caderno"]               # em cima, a seta fica embaixo do botao e aponta para o alto
+	_rumo_barra.rotation = -PI / 2 if em_cima else PI / 2
 	if _rumo_barra.visible:
 		var c := _casas[id]
 		var sobe := 6.0 if Time.get_ticks_msec() / 350 % 2 == 0 else 0.0
-		_rumo_barra.global_position = c.global_position + Vector2(c.size.x * 0.5, -48.0 - sobe if id != "construir" else c.size.y + 48.0 + sobe)
+		_rumo_barra.global_position = c.global_position + Vector2(c.size.x * 0.5, c.size.y + 48.0 + sobe if em_cima else -48.0 - sobe)
 
 
 ## Solta o que os dedos estavam segurando. Ao sair do app, nem todo aparelho avisa que o dedo levantou.
@@ -310,6 +311,8 @@ func escurecer(frase: String, no_escuro: Callable) -> Signal:
 
 ## Esconde os controles quando um painel abre, para nada ficar tocavel embaixo dele.
 func mostrar_controles(sim: bool) -> void:
+	if _area.visible and not sim:
+		_recado.hide()                          # falava de outra coisa, e cairia em cima do que a tela nova diz no alto
 	_area.visible = sim
 	_por_recado()
 	if sim:
@@ -475,6 +478,10 @@ func _fazer_barra() -> void:
 	_rola.clip_contents = false
 	_rola.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_area.add_child(_rola)
+	# rolar tira o dedo do botao sem avisar, e a Godot engoliria o proximo `button_down` dele
+	_rola.scroll_started.connect(func() -> void:
+		for b: Button in _barra.get_children():
+			b.notification(Control.NOTIFICATION_FOCUS_EXIT))
 	_barra.add_theme_constant_override(&"separation", JUNTO)
 	_barra.mouse_filter = Control.MOUSE_FILTER_PASS
 	_rola.add_child(_barra)
@@ -536,6 +543,7 @@ func _fazer_acao() -> void:
 	_acao.offset_top = -10 - BOTAO
 	_acao.button_down.connect(apertou.emit)
 	_acao.button_up.connect(soltou.emit)
+	Estilo.soltar_ao_sumir(_acao)
 	_area.add_child(_acao)
 	_acao_icone = Estilo.icone("mao", 104)
 	_por_no_meio(_acao, _acao_icone)

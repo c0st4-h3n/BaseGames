@@ -477,15 +477,20 @@ func _semente(c: Cultivo) -> void:
 	_comprar[c.id] = {botao = b, foto = foto, encher = encher, preco = preco}
 
 
-## Quantas sementes faltam para plantar em todo canteiro vazio, ate onde o dinheiro da.
-func _para_encher(c: Cultivo) -> int:
-	var vazios := 0
+func _vazios() -> int:
+	var n := 0
 	for q in mundo.cultivos.canteiros:
 		if mundo.cultivos.vazio(q):
-			vazios += 1
+			n += 1
+	return n
+
+
+## Quantas sementes faltam para plantar em todo canteiro vazio, ate onde o dinheiro da.
+func _para_encher(c: Cultivo) -> int:
+	var faltam := _vazios()
 	for x in mundo.da_estacao():
-		vazios -= mundo.economia.sementes[x.id]
-	return clampi(vazios, 0, mundo.economia.moedas / c.semente)
+		faltam -= mundo.economia.sementes[x.id]
+	return clampi(faltam, 0, mundo.economia.moedas / c.semente)
 
 
 func _comprar_um(quantos: int, id: String) -> bool:
@@ -518,8 +523,8 @@ func _atualizar_sementes() -> void:
 		(_comprar[id].preco as Control).add_theme_stylebox_override(&"panel", VilaPecas.liso(Estilo.AZUL if da else VilaPecas.APAGADO, 28, 6))
 		var n := _para_encher(c)
 		var e: Button = _comprar[id].encher
-		VilaPecas.dizer(e, "Encher a roça: %d por %s" % [n, milhar(n * c.semente)] if n > 1 else "Já tem para a roça toda" if da else "Faltam moedas")
-		VilaPecas.acender(e, n > 1, VilaPecas.MEL)
+		VilaPecas.dizer(e, "Encher a roça: %d por %s" % [n, milhar(n * c.semente)] if n > 0 else "Nenhum canteiro vazio" if _vazios() == 0 else "Já tem para a roça toda" if da else "Faltam moedas")
+		VilaPecas.acender(e, n > 0, VilaPecas.MEL)
 
 
 # ------------------------------------------------------------------ terra

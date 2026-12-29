@@ -75,6 +75,7 @@ func por_cima(c: Control, fora := Callable()) -> Control:
 	var veu := ColorRect.new()
 	veu.color = Color(0.17, 0.11, 0.09, 0.55)
 	VilaPecas.cheio(veu)
+	veu.z_index = 2                             # o pedaco escolhido do mapa das terras sobe 1
 	if fora.is_valid():
 		veu.gui_input.connect(func(e: InputEvent) -> void:
 			if e is InputEventScreenTouch and e.pressed:
