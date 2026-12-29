@@ -7,9 +7,9 @@ const CALMA := 0.5                              ## segundos em que o botao recem
 const PAPEL := 372.0                            ## a coluna da direita
 const NO := 138.0
 ## Onde fica cada parada: coluna (0 a 4), fileira (0 ou 1) e um empurraozinho em y, para nao parecer tabela.
-const LUGAR := {"forno": [0, 0, 6], "esteira": [1, 0, -12], "criacao": [2, 0, 10], "curral": [3, 0, -8], "tear": [4, 0, 8],
+const LUGAR := {"forno": [0, 0, 6], "esteira": [1, 0, -12], "queijeira": [2, 0, 10], "tear": [3, 0, -8],
 	"tacho": [0, 1, 10], "irrigador": [1, 1, -10], "esguicho": [2, 1, 8], "virote": [3, 1, -8], "isca": [4, 1, 10]}
-const TRILHAS := [[0, 0, 4, "ffe9c4"], [1, 0, 2, "d9ecf5"], [1, 3, 4, "f8d9cb"]] ## fileira, da coluna, ate a coluna, cor
+const TRILHAS := [[0, 0, 3, "ffe9c4"], [1, 0, 2, "d9ecf5"], [1, 3, 4, "f8d9cb"]] ## fileira, da coluna, ate a coluna, cor
 
 var _mapa := Control.new()
 var _linhas := Trilha.new()

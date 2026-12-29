@@ -28,11 +28,13 @@ const DA_CIDADE := "cidade"                      ## quem assina a carta de agrad
 const CIDADE: Array[int] = [1, 3, 6, 10]        ## em quais encomendas entregues ela vem
 const HISTORIAS := 12                           ## para completar o album
 const POR_SEGREDO := 3
+const NOVAS := ["obra_pronta", "aumentou", "cresceu"] ## o que se conta na primeira conversa depois de acontecer
+const CATA := {"pedra": [2, 24], "madeira": [4, 100]} ## o Joao sem obra cata tantos por dia do que a pessoa tem menos, ate ela ter tantos
 const SOBRA := 12                               ## o Quati so vende de quem tem mais que isto na mochila
 const CAMPOS := ["plantas", "receitas", "roupas", "enfeites", "vizinhos", "festas"] ## as paginas do album em que cada figurinha e um id
 
 ## id -> {chegou: dia, pontos, falou, deu, comeu, visto: [numero da fala], amou, jejum: dias sem jantar, vezes: conversas hoje,
-## conheceu, disse: ultima fala, carta: nivel da ultima carta, provou: {item: true}, pediu: dia}
+## familia: quantos na casa, se mais de 1, nova: [evento, dia] do que ainda nao contou, conheceu, disse: ultima fala, carta: nivel da ultima carta, provou: {item: true}, pediu: dia}
 var estado: Dictionary[String, Dictionary] = {}
 var esperando := ""                             ## quem esta no portao querendo morar aqui
 var mesa: Dictionary[String, int] = {}          ## comida na mesa
@@ -56,6 +58,8 @@ var aparencia: Aparencia:                       ## para a loja vender roupa e as
 		if x != null:
 			x.niveis = niveis
 
+var servico := Callable()                       ## a Empreitada diz em que quadrado o Joao trabalha agora, ou Grade.NADA
+
 var _ajustes: Ajustes
 var _enfeites: Array[Construcao] = []           ## os do album, na ordem da tabela
 var _economia: Economia
@@ -69,6 +73,7 @@ var _atacou := 0                                ## em que manha a vila acordou d
 var _cancao := 0                                ## ate que dia vale a cancao
 var _roda := 0                                  ## dia da ultima historia contada
 var _mapa := 0                                  ## dia da ultima busca com mapinha
+var primeiro: Array[String] = []                ## de uma fazenda antiga: quem passa na frente da fila, um por manha, sem pedir dia nem amizade
 var _entregues := 0                             ## encomendas, desde sempre
 var _vendidos := 0                              ## na feira de hoje
 var _recentes: Array = []                       ## ultimos itens pedidos, para variar
@@ -85,6 +90,7 @@ func _init(ajustes: Ajustes, economia: Economia, relogio: Relogio, obras: Obras,
 	_obras = obras
 	_terras = terras
 	_pedidos = Pedidos.new(ajustes, economia, obras)
+	_pedidos.familias = por_dia
 	_zerar()
 
 
@@ -101,6 +107,7 @@ func _zerar() -> void:
 	_ultima_chegada = -99
 	_atacou = 0; _cancao = 0; _roda = 0; _mapa = 0; _vendidos = 0; _entregues = 0; _semente = 0
 	_recentes = []
+	primeiro = []
 	_hora_da_rotina = []
 	_escrever(_ajustes.moradores[0].id, "chegando") # no primeiro dia ja tem alguem querendo vir
 
@@ -195,6 +202,16 @@ func de_noite() -> bool:
 	return _relogio.e_noite()
 
 
+## O Joao com servico passa o dia nele: nao vem visitar nem consertar.
+func _em_obra(id: String) -> bool:
+	return id == Empreitada.QUEM and obra_do_joao() != Grade.NADA
+
+
+## O quadrado em que o Joao trabalha agora, ou Grade.NADA.
+func obra_do_joao() -> Vector2i:
+	return servico.call() if servico.is_valid() else Grade.NADA
+
+
 func parte_da_noite() -> float:
 	return clampf(float(_relogio.passos - _relogio.duracao_dia) / _relogio.duracao_noite, 0.0, 1.0)
 
@@ -203,7 +220,7 @@ func parte_da_noite() -> float:
 func onde(id: String) -> Dictionary:
 	conferir()
 	var hora := [_semente, dia(), periodo(), de_noite(), de_noite() and parte_da_noite() > 0.7, ataque_em, esperando, estado.size(), festa.is_empty(),
-		visita.get("dada", true), tarefas.size(), _obras.feitas.size()]
+		visita.get("dada", true), tarefas.size(), _obras.feitas.size(), obra_do_joao()]
 	if hora != _hora_da_rotina:                 # a tela pergunta de todo mundo, todo quadro
 		_hora_da_rotina = hora
 		_rotina = Rotina.do_momento(self)
@@ -230,7 +247,7 @@ func _porcoes(id: String) -> int:
 	return mesa.get(id, 0) * _ajustes.itens()[id].porcoes - abertas.get(id, 0)
 
 
-## Hoje a criacao rende em dobro.
+## Hoje as familias rendem em dobro.
 func dia_de_cancao() -> bool:
 	return _cancao >= dia()
 
@@ -308,6 +325,7 @@ func conferir() -> void:
 		return
 	var id := esperando
 	esperando = ""
+	primeiro.erase(id)
 	estado[id] = _novo(dia())
 	niveis[id] = 0
 	_ultima_chegada = dia()
@@ -331,6 +349,21 @@ func ouvir(nome: StringName, d: Dictionary) -> void:
 			_colecionar(str(d.get("item", "")))
 		&"construiu", &"moveu":
 			conferir()
+		&"reviveu":
+			_contar_depois("joao", "obra_pronta")
+		&"cresceu":
+			_contar_depois("joao", "aumentou")
+			_contar_depois(str(d.get("morador", "")), "cresceu")
+
+
+## Hoje ou amanha, na primeira conversa do dia, ele fala nisso.
+func _contar_depois(id: String, evento: String) -> void:
+	if estado.has(id):
+		estado[id].nova = [evento, dia()]
+
+
+func _abrindo_terra() -> bool:
+	return _terras.em_obra.has(_terras.de(obra_do_joao()))
 
 
 func _colecionar(item: String) -> void:
@@ -396,7 +429,9 @@ func conversar(id: String) -> Dictionary:
 			pedido.dito = true
 			r = _embrulhar(id, evento, Falas.linha(id, pedido.texto, evento), _trocas_do_pedido(pedido))
 		else:
-			r = _dizer(id, evento)
+			r = _dizer(id, evento, {parente = parentes(id)[-1].nome} if evento == "cresceu" else {})
+			if evento in NOVAS:                 # uma vez so
+				e.erase("nova")
 	e.vezes += 1
 	if not e.falou:
 		e.falou = true
@@ -418,6 +453,8 @@ func _assunto(id: String, e: Dictionary, pedido: Dictionary) -> String:
 			return "depois_do_ataque"
 		if not festa.is_empty():
 			return "festa"
+		if e.has("nova"):
+			return e.nova[0]
 	if not pedido.is_empty() and not pedido.dito:
 		return "pede"
 	if e.vezes > 0:
@@ -427,6 +464,8 @@ func _assunto(id: String, e: Dictionary, pedido: Dictionary) -> String:
 		return "vespera"
 	if Calendario.feira(dia()) and (id == "quati" or sorte.randf() < 0.4):
 		return "feira"
+	if id == "joao" and _abrindo_terra() and sorte.randf() < 0.6:
+		return "obra"
 	var x := sorte.randf()
 	if e.comeu and x < 0.2:
 		return "comeu"
@@ -599,6 +638,74 @@ func tirar_da_mesa(item: String, n: int) -> bool:
 	return true
 
 
+## O Joao deixa aqui o que tirou do chao.
+func deixar_na_banca(itens: Dictionary) -> void:
+	for id: String in itens:
+		banca[id] = banca.get(id, 0) + int(itens[id])
+	mudou.emit()
+
+
+# ------------------------------------------------------------------ as familias
+## Quantos moram na casa deste vizinho. 0 se ele nao mora aqui, 1 para quem nao tem familia.
+func familia(id: String) -> int:
+	return int(estado[id].get("familia", 1)) if estado.has(id) else 0
+
+
+## Os parentes que ja chegaram: [{nome, altura, cor}]
+func parentes(id: String) -> Array[Dictionary]:
+	var r: Array[Dictionary] = []
+	var e := _ajustes.morador(id).especie
+	if e != "":
+		r.assign(Ajustes.familias()[e].parentes.slice(0, maxi(0, familia(id) - 1)))
+	return r
+
+
+## Esta casa ainda pode crescer?
+func pode_crescer(id: String) -> bool:
+	var e := _ajustes.morador(id).especie if _ajustes.morador(id) != null else ""
+	return e != "" and estado.has(id) and familia(id) <= Ajustes.familias()[e].casa.size()
+
+
+## {moedas, custa, nivel} da proxima obra nesta casa, ou vazio se a familia esta completa.
+func proxima_obra(id: String) -> Dictionary:
+	return Ajustes.familias()[_ajustes.morador(id).especie].casa[familia(id) - 1] if pode_crescer(id) else {}
+
+
+## A casa ficou pronta: chega mais um da familia.
+func crescer(id: String) -> void:
+	if not pode_crescer(id):
+		return
+	estado[id].familia = familia(id) + 1
+	mudou.emit()
+	fato.emit(&"cresceu", {morador = id, parente = parentes(id)[-1].nome, quantos = familia(id)})
+	if not pode_crescer(id):                    # a casa cheia rende uma carta
+		_escrever(id, "familia_" + id)
+
+
+## Quanto esta especie faz hoje, com quem jantou e com a cancao. Soma por especie: um dia pode haver duas vacas, em casas diferentes.
+func por_dia(especie: String) -> int:
+	var n := 0
+	for id in estado:
+		if especie != "" and _ajustes.morador(id).especie == especie:
+			n += familia(id) * int(Ajustes.familias()[especie].cada[1 if estado[id].comeu else 0])
+	return n * (2 if dia_de_cancao() else 1)
+
+
+## O vizinho desta especie: quem mora aqui, ou o primeiro que vira.
+func da_especie(especie: String) -> String:
+	var r := ""
+	for m in _ajustes.moradores:
+		if m.especie == especie and (r == "" or (not estado.has(r) and estado.has(m.id))):
+			r = m.id
+	return r
+
+
+## Alguem desta especie mora aqui ou esta no portao?
+func tem_da_especie(especie: String) -> bool:
+	var id := da_especie(especie)
+	return id != "" and (estado.has(id) or esperando == id)
+
+
 ## Tudo da banca vai para a mochila. Devolve o que pegou.
 func pegar_da_banca() -> Dictionary:
 	if banca.is_empty() or not tem_banca():
@@ -734,7 +841,7 @@ func _escrever(de: String, qual: String, brinde := {}) -> void:
 		cartas.remove_at(0)
 
 
-## cancao: hoje a criacao rende em dobro. historia: roda de casos, um de amizade para todos, uma por dia, e vai para o album:
+## cancao: hoje as familias rendem em dobro. historia: roda de casos, um de amizade para todos, uma por dia, e vai para o album:
 ## {historia: qual, titulo, texto, segredo: 0 ou qual, segredo_titulo, segredo_texto, premio}.
 ## mapinha: uma busca por dia na terra seca. Vazio quando nao da, e ai nao gasta. Senao, o que aconteceu.
 func usar(item: String) -> Dictionary:
@@ -817,6 +924,8 @@ func virar(semente_da_partida: int) -> Dictionary:
 		estado[id].falou = false
 		estado[id].deu = false
 		estado[id].vezes = 0
+		if dia() - int(estado[id].get("nova", ["", dia()])[1]) > 1:
+			estado[id].erase("nova")
 	for id in _economia.mochila:                # quem nao ligou o fato: vale o que esta guardado
 		if _economia.total(id) > 0:
 			_colecionar(id)
@@ -901,6 +1010,8 @@ func _trabalhar() -> Array[Dictionary]:
 	var r: Dictionary[String, Dictionary] = {}
 	var folga: Array[String] = []
 	for id in estado:
+		if _ajustes.morador(id).especie != "":  # a familia trabalha no lugar dela, e nao na banca
+			continue
 		var n := rende(nivel(id), estado[id].amou) if estado[id].comeu else 0
 		if n > 0:
 			if _guardado(id) >= BASTANTE:
@@ -933,7 +1044,7 @@ func _guardado(id: String) -> int:
 
 
 ## O que cada um faz alem do produto. `feito` = a Vila ja aplicou, e so contar; sem ele, quem aplica e o Mundo:
-## consertar {q} · regar {n} (o Mundo troca pelo que regou mesmo) · avisar {dias, cercas} · cancao · vendeu {item, n, moedas} · trouxe {sementes, terra}
+## consertar {q} · regar {n} (o Mundo troca pelo que regou mesmo) · avisar {dias, cercas} · cancao · vendeu {item, n, moedas} · trouxe {sementes, terra} · catou {item, n}
 func _oficios() -> Array[Dictionary]:
 	var r: Array[Dictionary] = []
 	var sorte := _sorte(["oficio"])
@@ -944,6 +1055,11 @@ func _oficios() -> Array[Dictionary]:
 			tarefas["tatu"] = rachadas[0]
 	if nivel("tamandua") >= 1:
 		r.append({de = "tamandua", tipo = &"regar", n = 3})
+	if estado.has(Empreitada.QUEM) and estado[Empreitada.QUEM].comeu and obra_do_joao() == Grade.NADA:
+		var item := _o_que_falta_de_obra()
+		if item != "":                          # o que sai do chao acaba, e quem vendeu ou gastou tudo nao pode ficar sem saida
+			banca[item] = banca.get(item, 0) + int(CATA[item][0])
+			r.append({de = Empreitada.QUEM, tipo = &"catou", item = item, n = int(CATA[item][0]), feito = true})
 	if estado.has("onca"):
 		r.append({de = "onca", tipo = &"avisar", dias = antecedencia(), cercas = _ajustes.construcao("cerca").lote * ceili(nivel("onca") / 2.0)}) # as cercas so vem no dia em que ela ve a poeira
 	if estado.has("sapo") and not Calendario.festa(dia()).is_empty():
@@ -960,6 +1076,18 @@ func _oficios() -> Array[Dictionary]:
 		var terra := 1 if _economia.terra < _maximo_de_terra() else 0
 		_economia.terra += terra
 		r.append({de = "lobo", tipo = &"trouxe", sementes = {c: n}, terra = terra, feito = true})
+	return r
+
+
+## Madeira ou pedra, a que a pessoa tem menos, se for pouco. Vazio se tem bastante das duas.
+func _o_que_falta_de_obra() -> String:
+	var r := ""
+	var menor := 1.0
+	for id: String in CATA:
+		var n := float(_economia.total(id) + banca.get(id, 0)) / float(CATA[id][1])
+		if n < menor:
+			menor = n
+			r = id
 	return r
 
 
@@ -984,7 +1112,7 @@ func _vender_sobra() -> Dictionary:
 	var item := ""
 	for id in _economia.mochila:
 		var i := _ajustes.itens()[id]
-		if i.venda > 0 and i.grupo != "vila" and _economia.mochila[id] > maxi(SOBRA, _economia.mochila.get(item, 0)) \
+		if i.venda > 0 and not i.grupo in ["vila", "obra"] and _economia.mochila[id] > maxi(SOBRA, _economia.mochila.get(item, 0)) \
 				and not (pedidos + encomendas).any(func(p: Dictionary) -> bool: return p.item == id):
 			item = id
 	if item == "":
@@ -1025,6 +1153,9 @@ func _trazer_pecas() -> void:
 	quer.assign(estado.keys().filter(func(id: String) -> bool: return casa_de(id) == Grade.NADA).map(func(id: String) -> String: return "casa_" + id))
 	if esperando != "":
 		quer.append("casa_" + esperando)
+	for e: String in Ajustes.familias():
+		if tem_da_especie(e) and _obras.todas(Ajustes.familias()[e].trabalho).is_empty():
+			quer.append(Ajustes.familias()[e].trabalho)
 	if not tem_mesa():
 		quer.append("mesa")
 	if not tem_banca():
@@ -1036,7 +1167,12 @@ func _trazer_pecas() -> void:
 
 ## Quem chegaria neste dia, com a amizade de agora. Um de cada vez, na ordem da tabela.
 func _quem_chega(quando: int) -> String:
-	if esperando != "" or quando - _ultima_chegada < ESPERA:
+	if esperando != "":
+		return ""
+	for id in primeiro:
+		if not estado.has(id):
+			return id if quando > _ultima_chegada else ""
+	if quando - _ultima_chegada < ESPERA:
 		return ""
 	for m in _ajustes.moradores:
 		if not estado.has(m.id):
@@ -1124,7 +1260,9 @@ func _nova_visita() -> void:
 	var sorte := _sorte(["visita"])
 	if not novidades().is_empty() and sorte.randf() > 0.12:
 		return
-	var quem: Array = estado.keys()
+	var quem: Array = estado.keys().filter(func(id: String) -> bool: return not _em_obra(id))
+	if quem.is_empty():
+		return
 	var pesos := PackedFloat32Array(quem.map(func(id: String) -> float: return 1.0 + nivel(id)))
 	var id: String = quem[sorte.rand_weighted(pesos)]
 	visita = {de = id, item = _ajustes.morador(id).produz if sorte.randf() < 0.6 else "", n = 1, dada = false}
@@ -1141,7 +1279,7 @@ func depois_do_ataque(estrago: Dictionary) -> Dictionary:
 	_atacou = dia()
 	var ajudas: Array[Dictionary] = []
 	var sorte := _sorte(["ataque"])
-	var livres: Array = estado.keys().filter(func(id: String) -> bool: return not tarefas.has(id))
+	var livres: Array = estado.keys().filter(func(id: String) -> bool: return not tarefas.has(id) and not _em_obra(id))
 	for i in range(livres.size() - 1, 0, -1):
 		var j := sorte.randi_range(0, i)
 		var x: String = livres[i]
@@ -1192,10 +1330,13 @@ func para_dados() -> Dictionary:
 	var t := {}
 	for id in tarefas:
 		t[id] = [tarefas[id].x, tarefas[id].y]
-	return {semente = _semente, estado = estado.duplicate(true), esperando = esperando, mesa = mesa.duplicate(), abertas = abertas.duplicate(), banca = banca.duplicate(),
+	var r := {semente = _semente, estado = estado.duplicate(true), esperando = esperando, mesa = mesa.duplicate(), abertas = abertas.duplicate(), banca = banca.duplicate(),
 		pedidos = pedidos.duplicate(true), encomendas = encomendas.duplicate(true), cartas = cartas.duplicate(true), loja = loja.duplicate(true),
 		festa = festa.duplicate(), album = album.duplicate(true), visita = visita.duplicate(), tarefas = t, ataque_em = ataque_em, quati_vende = quati_vende,
 		ultima_chegada = _ultima_chegada, atacou = _atacou, cancao = _cancao, roda = _roda, mapa = _mapa, vendidos = _vendidos, entregues = _entregues, recentes = _recentes.duplicate()}
+	if not primeiro.is_empty():
+		r.primeiro = primeiro.duplicate()
+	return r
 
 
 ## Desconfia de tudo. Partida de antes da vila: comeca do zero, e o primeiro vizinho chega na manha seguinte.
@@ -1262,6 +1403,10 @@ func de_dados(d: Variant) -> void:
 	_entregues = maxi(0, Mundo.numero(d.get("entregues")))
 	if d.get("recentes") is Array:
 		_recentes = d.recentes.filter(func(x: Variant) -> bool: return x is String and _ajustes.itens().has(x)).slice(-RECENTES)
+	if d.get("primeiro") is Array:
+		for x: Variant in d.primeiro:
+			if _ajustes.morador(str(x)) != null and not estado.has(str(x)) and str(x) not in primeiro:
+				primeiro.append(str(x))
 
 
 func _vizinho_de_dados(id: String, x: Dictionary) -> void:
@@ -1271,6 +1416,11 @@ func _vizinho_de_dados(id: String, x: Dictionary) -> void:
 		e[k] = _sim(x.get(k))
 	for k: String in ["jejum", "vezes", "pediu"]:
 		e[k] = maxi(0, Mundo.numero(x.get(k)))
+	if _ajustes.morador(id).especie != "" and Mundo.numero(x.get("familia")) > 1:
+		e.familia = mini(Mundo.numero(x.familia), Ajustes.familias()[_ajustes.morador(id).especie].casa.size() + 1)
+	var nova: Variant = x.get("nova")
+	if nova is Array and nova.size() == 2 and nova[0] in NOVAS and (nova[0] != "cresceu" or e.has("familia")):
+		e.nova = [nova[0], clampi(Mundo.numero(nova[1]), dia() - 1, dia())]
 	e.disse = Mundo.numero(x.get("disse"), -1)
 	niveis[id] = _nivel_de(e.pontos)
 	e.carta = clampi(Mundo.numero(x.get("carta")), 0, niveis[id])

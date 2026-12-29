@@ -10,13 +10,15 @@ const PASSOS := [[&"colheu", 2], [&"plantou", 1], [&"regou", 1], [&"vendeu", 1],
 const BASICO := 8                               ## os primeiros passos, so da roca
 const LER := 3                                  ## dias dizendo a mesma coisa: a pessoa ja leu, e a dica se cala
 ## Depois do comeco: [ideia, maquina que ela libera], na ordem em que uma ajuda a outra
-const IDEIAS := [["irrigador", "irrigador"], ["criacao", "galinheiro"], ["tacho", "tacho"], ["curral", "curral"], ["curral", "queijeira"], ["tear", "ovelheiro"], ["tear", "tear"]]
+const IDEIAS := [["irrigador", "irrigador"], ["tacho", "tacho"], ["queijeira", "queijeira"], ["tear", "tear"]]
 
 var feitos: Dictionary[StringName, int] = {}
 var _dizendo := &""                             ## a dica que esta na tela, para contar os dias
 
 
 func ouvir(nome: StringName, dados := {}) -> void:
+	if dados.get("quem") == Empreitada.QUEM:    # o que o Joao faz nao e a pessoa aprendendo
+		return
 	feitos[nome] = feitos.get(nome, 0) + 1
 	if nome in [&"construiu", &"pesquisou"]:
 		feitos[StringName("%s_%s" % [nome, dados.get("peca", dados.get("pesquisa", ""))])] = 1
@@ -49,7 +51,7 @@ func basico() -> bool:
 	return true
 
 
-## O que mostrar agora: {frase, alvo: &"" | pronto | vazio | sede | porta | visita (quem espera no portao) | nome de uma obra, barra: "" ou o que tocar na barra}
+## O que mostrar agora: {frase, alvo: &"" | pronto | vazio | sede | moita | porta | visita (quem espera no portao) | nome de uma obra, barra: "" ou o que tocar na barra}
 func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
 	_dizendo = &""
 	if not mundo.livre():                       # no ataque ninguem manda em nada
@@ -109,7 +111,7 @@ func _aperto(mundo: Mundo) -> Dictionary:
 		return _fala("")
 	for o in mundo.producao.maquinas():
 		if not o.saida.is_empty():
-			return _fala("Sem moeda? Tem coisa pronta: %s. Pegue e venda." % mundo.ajustes.construcao(o.id).nome.to_lower(), StringName(o.id))
+			return _fala("Sem moeda? Tem coisa pronta: %s. Pegue e venda." % _minusculo(mundo.ajustes.construcao(o.id).nome), StringName(o.id))
 	if mundo.economia.valor() > 0:
 		return _fala("Sem moeda para semente? Venda um pouco do que você guardou no caixote.", &"caixote")
 	return _fala("")
@@ -186,6 +188,10 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 		var casa := "casa_" + m.id
 		if pecas.get(casa, 0) > 0 and mundo.obras.todas(casa).is_empty():
 			return _fala("Falta escolher o lugar da casa %s %s. Toque no martelo." % [m.de, m.nome], &"", "construir")
+	for e: String in Ajustes.familias():        # sem o lugar de trabalho a familia nao faz nada
+		var onde: String = Ajustes.familias()[e].trabalho
+		if pecas.get(onde, 0) > 0 and mundo.vila.estado.has(mundo.vila.da_especie(e)) and mundo.obras.todas(onde).is_empty():
+			return _fala("Falta escolher o lugar: %s. Toque no martelo." % _minusculo(mundo.ajustes.construcao(onde).nome), &"", "construir")
 	if pecas.get("mesa", 0) > 0 and mundo.obras.todas("mesa").is_empty() and not _cansou(&"dica_mesa"):
 		return _dica(&"dica_mesa", "Falta a mesa da vila, onde todos jantam. Ela está no martelo.", &"", "construir")
 	if not mundo.obras.todas("mesa").is_empty() and not feitos.has(&"pos_na_mesa") and not _cansou(&"dica_comida"):
@@ -197,6 +203,8 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 		return _dica(&"dica_banca", "Ponha a banca: ali os vizinhos deixam o que fazem.", &"", "construir")
 	if not mundo.vila.banca.is_empty() and not mundo.obras.todas("banca").is_empty() and not feitos.has(&"pegou_da_banca") and not _cansou(&"dica_pegar"):
 		return _dica(&"dica_pegar", "Tem coisa nova na banca. É presente dos vizinhos: pegue!", &"banca")
+	if mundo.vila.estado.has(Empreitada.QUEM) and not mundo.vila.estado[Empreitada.QUEM].conheceu and not feitos.has(&"chamou") and not _cansou(&"dica_joao"):
+		return _dica(&"dica_joao", "O Mestre João já tem casa. Converse com ele: é quem abre terra nova.", &"casa_joao")
 	if not feitos.has(&"pedido_feito") and not _cansou(&"dica_pedido"):
 		for p in mundo.vila.pedidos:
 			if mundo.economia.total(p.item) >= p.n:
@@ -205,19 +213,15 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 	return _fala("")
 
 
-## Depois do comeco, o proximo desejo que falta: ideia, maquina, bicho, terra.
+## Depois do comeco, o proximo desejo que falta: terra, moita, casa maior, ideia, maquina.
 func _desejos(mundo: Mundo) -> Dictionary:
-	var terra := _terra(mundo, true)
-	if terra.frase != "":
-		return terra
+	for f: Dictionary in [_terra(mundo, true), _moita(mundo), _casa_maior(mundo)]:
+		if f.frase != "":
+			return f
 	for x: Array in IDEIAS:
 		var ideia: String = x[0]
 		var maquina: String = x[1]
 		if not mundo.obras.todas(maquina).is_empty():
-			if not mundo.producao.bicho(mundo.obras.todas(maquina)[0]).is_empty():
-				var f := _bicho(mundo, maquina)
-				if f.frase != "":
-					return f
 			continue
 		var qual := StringName("dica_" + (maquina if mundo.economia.sabe.get(ideia, false) else ideia))
 		if mundo.ajustes.pesquisa(ideia).antes != "" and not mundo.economia.sabe.get(mundo.ajustes.pesquisa(ideia).antes, false):
@@ -234,33 +238,36 @@ func _desejos(mundo: Mundo) -> Dictionary:
 	return _terra(mundo, false)
 
 
-## A primeira terra seca. `ja`: so se der para reviver agora, e entao vem antes dos outros desejos.
+## A primeira terra seca, depois que o Joao mora aqui. `ja`: so se der para abrir agora, e entao vem antes dos outros desejos.
 func _terra(mundo: Mundo, ja: bool) -> Dictionary:
 	var qual := &"dica_terra_ja" if ja else &"dica_terra"
-	if feitos.has(&"reviveu") or _cansou(qual):
+	if feitos.has(&"chamou") or feitos.has(&"reviveu") or not mundo.vila.chegou(Empreitada.QUEM) or _cansou(qual):
 		return _fala("")
 	for id in mundo.terras.todas():
 		if mundo.terras.vivas.has(id) or not mundo.terras.alcanca(id):
 			continue
-		var falta := mundo.por_que_nao_reviver(id)
+		var falta := mundo.por_que_nao_chamar(id)
 		if falta == "":
-			return _dica(qual, "A terra seca pode voltar a viver. %s: abra o caderno, em Terras." % mundo.terras.dados(id).nome, &"", "caderno")
+			return _dica(qual, "Chame o Mestre João para a %s. É no caderno, em Terras." % _minusculo(mundo.terras.dados(id).nome), &"", "caderno")
 		if not ja:
-			return _dica(qual, "A terra seca pode voltar a viver. %s: %s" % [mundo.terras.dados(id).nome, falta.left(1).to_lower() + falta.substr(1)])
+			return _dica(qual, "O Mestre João abre terra nova. %s: %s" % [mundo.terras.dados(id).nome, falta.left(1).to_lower() + falta.substr(1)])
 	return _fala("")
 
 
-## A criacao: a primeira comida e o primeiro carinho.
-func _bicho(mundo: Mundo, casa: String) -> Dictionary:
-	var fez := StringName("dica_come_" + casa)
-	for o in mundo.obras.todas(casa):
-		if o.receita < 0 and o.saida.is_empty() and o.entrada.is_empty() and not _cansou(fez):
-			var f := _alimentar(mundo, casa)
-			if f.frase != "":
-				_dizendo = fez
-				return f
-		if not feitos.has(&"carinho") and mundo.pode_carinho(o.q) and not _cansou(&"dica_carinho"):
-			return _dica(&"dica_carinho", "Faça um carinho nos bichos: a próxima vez rende em dobro.", StringName(casa))
+## O primeiro golpe da pessoa: na terra em obra, o que e pequeno e com ela.
+func _moita(mundo: Mundo) -> Dictionary:
+	if feitos.has(&"cortou") or mundo.terras.em_obra.is_empty() or _cansou(&"dica_moita") or mais_perto(mundo, &"moita", Vector2.ZERO).is_empty():
+		return _fala("")
+	return _dica(&"dica_moita", "O Mestre João tira o que é grande. Bata nas moitas e nas pedras: madeira e pedra na hora.", &"moita")
+
+
+## A primeira casa que ja da para aumentar.
+func _casa_maior(mundo: Mundo) -> Dictionary:
+	if feitos.has(&"aumentou") or _cansou(&"dica_casa"):
+		return _fala("")
+	for m in mundo.ajustes.moradores:
+		if m.especie != "" and mundo.por_que_nao_aumentar(m.id) == "":
+			return _dica(&"dica_casa", "A casa %s %s pode crescer, e aí sai mais %s por dia. Fale com o Mestre João." % [m.de, m.chama, mundo.ajustes.itens()[m.produz].nome.to_lower()], &"casa_joao")
 	return _fala("")
 
 
@@ -289,6 +296,12 @@ static func _pesquisa(mundo: Mundo, id: String) -> Dictionary:
 static func _como(mundo: Mundo, item: String) -> Dictionary:
 	if mundo.na_estacao(item):
 		return _planta(mundo, item, "É só colher quando ficar no ponto.", "Plante %s.")
+	for e: String in Ajustes.familias():
+		var f: Dictionary = Ajustes.familias()[e]
+		if f.faz == item and mundo.producao.por_dia.get(e, 0) > 0:
+			for o in mundo.obras.todas(f.trabalho):
+				var onde := _minusculo(mundo.ajustes.construcao(o.id).nome)
+				return _fala(("Tem %s para pegar na %s." if o.saida.get(item, 0) > 0 else "Sai %s todo dia na %s.") % [mundo.ajustes.itens()[item].nome.to_lower(), onde], StringName(o.id))
 	for r in mundo.ajustes.receitas:
 		if r.sai != item or mundo.obras.todas(r.maquina).is_empty() or not mundo.producao.sabe(r):
 			continue
@@ -307,6 +320,11 @@ static func _como(mundo: Mundo, item: String) -> Dictionary:
 		if f.frase != "":
 			return f
 	return _fala("")
+
+
+## "Granja da Filó" -> "granja da Filó"
+static func _minusculo(nome: String) -> String:
+	return nome.left(1).to_lower() + nome.substr(1)
 
 
 static func _planta(mundo: Mundo, id: String, crescendo: String, plante: String) -> Dictionary:
@@ -371,10 +389,18 @@ static func _tem(mundo: Mundo, alvo: StringName) -> bool:
 	return false
 
 
-## O canteiro que serve mais perto. {onde: Vector2, altura: float} ou vazio.
+## O canteiro que serve mais perto, ou a coisa pequena para tirar numa terra em obra. {onde: Vector2, altura: float} ou vazio.
 static func mais_perto(mundo: Mundo, alvo: StringName, perto_de: Vector2) -> Dictionary:
 	var melhor := {}
 	var menor := INF
+	if alvo == &"moita":
+		for terra in mundo.terras.em_obra:
+			for k in mundo.objetos.em(terra):
+				var o := mundo.objetos.lista[k]
+				if not o.grande and perto_de.distance_to(o.onde) < menor:
+					menor = perto_de.distance_to(o.onde)
+					melhor = {onde = o.onde, altura = 1.0}
+		return melhor
 	for q in mundo.cultivos.canteiros:
 		var d := Grade.centro(q).distance_to(perto_de)
 		if d < menor and _serve(mundo, q, alvo):

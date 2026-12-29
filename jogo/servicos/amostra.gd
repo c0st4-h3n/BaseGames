@@ -9,7 +9,7 @@ const HERANCA := ["sul", "leste", "oeste", "norte"]
 ## o dia em que o grandao de cada estacao vem com esta semente; a festa e no dia 14
 const DIAS := [12, 24, 40, 53]
 const HORA := 0.47                              ## logo antes de a vila ir para a praca
-const AMIZADE := {capivara = 4, tatu = 3, angola = 3, tamandua = 3, quati = 2, arara = 4, tucano = 2, sapo = 3, preguica = 2, onca = 3, jabuti = 2, lobo = 1}
+const AMIZADE := {capivara = 4, tatu = 3, joao = 3, galinha = 3, angola = 3, vaca = 4, tamandua = 3, quati = 2, ovelha = 2, arara = 4, tucano = 2, sapo = 3, preguica = 2, onca = 3, jabuti = 2, lobo = 1}
 
 ## peca x y [giro] [cor]
 const OBRAS := """
@@ -31,9 +31,9 @@ fonte 15 29
 casa_sapo 34 9
 casa_tamandua 24 -5
 casa_lobo -9 4
-galinheiro -4 9
-curral -9 9
-ovelheiro -13 9
+granja -4 9
+leiteria -9 9
+fiacao -13 9
 queijeira -3 5
 tear -6 5
 irrigador 23 5
@@ -158,8 +158,7 @@ static func montar(m: Mundo, estacao: int) -> void:
 	_bolsa(m, estacao)
 	m.dormir()
 	var ate := int(m.relogio.duracao_dia * HORA) # de manha cedo todos ainda estao em casa: chega com a praca enchendo
-	m.producao.correr(ate - m.relogio.passos)
-	m.relogio.passos = ate
+	m.adiantar(ate - m.relogio.passos)
 
 
 static func _por(m: Mundo, p: PackedStringArray) -> bool:

@@ -2,7 +2,7 @@ class_name Rotina
 extends RefCounted
 ## Onde esta cada vizinho e o que faz, em lugares simbolicos. A mesma hora do mesmo dia da sempre a mesma resposta:
 ## a tela transforma "praca" em metro, e pode perguntar quando quiser.
-## Quem manda, do mais forte para o mais fraco: ataque, festa, manha depois do ataque, visita, feira, dia de folga, a hora do dia.
+## Quem manda, do mais forte para o mais fraco: ataque, festa, a obra do Joao, manha depois do ataque, visita, feira, dia de folga, a hora do dia.
 
 ## fazendo -> a animacao dos moradores (docs/V1.md) que serve
 const GESTO := {
@@ -20,7 +20,7 @@ const NOITINHA: Array[StringName] = [&"jantar", &"descansar", &"janela"]
 const PASSEIO: Array[Array] = [[&"flores", &"andar", &"flores", &"olhar_agua"], [&"olhar_agua", &"andar", &"olhar_agua", &"sentar"],
 	[&"andar", &"flores", &"sentar", &"olhar_agua"], [&"andar", &"sentar", &"andar", &"flores"]]
 ## O jeito de cada um: na praca e no passeio, metade das vezes faz isto
-const MANIA := {"capivara": &"olhar_agua", "tatu": &"andar", "angola": &"conversar", "tamandua": &"flores", "quati": &"conversar", "arara": &"andar",
+const MANIA := {"capivara": &"olhar_agua", "tatu": &"andar", "joao": &"andar", "galinha": &"conversar", "angola": &"conversar", "vaca": &"sentar", "tamandua": &"flores", "quati": &"conversar", "ovelha": &"cochilar", "arara": &"andar",
 	"tucano": &"olhar_agua", "sapo": &"tocar", "preguica": &"cochilar", "onca": &"vigiar", "jabuti": &"sentar", "lobo": &"andar"}
 
 
@@ -54,6 +54,10 @@ static func _de_um(v: Vila, id: String, hora: StringName, noite: bool, sorte: Ra
 		return _em(&"praca", &"tocar" if id == "sapo" else _um([&"dancar", &"dancar", &"comer", &"conversar"], sorte))
 	if noite:
 		return _em(&"dentro", &"dormir")
+	if id == Empreitada.QUEM and v.obra_do_joao() != Grade.NADA: # enquanto ha luz e servico, e la que ele esta
+		var o := _em(&"passeio", &"ajudar")
+		o.alvo = v.obra_do_joao()
+		return o
 	if hora == &"manha":
 		if v.tarefas.has(id):
 			var t := _em(&"oficio" if v.tarefas[id] == Grade.NADA else &"passeio", &"ajudar")

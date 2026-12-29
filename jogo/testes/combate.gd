@@ -341,14 +341,13 @@ func teste_vila_nao_estraga() -> void:
 		_igual(JSON.stringify(m.para_dados(false).obras), antes, "tudo como estava")
 
 
-## O Torrao racha o cercado, mas o bicho nunca se machuca: nada do que e dele muda, e consertando volta tudo.
-func teste_criacao() -> void:
-	for id: String in ["galinheiro", "curral", "ovelheiro"]:
+## O Torrao racha o lugar de trabalho, mas o que e da familia fica: consertando volta tudo.
+func teste_lugar_de_trabalho() -> void:
+	for id: String in ["granja", "leiteria", "fiacao"]:
 		var m := mapa.mundo(ajustes)
 		m.economia.pecas[id] = 1
 		_certo(m.construir(id, Vector2i(18, 13)), "%s no lugar" % id)
 		var o := m.obras.em(Vector2i(18, 13))
-		o["bicho"] = "Mimosa"
 		o.saida["ovo"] = 2
 		var antes := o.duplicate(true)
 		var e := _vem(m, {torroes = 2})

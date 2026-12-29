@@ -1,9 +1,10 @@
 class_name Producao
 extends RefCounted
-## Maquinas, criacao e esteiras, em passos fixos.
+## Maquinas, lugares de trabalho das familias e esteiras, em passos fixos.
 ## Uma esteira empurra para o quadrado da frente. Se ela comeca encostada numa maquina ou no caixote, puxa dali.
 ## Maquina deixa passar direto o que nao usa: assim uma volta so (caixote, moinho, forno, caixote) serve para tudo e nunca entope.
-## Criacao (galinheiro, curral, ovelheiro) e uma maquina que come da roca: a mesma regra serve.
+## Lugar de trabalho (granja, leiteria, fiacao) nao come nada: a familia faz tantos por dia, um de cada vez, na parte clara.
+## Nele, `hoje` e quanto a familia faz neste dia, `cota` o que ainda falta sair e `falta` os passos ate o proximo.
 
 const CABEM := 2                                ## itens por quadrado de esteira
 const POR_MAQUINA := 4                          ## de cada item, quanto a esteira deixa em cada maquina. Nunca menos que duas receitas
@@ -12,7 +13,8 @@ const FILA_SEGUNDOS := 600.0                    ## a mao, no maximo o servico de
 signal entregou(id: String)                     ## chegou no caixote pela esteira
 signal terminou(o: Dictionary, id: String, quantos: int)
 
-var cancao := false                             ## dia de cancao do Sapo: a criacao rende em dobro
+var por_dia: Dictionary[String, int] = {}       ## especie -> quanto a familia faz hoje. Quem diz e a vila; depois de mudar, chamar repartir()
+var relogio: Relogio                            ## para o que sai do lugar de trabalho caber na luz que resta
 var _ajustes: Ajustes
 var _obras: Obras
 var _economia: Economia
@@ -31,7 +33,8 @@ var _cabe: Dictionary[Vector2i, Dictionary] = {} ## maquina -> {item: quantos a 
 var _valem: Dictionary[Vector2i, PackedInt32Array] = {} ## maquina -> receitas que ela pode fazer agora
 var _receitas: Dictionary[String, Array] = {}   ## maquina -> [Receita]
 var _sabe: Dictionary[Receita, bool] = {}       ## as aprendidas
-var _bicho: Dictionary[String, String] = {}     ## maquina que e criacao -> galinha, vaca ou ovelha
+var _trabalho: Dictionary[String, String] = {}  ## lugar de trabalho -> galinha, vaca ou ovelha
+var _foi := 0                                   ## passos ja andados neste correr(), que o relogio ainda nao contou
 var _melhores: Dictionary[String, Array] = {}   ## maquina -> [Receita], da que mais rende por segundo para a que menos
 
 
@@ -53,8 +56,8 @@ func _init(ajustes: Ajustes, obras: Obras, economia: Economia) -> void:
 			return x > y if x != y else chave(a) < chave(b))
 		_melhores[m] = lista
 	for c in ajustes.construcoes:
-		if c.criacao != "":
-			_bicho[c.id] = c.criacao
+		if c.trabalho != "":
+			_trabalho[c.id] = c.trabalho
 
 
 # ------------------------------------------------------------------ receitas
@@ -98,17 +101,22 @@ func usa(maquina: String, item: String) -> bool:
 
 
 func e_maquina(o: Dictionary) -> bool:
-	return not o.is_empty() and _receitas.has(o.id)
+	return not o.is_empty() and (_receitas.has(o.id) or _trabalho.has(o.id))
 
 
-## Todas as maquinas e criacoes postas, na ordem em que andam.
+## Todas as maquinas e lugares de trabalho postos, na ordem em que andam.
 func maquinas() -> Array[Dictionary]:
 	return _maquinas
 
 
-## O bicho que vive nesta obra, ou vazio.
-func bicho(o: Dictionary) -> String:
-	return _bicho.get(o.id, "") if not o.is_empty() else ""
+## A especie que trabalha nesta obra, ou vazio.
+func trabalho(o: Dictionary) -> String:
+	return _trabalho.get(o.id, "") if not o.is_empty() else ""
+
+
+## O que sai deste lugar de trabalho.
+func faz(o: Dictionary) -> String:
+	return Ajustes.familias()[trabalho(o)].faz if trabalho(o) != "" else ""
 
 
 ## A esteira do caixote leva este item para alguma maquina?
@@ -139,9 +147,10 @@ func ligar() -> void:
 			elif not (e_maquina(f) or f.id == Obras.CAIXOTE):
 				continue
 			_frente[q] = f
-		elif _receitas.has(o.id):
+		elif e_maquina(o):
 			_maquinas.append(o)
 			_ver_receitas(o)
+			_repartir(o)
 	for o in esteiras:
 		for v: int in [2, 1, 3]:                # de tras, e so depois dos lados
 			var d := (int(o.giro) + v) % 4
@@ -177,7 +186,7 @@ func _leva(e: Dictionary) -> bool:
 func _ver_receitas(o: Dictionary) -> void:
 	var valem := PackedInt32Array()
 	var cabe := {}
-	var lista: Array = _receitas[o.id]
+	var lista: Array = _receitas.get(o.id, [])
 	var so: String = o.get("so", "")
 	for i in lista.size():
 		var r: Receita = lista[i]
@@ -254,13 +263,13 @@ func _contar(q: Vector2i, id: String, n: int) -> void:
 # ------------------------------------------------------------------ andar
 ## Desta maquina ainda sai alguma coisa sem ninguem mexer nela?
 func rende(o: Dictionary) -> bool:
-	return e_maquina(o) and not o.rachada and (o.receita >= 0 or not o.saida.is_empty() or _escolher(o) >= 0)
+	return e_maquina(o) and not o.rachada and (o.receita >= 0 or not o.saida.is_empty() or _escolher(o) >= 0 or por_dia.get(trabalho(o), 0) > 0)
 
 
 ## Sem ninguem mexer, nada mais vai mudar.
 func parada() -> bool:
 	for o in _maquinas:
-		if not o.rachada and (o.receita >= 0 or _escolher(o) >= 0):
+		if not o.rachada and (o.receita >= 0 or _escolher(o) >= 0 or (o.get("cota", 0) > 0 and _luz() > 0)):
 			return false
 		if not o.saida.is_empty() and tem_saida(o.q):
 			return false
@@ -284,6 +293,12 @@ func passo() -> bool:
 			if o.falta <= 0:
 				_acabar(o)
 				mexeu = true
+		elif o.get("cota", 0) > 0:
+			if _luz() > 0:
+				o.falta -= 1
+				if o.falta <= 0:
+					_sair(o)
+					mexeu = true
 		elif not o.entrada.is_empty() and _comecar(o):
 			mexeu = true
 	for o in _ordem:
@@ -300,20 +315,77 @@ func passo() -> bool:
 
 ## Muitos passos de uma vez, com o mesmo resultado de um por um: quando so os relogios andam, pula ate a proxima maquina terminar.
 func correr(passos: int) -> void:
+	_foi = 0
 	while passos > 0:
 		passos -= 1
-		if passo() or passos == 0:
+		var mexeu := passo()
+		_foi += 1
+		if mexeu or passos == 0:
 			continue
 		var pula := passos
+		var clara := _luz() > 0                 # o proximo sempre cabe na luz que resta: o pulo nunca passa do anoitecer
 		for o in _maquinas:
-			if o.receita >= 0 and not o.rachada:
+			if not o.rachada and (o.receita >= 0 or (clara and o.get("cota", 0) > 0)):
 				pula = mini(pula, o.falta - 1)
 		if pula <= 0:
 			continue
 		for o in _maquinas:
-			if o.receita >= 0 and not o.rachada:
+			if not o.rachada and (o.receita >= 0 or (clara and o.get("cota", 0) > 0)):
 				o.falta -= pula
 		passos -= pula
+		_foi += pula
+	_foi = 0
+
+
+# ------------------------------------------------------------------ o que as familias fazem
+## Passos de parte clara que ainda ha hoje.
+func _luz() -> int:
+	return maxi(0, relogio.duracao_dia - relogio.passos - _foi) if relogio != null else roundi(_ajustes.dia * Relogio.PASSOS_POR_SEGUNDO)
+
+
+## Mudou `por_dia`: cada lugar de trabalho refaz a conta do que falta sair hoje.
+func repartir() -> void:
+	for o in _maquinas:
+		_repartir(o)
+
+
+## O que falta sai igual na luz que resta. Quem cresce, canta ou e consertado no meio do dia aperta o passo; ninguem perde o que ja esperava.
+func _repartir(o: Dictionary) -> void:
+	var especie := trabalho(o)
+	if especie == "":
+		return
+	var n: int = por_dia.get(especie, 0)
+	var era: int = o.get("hoje", 0)
+	var cota: int = o.get("cota", 0)
+	if n != era:
+		if cota == era:                         # ainda nao saiu nada: a conta comeca do zero
+			o.falta = 0
+		cota = maxi(0, cota + n - era)
+	o.hoje = n
+	o.cota = cota
+	if cota == 0:
+		o.falta = 0
+	elif not o.rachada:
+		var ate := maxi(1, _luz() / cota)
+		o.falta = ate if o.falta <= 0 else mini(o.falta, ate)
+
+
+## Ficou pronto mais um.
+func _sair(o: Dictionary, n := 1) -> void:
+	o.cota -= n
+	o.falta = maxi(1, (_luz() - 1) / o.cota) if o.cota > 0 else 0 # este passo ja foi
+	_somar(o.saida, faz(o), n)
+	terminou.emit(o, faz(o), n)
+
+
+## O dia virou: o que ainda nao saiu sai agora, menos do lugar rachado. Chamar antes de a vila decidir quem jantou.
+func virar() -> void:
+	for o in _maquinas:
+		if trabalho(o) != "":
+			if o.cota > 0 and not o.rachada:
+				_sair(o, o.cota)
+			o.hoje = 0; o.cota = 0; o.falta = 0
+	por_dia.clear()
 
 
 func _comecar(o: Dictionary) -> bool:
@@ -331,17 +403,10 @@ func _comecar(o: Dictionary) -> bool:
 
 func _acabar(o: Dictionary) -> void:
 	var r: Receita = _receitas[o.id][o.receita]
-	var n := r.quantos_sai
-	if _bicho.has(o.id):
-		if cancao:
-			n *= 2
-		if o.get("dobro", false):
-			o.erase("dobro")
-			n *= 2
-	_somar(o.saida, r.sai, n)
+	_somar(o.saida, r.sai, r.quantos_sai)
 	o.ultima = o.receita
 	o.receita = -1
-	terminou.emit(o, r.sai, n)
+	terminou.emit(o, r.sai, r.quantos_sai)
 
 
 ## Qual receita da para fazer agora. Reveza, para uma nao deixar a outra esperando.
@@ -591,6 +656,8 @@ func esquecido(o: Dictionary) -> bool:
 # ------------------------------------------------------------------ para a tela e para guardar
 ## Quanto do trabalho atual ja foi, de 0 a 1.
 func andamento(o: Dictionary) -> float:
+	if o.get("cota", 0) > 0:
+		return clampf(1.0 - float(o.falta) * o.hoje / (_ajustes.dia * Relogio.PASSOS_POR_SEGUNDO), 0.0, 1.0)
 	if o.receita < 0:
 		return 0.0
 	return 1.0 - float(o.falta) / (_receitas[o.id][o.receita].segundos * Relogio.PASSOS_POR_SEGUNDO)
@@ -602,13 +669,15 @@ func receita(o: Dictionary) -> Receita:
 
 ## Volta de um arquivo no meio do trabalho.
 func retomar(o: Dictionary, qual: int, falta: int) -> void:
-	if not e_maquina(o) or qual < 0 or qual >= _receitas[o.id].size():
+	if qual < 0 or qual >= receitas_de(o.id).size():
 		return
 	o.receita = qual
 	o.falta = clampi(falta, 1, roundi(_receitas[o.id][qual].segundos * Relogio.PASSOS_POR_SEGUNDO))
 
 
 func fazendo(o: Dictionary) -> String:
+	if o.get("cota", 0) > 0:
+		return faz(o)
 	return _receitas[o.id][o.receita].sai if o.receita >= 0 else ""
 
 

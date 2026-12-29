@@ -1,0 +1,17 @@
+[
+{"peca":"Seco_moita","nome":"Moita seca","grande":false,"golpes":1,"da":{"madeira":1},"com":"machado"},
+{"peca":"Arbusto","nome":"Arbusto","grande":false,"golpes":2,"da":{"madeira":1},"com":"machado"},
+{"peca":"Seco_tronco_2","nome":"Toco seco","grande":false,"golpes":3,"da":{"madeira":2},"com":"machado"},
+{"peca":"Seco_pedra_0","nome":"Pedra","grande":false,"golpes":2,"da":{"pedra":2},"com":"picareta"},
+{"peca":"Seco_pedra_1","nome":"Pedra","grande":false,"golpes":2,"da":{"pedra":2},"com":"picareta"},
+{"peca":"Seco_pedra_2","nome":"Pedra","grande":false,"golpes":2,"da":{"pedra":2},"com":"picareta"},
+{"peca":"Pedra","nome":"Pedra","grande":false,"golpes":2,"da":{"pedra":2},"com":"picareta"},
+{"peca":"Seco_tronco_0","nome":"Árvore seca","grande":true,"golpes":4,"da":{"madeira":3},"com":"machado"},
+{"peca":"Seco_tronco_1","nome":"Árvore seca","grande":true,"golpes":4,"da":{"madeira":3},"com":"machado"},
+{"peca":"Seco_tronco_3","nome":"Tronco seco","grande":true,"golpes":4,"da":{"madeira":3},"com":"machado"},
+{"peca":"Tronco_caido","nome":"Tronco caído","grande":true,"golpes":4,"da":{"madeira":3},"com":"machado"},
+{"peca":"Arvore","nome":"Árvore","grande":true,"golpes":5,"da":{"madeira":4},"com":"machado"},
+{"peca":"Ipe","nome":"Ipê","grande":true,"golpes":5,"da":{"madeira":4},"com":"machado"},
+{"peca":"Mangueira","nome":"Mangueira","grande":true,"golpes":5,"da":{"madeira":5},"com":"machado"},
+{"peca":"Rochedo","nome":"Rochedo","grande":true,"golpes":6,"da":{"pedra":8},"com":"picareta"}
+]

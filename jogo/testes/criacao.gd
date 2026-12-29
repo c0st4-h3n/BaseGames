@@ -1,5 +1,5 @@
 extends "res://testes/base.gd"
-## Receitas de varios ingredientes, bichos, carinho e o dia da cancao.
+## Receitas de varios ingredientes. As familias, que fazem ovo, leite e la, estao em familias.gd.
 
 const CX := Vector2i(13, 8)
 const AMIGOS := preload("res://testes/amigos.gd")
@@ -152,8 +152,8 @@ func teste_revezamento_e_escolha() -> void:
 	_certo(m.economia.caixote.broa > broa, "e a broa volta")
 
 
-## O que sai em mais de um, e a cadeia inteira de um milho ate o pao de queijo, sem ninguem carregar nada.
-func teste_do_milho_ao_pao_de_queijo() -> void:
+## O que sai em mais de um, e a cadeia inteira das familias ate o pao de queijo, sem ninguem carregar nada.
+func teste_da_vila_ao_pao_de_queijo() -> void:
 	_novo()
 	AMIGOS.ensinar(m, "capivara", 2)
 	m.construir("forno", Vector2i(20, 15))
@@ -162,66 +162,14 @@ func teste_do_milho_ao_pao_de_queijo() -> void:
 	m.producao.correr(301)
 	_igual(m.obras.em(Vector2i(20, 15)).saida, {"pao_de_queijo": 2}, "saem dois")
 	m.retirar(Vector2i(20, 15))
-	_volta(["galinheiro", "curral", "queijeira"])
-	m.construir("forno", Vector2i(26, 16))
-	m.economia.caixote.milho = 40
-	m.producao.correr(30000)
-	_igual(_tem("milho"), 0, "comeram o milho todo")
-	_certo(m.economia.caixote.ovo > 10 and m.economia.caixote.queijo > 4, "ovo %d, queijo %d" % [m.economia.caixote.ovo, m.economia.caixote.queijo])
-
-
-func teste_carinho() -> void:
-	_novo()
-	var q := Vector2i(17, 7)
-	m.construir("galinheiro", q); m.construir("moinho", Vector2i(20, 7))
-	_certo(m.producao.bicho(m.obras.em(q)) == "galinha" and m.producao.bicho(m.obras.em(Vector2i(20, 7))) == "", "galinheiro tem bicho, moinho nao")
-	_certo(not m.carinho(Vector2i(20, 7)) and not m.carinho(CX) and not m.carinho(Vector2i(1, 1)), "carinho so em bicho")
-	m.economia.mochila.milho = 6
-	_igual(m.abastecer(q), 6, "comida")
-	m.producao.correr(601)
-	_igual(m.obras.em(q).saida, {"ovo": 2}, "um milho, dois ovos")
-	_certo(m.pode_carinho(q) and m.carinho(q + Vector2i.ONE), "carinho, de qualquer canto da casa")
-	_certo(not m.pode_carinho(q) and not m.carinho(q), "um por dia")
-	m.producao.correr(1210)
-	_igual(m.obras.em(q).saida, {"ovo": 8}, "a seguinte em dobro, e so ela")
-	m.dormir()
-	_certo(m.carinho(q), "no outro dia, de novo")
-	m.economia.mochila.cancao = 1
-	AMIGOS.ensinar(m, "sapo", 1)
-	m.vila.usar("cancao")
-	_certo(m.dia_de_cancao(), "o Sapo cantou")
-	m.pegar(q)
-	m.economia.mochila.milho = 2
-	m.abastecer(q)
-	m.producao.correr(1210)
-	_igual(m.obras.em(q).saida, {"ovo": 12}, "cancao e carinho: 8, depois 4")
-	m.construir("forno", Vector2i(23, 7))
-	m.economia.mochila.abobora = 1
-	m.abastecer(Vector2i(23, 7))
-	m.producao.correr(300)
-	_igual(m.obras.em(Vector2i(23, 7)).saida, {"doce": 1}, "a cancao nao mexe com o forno")
-	m.dormir()
-	_certo(not m.dia_de_cancao(), "e acaba no fim do dia")
-
-
-## Sem comida nao rende, com fome nao perde nada, e o que nao comem nao entra.
-func teste_fome() -> void:
-	_novo()
-	var q := Vector2i(17, 7)
-	m.construir("curral", q)
-	m.dormir(); m.dormir()
-	_certo(m.obras.em(q).saida.is_empty(), "sem comida, sem leite")
-	m.economia.mochila.abobora = 5; m.economia.mochila.repolho = 3
-	_igual(m.abastecer(q), 2, "so repolho, e so o par")
-	_igual([m.economia.mochila.abobora, m.economia.mochila.repolho], [5, 1], "o resto fica na mao")
-	m.dormir()
-	_igual(m.obras.em(q).saida, {"leite": 1}, "de manha tem leite")
-	m.obras.em(q).rachada = true
-	m.economia.mochila.repolho = 4
-	_igual(m.abastecer(q), 0, "rachado nao recebe")
-	m.dormir()
-	_igual(m.obras.em(q).saida, {"leite": 1}, "nem trabalha")
-	_igual(m.pegar(q), 1, "mas o que ja estava pronto se pega")
+	for id: String in ["galinha", "vaca"]:
+		AMIGOS.ensinar(m, id, 1)
+	_volta(["granja", "leiteria", "queijeira", "forno"])
+	for dia in 6:
+		m.dormir()
+	_certo(m.economia.caixote.pao_de_queijo >= 6, "pao de queijo %d" % m.economia.caixote.pao_de_queijo)
+	# 18 ovos e 12 leites em 6 dias, e o ovo e o queijo do pao feito a mao: cada pao de queijo levou um ovo e dois leites, e o resto esta em algum lugar da volta
+	_igual([_tem("ovo") + _tem("pao_de_queijo") / 2, _tem("leite") + 2 * (_tem("queijo") + _tem("pao_de_queijo") / 2)], [19, 14], "e nada some")
 
 
 ## A mao vai so o que fecha receita, a que mais rende primeiro, e o que ficou sozinho volta.

@@ -22,25 +22,33 @@ func _lugar(m: Mundo, id: String, area: Rect2i) -> Vector2i:
 	return Grade.NADA
 
 
-func teste_reviver() -> void:
-	var m := _fazenda(399)
-	_igual(m.por_que_nao_reviver("sul"), "Falta 1 moeda.", "diz quanto falta")
-	_certo(not m.reviver("sul") and m.economia.moedas == 399, "e nao cobra")
-	_igual([m.por_que_nao_reviver("lua"), m.por_que_nao_reviver("fazenda")], ["Essa terra não existe.", "Essa terra não existe."], "nome inventado")
+## O que esta terra pede, na mao.
+func _pagar(m: Mundo, id: String) -> void:
 	m.economia.moedas = 99999
-	_certo("Reviva antes: Terra de baixo e Beira do lago." == m.por_que_nao_reviver("sudeste"), "canto pede as duas vizinhas: %s" % m.por_que_nao_reviver("sudeste"))
+	for x: String in m.terras.dados(id).get("custa", {}):
+		m.economia.mochila[x] = m.economia.mochila.get(x, 0) + int(m.terras.dados(id).custa[x])
+
+
+## O caminho inteiro de uma terra: ver testes/empreitada.gd para a obra em si.
+func teste_reviver() -> void:
+	var m := _fazenda()
 	var fatos := []
 	m.fato.connect(func(n: StringName, d: Dictionary) -> void: if n == &"reviveu": fatos.append(d.terra))
-	var q := _lugar(m, "vaso", m.terras.area("sul"))
-	_igual(q, Grade.NADA, "na terra seca nao cabe nada")
-	_certo(m.reviver("sul") and m.reviver("leste"), "reviveu")
-	_igual(m.economia.moedas, 99999 - 400 - 900, "pagou")
-	_certo("já está viva" in m.por_que_nao_reviver("sul") and not m.reviver("sul"), "duas vezes nao")
+	_igual(_lugar(m, "vaso", m.terras.area("sul")), Grade.NADA, "na terra seca nao cabe nada")
+	for id: String in ["sul", "leste"]:
+		_pagar(m, id)
+		_certo(AMIGOS.abrir_terra(m, id), "abriu %s: %s" % [id, m.por_que_nao_chamar(id)])
+		_igual(m.economia.moedas, 99999 - int(m.terras.dados(id).preco), "pagou")
+	_certo("já está viva" in m.por_que_nao_chamar("sul") and not m.chamar("sul"), "duas vezes nao")
 	var custa: Dictionary = m.terras.dados("sudeste").custa
-	_igual(m.por_que_nao_reviver("sudeste"), "Faltam %s." % m.lista(custa), "agora so falta o que os vizinhos fazem")
+	for id in m.economia.mochila:
+		m.economia.mochila[id] = 0
+	m.economia.moedas = 99999
+	_igual(m.por_que_nao_chamar("sudeste"), "Faltam %s." % m.lista(custa), "agora so falta o material")
 	for id: String in custa:
 		m.economia.mochila[id] = int(custa[id])
-	_certo(m.reviver("sudeste") and custa.keys().all(func(id: String) -> bool: return m.economia.mochila[id] == 0), "canto, e gastou tudo")
+	_certo(m.chamar("sudeste") and custa.keys().all(func(id: String) -> bool: return m.economia.mochila[id] == 0), "canto, e gastou tudo")
+	AMIGOS.limpar(m, "sudeste")
 	_igual(fatos, ["sul", "leste", "sudeste"], "avisou")
 	_certo(_lugar(m, "vaso", m.terras.area("sul")) != Grade.NADA and _lugar(m, "vaso", m.terras.area("sudeste")) != Grade.NADA, "e agora cabe")
 
@@ -56,10 +64,8 @@ func teste_canteiros() -> void:
 	_igual([m.economia.terra, precos, m.lote()], [36, [20, 20, 20, 20], 0], "a fazenda do comeco")
 	_certo(not m.comprar_terra(), "acabou o lugar")
 	for id in m.terras.todas():
-		for x: String in m.terras.dados(id).get("custa", {}):
-			m.economia.mochila[x] = int(m.terras.dados(id).custa[x])
-		_igual(m.por_que_nao_reviver(id), "", "%s na ordem da tabela" % id)
-		_certo(m.reviver(id), id)
+		_pagar(m, id)
+		_certo(AMIGOS.abrir_terra(m, id), "%s na ordem da tabela: %s" % [id, m.por_que_nao_chamar(id)])
 	_igual(m.maximo(), 96, "tudo vivo")
 	precos.clear()
 	while m.pode_comprar_terra():
@@ -87,7 +93,7 @@ func teste_o_que_falta() -> void:
 	_igual(m.falta_para("moinho"), "", "da")
 	_igual(m.falta_para("nada_disso"), "Isso não existe.", "nome inventado")
 	_igual(m.falta_para("forno"), "Descubra no laboratório: forno.", "pesquisa")
-	m.economia.sabe.curral = true
+	m.economia.sabe.queijeira = true
 	_igual(m.falta_para("queijeira"), "Faltam 2 ferragens.", "material")
 	_certo(not m.comprar_peca("queijeira") and m.economia.moedas == 9999, "sem material nao cobra")
 	m.economia.mochila.ferragem = 1; m.economia.caixote.ferragem = 1
@@ -146,7 +152,8 @@ func teste_chao_e_movel() -> void:
 			beira = Vector2i(x, 23)
 	if beira != Grade.NADA:
 		_certo("terra seca" in m.impede("vaso", beira) and m.impede("caminho_terra", beira) == "", "beirada: %s" % m.impede("vaso", beira))
-		m.reviver("sul")
+		_pagar(m, "sul")
+		AMIGOS.abrir_terra(m, "sul")
 		_igual(m.impede("vaso", beira), "", "reviveu, liberou")
 	else:
 		_certo(false, "sem beirada para conferir")
@@ -179,19 +186,23 @@ func teste_ida_e_volta() -> void:
 	AMIGOS.ensinar(m, "capivara", 5)
 	m.economia.mochila.ferragem = 9; m.economia.mochila.muda = 9; m.economia.mochila.tinta = 3
 	for id: String in ["sul", "leste", "sudeste"]:
-		m.reviver(id)
+		_pagar(m, id)
+		AMIGOS.abrir_terra(m, id)
 	while m.pode_comprar_terra():
 		m.comprar_terra()
-	for id: String in ["galinheiro", "forno", "caminho_terra", "esteira"]:
+	for id: String in ["forno", "caminho_terra", "esteira"]:
 		m.economia.pecas[id] = 9
-	var g := _lugar(m, "galinheiro", m.terras.area("sul"))
-	m.construir("galinheiro", g, 1)
+	m.economia.pecas.granja = 1
+	AMIGOS.ensinar(m, "galinha", 2)
+	m.vila.crescer("galinha")
+	var g := _lugar(m, "granja", m.terras.area("sul"))
+	m.construir("granja", g, 1)
 	var f := _lugar(m, "forno", m.terras.area("sudeste"))
 	m.construir("forno", f)
 	m.escolher(f, "farinha+leite+ovo")
 	m.economia.mochila.milho = 9; m.economia.mochila.farinha = 3; m.economia.mochila.ovo = 3; m.economia.mochila.leite = 3
-	m.abastecer(g); m.abastecer(f); m.carinho(g)
-	m.producao.correr(77)
+	m.abastecer(f)
+	m.adiantar(777)
 	var c := _lugar(m, "caminho_terra", m.terras.area("leste"))
 	m.construir("caminho_terra", c)
 	var texto := JSON.stringify(m.para_dados())
@@ -199,7 +210,8 @@ func teste_ida_e_volta() -> void:
 	n.com_ataques = false
 	_certo(n.de_dados(JSON.parse_string(texto)), "abre")
 	_igual(JSON.stringify(n.para_dados()), texto, "igual byte a byte")
-	_igual([n.terras.vivas.size(), n.maximo(), n.obras.em(f).so, n.pode_carinho(g), n.obras.em(g).dobro], [4, m.maximo(), "farinha+leite+ovo", false, true], "terras, escolha e carinho")
+	_igual([n.terras.vivas.size(), n.maximo(), n.obras.em(f).so, n.vila.familia("galinha"), n.obras.em(g).cota], [4, m.maximo(), "farinha+leite+ovo", 2, m.obras.em(g).cota], "terras, escolha e familia")
+	_certo(m.obras.em(g).cota in range(1, m.obras.em(g).hoje), "a granja no meio do dia: %s" % m.obras.em(g))
 	for i in 3:
 		m.dormir(); n.dormir()
 	_igual(JSON.stringify(n.para_dados()), JSON.stringify(m.para_dados()), "e tres dias depois continuam iguais")
@@ -239,24 +251,23 @@ func teste_partidas_antigas() -> void:
 	var antiga := mapa.mundo(ajustes)
 	_certo(antiga.de_dados({versao = 1, dia = 14, moedas = 50, canteiros = [[17, 12, "repolho", 1, false]], mochila = {repolho = 9}}), "abre a versao 1")
 	_igual([antiga.relogio.dia, antiga.economia.mochila.repolho, antiga.economia.pecas.besta], [1, 9, 1], "versao 1 recomeca os dias e ganha as pecas do comeco")
-	_certo(not antiga.de_dados({versao = 5, canteiros = []}) and not antiga.de_dados({versao = 0, canteiros = []}) and not antiga.de_dados({}), "versao mais nova ou sem versao: nao")
+	_certo(not antiga.de_dados({versao = 9, canteiros = []}) and not antiga.de_dados({versao = 0, canteiros = []}) and not antiga.de_dados({}), "versao mais nova ou sem versao: nao")
 
 
 ## Lixo em cada campo: ou abre com o que faz sentido, ou recusa. Nunca trava, nunca deixa numero negativo.
 func teste_desconfia_de_tudo() -> void:
 	var lixo: Array = [null, true, -5, 1e300, NAN, INF, "x", "", [], [1], [[1, 2]], {}, {milho = -4, x = 9}, {milho = "a"}, [null, {id = "forno"}, {id = "forno", q = "a"}, {id = "forno", q = [1e300, NAN]}, {id = "nada", q = [1, 1]}, {id = "cama", q = [18, 13]}]]
 	var m := _fazenda()
-	m.economia.pecas.forno = 1; m.economia.pecas.galinheiro = 1; m.economia.pecas.esteira = 9
-	m.construir("forno", Vector2i(17, 13)); m.construir("galinheiro", Vector2i(20, 13)); m.construir("esteira", Vector2i(19, 13))
-	m.economia.mochila.milho = 5
-	m.abastecer(Vector2i(20, 13)); m.abrir(Vector2i(17, 16)); m.carinho(Vector2i(20, 13))
-	m.producao.correr(50)
+	m.economia.pecas.forno = 1; m.economia.pecas.granja = 1; AMIGOS.ensinar(m, "galinha", 1); m.economia.pecas.esteira = 9
+	m.construir("forno", Vector2i(17, 13)); m.construir("granja", Vector2i(20, 13)); m.construir("esteira", Vector2i(19, 13))
+	m.abrir(Vector2i(17, 16))
+	m.adiantar(50)
 	var bom: Dictionary = JSON.parse_string(JSON.stringify(m.para_dados()))
 	var campos := []
 	for k: String in bom:
 		campos.append([k])
 	for i in bom.obras.size():
-		for k: String in ["id", "q", "giro", "cor", "rachada", "entrada", "saida", "itens", "receita", "falta", "ultima", "so", "carinho", "dobro", "vez"]:
+		for k: String in ["id", "q", "giro", "cor", "rachada", "entrada", "saida", "itens", "receita", "falta", "ultima", "so", "hoje", "cota", "vez"]:
 			campos.append(["obras", i, k])
 	for i in 5:
 		campos.append(["canteiros", 0, i])
@@ -274,7 +285,7 @@ func teste_desconfia_de_tudo() -> void:
 				continue
 			var ruim := _absurdo(n)
 			_certo(ruim == "", "%s = %s: %s" % [c, x, ruim])
-			n.producao.correr(50)
+			n.adiantar(50)
 	# terra que nao existe, canto sem as vizinhas, em ordem trocada
 	var d2: Dictionary = bom.duplicate(true)
 	d2.terras = ["sudeste", "leste", "sul", "lua", 4, null, "noroeste"]

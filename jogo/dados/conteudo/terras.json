@@ -1,10 +1,10 @@
 [
-{"id":"sul","nome":"Terra de baixo","canteiros":12,"area":[0,24,32,12],"preco":400,"lado":2},
-{"id":"leste","nome":"Beira do lago","canteiros":6,"area":[32,0,16,24],"preco":900,"lado":1},
-{"id":"oeste","nome":"Campo do pasto","canteiros":12,"area":[-16,0,16,24],"preco":1600,"custa":{"muda":3},"lado":3},
-{"id":"norte","nome":"Mata de cima","canteiros":6,"area":[0,-12,32,12],"preco":2600,"custa":{"ferragem":5},"lado":0},
-{"id":"sudeste","nome":"Baixada","canteiros":6,"area":[32,24,16,12],"preco":3800,"custa":{"ferragem":8,"muda":6},"antes":["sul","leste"]},
-{"id":"sudoeste","nome":"Barranco","canteiros":6,"area":[-16,24,16,12],"preco":5500,"custa":{"muda":12,"palha":4},"antes":["sul","oeste"]},
-{"id":"nordeste","nome":"Pedreira","canteiros":6,"area":[32,-12,16,12],"preco":10000,"custa":{"mapinha":4,"ferragem":12},"antes":["norte","leste"]},
-{"id":"noroeste","nome":"Nascente","canteiros":6,"area":[-16,-12,16,12],"preco":15000,"custa":{"mapinha":6,"muda":16},"antes":["norte","oeste"]}
+{"id":"sul","nome":"Terra de baixo","canteiros":12,"area":[0,24,32,12],"preco":280,"lado":2},
+{"id":"leste","nome":"Beira do lago","canteiros":6,"area":[32,0,16,24],"preco":630,"custa":{"madeira":25,"pedra":6},"lado":1},
+{"id":"oeste","nome":"Campo largo","canteiros":12,"area":[-16,0,16,24],"preco":1120,"custa":{"muda":3,"madeira":40,"pedra":8},"lado":3},
+{"id":"norte","nome":"Mata de cima","canteiros":6,"area":[0,-12,32,12],"preco":1820,"custa":{"ferragem":5,"madeira":50,"tijolo":4},"lado":0},
+{"id":"sudeste","nome":"Baixada","canteiros":6,"area":[32,24,16,12],"preco":2660,"custa":{"ferragem":8,"muda":6,"madeira":60,"pedra":10},"antes":["sul","leste"]},
+{"id":"sudoeste","nome":"Barranco","canteiros":6,"area":[-16,24,16,12],"preco":3850,"custa":{"muda":12,"palha":4,"madeira":60,"tijolo":8},"antes":["sul","oeste"]},
+{"id":"nordeste","nome":"Pedreira","canteiros":6,"area":[32,-12,16,12],"preco":7000,"custa":{"mapinha":4,"ferragem":12,"madeira":80,"tijolo":10},"antes":["norte","leste"]},
+{"id":"noroeste","nome":"Nascente","canteiros":6,"area":[-16,-12,16,12],"preco":10500,"custa":{"mapinha":6,"muda":16,"madeira":100,"pedra":20,"tijolo":12},"antes":["norte","oeste"]}
 ]
