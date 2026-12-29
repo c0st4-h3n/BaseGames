@@ -14,6 +14,7 @@ def hz(nota): return 440 * 2 ** ((midi(nota) - 69) / 12)
 
 def curva(n, *pontos):
     """Curva macia passando por (fracao, valor)."""
+    if n > SR: return np.interp(np.arange(n), np.linspace(0, n - 1, 2000), curva(2000, *pontos))      # mais de um segundo: faz pequena e estica
     x, y = zip(*pontos); a = np.interp(np.linspace(0, 1, n), x, y); m = max(3, n // 24) | 1
     j = np.hanning(m + 2)[1:-1]; return np.convolve(np.pad(a, m // 2, 'edge'), j / j.sum(), 'valid')[:n]
 
