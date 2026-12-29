@@ -1,10 +1,10 @@
 /* Materiais das peças soltas do mundo aberto (web/assets/mundo.json, feito por blender/z_pecas.py). Só definições: quem monta e espalha as peças é o MUNDO.
-   As peças usam também materiais já prontos do núcleo (casca, musgo, pedra, ferro, vela, cartoes), da Coutada (cou_casca, cou_folhas, cou_osso, cou_corda...) e do canil (z_tabua, z_palha, z_pardo, z_brasao, z_brasa...): carregue este arquivo depois de zonas/*.js.
+   As peças usam também materiais já prontos do núcleo (casca, musgo, pedra, ferro, vela, cartoes), da Coutada (cou_casca, cou_folhas, cou_osso, cou_corda...) e do canil (z_tabua, z_palha, z_pardo, z_brasao, z_brasa...). O material só é procurado na hora de usar: a ordem das tags não importa, mas zonas/coutada.js e zonas/canil.js precisam estar na página.
    Texturas novas: t_mun_mato.png (trigo, capim, junco, taboa), t_mun_ramos.png (pinho, cardo, galho pelado, cerca viva), t_mun_rocha.jpg, t_mun_carvao.jpg, t_mun_sebe.jpg. */
 'use strict';
 {
 const C = ENG.C, D = THREE.DoubleSide, m = (n, t, o) => J.material('mun_' + n, t, o);
-m('mato', 't_mun_mato.png', { cut: .4, side: D, sway: .6, tint: C(1.4, 1.18, .92) });
+m('mato', 't_mun_mato.png', { cut: .4, side: D, sway: .6, tint: C(1.46, 1.15, .82) });
 m('ramos', 't_mun_ramos.png', { cut: .4, side: D, tint: C(1.25, 1.2, 1.2) });
 m('galho', 't_mun_ramos.png', { cut: .4, side: D, tint: C(1.75, 1.75, 1.95) });
 m('branco', 't_casca.jpg', { side: D, tint: C(2.3, 2.3, 2.6) });

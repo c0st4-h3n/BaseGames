@@ -108,6 +108,7 @@ def parts():
         for j, dx in enumerate((-.034, .0, .034)):
             P.append(loft(f'unha_f{j}{s}', [((k * .163 + dx, -.425, .034), .012, .013), ((k * .163 + dx * 1.15, -.487, .008), 0, 0)], n=4, bone=M, paint='ferro_velho', front=cima, res=.7)); P.append(loft(f'unha_t{j}{s}', [((k * .153 + dx * .9, .405, .030), .011, .012), ((k * .153 + dx, .350, .008), 0, 0)], n=4, bone=Q, paint='ferro_velho', front=cima, res=.7))
     # caretas: beiço sobe e mostra o ferro, couro do focinho enruga, testa fecha
+    for p in acha(P, 'palpebra*'): p.ao = .55
     cr = acha(P, 'cranio')
     for s, k in (('.R', -1), ('.L', 1)):
         campo(cr, 'nojo' + s, (k * .058, -.93, 1.040), (.045, .13, .036), (k * .012, .004, .036)); campo(cr, 'franze', (k * .055, -.79, 1.200), (.05, .07, .05), (-k * .010, -.016, -.022)); campo(cr, 'sob_d' + s, (k * .045, -.77, 1.205), (.045, .06, .05), (0, 0, .024)); campo(cr, 'sob_f' + s, (k * .105, -.74, 1.20), (.045, .06, .05), (0, 0, .024))

@@ -106,7 +106,7 @@ const MAPA = (() => {
   ];
   /* ------------------------------------------------------------ lugares sem nome: um por quadra de 92 m, às vezes. tipo escolhido pela terra */
   const QL = 92, TIPOS = {
-    campo: ['carroca', 'espantalhos', 'cruz', 'cerca', 'poco', 'casebre', 'acampamento'], mata: ['acampamento', 'armadilhas', 'toras', 'cruz', 'casebre', 'menir'], serra: ['totem', 'menir', 'arco', 'cruz', 'acampamento'], solar: ['estatua', 'arco', 'cruz', 'carroca'], cinza: ['chamine', 'carroca', 'cruz', 'chamine'], alagado: ['barco', 'telhado', 'cruz', 'jaula'], brejo: ['barco', 'telhado', 'totem', 'jaula', 'cruz']
+    campo: ['carroca', 'espantalhos', 'cruz', 'curral', 'poco', 'casebre', 'acampamento'], mata: ['acampamento', 'armadilhas', 'toras', 'cruz', 'casebre', 'menir'], serra: ['totem', 'menir', 'arco', 'cruz', 'acampamento'], solar: ['estatua', 'arco', 'cruz', 'carroca'], cinza: ['chamine', 'carroca', 'cruz', 'chamine'], alagado: ['barco', 'telhado', 'cruz', 'jaula'], brejo: ['barco', 'telhado', 'totem', 'jaula', 'cruz']
   }, cacheL = new Map();
   const perigo = (x, z) => clamp((Math.hypot(x, z) - 60) / 560, 0, 1.6);   // quanto mais longe da vila, pior a companhia
   function daQuadra(i, j) {

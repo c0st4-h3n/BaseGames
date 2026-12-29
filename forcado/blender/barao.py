@@ -237,6 +237,7 @@ def parts():
     trompa('trompa', (.60, -.24, .93), eul(18, 0, -30) @ eul(0, 160, 0), 'trompa'); trompa('trompa_m', tuple(PEGA), eul(0, 0, 90), 'trompa_m')
     add(loft('cordao', [((.52, -.20, 1.10), .012, .012), ((.58, -.235, 1.0), .012, .012)], n=4, bone='trompa', paint='leather', col='#5a2a1c'))
     # ---------------- caretas
+    for p in acha(P, 'palp*', 'olheira*'): p.ao = .55
     cr, qx = acha(P, 'cranio'), acha(P, 'queixo'); fo = acha(P, 'focinho', 'disco', 'presinha*'); rec = lambda y: float(sm(-.33, -.60, y))
     for s, k in (('.R', -1), ('.L', 1)):
         campo(cr, 'sob_d' + s, (k * .055, -.41, 2.298), (.048, .12, .040), (0, -.006, .034)); campo(cr, 'sob_f' + s, (k * .140, -.38, 2.292), (.050, .12, .042), (0, -.004, .032)); campo(cr, 'franze', (k * .052, -.42, 2.292), (.048, .12, .038), (-k * .016, -.026, -.019))

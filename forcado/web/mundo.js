@@ -59,7 +59,7 @@ const MUNDO = (() => {
       /* clareiras e moitas: a densidade varia de lugar para lugar */
       const mancha = M.fbm(x / 34, z / 34, 2, 520), dens = Q[classe] * (erva || classe === 'mato' ? sm(.28, .62, mancha) * 1.35 : sm(.70, .42, mancha) * .55 + .55); if (b > dens) continue;
       if (o.w > .25 || o.e && o.ed < o.e.larg + C.est || erva && o.t > .25) continue; if (o.lugar && Math.hypot(x - o.lugar.x, z - o.lugar.z) < o.lugar.r + (erva ? -1.5 : C.est * .8)) continue; const h = q.alt && erva ? altNoPedaco(q, x, z) : o.h; if (h < AGUA - (Q.agua ? classe === 'arv' ? 1.1 : .5 : -.12)) continue;
-      const l = Q.l[classe], nome = l[c * l.length | 0]; if (C.incl < 5) { const k = Math.hypot(M.altura(x + .7, z) - h, M.altura(x, z + .7) - h) / .7; if (k > C.incl) continue; } const grande = /^(rocha|agulha)/.test(nome); poe(q, nome, x, h - C.afunda, z, g * 6.283, lerp(C.s[0], C.s[1], t * t * .4 + t * .6), grande ? 0 : classe === 'arv' ? .05 : .1);
+      const l = Q.l[classe], nome = l[c * l.length | 0]; if (C.incl < 5) { const k = Math.hypot(M.altura(x + .7, z) - h, M.altura(x, z + .7) - h) / .7; if (k > C.incl) continue; } const grande = /^(rocha|agulha)/.test(nome); poe(q, nome, x, h - C.afunda, z, nome.startsWith('pinho') ? .6 + (g - .5) * .87 : g * 6.283, lerp(C.s[0], C.s[1], t * t * .4 + t * .6), grande ? 0 : classe === 'arv' ? .05 : .1);
     }
     q.inst = q.fixas;
   }

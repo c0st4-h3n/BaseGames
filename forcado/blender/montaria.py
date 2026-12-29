@@ -237,6 +237,7 @@ def parts():
         if j in (0, 2): P.append(loft('ferro' + nm, [(tuple(p0 - d * .34), 0, 0), (tuple(p0 - d * .12), .055, .014), (tuple(p0 - d * .02), .034, .022), (tuple(p0 + d * .08), .030, .030)], n=6, bone=nm, paint='metal', tint='#77736a', rust=.6, res=.8))
         if j == 0: P.append(plate('flamula', [(0, 0), (.34, -.03), (.30, -.10), (.44, -.20), (.24, -.19), (0, -.16)], 0, at=tuple(b + d * L * .92), R=eul(0, 0, 80), bone='fita', paint='cloth', col='#6e2a26', folds=2, two=True, res=1., lv=1.1))
     # caretas: beiço levanta por cima das presas, couro do focinho dobra, testa pesa sobre os olhos
+    for p in acha(P, 'palpebra*'): p.ao = .55
     ca = acha(P, 'cabeca'); eu_ = lambda v: ((v - CA) @ CD, (v - CA) @ CF)
     for k, s in ((-1, '.R'), (1, '.L')):
         campo(ca, 'nojo' + s, cab(.96, k * .17, -.10), (.10, .20, .16), CF * .062 + V(k * .020, 0, 0)); campo(ca, 'franze', cab(.40, k * .20, .30), (.13, .16, .16), CF * -.050 + CD * .045); campo(ca, 'sob_d' + s, cab(.42, k * .15, .32), (.10, .14, .14), CF * .055)

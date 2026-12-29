@@ -101,11 +101,11 @@ const ROSTO = (() => {
     /* a boca estala, os olhos na ponta das hastes contam a verdade */
     caranguejo: { ritmo: [1, 1.8], vel: 8, vaga: 16, foge: [18, 9], pisca: [1.6, 5, .2, .3], tiques: [['ironia', 1, 1], ['riso', .7, .9], ['duvida', 1, 1.1], ['vesgo', 1, .9], ['cobica', 1, 1.2]], cada: [2, 5], aceno: 0, susto: 1.2, lim: [24, 16] },
     chaleira: { base: { sob_d: -.1 }, ritmo: [.95, 1.6], vel: 11, vaga: 7, foge: [14, 8], pisca: [2, 6, .16, .15], tiques: [['raiva', .5, .8], ['duvida', .9, 1], ['orgulho', .9, 1.2]], aceno: 1.2, susto: .5, lim: [20, 14] },
-    /* inimigos: `estados` diz a careta de cada estado; queixo = [osso, graus na fala, graus no golpe]; orelha = [graus para trás, graus em pé]; brilho = quanto os olhos piscam de luz */
+    /* inimigos: `estados` diz a careta de cada estado; queixo = [osso, graus na fala, graus no golpe]; orelha = [graus para trás, graus em pé]; brilho = quanto os olhos piscam de luz; frente = [x, z] para onde olha o olho esquerdo de quem tem olho de lado */
     barao: { queixo: ['mandibula', 22, 5], ganho: { palpi: .5, palp: .8 }, orelha: [26, 12], base: { sorri: .25, 'sob_d.L': -.3 }, ritmo: [1, 1.7], vel: 12, vaga: 4, pisca: [2, 5, .2, .1], fecha: 66, abreP: 12, lim: [16, 11], brilho: .12, tiques: [['nojo', .8, .8], ['riso', .7, 1], ['fareja', 1, .7]], cada: [2.5, 6] },
-    montaria: { queixo: ['jaw', 14, 6], orelha: [30, 14], tromba: 7, vel: 12, vaga: 5, pisca: [2, 6, .24, .1], fecha: 74, abreP: 6, lim: [14, 10], brilho: .2, tiques: [['fareja', 1, .9], ['nojo', .7, .7]], cada: [2, 5] },
+    montaria: { frente: [.88, .42], queixo: ['jaw', 14, 6], orelha: [30, 14], tromba: 7, vel: 12, vaga: 5, pisca: [2, 6, .24, .1], fecha: 74, abreP: 6, lim: [14, 10], brilho: .2, tiques: [['fareja', 1, .9], ['nojo', .7, .7]], cada: [2, 5] },
     monteiro: { queixo: ['queixo', 14, 8], orelha: [0, 0], vel: 12, vaga: 6, pisca: [2, 5, .16, .15], fecha: 60, abreP: 14, lim: [16, 10], brilho: .15, tiques: [['nojo', .6, .8], ['duvida', .8, 1], ['aperta', .8, .8]], base: { franze: .15 } },
-    sabujo: { queixo: ['jaw', 20, 5], orelha: [34, 16], vel: 16, vaga: 8, pisca: [1.6, 4, .15, .2], fecha: 74, abreP: 10, lim: [14, 10], brilho: .25, tiques: [['fareja', 1, .6], ['nojo', .7, .6], ['chama', .8, .6]], cada: [1.5, 4], base: { triste: .1 } },
+    sabujo: { frente: [.62, .76], queixo: ['jaw', 20, 5], orelha: [34, 16], vel: 16, vaga: 8, pisca: [1.6, 4, .15, .2], fecha: 74, abreP: 10, lim: [14, 10], brilho: .25, tiques: [['fareja', 1, .6], ['nojo', .7, .6], ['chama', .8, .6]], cada: [1.5, 4], base: { triste: .1 } },
     besteiro: { orelha: [18, 14], vel: 11, tiques: [['chama', .8, .6], ['duvida', 1, .9]], sopro: [2.0, .55], brilho: 0, cada: [1.5, 4] },
     batedor: { vel: 10, tiques: [['medo', .6, .8], ['triste', .8, 1.2]], sopro: [2.3, .75], brilho: .35, pisca: [1.4, 4, .2, .25], cada: [2, 5], base: { sob_d: .25 } }
   };
@@ -136,7 +136,9 @@ const ROSTO = (() => {
     }
     /* chamado por Char.update, antes de o esqueleto ser posto */
     quadro(dt) {
-      if (dt <= 0) return; const c = this.c, d = Math.hypot(J.cam.position.x - c.root.position.x, J.cam.position.z - c.root.position.z); this.d = d; const longe = d > (this.dono?.k ? PERTO : PERTO_NPC) && !this.falando || !c.root.visible;
+      /* loja aberta no meio da frase: o mundo para, mas a boca termina a palavra e fecha (relógio de parede) */
+      const ag = performance.now(); if (dt <= 0) { if (J.modo !== 'menu' || !this.falando && this.s[0] < .02) return; dt = clamp((ag - (this.rel ?? ag)) / 1000, 0, .05); this.rel = ag; if (dt <= 0) return; } else this.rel = ag;
+      const c = this.c, d = Math.hypot(J.cam.position.x - c.root.position.x, J.cam.position.z - c.root.position.z); this.d = d; const longe = d > (this.dono?.k ? PERTO : PERTO_NPC) && !this.falando && (!this.dono || UI.conversa?.n !== this.dono) || !c.root.visible;
       if (longe) { if (!this.longe) { this.longe = true; if (this.pele) for (const k in this.pele.w) this.pele.w[k] = 0; this.pele?.aplica(); } return; } if (this.longe) { this.longe = false; if (c.d.morfos && !this.pele) this.pele = new Pele(c); }
       this.t += dt; if (this.dono?.k) this.luta(); else { this.acompanha(); this.convive(dt); } this.falar(dt); this.careta(dt); this.olhar(dt); this.m.poe(this, dt); this.pele?.aplica();
     }
@@ -206,8 +208,8 @@ const ROSTO = (() => {
       const { s, x, k, osso, c } = f, w = f.pele?.w, X = n => x[IX[n]], b = s[1], fala = Math.max(s[0], .3 * f.som), resp = Math.sin(f.t * 1.75) * .5 + .5;
       if (osso.queixo) gira(osso.queixo, clamp(s[0] * k.boca + X('abre') * .5 + .012 * resp * k.respira + (k.reza && !f.falando && c.cur === 'idle' ? Math.max(0, Math.sin(f.t * 17) * Math.sin(f.t * 2.3) * .035) : 0) + f.tremor * .012, -.035, .62) / G);
       if (w) {
-        w.bico = s[1]; w.largo = s[2] + X('largo'); w.fecha = s[3]; w.lab_s = s[4] + X('lab_s') * (1 - .75 * f.som) * (1 - Math.min(1, 1.3 * s[3])); w.lab_i = s[5] + X('lab_i') * (1 - .75 * f.som) * (1 - Math.min(1, 1.3 * s[3])); w.fv = s[6]; w.lingua = s[7]; w.franze = X('franze'); w.bochecha = X('bochecha') + .25 * s[3] * f.som; w.queixinho = X('queixinho') + f.tremor * .45;
-        for (const l of LADO) { const so = X('sorri' + l) * (1 - .55 * Math.min(1, b)); w['sorri' + l] = so; w['triste' + l] = X('triste' + l) * (1 - .4 * Math.min(1, b)); w['nojo' + l] = X('nojo' + l) + .05 * resp; w['sob_d' + l] = X('sob_d' + l); w['sob_f' + l] = X('sob_f' + l); }
+        w.bico = s[1]; w.largo = s[2] + X('largo') * (1 - .8 * Math.min(1, b)); w.fecha = s[3]; w.lab_s = s[4] + X('lab_s') * (1 - .75 * f.som) * (1 - Math.min(1, 1.3 * s[3])); w.lab_i = s[5] + X('lab_i') * (1 - .75 * f.som) * (1 - Math.min(1, 1.3 * s[3])); w.fv = s[6]; w.lingua = s[7]; w.franze = X('franze'); w.bochecha = X('bochecha') + .25 * s[3] * f.som; w.queixinho = X('queixinho') + f.tremor * .45;
+        for (const l of LADO) { const so = X('sorri' + l) * (1 - .85 * Math.min(1, b)); w['sorri' + l] = so; w['triste' + l] = X('triste' + l) * (1 - .4 * Math.min(1, b)); w['nojo' + l] = X('nojo' + l) + .05 * resp; w['sob_d' + l] = X('sob_d' + l); w['sob_f' + l] = X('sob_f' + l); }
       }
       let pit = 0; for (const [i, l] of LADO.entries()) { const e = c.bones['olho' + l]; if (!e) continue; const [yaw, p] = f.mira(e, f.alvoOlho ?? J.cam.position, (i ? 1 : -1) * (k.fora ?? 4), k.lim); gira(osso['olho' + l], p, yaw); pit = p; }
       for (const l of LADO) if (osso['palp' + l]) { const q = clamp(X('palp' + l) + clamp(pit * .022, -.12, .4), -1.2, 1), z = q < 0 ? q * k.abreP : q * k.fecha; gira(osso['palp' + l], lerp(z, k.fecha, f.fech)); const i = clamp(X('palpi' + l), 0, 1.1); gira(osso['palpi' + l], -(i * k.sobeP + f.fech * 7) - Math.min(0, pit) * -.3); }
@@ -272,9 +274,10 @@ const ROSTO = (() => {
         const no = Math.max(X('nojo.R'), X('nojo.L')), fr = X('franze'); w.franze = fr + Math.max(0, -X('sob_d.R')) * .5; w.ruga = clamp(no * .9 + fr * .25 + .3 * f.nariz, 0, 1.3); w.narina = X('narina') * (.6 + .4 * Math.sin(t * 16)) + .3 * Math.max(0, ar) + .5 * f.nariz + .4 * (f.golpe ?? 0); w.largo = s[2] + X('largo'); w.bico = s[1]; w.lab_i = s[5] + X('lab_i') + .5 * no; w.bochecha = X('bochecha') + .35 * s[3] * f.som + .10 * ar; w.sopro = (k.sopro?.[1] ?? 0) * ar + (f.lq === 'mira' ? -.6 : f.lq === 'solta' || f.lq === 'dor' ? 1.1 : 0) * (vivo ? 1 : 0) - (vivo ? 0 : .5);
         for (const l of LADO) { w['sorri' + l] = X('sorri' + l); w['triste' + l] = X('triste' + l); w['nojo' + l] = X('nojo' + l) + .35 * f.nariz + .06 * ar; w['sob_d' + l] = X('sob_d' + l); w['sob_f' + l] = X('sob_f' + l); const q = X('palp' + l); w['fecha' + l] = clamp(Math.max(f.fech, q), 0, 1); w['abre' + l] = clamp(-q, 0, 1); }
       }
+      const fr = k.frente, rep = fr ? Math.atan2(fr[0], fr[1]) / G : 0, dobra = (q, a, lado, y = 0) => fr ? q.setFromEuler(eu.set(0, y * G, 0)).multiply(qc.setFromAxisAngle(va.set(fr[1], 0, -lado * fr[0]).normalize(), a * G)) : gira(q, a, y);
       for (const [i, l] of LADO.entries()) {
-        const lado = i ? 1 : -1, e = c.bones['olho' + l]; if (e && osso['olho' + l]) { const [yaw, p] = f.mira(e, J.cam.position, 0, k.lim); gira(osso['olho' + l], p, yaw + (f.lq === 'aberto' ? lado * -9 : 0)); }
-        if (osso['palp' + l]) { const q = clamp(X('palp' + l), -1.2, 1); gira(osso['palp' + l], lerp(q < 0 ? q * k.abreP : q * k.fecha, k.fecha, f.fech)); } if (osso['palpi' + l]) gira(osso['palpi' + l], -clamp(X('palpi' + l), 0, 1.1) * 24 - f.fech * 8);
+        const lado = i ? 1 : -1, e = c.bones['olho' + l]; if (e && osso['olho' + l]) { const [yaw, p] = f.mira(e, J.cam.position, lado * rep, k.lim); dobra(osso['olho' + l], p, lado, yaw + (f.lq === 'aberto' ? lado * -9 : 0)); }
+        if (osso['palp' + l]) { const q = clamp(X('palp' + l), -1.2, 1); dobra(osso['palp' + l], lerp(q < 0 ? q * k.abreP : q * k.fecha, k.fecha, f.fech), lado); } if (osso['palpi' + l]) gira(osso['palpi' + l], -clamp(X('palpi' + l), 0, 1.1) * 24 - f.fech * 8);
         if (osso['ore' + l]) { const o = X('orelha'), tq = Math.max(0, Math.sin(t * (1.3 + i * .37) + i * 2) - .93) * 14; gira(osso['ore' + l], (o < 0 ? -o * k.orelha[0] : -o * k.orelha[1]) + Math.sin(t * 34) * tq * 10 * (vivo ? 1 : 0)); }
       }
       if (osso.tromba) gira(osso.tromba, -k.tromba * clamp(Math.max(X('nojo.R'), X('nojo.L')) + .5 * X('narina') * Math.sin(t * 14), -.4, 1.2));

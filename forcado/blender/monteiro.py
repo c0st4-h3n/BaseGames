@@ -102,6 +102,7 @@ def parts():
     P.append(loft('cruzeta', [(zz(2.30, -.175), 0, 0), (zz(2.265, -.165), .016, .018, (1, 0, .3)), (zz(2.235, -.10), .018, .020, (1, 0, 0)), (zz(2.235, 0), .021, .024, (1, 0, 0)), (zz(2.235, .10), .018, .020, (1, 0, 0)), (zz(2.265, .165), .016, .018, (1, 0, 0)), (zz(2.30, .175), 0, 0)], n=5, bone=L, paint='ferro_m', seed=5, front=(0, -1, 0)))
     for j, z in enumerate((.66, 1.28, 1.95)): P.append(loft(f'corda{j}', [(zz(z), .029, .029), (zz(z + .13), .029, .029)], n=6, bone=L, paint='cinta', col='#7a6844', lam=[i / 7 for i in range(8)]))
     P.append(plate('trapo', [(-.05, .0), (.05, .0), (.075, -.16), (.03, -.15), (.045, -.33), (-.01, -.22), (-.05, -.29), (-.065, -.12)], 0, at=zz(2.10, 0, -.03), bone='trapo', paint='cloth', col='#6a2018', col2='#240a0a', two=True, res=1.1))
+    for p in acha(P, 'palp*'): p.ao = .5
     so, bg, ca = acha(P, 'sobr'), acha(P, 'bigodeR', 'bigodeL'), acha(P, 'cara')
     for s, k in (('.R', -1), ('.L', 1)):
         campo(so + ca, 'sob_d' + s, (k * .040, -.28, 1.908), (.038, .08, .05), (0, -.003, .026)); campo(so + ca, 'sob_f' + s, (k * .105, -.25, 1.910), (.042, .08, .05), (0, -.002, .026)); campo(so + ca, 'franze', (k * .035, -.28, 1.905), (.045, .08, .05), (-k * .010, -.008, -.018))
