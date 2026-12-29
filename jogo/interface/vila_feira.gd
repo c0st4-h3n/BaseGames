@@ -2,18 +2,20 @@ class_name VilaFeira
 extends VilaBandeja
 ## Sabado: a feira paga metade a mais, por dez coisas. Um toque vende uma, o dedo parado continua vendendo.
 
-const REPETE := 0.2
-
 var casas: Dictionary[String, Dictionary] = {}
 var _bolinhas: HBoxContainer
-var _segurado := ""
-var _espera := 0.0
+var _segura := FazendaSegurar.new("moeda")
+
+
+func montar(de: Mundo, camada: Control) -> void:
+	super(de, camada)
+	add_child(_segura)
 
 
 func encher() -> void:
 	limpar()
 	casas.clear()
-	_segurado = ""
+	_segura.parar()
 	chamar("Feira de sábado", "vila_feira")
 	bolsa(["moeda"])
 	var topo := VilaPecas.mancha(VilaPecas.MEL, 28, 12)
@@ -41,8 +43,7 @@ func encher() -> void:
 		p.add_child(Estilo.icone("moeda", 34))
 		p.add_child(Estilo.rotulo(str(roundi(i.venda * Vila.MAIS_FEIRA)), 28))
 		v.add_child(p)
-		b.button_down.connect(_vender.bind(id, true))
-		b.button_up.connect(func() -> void: _segurado = "")
+		_segura.ligar(b, _vender.bind(id))
 		g.add_child(b)
 		casas[id] = {botao = b, foto = f}
 	if casas.is_empty():
@@ -68,26 +69,16 @@ func atualizar() -> void:
 		casas[id].botao.modulate.a = 1.0 if n > 0 and cabe > 0 else 0.5
 
 
-func _process(delta: float) -> void:
-	if _segurado == "" or not visible:
-		return
-	_espera -= delta
-	if _espera <= 0.0:
-		_espera = REPETE
-		_vender(_segurado, false)
-
-
-func _vender(id: String, primeira: bool) -> void:
+## Um por vez, mesmo segurando: sao so dez, e da tempo de soltar. Falso quando nao da mais.
+func _vender(_quantos: int, id: String) -> bool:
 	var c := casas[id]
 	if not mundo.vila.vender_na_feira(id, 1):
-		_segurado = ""
-		if primeira:
+		if not _segura.segurando():
 			VilaPecas.negar(c.botao)
 			avisou.emit("Você não tem mais disso." if mundo.economia.total(id) <= 0 else "A feira já comprou tudo que cabia. Sábado que vem tem mais.")
-		return
-	if primeira:
-		_segurado = id
-		_espera = 0.5
+		return false
+	_segura.nota()
 	VilaPecas.voar(voo, id, meio_de(c.foto), onde_ele_esta(), 1, 90)
 	VilaPecas.pular(c.foto, 1.12)
 	atualizar()
+	return true

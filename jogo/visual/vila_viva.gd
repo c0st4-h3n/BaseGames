@@ -148,7 +148,7 @@ func dar_espaco(sim: bool) -> void:
 		return
 	_aberta = sim
 	if sim:
-		_levar_camera(_quadro[0] - Vector2(0, 0.28 / sin(_quadro[2])), _quadro[1] * 1.32, _quadro[2])
+		_levar_camera(_quadro[0] - Vector2(0, 0.28 / sin(_quadro[2])), _quadro[1] * 1.38, _quadro[2])
 	else:
 		_levar_camera(_quadro[0], _quadro[1], _quadro[2])
 
@@ -510,12 +510,14 @@ func _desenhar_pecas() -> void:
 		var s := sei[id]
 		if s.balao == &"" or s.dentro and not s.janela or s.longe or quantos >= MAX_BALOES and not s.conversa:
 			continue
+		if _conversa != "" and id != _conversa and gente[id].lugar().distance_to(sei[_conversa].fim) < 2.6:
+			continue                            # nao tampa o rosto de quem fala
 		quantos += 1
 		var k: int = _n - s.balao_em
 		var falta: int = s.balao_ate - _n
 		var e := 0.55 if k == 0 or falta <= 1 else (1.18 if k == 1 else (0.94 if k == 2 else 1.0))
 		var torto := 0.06 if k / 4 % 2 == 0 else -0.05
-		var lado := -0.75 if s.conversa and heroi.x > gente[id].lugar().x else 0.75      # do lado de fora da conversa, sem tampar o rosto
+		var lado := -0.75 if (heroi.x > gente[id].lugar().x if s.conversa else sin(gente[id].giro) > 0.3) else 0.75      # do lado de fora da conversa, ou o das costas: sem tampar o rosto
 		_pecas.por("Balao_" + String(s.balao), Transform3D(Basis(Vector3.BACK, torto).scaled(Vector3.ONE * e * 0.92), gente[id].topo() + (Vector3(lado * gente[id].raio(), 0.1, 0.0) if not s.janela else Vector3(lado * 0.6, 0.3, 0.1))))
 	roteiro.desenhar(_pecas, _n)
 	_pecas.terminar()

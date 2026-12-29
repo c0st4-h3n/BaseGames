@@ -144,6 +144,7 @@ func _fazer_rua(area: Control) -> void:
 	_no_canto(_acao, BOTAO, 14, 10)
 	_acao.button_down.connect(apertou.emit)
 	_acao.button_up.connect(soltou.emit)
+	Estilo.soltar_ao_sumir(_acao)
 	_rua.add_child(_acao)
 	_acao_icone = Estilo.icone("lanterna", 96)
 	_no_meio(_acao, _acao_icone, -20)

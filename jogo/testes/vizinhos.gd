@@ -264,12 +264,15 @@ func teste_conversa() -> void:
 		_certo(not vv.perto(heroi, (v.lugar() - heroi).normalized()).is_empty(), "%s: da para conversar" % id)
 		vv.encarar(id, heroi)
 		var fim := vv.onde(id) - VilaViva.EM_CIMA_DO_BALAO
-		_batidas(60)
-		_certo(v.lugar().distance_to(fim) < 0.45, "%s: a camera foi para %s e ele esta em %s, %s" % [id, fim, v.lugar(), v.fila])
+		_batidas(75)                            # da tempo de dar a volta na pessoa
+		_certo(v.lugar().distance_to(fim) < 0.15, "%s: a camera foi para %s e ele esta em %s, %s" % [id, fim, v.lugar(), v.fila])
 		_certo(absf(v.giro) < 0.75 or v.sentado, "%s: de lado para a camera, %.2f" % [id, v.giro])
 		_certo(v.lugar().distance_to(heroi) > 0.55, "%s: em cima da pessoa, %.2f" % [id, v.lugar().distance_to(heroi)])
 		_certo(absf(v.lugar().x - heroi.x) > 0.6 or v.lugar().y > heroi.y, "%s: atras da pessoa, em %s, ela em %s, %s, livres %s" % [id, v.lugar(), heroi, v.fazendo(),
 			VizinhoRoteiro.AO_LADO.map(func(x: Vector2) -> bool: return vv.caminhos.livre(heroi + x + Vector2(signf(x.x) * v.raio(), 0), 0.24))])
+		for outro in vv.gente:
+			var f := vv.gente[outro].lugar() - v.lugar()
+			_certo(outro == id or not vv.roteiro._pode_sair(outro) or absf(f.x) > 0.5 or f.y < 0.15 or f.y > 1.6, "%s: %s de pe na frente da conversa, a %s, %s" % [id, outro, f, vv.gente[outro].fila])
 		vv.encarar("", Vector2.INF)
 		_certo(not vv.sei[id].conversa, "soltou")
 		_batidas(20)
@@ -283,6 +286,37 @@ func teste_conversa() -> void:
 		_certo(not vv.sei[id].janela and v.chao == 0.0 and v.inclina == 0.0 and v.lugar().y > janela.y + 0.4, "%s: saiu da janela para conversar, %s" % [id, v.lugar()])
 		_certo(absf(v.lugar().x - heroi.x) > 0.6, "%s: do lado da pessoa, %s e %s" % [id, v.lugar(), heroi])
 		_igual(_dentro_de_algo(vv, id), "", "%s: fora das paredes" % id)
+		vv.encarar("", Vector2.INF)
+	for id: String in ["quati", "lobo", "tatu"]:                    # pego no ar: conta de onde ele cai
+		var v := vv.gente[id]
+		var de := Vector2(0.5, 19.0)
+		v.levar(de, 0.0)
+		v.mandar([{faz = &"pular", p = de + Vector2(1.2, 0), giro = 0.0, alto = 0.0}])
+		_batidas(3)
+		_certo(v.lugar() != de and v.lugar() != de + Vector2(1.2, 0), "%s: esta no ar, em %s" % [id, v.lugar()])
+		var heroi := de + Vector2(1.9, 0.1)
+		vv.encarar(id, heroi)
+		_batidas(50)
+		_certo(v.lugar().distance_to(vv.sei[id].fim) < 0.1, "%s: a camera foi para %s e ele caiu em %s" % [id, vv.sei[id].fim, v.lugar()])
+		_certo(v.lugar().distance_to(heroi) > 0.55, "%s: caiu em cima da pessoa" % id)
+		vv.encarar("", Vector2.INF)
+	for senta: bool in [true, false]:           # sentada, o tatu muda de lado; de pe, ela da licenca
+		var onca := vv.gente["onca"]
+		for id: String in TODOS:                # os outros longe
+			if id not in ["onca", "tatu"]:
+				vv.gente[id].levar(Vector2(-12, 20), 0.0)
+		onca.levar(Vector2(0.0, 19.6), 0.0)
+		onca.mandar([{faz = &"ficar", nome = &"sentar" if senta else &"parado"}])
+		onca.sentado = senta
+		var tatu := vv.gente["tatu"]
+		tatu.levar(Vector2(0.0, 18.8), 0.0)
+		vv.encarar("tatu", Vector2(1.0, 18.9))
+		for k in 70:
+			_batidas(1)
+			_certo(tatu.lugar().distance_to(Vector2(1.0, 18.9)) > 0.4, "tatu: atravessou a pessoa, em %s" % tatu.lugar())
+		var f := onca.lugar() - tatu.lugar()
+		_certo(tatu.lugar().distance_to(vv.sei["tatu"].fim) < 0.15 and (absf(f.x) > 0.6 or f.y < 0.15), "a onca tampa o tatu: ela em %s, ele em %s" % [onca.lugar(), tatu.lugar()])
+		_igual(onca.lugar().distance_to(Vector2(0.0, 19.6)) < 0.1, senta, "so quem esta de pe sai")
 		vv.encarar("", Vector2.INF)
 	_certo(vv.vista._fora.is_empty() or vv.vista._volta, "a vista ficou aberta")
 	_fechar()
@@ -355,6 +389,11 @@ func teste_pulo_cabe_na_tela() -> void:
 		jogo._fazer(&"conversar")
 		await _quadros(130)
 		_certo(c.visible, "%s: abriu a conversa" % id)
+		for i in 60:                            # ate ele chegar do lado da pessoa
+			if VizinhoRoteiro._chegou(v):
+				break
+			await _quadros(5)
+		await _quadros(10)
 		vv._fato(&"subiu", {morador = id})
 		vv.reagir(id, &"comemorar")
 		var alto := INF
@@ -363,8 +402,7 @@ func teste_pulo_cabe_na_tela() -> void:
 			await _quadros(1)
 			alto = minf(alto, cam.unproject_position(v.topo()).y)
 			baixo = maxf(baixo, cam.unproject_position(Vector3(v.lugar().x, 0, v.lugar().y)).y)
-		print("     pulo ", id, " alto ", roundi(alto), " baixo ", roundi(baixo), " balao ", roundi(c._balao.get_global_rect().position.y))
-		_certo(alto > 0.0, "%s: a cabeca saiu da tela, %.0f" % [id, alto])
+		_certo(alto > 0.0, "%s: a cabeca saiu da tela, %.0f, em %s, chao %.2f, sentado %s, camera %s, abriu %s, %s" % [id, alto, v.lugar(), v.chao, v.sentado, vv._quadro, vv._aberta, v.fila.map(func(x: Dictionary) -> StringName: return x.faz)])
 		_certo(baixo < c._balao.get_global_rect().position.y + 12.0, "%s: o pe entrou no balao, %.0f" % [id, baixo])
 		jogo._fechar_paineis()
 		await _quadros(20)
@@ -380,15 +418,16 @@ func teste_um_aceno_por_encontro() -> void:
 	_batidas(30)
 	var acenos := [0]
 	var acenando := [false]
-	var contar := func(n: int) -> void:
+	var contar := func(n: int, junto := false) -> void:
 		for i in n:
+			if junto:                           # ele segue a rotina, e a pessoa vai junto
+				vv.heroi = v.lugar() + v.frente() * 1.8
 			_batidas(1)
 			var a := v.fazendo() == &"acenar" or v._cima == &"acenar"
 			acenos[0] += int(a and not acenando[0])
 			acenando[0] = a
 	for volta in 2:
-		vv.heroi = v.lugar() + v.frente() * 1.8
-		contar.call(150)
+		contar.call(150, true)
 		_igual(acenos[0], volta + 1, "acenos")
 		vv.heroi = v.lugar() + Vector2(30, 0)
 		contar.call(10)

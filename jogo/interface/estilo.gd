@@ -122,6 +122,14 @@ static func pintar_redondo(b: Button, cor: Color, lado: float) -> void:
 		b.add_theme_stylebox_override(e, s)
 
 
+## Botao que avisa quando o dedo encosta e some na mesma hora (a tela abriu por cima): a Godot fica achando que ele continua
+## apertado e engole o `button_down` do toque seguinte. Isto solta o botao quando ele some.
+static func soltar_ao_sumir(b: BaseButton) -> void:
+	b.visibility_changed.connect(func() -> void:
+		if not b.is_visible_in_tree():
+			b.notification(Control.NOTIFICATION_FOCUS_EXIT))
+
+
 ## A zona de toque e o canto de baixo, na esquerda: o direcional nasce onde o polegar encostar.
 static func direcional() -> VirtualJoystick:
 	var d := VirtualJoystick.new()

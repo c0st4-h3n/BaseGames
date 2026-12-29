@@ -484,6 +484,13 @@ func levar(p: Vector2, para := 0.0, alto := 0.0) -> void:
 	_posicionar()
 
 
+## No meio de um pulo ele ja tem onde cair: [lugar, altura]. Fora disso, onde esta.
+func pouso() -> Array:
+	if not fila.is_empty() and fila[0].faz == &"pular" and int(fila[0].get("t", -1)) >= 0:
+		return [fila[0].p, float(fila[0].alto)]
+	return [lugar(), chao]
+
+
 func mandar(acoes: Array[Dictionary]) -> void:
 	var antes := fila
 	fila = acoes
@@ -717,6 +724,8 @@ func _pular(a: Dictionary) -> bool:
 		var longe: float = _lugar.distance_to(a.p)
 		a.ar = int(a.get("ar", clampi(roundi(longe / 0.3), 2, 5)))
 		a.pico = maxf(maxf(chao, a.alto) - chao, 0.0) + 0.16 + longe * 0.12 + float(a.get("por_cima", 0.0))
+		if a.get("miudo", false):               # so para acertar o lugar: mal sai do chao, e sem bracos para cima
+			a.pico = 0.07
 		if _nome != &"sentar":
 			_por(&"parado")
 		_passagem = 0
@@ -732,7 +741,7 @@ func _pular(a: Dictionary) -> bool:
 		_achata = 1.07
 		if a.t > 3:
 			inclina *= 0.4                      # sai da janela de cabeca, por baixo do toldo, e endireita no ar
-		if a.t == 1:
+		if a.t == 1 and not a.get("miudo", false):
 			_no_ar()
 		return false
 	if a.t == a.ar + 1:
@@ -804,7 +813,7 @@ func rodopiar() -> void:
 	_cima = &""
 	var senta := sentado
 	var resto := fila.duplicate()
-	var r: Array[Dictionary] = []
+	var r: Array[Dictionary] = [{faz = &"ficar", nome = &"sentar" if senta else &"parado", poses = 3, gesto = true}]     # toma folego: a camera abre antes do pulo
 	for i in 2:
 		r.append({faz = &"pular", p = _lugar, giro = giro, alto = chao, volta = TAU, ar = 6, por_cima = 0.34, gesto = true, nome = &"sentar" if senta else &"parado"})
 	if senta:

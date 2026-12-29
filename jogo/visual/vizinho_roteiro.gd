@@ -13,6 +13,7 @@ const MESA := [[Vector2(-0.45, -0.80), 0.37, 0.0, false], [Vector2(0.45, -0.80),
 	[Vector2(-1.45, -0.42), 0.25, 1.35, true], [Vector2(1.45, -0.42), 0.25, -1.35, true], [Vector2(-1.45, 0.50), 0.25, 1.65, true], [Vector2(1.45, 0.50), 0.25, -1.65, true],
 	[Vector2(-1.25, -1.42), 0.25, 0.75, true], [Vector2(1.25, -1.42), 0.25, -0.75, true], [Vector2(-0.45, 0.80), 0.37, PI, false], [Vector2(0.45, 0.80), 0.37, PI, false],
 	[Vector2(-1.25, 1.48), 0.25, 2.4, true], [Vector2(1.25, 1.48), 0.25, -2.4, true]]
+const LICENCA: Array[Vector2] = [Vector2(-1.9, -0.3), Vector2(1.9, -0.3), Vector2(-2.3, 0.4), Vector2(2.3, 0.4), Vector2(-1.7, -1.1), Vector2(1.7, -1.1), Vector2(-2.7, -0.4), Vector2(2.7, -0.4), Vector2(-0.6, -1.7), Vector2(0.6, -1.7)]
 const AO_LADO: Array[Vector2] = [Vector2(-0.8, -0.15), Vector2(0.8, -0.15), Vector2(-0.8, 0.2), Vector2(0.8, 0.2), Vector2(-0.65, -0.6), Vector2(0.65, -0.6), Vector2(-1.1, 0.0), Vector2(1.1, 0.0), Vector2(-0.55, 0.6), Vector2(0.55, 0.6)] ## mais o raio dele, para o lado
 ## O vidro da janela de cada casa, medido na malha: x, altura do rosto, z.
 const JANELAS := {"capivara": Vector3(0.48, 0.81, 0.84), "tatu": Vector3(0.02, 0.74, 0.56), "angola": Vector3(0.45, 0.93, 0.44), "tamandua": Vector3(0.55, 0.9, 0.62), "quati": Vector3(-0.5, 1.05, 0.7), "arara": Vector3(0.62, 0.93, 0.42),
@@ -1073,26 +1074,33 @@ func _na_festa(id: String, o: Dictionary, sorte: RandomNumberGenerator) -> Array
 func conversar(id: String, onde: Vector2) -> void:
 	var v := vv.gente[id]
 	var s := vv.sei[id]
-	var p := v.lugar()
+	var cai := v.pouso()                        # pego no meio de um pulo, conta de onde ele vai cair
+	var de: Vector2 = cai[0]
+	var no_ar: bool = de != v.lugar()
+	var senta: bool = v.sentado or (no_ar and cai[1] > 0.05)
+	var p := de
 	var d := p - onde
 	var da_janela: bool = s.janela               # quem joga tamparia a janela: ele pula para fora e fica do lado
-	var fica: bool = v.sentado and cos(v.giro) > 0.25 and (absf(d.x) > 0.7 or d.y > 0.1)
+	var fica: bool = v.sentado and not no_ar and cos(v.giro) > 0.25 and (absf(d.x) > 0.7 or d.y > 0.1)
 	var r: Array[Dictionary] = []
 	if v.carrega or v.segurando():
 		pegar(id, "")
 	if not fica:
-		if absf(d.x) < 0.65 + v.raio() or d.y > 0.35 or d.y < -0.5 or v.sentado or da_janela or vv.vista.tampado(p):
-			p = v.lugar()
+		if absf(d.x) < 0.65 + v.raio() or d.y > 0.35 or d.y < -0.5 or senta or da_janela or vv.vista.tampado(p) or _atras_de_alguem(id, p):
 			var menor := INF
 			for folga: float in [0.24, 0.04]:       # se nao couber em lugar nenhum, encosta no arbusto
 				if menor < INF:
 					break
 				for x: Vector2 in AO_LADO:          # a esquerda da pessoa fica bem em cima do balao da fala
 					var c := onde + x + Vector2(signf(x.x) * v.raio(), 0)
-					var n := c.distance_to(v.lugar()) + (0.0 if x.x < 0.0 else 0.35) + (0.9 if x.y < -0.4 else 0.0) + (4.0 if vv.vista.tampado(c) else 0.0)
+					var n := c.distance_to(de) + (0.0 if x.x < 0.0 else 0.35) + (0.9 if x.y < -0.4 else 0.0) + (4.0 if vv.vista.tampado(c) else 0.0)
 					for outro in vv.gente:
 						if outro != id and not vv.sei[outro].dentro and vv.gente[outro].lugar().distance_to(c + Vector2(0, 0.2)) < 0.8:
-							n += 1.0
+							n += 0.4 if _pode_sair(outro) else 1.0
+					if _atras_de_alguem(id, c):
+						n += 3.0
+					if _cruza(de, c, onde):
+						n += 1.4                    # dar a volta na pessoa demora
 					if n < menor and (vv.caminhos.livre(c, folga) or (_no_lote(id, c) and not _cenario.dentro(c, folga * 0.66))):
 						menor = n
 						p = c
@@ -1101,20 +1109,96 @@ func conversar(id: String, onde: Vector2) -> void:
 		if da_janela and p != Vector2.INF:
 			s.janela = false
 			r.append({faz = &"pular", p = p, giro = 0.0, alto = 0.0, por_cima = -0.04 - 0.12 * p.distance_to(v.lugar()), ar = 5})   # rente, por baixo do toldo
-		elif v.sentado:
+		elif senta:
 			r.append({faz = &"pular", p = p, giro = 0.0, alto = 0.0})
 			r.append({faz = &"chamar", f = _largar_toco.bind(id)})
-		elif p.distance_to(v.lugar()) > 0.15:
-			r.append({faz = &"virar", giro = atan2(p.x - v.lugar().x, p.y - v.lugar().y)})    # vira antes, para chegar no ponto certo
-			r.append({faz = &"ir", pontos = PackedVector2Array([p])})
+		elif p.distance_to(de) > 0.15:
+			r.append({faz = &"virar", giro = atan2(p.x - de.x, p.y - de.y)})    # vira antes, para chegar no ponto certo
+			r.append({faz = &"ir", pontos = _em_volta(de, p, onde)})
 		var olha := onde - p
 		r.append({faz = &"virar", giro = clampf(atan2(olha.x, olha.y + 0.6), -0.6, 0.6)})
+		r.append({faz = &"chamar", f = _acertar.bind(id)})     # por ultimo: ao virar, ele roda em cima de um pe
 	r.append({faz = &"ficar", nome = &"sentar" if fica and v.sentado else &"parado"})
 	s.fim = p
 	s.gestos.clear()
 	v.pressa = true
 	v.mandar(r)
+	_pedir_licenca(id, p, onde)
 	vv.balao(id, &"exclama" if mundo.vila.esperando == id else &"brilho", 12)
+
+
+
+static func _cruza(de: Vector2, p: Vector2, pessoa: Vector2) -> bool:
+	return Geometry2D.get_closest_point_to_segment(pessoa, de, p).distance_to(pessoa) < 0.6
+
+
+## Trocar de lado e dar a volta na pessoa, por tras se der.
+func _em_volta(de: Vector2, p: Vector2, pessoa: Vector2) -> PackedVector2Array:
+	var r := PackedVector2Array([p])
+	if _cruza(de, p, pessoa):
+		for lado: float in [-1.0, 1.0]:
+			var c := pessoa + Vector2(0, lado * 0.95)
+			if vv.caminhos.livre(c, 0.16):
+				r.insert(0, c + Vector2(signf(p.x - de.x) * 0.5, 0))
+				r.insert(0, c - Vector2(signf(p.x - de.x) * 0.5, 0))
+				break
+	return r
+
+
+## Quem esta de pe na rua, sem pulo nem festa, pode dar um passo para o lado.
+func _pode_sair(id: String) -> bool:
+	var v := vv.gente[id]
+	var s := vv.sei[id]
+	return not (s.dentro or s.janela or s.festa or s.conversa or v.sentado or v.dorme or v.chao > 0.05 or v.pouso()[0] != v.lugar() or mundo.vila.esperando == id)
+
+
+## Quem ficou entre os dois e a camera da licenca: sai para o lado e fica olhando a conversa.
+func _pedir_licenca(id: String, p: Vector2, pessoa: Vector2) -> void:
+	var meio := (p + pessoa) * 0.5
+	var ocupados: Array[Vector2] = [p, pessoa]
+	for outro in vv.gente:
+		if outro != id and not vv.sei[outro].dentro:
+			ocupados.append(vv.gente[outro].lugar())
+	for outro in vv.gente:
+		if outro == id or not _pode_sair(outro):
+			continue
+		var v := vv.gente[outro]
+		var esta := v.lugar()
+		if not [p, pessoa].any(func(q: Vector2) -> bool: return absf(esta.x - q.x) < 0.85 and esta.y > q.y - 0.55 and esta.y < q.y + 1.9):
+			continue
+		var melhor := Vector2.INF
+		var menor := INF
+		for x: Vector2 in LICENCA:
+			var c := meio + x
+			var n := c.distance_to(esta) + (1.5 if _cruza(esta, c, pessoa) or _cruza(esta, c, p) else 0.0)
+			if n < menor and vv.caminhos.livre(c, 0.24) and not ocupados.any(func(q: Vector2) -> bool: return q != esta and q.distance_to(c) < 0.75):
+				menor = n
+				melhor = c
+		if melhor == Vector2.INF:
+			continue
+		ocupados.append(melhor)
+		var vai: Array[Dictionary] = [{faz = &"virar", giro = atan2(melhor.x - esta.x, melhor.y - esta.y)}, {faz = &"ir", pontos = _em_volta(esta, melhor, pessoa)}]
+		vai.append({faz = &"virar", giro = atan2(meio.x - melhor.x, meio.y - melhor.y)})
+		vai.append({faz = &"ficar", nome = &"parado"})
+		v.mandar(vai)
+		vv.sei[outro].parte_em = maxi(vv.sei[outro].parte_em, vv.batidas() + 90)
+
+
+## Parou um pouco fora do lugar: um pulinho, e a camera acha ele onde combinaram.
+func _acertar(id: String) -> void:
+	var v := vv.gente[id]
+	if v.lugar().distance_to(vv.sei[id].fim) > 0.1:
+		v.fila.insert(1, {faz = &"pular", p = vv.sei[id].fim, giro = v.giro, alto = 0.0, miudo = true, ar = 2})
+
+
+## Alguem que nao pode sair entre este ponto e a camera: a conversa ficaria com a cabeca do outro no lugar do rosto.
+func _atras_de_alguem(id: String, p: Vector2) -> bool:
+	for outro in vv.gente:
+		if outro != id and not vv.sei[outro].dentro and not _pode_sair(outro):
+			var f := vv.gente[outro].lugar() - p
+			if absf(f.x) < 0.6 and f.y > 0.15 and f.y < 1.7:
+				return true
+	return false
 
 
 ## Conversando, olha quase sempre para quem joga, e de vez em quando para a pessoa ao lado.
