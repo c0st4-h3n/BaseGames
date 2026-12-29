@@ -146,7 +146,7 @@ func _ready() -> void:
 	add_child(vila_viva)
 	vila_viva.montar(mundo, cenario, ambiente, efeitos)
 	add_child(por_dentro)
-	por_dentro.montar(mundo, ambiente, efeitos)
+	por_dentro.montar(mundo, ambiente, efeitos, self)
 	por_dentro.saiu.connect(func() -> void: heroi.levar(_lugar_porta); ambiente.seguir(heroi.position, -1.0))
 	for t: Painel in telas.values():
 		t.montar(mundo)

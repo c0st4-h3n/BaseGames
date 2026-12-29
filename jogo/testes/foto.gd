@@ -137,6 +137,10 @@ func _ready() -> void:
 		jogo.hud.apertou.emit()
 		if a.age == "1":
 			jogo.hud.soltou.emit()
+	if a.has("casa"):                            # casa=cheia,noite,arrumar-cor (cenas de casa_estados.gd): uma foto por cena, num jogo novo cada; recorte=100
+		await _vila(jogo, (a.casa as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")), "res://testes/casa_estados.gd")
+		get_tree().quit()
+		return
 	if a.has("vila"):                            # vila=mesa,conversa-capivara-longa (cenas de vila_estados.gd): uma foto por cena, num jogo novo cada; recorte=77
 		await _vila(jogo, (a.vila as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")))
 		get_tree().quit()
@@ -163,8 +167,8 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-func _vila(jogo: Node, cenas: PackedStringArray, saida: String, recorte: int, quadros: int) -> void:
-	var estados: GDScript = load("res://testes/vila_estados.gd")
+func _vila(jogo: Node, cenas: PackedStringArray, saida: String, recorte: int, quadros: int, de := "res://testes/vila_estados.gd") -> void:
+	var estados: GDScript = load(de)
 	for nome in cenas:
 		if jogo == null:
 			Salvamento.new().apagar()

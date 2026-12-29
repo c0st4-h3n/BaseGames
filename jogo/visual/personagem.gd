@@ -56,6 +56,11 @@ func tem(gesto: StringName) -> bool:
 	return _corpo.tem(gesto)
 
 
+## Dentro de casa ele fica do tamanho dos moveis.
+func encolher(quanto: float) -> void:
+	_corpo.scale = Vector3.ONE * quanto
+
+
 ## Anda sozinho, em linha reta e sem esbarrar, ate `para`. Quem esta passeando esta ocupado.
 func passear(para: Vector2, chegou := Callable()) -> void:
 	_acao = &""
@@ -83,6 +88,14 @@ func pousar(gesto: StringName, onde: Vector2, giro: float, alto := 0.0) -> void:
 	_corpo.tocar(gesto)
 
 
+## Deitado de barriga para cima, com a cabeca para o fundo e o olho fechado. `alto` = altura do colchao.
+func deitar(pes: Vector2, alto: float) -> void:
+	pousar(&"parado", pes, 0.0, alto)
+	_corpo.rotation.x = -PI / 2
+	_trocar_rosto(true)
+	_piscar = 9999
+
+
 func pousado() -> bool:
 	return _pousado
 
@@ -92,6 +105,7 @@ func levantar() -> void:
 	if not _pousado:
 		return
 	_pousado = false
+	_de_pe()
 	_lugar = cenario.livre(_volta)
 	position = Vector3(_lugar.x, 0, _lugar.y)
 	_corpo.position.y = altura.call(_lugar) if altura.is_valid() else 0.0
@@ -100,10 +114,19 @@ func levantar() -> void:
 	_corpo.tocar(&"parado")
 
 
+func _de_pe() -> void:
+	_corpo.rotation.x = 0.0
+	_corpo.position.y = 0.0
+	_piscar = mini(_piscar, 30)
+	_trocar_rosto(false)
+
+
 ## Poe em outro lugar, olhando para a frente.
 func levar(onde: Vector2) -> void:
 	_rumo = Vector2.INF
-	_pousado = false
+	if _pousado:
+		_pousado = false
+		_de_pe()
 	_lugar = cenario.livre(onde)
 	if cenario.dentro(_lugar):
 		_lugar = cenario.vaga(onde)
