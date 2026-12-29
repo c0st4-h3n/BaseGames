@@ -143,6 +143,10 @@ func _ready() -> void:
 		await _vila(jogo, (a.vila as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")))
 		get_tree().quit()
 		return
+	if a.has("fazenda"):                         # fazenda=hud,caixote-cheio (cenas de fazenda_estados.gd), do mesmo jeito
+		await _vila(jogo, (a.fazenda as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")), "res://testes/fazenda_estados.gd")
+		get_tree().quit()
+		return
 	var n := int(a.get("quadros", "20"))
 	var fotos := int(a.get("fotos", "1"))
 	if a.has("perto"):
@@ -165,8 +169,8 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-func _vila(jogo: Node, cenas: PackedStringArray, saida: String, recorte: int, quadros: int) -> void:
-	var estados: GDScript = load("res://testes/vila_estados.gd")
+func _vila(jogo: Node, cenas: PackedStringArray, saida: String, recorte: int, quadros: int, de := "res://testes/vila_estados.gd") -> void:
+	var estados: GDScript = load(de)
 	for nome in cenas:
 		if jogo == null:
 			Salvamento.new().apagar()

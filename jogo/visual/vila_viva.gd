@@ -132,6 +132,8 @@ func refazer() -> void:
 		gente[id].segurar(null)
 		gente[id].fala = false
 		gente[id].carrega = false
+		gente[id].assentar(&"parado")
+		s.dentro = true                         # todos partem da propria porta
 		if cedo and o.lugar != &"portao" and o.lugar != &"dentro" and roteiro.tem_casa(id):
 			roteiro.guardar(id)                 # amanhece com todos em casa, e saem um de cada vez
 			s.chave = ""

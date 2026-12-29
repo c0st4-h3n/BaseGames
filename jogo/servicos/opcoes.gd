@@ -9,6 +9,7 @@ const LISTA := [
 	[&"som", "Sons", ["Ligados", "Mudos"], [true, false], 0, 0],
 	[&"musica", "Música", ["Ligada", "Muda"], [true, false], 0, 0],
 	[&"grafico", "Gráficos", ["Bonito", "Leve", "Mais leve"], [0, 1, 2], 0, 1],
+	[&"tremor", "Tremor", ["Ligado", "Desligado"], [true, false], 0, 1],
 	[&"passos", "Andar", ["Liso", "Em passos"], [false, true], 0, 2],
 	[&"poses", "Poses por segundo", ["8", "12", "15"], [8.0, 12.0, 15.0], 1, 2],
 ]

@@ -98,7 +98,9 @@ func teste_dia_inteiro() -> void:
 	_igual(m.relogio.passos, passos, "o tempo para com painel aberto")
 	(jogo.caixote._tudo as Button).pressed.emit()
 	_certo(m.economia.na_mochila() == 0 and m.economia.moedas > 90, "vendeu tudo")
-	(jogo.caixote._comprar["milho"][1][1] as Button).pressed.emit()
+	jogo.caixote.trocar(&"sementes")
+	for i in 5:
+		(jogo.caixote._comprar["milho"].botao as Button).pressed.emit()
 	_igual(m.economia.sementes.milho, 5, "comprou 5 de milho")
 	(jogo.caixote._terra as Button).pressed.emit()
 	_igual(m.economia.terra, 18, "comprou terra")

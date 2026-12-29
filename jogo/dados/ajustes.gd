@@ -32,7 +32,6 @@ var roupas: Array[Roupa]:
 @export_group("Tempo")
 @export var dia := 240.0                        ## segundos
 @export var noite := 60.0
-@export var dias := 10                          ## so ate a onda 2 tirar a tela do fim
 
 
 @export_group("Maquinas")
