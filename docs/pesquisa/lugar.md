@@ -11,7 +11,7 @@ https://raw.githubusercontent.com/godotengine/godot/4.8-stable/servers/rendering
 https://forum.godotengine.org/t/how-to-properly-utilize-unique-shader-data-across-10k-ish-sprites/131081
 
 **Luzes no Mobile.** 8 OmniLight por malha e 256 na vista. O brilho da janela é da malha (não custa luz); as 8 luzes de verdade vão para
-os lugares mais perto da câmera e trocam de dono só na batida, sem piscar.
+os lugares mais perto da câmera; a que troca de dono apaga em 0,2 s, muda de lugar e acende de novo.
 https://docs.godotengine.org/en/4.8/tutorials/3d/lights_and_shadows.html
 https://forum.godotengine.org/t/glitching-lights-with-godot-3d/149006
 

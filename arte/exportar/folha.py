@@ -102,7 +102,7 @@ def main():
         for f in ([int(x) for x in poses.split(',')] if poses else range(n)):
             t = f / 12 * sc.render.fps + .01; sc.frame_set(int(t), subframe=t - int(t)); dg = bpy.context.evaluated_depsgraph_get(); bm = bmesh.new()
             for o in obs:
-                if o.type != 'MESH' or o.name in esconder or o.name.split('_')[0] not in ('Corpo', 'Olhos', 'Boca', ferr): continue
+                if o.type != 'MESH' or o.name in esconder or not o.name.startswith(('Corpo_', 'Olhos_redondo', 'Boca_sorriso', 'Cabelo_' + op(a, '--cabelo', 'curto'), ferr)) or o.name.endswith('_chapeu'): continue
                 ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev, depsgraph=dg); me.transform(o.matrix_world); bm.from_mesh(me)
             me = bpy.data.meshes.new(f'{anim}_{f}'); bm.to_mesh(me); bm.free(); ms.append((f'{anim} {f}', me, Matrix()))
     else:

@@ -1,0 +1,386 @@
+{
+ "roupas": {
+  "chapeu_palha": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#D63B34"
+  },
+  "bone": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#4A8CC9"
+  },
+  "lenco": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#D9483B"
+  },
+  "gorro": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#F2B632"
+  },
+  "coroa_flor": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#F08FB0"
+  },
+  "chapeu_cangaceiro": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#A5683C"
+  },
+  "tiara_onca": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#E9A23B"
+  },
+  "camiseta": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_bracos"
+   ],
+   "natural": "#F0694F"
+  },
+  "camisa_xadrez": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_bracos"
+   ],
+   "natural": "#D9483B"
+  },
+  "camiseta_listrada": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco"
+   ],
+   "natural": "#2FA5A0"
+  },
+  "sueter": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_bracos"
+   ],
+   "natural": "#5BAA62"
+  },
+  "vestido": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_quadril"
+   ],
+   "natural": "#F08FB0"
+  },
+  "capa_chuva": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_bracos"
+   ],
+   "natural": "#F2B632"
+  },
+  "jardineira": {
+   "parte": "pernas",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_quadril",
+    "Corpo_pernas"
+   ],
+   "natural": "#4F80C4"
+  },
+  "bermuda": {
+   "parte": "pernas",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_quadril"
+   ],
+   "natural": "#A08A55"
+  },
+  "saia": {
+   "parte": "pernas",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_quadril"
+   ],
+   "natural": "#9B6BC2"
+  },
+  "botina": {
+   "parte": "pes",
+   "osso": "pe_E",
+   "esconde": [
+    "Corpo_pes"
+   ],
+   "natural": "#5C3A27"
+  },
+  "galocha": {
+   "parte": "pes",
+   "osso": "pe_E",
+   "esconde": [
+    "Corpo_pes"
+   ],
+   "natural": "#3E8E5A"
+  },
+  "oculos": {
+   "parte": "extra",
+   "osso": "cabeca",
+   "esconde": [],
+   "natural": "#3E4A5C"
+  },
+  "cachecol": {
+   "parte": "extra",
+   "osso": "tronco",
+   "esconde": [],
+   "natural": "#C8472F"
+  }
+ },
+ "corpos": {
+  "normal": {},
+  "baixinho": {
+   "corpo": [
+    0.9,
+    0.84,
+    0.9
+   ],
+   "cabeca": [
+    1.1,
+    1.18,
+    1.1
+   ]
+  },
+  "comprido": {
+   "corpo": [
+    0.97,
+    1.14,
+    0.97
+   ],
+   "tronco": [
+    0.94,
+    1,
+    0.94
+   ],
+   "cabeca": [
+    1.1,
+    0.878,
+    1.1
+   ],
+   "braco_E": [
+    0.94,
+    1,
+    0.94
+   ],
+   "braco_D": [
+    0.94,
+    1,
+    0.94
+   ],
+   "perna_E": [
+    0.94,
+    1,
+    0.94
+   ],
+   "perna_D": [
+    0.94,
+    1,
+    0.94
+   ]
+  },
+  "fofo": {
+   "corpo": [
+    1.08,
+    0.97,
+    1.08
+   ],
+   "tronco": [
+    1.14,
+    1,
+    1.2
+   ],
+   "cabeca": [
+    0.86,
+    1.05,
+    0.82
+   ],
+   "braco_E": [
+    1.12,
+    1,
+    1.12
+   ],
+   "braco_D": [
+    1.12,
+    1,
+    1.12
+   ],
+   "perna_E": [
+    1.1,
+    1,
+    1.1
+   ],
+   "perna_D": [
+    1.1,
+    1,
+    1.1
+   ]
+  }
+ },
+ "chapeu_no_cabelo": {
+  "raspado": 0.96,
+  "curto": 1.0,
+  "cacheado": 1.1,
+  "black": 1.22,
+  "trancas": 1.0,
+  "coque": 1.0,
+  "comprido": 1.0,
+  "rabo": 1.0
+ },
+ "animacoes": {
+  "parado": {
+   "poses": 24,
+   "laco": true,
+   "na_mao": "",
+   "boca_aberta": false,
+   "sentada": false
+  },
+  "andar": {
+   "poses": 8,
+   "laco": true,
+   "na_mao": "",
+   "boca_aberta": false,
+   "sentada": false
+  },
+  "cavar": {
+   "poses": 6,
+   "laco": false,
+   "na_mao": "Enxada",
+   "boca_aberta": false,
+   "sentada": false
+  },
+  "plantar": {
+   "poses": 5,
+   "laco": false,
+   "na_mao": "Saquinho",
+   "boca_aberta": false,
+   "sentada": true
+  },
+  "regar": {
+   "poses": 6,
+   "laco": false,
+   "na_mao": "Regador",
+   "boca_aberta": false,
+   "sentada": false
+  },
+  "colher": {
+   "poses": 6,
+   "laco": false,
+   "na_mao": "",
+   "boca_aberta": false,
+   "sentada": true
+  },
+  "comemorar": {
+   "poses": 10,
+   "laco": false,
+   "na_mao": "",
+   "boca_aberta": true,
+   "sentada": false
+  },
+  "acenar": {
+   "poses": 10,
+   "laco": false,
+   "na_mao": "",
+   "boca_aberta": true,
+   "sentada": false
+  },
+  "conversar": {
+   "poses": 12,
+   "laco": true,
+   "na_mao": "",
+   "boca_aberta": true,
+   "sentada": false
+  },
+  "presente": {
+   "poses": 10,
+   "laco": false,
+   "na_mao": "Cesta",
+   "boca_aberta": true,
+   "sentada": false
+  },
+  "entregar": {
+   "poses": 8,
+   "laco": false,
+   "na_mao": "Cesta",
+   "boca_aberta": false,
+   "sentada": false
+  },
+  "trabalhar": {
+   "poses": 8,
+   "laco": true,
+   "na_mao": "Martelo",
+   "boca_aberta": false,
+   "sentada": false
+  },
+  "comer": {
+   "poses": 8,
+   "laco": true,
+   "na_mao": "",
+   "boca_aberta": false,
+   "sentada": false
+  },
+  "dancar": {
+   "poses": 16,
+   "laco": true,
+   "na_mao": "",
+   "boca_aberta": true,
+   "sentada": false
+  },
+  "sentar": {
+   "poses": 12,
+   "laco": true,
+   "na_mao": "",
+   "boca_aberta": false,
+   "sentada": true
+  },
+  "assustar": {
+   "poses": 8,
+   "laco": false,
+   "na_mao": "",
+   "boca_aberta": true,
+   "sentada": false
+  },
+  "carinho": {
+   "poses": 12,
+   "laco": false,
+   "na_mao": "",
+   "boca_aberta": true,
+   "sentada": true
+  },
+  "consertar": {
+   "poses": 10,
+   "laco": false,
+   "na_mao": "Martelo",
+   "boca_aberta": false,
+   "sentada": false
+  },
+  "lanterna": {
+   "poses": 10,
+   "laco": false,
+   "na_mao": "Lanterna",
+   "boca_aberta": false,
+   "sentada": false
+  }
+ }
+}
