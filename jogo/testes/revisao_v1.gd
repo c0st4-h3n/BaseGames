@@ -93,6 +93,10 @@ func teste_um_carinho_por_dia() -> void:
 		_certo(n.construir("galinheiro", outro) and n.pode_carinho(outro), "a segunda ainda nao")
 		n.dormir()
 		_certo(n.pode_carinho(q), "e amanha todas podem")
+	m.carinho(q)                                # guardada de um dia para o outro: o carinho de ontem nao conta
+	m.retirar(q)
+	m.dormir()
+	_certo(m.construir("galinheiro", q) and m.pode_carinho(q), "guardada ontem, hoje ela pode de novo")
 
 
 ## O que a tela diz que cada item faz tem de ser verdade: quem le "conserta" e tem ferragem na mao espera consertar.
@@ -107,3 +111,56 @@ func teste_ferragem_faz_o_que_diz() -> void:
 	var conserta := m.consertar(q)
 	_igual("conserta" in ajustes.itens().ferragem.para, conserta, "o texto fala em consertar so se a ferragem conserta")
 	_certo(ajustes.construcoes.any(func(c: Construcao) -> bool: return c.tipo == "producao" and c.custa.has("ferragem")), "e maquina pede ferragem")
+
+
+## O Quati vende so o que sobra: o que um vizinho ou a cidade ja pediu fica guardado, mesmo com a mochila cheia.
+func teste_quati_guarda_o_que_pediram() -> void:
+	for lista: String in ["pedidos", "encomendas", ""]:
+		var m := _novo({"capivara": 1, "quati": 3})
+		m.economia.mochila.repolho = 40
+		m.vila.estado.quati.comeu = true
+		m.vila.pedidos = []
+		m.vila.encomendas = []
+		if lista != "":
+			m.vila.get(lista).append({de = "capivara", item = "repolho", n = 20, prazo = 3, moedas = 100, ate = 9})
+		var v := m.vila._vender_sobra()
+		_igual(m.economia.mochila.repolho, 40 if lista != "" else 35, "com repolho em %s: %s" % [lista if lista != "" else "nada", v])
+
+
+## Quantas maquinas rachadas seguem rachadas depois de dormir.
+func _rachar_e_dormir(m: Mundo, quantas: int) -> int:
+	var viz := Vizinhanca.new(m)
+	m.economia.pecas.moinho = quantas
+	for i in quantas:
+		m.construir("moinho", viz.lote(m.ajustes.construcao("moinho").lado))
+	var moinhos := m.obras.todas("moinho")
+	_igual(moinhos.size(), quantas, "moinhos no lugar")
+	for o in moinhos:
+		o.rachada = true
+	m.dormir()
+	return m.obras.todas("moinho").filter(func(o: Dictionary) -> bool: return o.rachada).size()
+
+
+## Os vizinhos consertam mesmo, nao so contam que consertaram: o Tatu uma por manha, e depois do ataque um conserto para cada dois vizinhos.
+func teste_vizinhos_consertam_de_verdade() -> void:
+	_igual(_rachar_e_dormir(_novo({"capivara": 1}), 3), 3, "sem o Tatu, em noite calma, ninguem conserta")
+	_igual(_rachar_e_dormir(_novo({"tatu": 1}), 3), 2, "o Tatu conserta uma por manha")
+	var m := _novo({"capivara": 1, "angola": 1, "arara": 1, "sapo": 1})
+	m.com_ataques = true
+	while m.sinal().get("quando", "") != "hoje":
+		m.dormir()
+	_igual(_rachar_e_dormir(m, 4), 2, "depois do ataque, quatro vizinhos consertam duas")
+
+
+## O Tamandua rega tres canteiros com sede, e a planta deles cresce no dia seguinte.
+func teste_tamandua_rega_de_verdade() -> void:
+	for nivel: int in [0, 1]:
+		var m := _novo({"tamandua": nivel})
+		var sede := 0
+		m.comecar(COMECO, "milho")
+		for q in COMECO:                        # comeca pronto: volta a ser broto
+			m.cultivos.canteiros[q].idade = 0
+		m.dormir()
+		for q in m.cultivos.canteiros:
+			sede += int(m.cultivos.com_sede(q))
+		_igual(sede, COMECO.size() - 3 * nivel, "com sede de manha, Tamandua no nivel %d" % nivel)
