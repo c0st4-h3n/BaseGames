@@ -8,6 +8,7 @@ signal pediu_relatorio
 signal pediu_teste
 signal pediu_replay
 signal pediu_recomeco
+signal pediu_amostra
 
 const LARGURA := 1190.0
 const FIGURAS := {&"som": "som", &"musica": "musica", &"grafico": "estrela", &"passos": "mover", &"poses": "relogio", &"tremor": "tremor"}
@@ -17,6 +18,7 @@ var _copiar: Button
 var _apagar: Button
 var _replay: Button
 var _continuar: Button
+var amostra: Button
 
 
 func montar(opcoes: Opcoes) -> void:
@@ -52,11 +54,14 @@ func montar(opcoes: Opcoes) -> void:
 	c.add_child(fim)
 	_replay = _tarefa(fim, "replay", "Rever o ataque")
 	_replay.pressed.connect(pediu_replay.emit)
+	amostra = _tarefa(fim, "casinha_passaro" if not Amostra.aberta() else "sair", "Ver uma vila pronta" if not Amostra.aberta() else "Voltar para a minha fazenda")
+	amostra.pressed.connect(pediu_amostra.emit)
 	_copiar = _tarefa(fim, "livro", "Copiar relatório")
 	_copiar.pressed.connect(func() -> void: pediu_relatorio.emit(); _dizer(_copiar, "Copiado! É só colar"))
 	_tarefa(fim, "rapido", "Teste de velocidade").pressed.connect(pediu_teste.emit)
 	_apagar = _tarefa(fim, "nova", "Fazenda nova")
 	_apagar.pressed.connect(pediu_recomeco.emit)
+	_apagar.visible = not Amostra.aberta()     # recomecar mexe na fazenda de verdade: so de dentro dela
 
 
 ## Um ajuste: a figura, o nome e as escolhas, uma do lado da outra.

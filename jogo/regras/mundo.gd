@@ -40,6 +40,7 @@ var _sinal := [[], {}]
 var _caidos: Array = []                         ## o que as Poeiras largaram no chao esta noite: [de onde, item]
 var _cargas := {}                               ## o que cada Poeira leva agora: quem -> [de onde, item]
 var restos: Dictionary[Vector2i, bool] = {}     ## canteiros onde comeram a planta e ninguem mexeu ainda
+var _mimadas: Dictionary[String, int] = {}      ## criacoes guardadas hoje depois do carinho: por de novo nao da outro
 
 
 func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> void:
@@ -178,6 +179,7 @@ func _virar(na_cama: bool) -> void:
 	var resumo := cultivos.virar()
 	_irrigar()
 	relogio.virar()
+	_mimadas.clear()
 	resumo.ataque = _amanhecer()
 	resumo.dia = relogio.dia
 	resumo.nova_estacao = Calendario.dia_da_estacao(relogio.dia) == 1
@@ -214,12 +216,10 @@ func _atender(feitas: Array) -> void:
 
 ## Ninguem fica preso: sem moeda, sem semente que sirva agora, sem colheita e sem planta, aparecem sementes no caixote.
 func _socorrer() -> int:
-	var barata := da_estacao()[0]
+	var barata := mais_barata()
 	for c in da_estacao():
 		if economia.sementes[c.id] > 0:
 			return 0
-		if c.semente < barata.semente:
-			barata = c
 	if economia.valor() > 0 or economia.moedas >= barata.semente:
 		return 0
 	for q in cultivos.canteiros:
@@ -416,6 +416,9 @@ func _amanhecer() -> Dictionary:
 		_somar_em(x[0], x[1], 1)
 	_caidos.clear()
 	_cargas.clear()
+	for id: String in vila.abertas.keys():      # levaram o prato que estava pela metade: o proximo igual vem inteiro
+		if not vila.mesa.has(id):
+			vila.abertas.erase(id)
 	for q in obras.feitas:
 		var o := obras.feitas[q]
 		if o.get("caida", false):
@@ -444,6 +447,11 @@ func da_estacao() -> Array[Cultivo]:
 		if c.estacao == e:
 			r.append(c)
 	return r
+
+
+## A semente mais barata de hoje: e a que aparece na porta de quem ficou sem nada.
+func mais_barata() -> Cultivo:
+	return da_estacao().reduce(func(a: Cultivo, b: Cultivo) -> Cultivo: return b if b.semente < a.semente else a)
 
 
 func na_estacao(id: String) -> bool:
@@ -794,7 +802,10 @@ func construir(id: String, q: Vector2i, giro := 0) -> bool:
 		economia.pecas[id] -= 1
 	elif c.tipo != "vila" or falta_para(id) != "":
 		return false
-	obras.por(id, q, Vector2i.ONE * c.lado, posmod(giro, 4))
+	var o := obras.por(id, q, Vector2i.ONE * c.lado, posmod(giro, 4))
+	if _mimadas.get(id, 0) > 0:
+		_mimadas[id] -= 1
+		o.carinho = relogio.dia
 	mudou_bolsa.emit()
 	return _obrou(q, &"construiu", {peca = id})
 
@@ -824,6 +835,8 @@ func retirar(q: Vector2i) -> bool:
 	var o := obras.em(q)
 	obras.tirar(o.q)
 	economia.pecas[o.id] += 1
+	if o.get("carinho", 0) == relogio.dia:
+		_mimadas[o.id] = _mimadas.get(o.id, 0) + 1
 	_esvaziar(o)
 	mudou_bolsa.emit()
 	return _obrou(o.q, &"retirou", {peca = o.id})
@@ -1067,6 +1080,9 @@ func para_dados(completo := true) -> Dictionary:
 		caixote = economia.caixote.duplicate(), pecas = economia.pecas.duplicate(), sabe = economia.sabe.keys(), obras = _obras_para_dados(),
 		restos = restos.keys().map(func(q: Vector2i) -> Array: return [q.x, q.y]),
 		terras = terras.vivas.keys(), vila = vila.para_dados(), casa = casa.para_dados(), aparencia = aparencia.para_dados()}
+	for id in _mimadas:
+		if _mimadas[id] > 0:
+			r.get_or_add("mimadas", {})[id] = _mimadas[id]
 	if completo and not foto.is_empty():
 		r.foto = foto
 		r.estrago = estrago
@@ -1136,6 +1152,9 @@ func de_dados(d: Dictionary) -> bool:
 		for x: Variant in d.sabe:
 			if ajustes.pesquisa(str(x)) != null:
 				economia.sabe[str(x)] = true
+	for c in ajustes.construcoes:
+		if c.criacao != "" and _contar(d.get("mimadas"), c.id) > 0:
+			_mimadas[c.id] = _contar(d.mimadas, c.id)
 	aparencia.de_dados(d.get("aparencia"))
 	casa.de_dados(d.get("casa"))
 	vila.de_dados(d.get("vila"))
