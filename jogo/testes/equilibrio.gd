@@ -219,7 +219,10 @@ func teste_o_ano() -> void:
 	var t := _tem(m)
 	var renda := _soma(r.ganho.slice(-7)) / 7.0
 	print("       em um ano tem %d de %d coisas; as que faltam valem %.0f dias de renda. Amizade %d de 60" % [t.tem, t.todas, t.falta / renda, m.vila.total()])
-	_certo(t.tem >= 0.6 * t.todas, "a maior parte: %d de %d" % [t.tem, t.todas])
+	# a roupa do nivel 5 e premio de amizade para a vida toda: no primeiro ano ninguem chega la, e ela nao entra nesta conta
+	var do_ano: int = t.todas - ajustes.roupas.filter(func(x: Roupa) -> bool: return x.nivel >= 5).size()
+	_certo(m.vila.niveis.values().max() < 5, "nivel 5 ja no primeiro ano: %s" % m.vila.niveis)
+	_certo(t.tem >= 0.6 * do_ano, "a maior parte: %d de %d" % [t.tem, do_ano])
 	_certo(t.falta >= 14.0 * renda, "e ainda quer o resto: faltam %.0f, ganha %.0f por dia" % [t.falta, renda])
 	# nada manda em tudo
 	var total := _soma(j.vendas.values())
@@ -255,6 +258,10 @@ func teste_tres_anos() -> void:
 	var r := _viver(3 * Calendario.ANO, 0.7)
 	var m: Mundo = r.m
 	_mostrar("tres anos", r)
+	var premios := ajustes.roupas.filter(func(x: Roupa) -> bool: return x.nivel >= 5)
+	var ganhou := premios.filter(func(x: Roupa) -> bool: return m.aparencia.armario.has(x.id)).size()
+	print("       roupas do nivel 5: %d de %d" % [ganhou, premios.size()])
+	_certo(ganhou >= 3, "em tres anos da para vestir o que os amigos do peito ensinam: %d" % ganhou)
 	for i in 6:
 		var d: int = (i + 1) * Calendario.ANO / 2 - 1
 		print("       dia %3d: ganha %4d por dia, %5d moedas, proximo desejo a %.1f dias, o maior a %.1f" % [d + 1, _soma(r.ganho.slice(d - 13, d + 1)) / 14.0, r.moedas[d], r.falta[d], r.sonho[d]])

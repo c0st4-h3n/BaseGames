@@ -1,6 +1,7 @@
 extends Node3D
 ## Folha de bonecos lado a lado, com a luz do jogo, para conferir de olho. Precisa de tela (xvfb-run serve).
 ## Uso: godot --path jogo res://testes/folha_boneco.tscn -- saida=/tmp/a.png que=variados|roupas|cabelos|chapeus|rostos|corpos|pele|gesto
+##      que=conjuntos conjuntos=avental+capa_chuva+bermuda,capa_guara+sueter gestos=parado:0:28,sentar:0:200 (gesto:pose:giro)
 ##      gesto=cavar (com que=gesto)  giro=-28  incl=32  colunas=6  lado=260  veste=id,id  cabelo=2 ...  so=id,id
 
 var a := {}
@@ -60,6 +61,17 @@ func _ready() -> void:
 		"igual":
 			for i in 2:
 				lista.append([["antes", "agora"][i], base, a.get("gesto", "parado"), float(a.get("pose", "0"))])
+		"conjuntos":
+			var i := 0
+			for c: String in (a.conjuntos as String).split(","):
+				for g: String in (a.get("gestos", "parado:0:28") as String).split(","):
+					var p := g.split(":")
+					var b := base.duplicate(true)
+					b.veste = _veste(c.split("+"))
+					if a.has("mistura"):                    # cada conjunto numa pele, num corpo e num cabelo
+						b.merge({corpo = i % 4, pele = (i * 3 + 1) % 8, cabelo = i % 8, cor_cabelo = (i * 3) % 6}, true)
+					lista.append([c.split("+")[0] if not a.has("limpo") else "", b, p[0], float(p[1]), float(p[2])])
+				i += 1
 		"gesto":
 			var n: int = Boneco.dados().animacoes[a.gesto].poses
 			for i in n:
@@ -134,7 +146,7 @@ func _fotografar() -> void:
 		b.rosto(a.has("fechado"), ficha.boca_aberta)
 		b.na_mao("" if a.has("maos") else a.get("mao", ficha.na_mao))
 		b.position = Vector3((i % colunas - (colunas - 1) / 2.0) * larg, 0, (i / colunas - (linhas - 1) / 2.0) * passo_z)
-		b.rotation.y = deg_to_rad(float(a.get("giro", "28")))
+		b.rotation.y = deg_to_rad(lista[i][4] if lista[i].size() > 4 else float(a.get("giro", "28")))
 		if not a.has("limpo"):
 			var l := Label3D.new()
 			l.text = lista[i][0]
