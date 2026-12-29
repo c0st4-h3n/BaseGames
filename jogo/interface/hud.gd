@@ -8,6 +8,8 @@ signal soltou
 signal escolheu(id: String)
 signal pausou
 signal quis_construir
+signal quis_caderno
+signal apertou_segunda                          ## o botao pequeno, em cima do grande
 
 const BARRA := ["enxada", "repolho", "milho", "abobora"]
 const BOTAO := 200.0
@@ -19,6 +21,9 @@ var _acao: Button
 var _acao_icone: TextureRect
 var _acao_nome: Label
 var _acao_atual := ["", ""]
+var _segunda: Button
+var _segunda_icone: TextureRect
+var _segunda_nome := Estilo.rotulo("", 24)
 var _casas: Dictionary[String, Button] = {}
 var _contas: Dictionary[String, Label] = {}
 var _construir: Button
@@ -69,10 +74,18 @@ func mostrar_acao(icone: String, nome: String) -> void:
 	if _acao_atual == [icone, nome]:
 		return
 	_acao_atual = [icone, nome]
-	_acao_icone.texture = load("res://interface/icones/%s.svg" % icone)
+	_acao_icone.texture = Acervo.figura(icone)
 	_acao_nome.text = nome
 	Estilo.pintar_redondo(_acao, Estilo.CORAL if nome != "" else Color("c9b79d"), BOTAO)
 	_acao_icone.modulate.a = 1.0 if nome != "" else 0.45
+
+
+## O que mais da para fazer com o mesmo alvo. Nome vazio esconde.
+func mostrar_segunda(icone: String, nome: String) -> void:
+	_segunda.visible = nome != ""
+	if nome != "" and _segunda_nome.text != nome:
+		_segunda_nome.text = nome
+		_segunda_icone.texture = Acervo.figura(icone)
 
 
 func mostrar_bolsa(e: Economia) -> void:
@@ -223,6 +236,15 @@ func _fazer_topo() -> void:
 	_por_no_meio(_construir, Estilo.icone("construir", 66))
 	_area.add_child(_construir)
 	_casas["construir"] = _construir
+	var caderno := Estilo.botao("", Color("ffe2ae"))
+	caderno.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	caderno.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	caderno.offset_right = -2 * (Estilo.TOQUE + 16)
+	caderno.offset_left = caderno.offset_right - Estilo.TOQUE
+	caderno.pressed.connect(quis_caderno.emit)
+	_por_no_meio(caderno, Estilo.icone("caderno", 62))
+	_area.add_child(caderno)
+	_casas["caderno"] = caderno
 
 
 func _ficha(coisas: Array) -> PanelContainer:
@@ -292,6 +314,25 @@ func _fazer_acao() -> void:
 	_acao_nome.offset_bottom = -30
 	_acao_nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_acao.add_child(_acao_nome)
+	_segunda = Estilo.redondo(Color("ffe2ae"), 118)
+	_segunda.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_segunda.offset_right = -14 - BOTAO - 18
+	_segunda.offset_left = _segunda.offset_right - 118
+	_segunda.offset_bottom = -150
+	_segunda.offset_top = _segunda.offset_bottom - 118
+	_segunda.pressed.connect(apertou_segunda.emit)
+	_area.add_child(_segunda)
+	_segunda_icone = Estilo.icone("mao", 58)
+	_por_no_meio(_segunda, _segunda_icone)
+	_segunda_icone.offset_top -= 12
+	_segunda_icone.offset_bottom -= 12
+	_segunda_nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_segunda_nome.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_segunda_nome.offset_top = -46
+	_segunda_nome.offset_bottom = -12
+	_segunda_nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_segunda.add_child(_segunda_nome)
+	_segunda.hide()
 
 
 func _fazer_avisos() -> void:

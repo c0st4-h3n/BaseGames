@@ -1,37 +1,5 @@
 extends "res://testes/jogo_base.gd"
-## As telas de construir, do laboratorio e da noite, com toques de verdade na posicao em que a pessoa tocaria.
-
-
-## Encosta, arrasta e solta. Os pontos sao da tela de 1600 x 720.
-func _dedo(pontos: Array, quadros := 6, dedo := 0) -> void:
-	var escala := Vector2(DisplayServer.window_get_size()) / get_viewport().get_visible_rect().size
-	_encostar(pontos[0] * escala, true, dedo)
-	await _quadros(2)
-	for i in range(1, pontos.size()):
-		for k in quadros:
-			var p: Vector2 = pontos[i - 1].lerp(pontos[i], (k + 1.0) / quadros)
-			var e := InputEventScreenDrag.new()
-			e.index = dedo
-			e.position = p * escala
-			e.relative = (pontos[i] - pontos[i - 1]) / quadros * escala
-			Input.parse_input_event(e)
-			await _quadros(1)
-	_encostar(pontos[-1] * escala, false, dedo)
-	await _quadros(3)
-
-
-func _encostar(p: Vector2, desce: bool, dedo: int) -> void:
-	var e := InputEventScreenTouch.new()
-	e.index = dedo
-	e.position = p
-	e.pressed = desce
-	Input.parse_input_event(e)
-
-
-func _apertar(c: Control) -> void:
-	_certo(c.is_visible_in_tree() and Rect2(Vector2.ZERO, Vector2(1600, 720)).encloses(c.get_global_rect()), "%s tem que estar inteiro na tela: %s" % [c.get("text"), c.get_global_rect()])
-	_certo(not (c is Button and c.disabled), "%s tem que estar ligado" % c.get("text"))
-	await _dedo([c.get_global_rect().get_center()])
+## As telas de construir e do laboratorio, com toques de verdade na posicao em que a pessoa tocaria.
 
 
 func _na_tela(q: Vector2i) -> Vector2:
@@ -150,97 +118,6 @@ func teste_maquina_e_laboratorio() -> void:
 	_fechar()
 
 
-func _ate_anoitecer(qual: int) -> void:
-	var m: Mundo = jogo.mundo
-	m.semente = 7
-	for d in range(1, 11):
-		if Ataque.do_dia(7, d).get("qual", 0) == qual:
-			m.relogio.dia = d
-	m.relogio.passos = m.relogio.duracao_dia - 3
-
-
-func teste_noite_de_ataque() -> void:
-	await _abrir()
-	var m: Mundo = jogo.mundo
-	m.economia.pecas.moinho = 1
-	m.construir("moinho", Vector2i(16, 9))
-	m.construir("besta", Vector2i(21, 12))
-	_ate_anoitecer(2)
-	for i in 60:
-		await _quadros(1)
-		if jogo.assistir.aberto:
-			break
-	var a: Assistir = jogo.assistir
-	_certo(a.aberto and not a.replay and not jogo.heroi.visible, "comecou a noite")
-	_certo(not jogo.hud._area.visible, "os controles somem")
-	await _apertar(a.painel._velocidade[0])
-	await _apertar(a.painel._velocidade[0])
-	_igual(a._velocidade, 4, "4x")
-	await _dedo([Vector2(800, 400), Vector2(600, 400)])
-	_certo(a.painel._seguir.visible, "arrastou, a camera e da pessoa")
-	await _apertar(a.painel._seguir)
-	_certo(a._segue, "e volta a seguir")
-	var quadros := 0
-	while not jogo.manha.visible and quadros < 3000:
-		quadros += 1
-		await _quadros(1)
-	_certo(jogo.manha.visible, "de manha, o resumo")
-	var e := m.estrago.duplicate()
-	_igual(e.vieram, 10, "vieram 10")
-	_igual([m.relogio.dia > e.dia, jogo.heroi.visible, m.ataque == null], [true, true, true], "o dia virou")
-	var roca := JSON.stringify(m.para_dados())
-	# replay
-	await _quadros(3)
-	await _apertar(jogo.manha._ver)
-	_certo(a.aberto and a.replay and a.mundo != m, "abriu o replay")
-	_certo(a.painel.linha.marcas.size() == e.plantas + e.maquinas + e.cercas, "um sinal por estrago")
-	_igual(jogo.roca.mundo, a.mundo, "a roca mostrada e a daquela noite")
-	await _quadros(60)
-	var r := a.painel.linha.get_global_rect()
-	await _dedo([Vector2(r.end.x - 60, r.get_center().y)])
-	_certo(a.mundo.ataque.passos > a._total * 0.85, "pulou para o fim: %d de %d" % [a.mundo.ataque.passos, a._total])
-	await _dedo([Vector2(r.position.x + r.size.x * 0.4, r.get_center().y)])
-	_certo(absf(a.mundo.ataque.passos - a._total * 0.4) < a._total * 0.08, "e voltou para o meio: %d de %d" % [a.mundo.ataque.passos, a._total])
-	await _dedo([Vector2(r.end.x - 14, r.get_center().y)])
-	await _quadros(10)
-	_igual([a.mundo.estrago.plantas, a.mundo.estrago.maquinas, a.mundo.estrago.cairam], [e.plantas, e.maquinas, e.cairam], "o replay termina igual")
-	var fim := Impressao(a.mundo)
-	await _apertar(a.painel._replay.get_child(0))
-	_certo(jogo.construir.aberto and jogo.construir.painel.aba == "defesa", "Reforcar aqui abre a defesa")
-	_igual(jogo.roca.mundo, m, "e a fazenda de verdade voltou")
-	jogo._fechar_paineis()
-	_igual(JSON.stringify(m.para_dados()), roca, "ver o replay nao muda a partida")
-	_certo(fim != "", "")
-	_fechar()
-
-
-func Impressao(m: Mundo) -> String:
-	return str(m.ataque.impressao())
-
-
-func teste_fechar_o_jogo_no_meio_da_noite() -> void:
-	await _abrir()
-	_ate_anoitecer(1)
-	while not jogo.assistir.aberto:
-		await _quadros(1)
-	await _quadros(200)
-	jogo.gravar()
-	var antes: int = jogo.mundo.ataque.impressao()
-	_fechar()
-	await _abrir(false)
-	_certo(jogo.assistir.aberto and not jogo.assistir.replay, "volta no meio da noite")
-	_certo(absi(jogo.mundo.ataque.passos - 33) < 6, "no mesmo instante: %d" % jogo.mundo.ataque.passos)
-	_certo(antes != 0, "")
-	await _apertar(jogo.assistir.painel._sair)
-	for i in 400:
-		await _quadros(1)
-		if jogo.manha.visible:
-			break
-	_certo(jogo.manha.visible, "Dormir pula para o resumo")
-	_igual(jogo.mundo.relogio.dia, 4, "dia 4")
-	_fechar()
-
-
 ## Os paineis cabem na tela mais larga e na mais estreita.
 func teste_tudo_cabe() -> void:
 	await _abrir()
@@ -265,33 +142,4 @@ func teste_tudo_cabe() -> void:
 		_certo(r.end.x < 1230.0, "%s entra embaixo dos botoes da direita num celular com recorte: %s" % [id, r])
 		for l: Label in jogo.construir.painel._casas[id].botao.find_children("*", "Label", true, false):
 			_certo(l.get_minimum_size().x <= r.size.x, "%s nao cabe no cartao" % l.text)
-	_fechar()
-
-
-func teste_fim_dos_dez_dias() -> void:
-	await _abrir()
-	var m: Mundo = jogo.mundo
-	m.com_ataques = false
-	m.relogio.dia = 10
-	m.contas.colheu = 88
-	m.economia.pecas.moinho = 1
-	m.construir("moinho", Vector2i(16, 9))
-	var moedas := m.economia.moedas
-	jogo._dormir(true)
-	for i in 200:
-		await _quadros(1)
-		if jogo.fim.visible:
-			break
-	_certo(jogo.fim.visible and jogo._filme != null, "depois do dia 10 vem o fim")
-	await _quadros(120)
-	_certo(m.economia.moedas == moedas and m.relogio.passos == 0, "o filme nao mexe na partida")
-	await _apertar(jogo.fim._pergunta.get_child(1).get_child(0))
-	_igual(jogo.relatorio.resposta, "Agora mesmo", "guardou a resposta")
-	_certo("Agora mesmo" in jogo.relatorio.texto(m), "e ela vai no relatorio")
-	await _apertar(jogo.fim._obrigado.get_child(1).get_child(1))
-	_certo(not jogo.fim.visible and jogo.roca.mundo == m and jogo.hud._area.visible and jogo.heroi.visible, "e a fazenda continua")
-	await _quadros(5)
-	jogo._dormir(true)
-	await _quadros(150)
-	_certo(not jogo.fim.visible, "o fim aparece uma vez so")
 	_fechar()

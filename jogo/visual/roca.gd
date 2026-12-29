@@ -25,11 +25,14 @@ func montar(de: Mundo, no: Cenario) -> void:
 		for p in c.pecas:
 			if p not in nomes:
 				nomes.append(p)
+	var cabem := mundo.ajustes.maximo           # com todas as terras vivas
+	for id in mundo.terras.todas():
+		cabem += int(mundo.terras.dados(id).get("canteiros", 0))
 	for n in nomes:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = Acervo.malha(n)
-		mm.instance_count = mundo.ajustes.maximo
+		mm.instance_count = cabem
 		mm.visible_instance_count = 0
 		mm.custom_aabb = AABB(Vector3(-Grade.TAMANHO.x * 0.5, -0.2, -Grade.TAMANHO.y * 0.5), Vector3(Grade.TAMANHO.x, 2.4, Grade.TAMANHO.y))
 		var inst := MultiMeshInstance3D.new()

@@ -10,9 +10,7 @@ func _noite(semente: int, qual: int, plantas := 24) -> Mundo:
 	var m := mapa.mundo(ajustes)
 	m.semente = semente
 	m.economia.terra = 36
-	for d in range(1, 11):
-		if Ataque.do_dia(semente, d).get("qual", 0) == qual:
-			m.relogio.dia = d
+	m.relogio.dia = Ataque.dia_do(semente, qual)
 	for i in plantas:
 		var q := Vector2i(15 + i % 6, 13 + i / 6)
 		m.cultivos.abrir(q)
@@ -148,9 +146,7 @@ func _ate(pronto: Callable, limite := 1500) -> bool:
 func _noite_no_jogo(qual: int) -> void:
 	var m: Mundo = jogo.mundo
 	m.semente = 7
-	for d in range(1, 11):
-		if Ataque.do_dia(7, d).get("qual", 0) == qual:
-			m.relogio.dia = d
+	m.relogio.dia = Ataque.dia_do(7, qual)
 	m.relogio.passos = m.relogio.duracao_dia - 3
 
 
@@ -183,25 +179,6 @@ func teste_fechar_depois_que_o_ultimo_caiu() -> void:
 	_fechar()
 	await _abrir(false)
 	_certo(not jogo.manha.visible, "lido uma vez, nao volta mais")
-	_fechar()
-
-
-func teste_o_fim_espera_a_resposta() -> void:
-	await _abrir()
-	jogo.mundo.com_ataques = false
-	jogo.mundo.relogio.dia = 10
-	jogo._dormir(true)
-	_certo(await _ate(func() -> bool: return jogo.fim.visible), "o fim apareceu")
-	_certo(not jogo.hud._recado.visible, "sem recado por cima")
-	jogo.gravar()
-	_fechar()
-	await _abrir(false)
-	_certo(jogo.fim.visible, "fechou sem responder: a pergunta volta")
-	jogo.fim.fechou.emit()
-	jogo.gravar()
-	_fechar()
-	await _abrir(false)
-	_certo(not jogo.fim.visible, "respondeu: nao volta")
 	_fechar()
 
 

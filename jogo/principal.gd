@@ -4,13 +4,20 @@ extends Node3D
 const PRIMEIROS: Array[Vector2i] = [            ## os canteiros que ja vem com repolho no ponto
 	Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
 const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar", &"caixote": "Caixote", &"dormir": "Dormir",
-	&"guardar": "Guardar", &"laboratorio": "Pesquisar", &"abastecer": "Abastecer", &"pegar": "Pegar", &"consertar": "Consertar"}
+	&"guardar": "Guardar", &"laboratorio": "Pesquisar", &"abastecer": "Abastecer", &"pegar": "Pegar", &"consertar": "Consertar",
+	&"conversar": "Conversar", &"presentear": "Presentear", &"mesa": "Mesa", &"banca": "Banca", &"carinho": "Carinho", &"entrar": "Entrar", &"sair": "Sair",
+	&"vestir": "Vestir", &"arrumar": "Arrumar"}
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
-const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abastecer", &"pegar", &"consertar", Mira.FECHAR] ## segurar nao repete
+const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abastecer", &"pegar", &"consertar", Mira.FECHAR,
+	&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair"] ## segurar nao repete
 const SONS := {&"vendeu": "moeda", &"comprou": "comprar", &"comprou_terra": "comprar", &"comprou_peca": "comprar", &"pesquisou": "pesquisa", &"construiu": "construir",
 	&"moveu": "construir", &"retirou": "remover", &"girou": "girar", &"abasteceu": "abastecer", &"guardou": "abastecer", &"pegou": "pegar", &"consertou": "construir",
-	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher"}
+	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher",
+	&"chegou": "conquista", &"no_portao": "morador_chegou", &"conversou": "coracao", &"subiu": "subiu_nivel", &"presenteou": "presente", &"pedido_feito": "pedido_feito",
+	&"aceitou_encomenda": "selo", &"encomenda_feita": "pedido_feito", &"pos_na_mesa": "mesa", &"pegou_da_banca": "banca", &"comprou_na_loja": "comprar", &"levou_na_festa": "mesa",
+	&"festa_ganha": "bater_palma", &"leu_carta": "carta", &"segredo": "conquista", &"reviveu": "terra_revive", &"pintou": "tingir", &"carinho": "carinho"}
+const ESTACOES := ["primavera", "verao", "outono", "inverno"]
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
 const PERTO_DA_OBRA := 0.85                     ## metros ate a beirada de uma maquina
 const ESPERA := 0.5                             ## segundos entre mudar alguma coisa e gravar
@@ -47,7 +54,6 @@ var _pedido := false                            ## um toque que ainda nao virou 
 var _cavando := false                           ## comecou cavando: segurar continua cavando
 var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
-var _volta := 0.0                               ## segundos do passeio da camera na tela do fim
 var _dedo := false                              ## tocou ou arrastou neste quadro
 var _fora := false                              ## o app nao esta na frente (barra de avisos aberta, por exemplo): o dia espera
 var _segundo := 0.0                             ## conta para o que nao precisa ser visto todo quadro
@@ -59,8 +65,12 @@ var _apagou := false                            ## recomecando: nao gravar a par
 var _lugar_caixote: Vector2
 var _lugar_porta: Vector2
 var _avisou_noite := false
-var fim := PainelFim.new()
-var _filme: Mundo                               ## a copia da fazenda que trabalha atras da tela do fim
+var vila_viva := VilaViva.new()
+var por_dentro := PorDentro.new()
+var telas: Dictionary[StringName, Painel] = {   ## as telas da V1: todas iguais por fora (interface/painel.gd)
+	&"conversa": PainelConversa.new(), &"mesa": PainelMesa.new(), &"caderno": PainelCaderno.new(), &"criar": PainelCriar.new()}
+var _camera_da_tela := false                    ## uma tela pediu a camera (conversa, personagem): ela nao segue o heroi
+var _segunda := &""                             ## o que o botao pequeno faz agora
 var _resumo := ["", {}]                         ## a frase da roca e o estrago da noite, para o resumo da manha
 var _gravar_em := -1.0
 var _antes := Time.get_ticks_usec()
@@ -108,6 +118,8 @@ func _ready() -> void:
 		relatorio.aberturas += 1
 	_ja_abriu = true
 
+	cenario.viver(mundo.terras.vivas.keys())
+	_por_lugar(true)
 	roca.montar(mundo, cenario)
 	add_child(roca)
 	efeitos.montar()
@@ -125,14 +137,22 @@ func _ready() -> void:
 	pergunta.montar()
 	laboratorio.montar(mundo)
 	add_child(construir)
-	construir.montar(mundo, ambiente, oficina, cenario.passeio)
+	construir.montar(mundo, ambiente, oficina, cenario)
 	add_child(assistir)
-	assistir.montar(mundo, mapa, ambiente, roca, oficina, efeitos)
+	assistir.montar(mundo, mapa, ambiente, roca, oficina, efeitos, heroi, vila_viva)
 	manha.montar()
-	fim.montar()
 	add_child(sinais)
 	sinais.montar(vaca)
-	for painel: Control in _paineis() + [construir.painel, assistir.painel, fim]:
+	add_child(vila_viva)
+	vila_viva.montar(mundo, cenario, ambiente, efeitos)
+	add_child(por_dentro)
+	por_dentro.montar(mundo, ambiente, efeitos)
+	por_dentro.saiu.connect(func() -> void: heroi.levar(_lugar_porta); ambiente.seguir(heroi.position, -1.0))
+	for t: Painel in telas.values():
+		t.montar(mundo)
+		t.fechou.connect(_fechar_paineis)
+		t.pediu.connect(_pediu)
+	for painel: Control in _paineis() + [construir.painel, assistir.painel]:
 		hud.raiz.add_child(painel)
 		hud.raiz.move_child(painel, 1)
 	for k in opcoes.valores:
@@ -163,11 +183,9 @@ func _ready() -> void:
 	manha.quis_replay.connect(_ver_replay)
 	pausa.pediu_replay.connect(_ver_replay)
 	assistir.quadro.connect(relatorio.no_ataque)
-	fim.respondeu.connect(func(r: String) -> void:
-		relatorio.resposta = r
-		gravar())
-	fim.pediu_relatorio.connect(func() -> void: DisplayServer.clipboard_set(relatorio.texto(mundo)))
-	fim.fechou.connect(_fechar_fim)
+	assistir.ajudou.connect(func() -> void: _gravar_em = ESPERA)
+	hud.apertou_segunda.connect(_agir_segunda)
+	hud.quis_caderno.connect(_abrir_tela.bind(&"caderno"))
 	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
 		na_mao = Mira.ENXADA
 	heroi.segurar("Enxada" if na_mao == Mira.ENXADA else "")
@@ -191,7 +209,8 @@ func _process(delta: float) -> void:
 	relatorio.quadro((agora - _antes) / 1000.0)
 	_antes = agora
 	var solto := not _dormindo and not _fora and not _com_painel()
-	heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0) if solto else Vector2.ZERO
+	if not assistir.replay:                     # no replay, quem anda e a noite que passou
+		heroi.direcao = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down", 0.0) if solto or (assistir.na_rua and not _dormindo and not _fora) else Vector2.ZERO
 	_parado = _parado + delta if heroi.direcao == Vector2.ZERO else 0.0
 	if solto:
 		relatorio.segundos += delta
@@ -205,16 +224,16 @@ func _process(delta: float) -> void:
 			_mirar()
 			if _pedido or _segurando:
 				_agir(_pedido)
-	if _filme != null:
-		_rodar_filme(delta)
-	elif not construir.aberto and not assistir.aberto:
+	if por_dentro.aberto:
+		por_dentro.seguir(heroi.position, delta)
+	elif not construir.aberto and not assistir.aberto and not _camera_da_tela:
 		ambiente.seguir(heroi.position, delta)
 	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
 	_guiar(solto)
 	_aliviar(delta)
-	# o ataque e o passeio do fim sao para assistir: seguem lisos mesmo sem dedo na tela
-	folego.passar(delta, _dedo or _segurando or heroi.direcao != Vector2.ZERO or heroi.ocupado() or _dormindo or assistir.aberto or _filme != null)
+	# o ataque e para assistir: segue liso mesmo sem dedo na tela
+	folego.passar(delta, _dedo or _segurando or heroi.direcao != Vector2.ZERO or heroi.ocupado() or _dormindo or assistir.aberto)
 	_dedo = false
 	_segundo += delta
 	if _segundo > 0.5:
@@ -224,6 +243,13 @@ func _process(delta: float) -> void:
 		_gravar_em -= delta
 		if _gravar_em < 0.0:
 			gravar()
+
+
+## A estacao do dia e ate onde a camera vai, conforme as terras que ja reviveram.
+func _por_lugar(estacao: bool) -> void:
+	if estacao:
+		cenario.estacao(Calendario.estacao(mundo.relogio.dia))
+	ambiente.limite = cenario.passeio.grow_individual(-6.2, -4.2, -6.2, -3.0)
 
 
 func _olhar_o_ceu() -> void:
@@ -247,7 +273,23 @@ func _mirar() -> void:
 		var ate: Vector2 = x[1] + Vector2(0, -0.6) - heroi.lugar()
 		if (x[1] as Vector2).distance_to(heroi.lugar()) < PERTO and (heroi.frente().dot(ate.normalized()) > 0.4 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
 			_mira = {acao = x[0], q = Vector2i.ZERO}
+	var gente := vila_viva.perto(heroi.lugar(), heroi.frente())
+	if not gente.is_empty():
+		_mira = {acao = &"conversar", q = Grade.NADA, id = gente.id}
+	if por_dentro.aberto:
+		_mira = {acao = por_dentro.perto(heroi.lugar(), heroi.frente()), q = Grade.NADA}
+	_segunda = _outra_coisa()
 	hud.mostrar_acao(_icone(_mira.acao), NOMES.get(_mira.acao, ""))
+	hud.mostrar_segunda(_icone(_segunda), NOMES.get(_segunda, ""))
+
+
+## O botao pequeno: o que mais da para fazer com o que esta na mira.
+func _outra_coisa() -> StringName:
+	match _mira.acao:
+		&"conversar": return &"presentear" if mundo.vila.chegou(_mira.id) else &""
+		&"dormir": return &"entrar" if not por_dentro.aberto else &""
+	var o := mundo.obras.em(_mira.q) if _mira.q != Grade.NADA else {}
+	return &"carinho" if not o.is_empty() and mundo.pode_carinho(_mira.q) else &""
 
 
 ## A maquina ou o laboratorio ao alcance, se ha o que fazer nele. Vazio quando nao.
@@ -256,7 +298,11 @@ func _obra_perto() -> Dictionary:
 	var menor := PERTO_DA_OBRA
 	for q in mundo.obras.feitas:
 		var o := mundo.obras.feitas[q]
-		var acao := &"laboratorio" if o.id == Obras.LABORATORIO else mundo.acao_na_obra(o)
+		var acao: StringName = {Obras.LABORATORIO: &"laboratorio", "mesa": &"mesa", "banca": &"banca"}.get(o.id, &"")
+		if acao == &"":
+			acao = mundo.acao_na_obra(o)
+		if acao == &"" and mundo.pode_carinho(q):
+			acao = &"carinho"
 		if acao == &"":
 			continue
 		var d := Obras.distancia(o, heroi.lugar())
@@ -273,7 +319,8 @@ func _icone(acao: StringName) -> String:
 		Mira.PLANTAR: return "semente_" + na_mao
 		Mira.ABRIR, Mira.FECHAR: return "enxada"
 		&"caixote": return "caixote"
-		&"dormir", &"laboratorio", &"abastecer", &"pegar", &"consertar": return String(acao)
+		&"dormir", &"laboratorio", &"abastecer", &"pegar", &"consertar", &"conversar", &"presentear", &"mesa", &"banca", &"carinho", &"entrar", &"sair", &"vestir", &"arrumar":
+			return String(acao)
 		&"guardar": return "abastecer"
 	return "mao"
 
@@ -305,9 +352,67 @@ func _agir(toque: bool) -> void:
 		&"guardar", &"abastecer", &"pegar", &"consertar":
 			_segurando = false
 			_mexer_na_obra(acao, q)
+		&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair":
+			_fazer(acao)
 		_:
 			_cavando = acao == Mira.ABRIR
 			heroi.agir(ANIMACAO[acao], Grade.centro(q), NA_MAO[acao], _bater.bind(acao, q, na_mao))
+
+
+## O que e da vila e da casa. Vale para o botao grande e para o pequeno.
+func _fazer(acao: StringName) -> void:
+	_segurando = false
+	match acao:
+		&"conversar", &"presentear":
+			vila_viva.encarar(_mira.id, heroi.lugar())
+			_abrir_tela(&"conversa", {id = _mira.id, presente = acao == &"presentear", onde = vila_viva.onde(_mira.id)})
+		&"mesa", &"banca":
+			_abrir_tela(&"mesa", {aba = acao})
+		&"carinho":
+			var q: Vector2i = _mira.q
+			heroi.agir(&"carinho", Obras.meio(mundo.obras.em(q)), "", func() -> void:
+				if mundo.carinho(q):
+					var c := Obras.meio(mundo.obras.em(q))
+					efeitos.soltar("Coracao", Vector3(c.x, 1.2, c.y), 5))
+		&"vestir":
+			_abrir_tela(&"criar", {primeira = false})
+		&"arrumar":
+			por_dentro.arrumar()
+		&"entrar":
+			por_dentro.entrar(heroi)
+		&"sair":
+			por_dentro.sair()
+
+
+func _agir_segunda() -> void:
+	if _segunda != &"" and not _dormindo and not _com_painel() and not heroi.ocupado():
+		_fazer(_segunda)
+
+
+func _abrir_tela(qual: StringName, dados := {}) -> void:
+	if _dormindo:
+		return
+	for p in _paineis():
+		p.hide()
+	telas[qual].abrir(dados)
+	_abriu_painel()
+
+
+## O que uma tela precisa de fora dela (docs/V1_TELAS.md).
+func _pediu(o_que: StringName, d: Dictionary) -> void:
+	match o_que:
+		&"tela": _abrir_tela(d.qual, d)
+		&"recado": hud.recado(d.frase)
+		&"gesto": vila_viva.reagir(d.id, d.gesto, d.get("item", ""))
+		&"heroi": heroi.agir(d.gesto, d.get("alvo", heroi.lugar() + heroi.frente()), d.get("mao", ""), Callable())
+		&"camera":
+			_camera_da_tela = d.has("onde")
+			if _camera_da_tela:
+				ambiente.chegar_perto(d.onde, d.get("largura", 6.0))
+		&"construir":
+			_fechar_paineis()
+			construir.abrir(d.get("onde", heroi.lugar()), d.get("aba", ""), d.get("id", ""))
+			_abriu_painel()
 
 
 ## Abastecer, pegar, consertar e guardar: tudo de uma vez, num gesto so.
@@ -389,7 +494,7 @@ func _explicar() -> void:
 	if na_mao == Mira.ENXADA:
 		if tem_vazio and Guia.com_semente(mundo, "") != "":
 			frase = "Para plantar, toque numa semente na barra."
-		elif cheio and e.terra >= ajustes.maximo:
+		elif cheio and e.terra >= mundo.maximo():
 			frase = "Você já abriu os %d canteiros, que é o máximo." % e.terra
 		elif cheio:
 			frase = "Você já abriu os %d canteiros. Dá para comprar mais terra no caixote." % e.terra
@@ -435,8 +540,11 @@ func _guiar(solto: bool) -> void:
 
 
 func _fato(nome: StringName, dados: Dictionary) -> void:
-	if SONS.has(nome):
+	if SONS.has(nome) and not (nome == &"subiu" and telas[&"conversa"].visible):      # a conversa faz a festa dela
 		Som.tocar(SONS[nome], 0.0, 0.0 if nome == &"pesquisou" else 0.06)
+	if nome == &"reviveu":
+		cenario.reviver(dados.terra)
+		_por_lugar(false)
 	if nome == &"produziu" and dados.espera:        # sem esteira, alguem tem que ir buscar
 		Som.tocar("pronto", -4.0)
 	if nome == &"vendeu":
@@ -484,9 +592,11 @@ func _dormir(na_cama: bool) -> void:
 		heroi.levar(_lugar_porta)
 		ambiente.seguir(heroi.position, -1.0)
 		_avisou_noite = false
+		_por_lugar(true)
 		_olhar_o_ceu()
 		roca.refazer()
 		oficina.refazer()
+		vila_viva.refazer()
 		_avisar_ataque()
 		gravar())
 	_dormindo = false
@@ -494,63 +604,21 @@ func _dormir(na_cama: bool) -> void:
 	_depois_de_acordar()
 
 
-## O resumo de quem foi atacado, ou o fim dos dez dias. Os dois ficam guardados ate a pessoa fechar.
+## O resumo de quem foi atacado. Fica guardado ate a pessoa fechar.
 func _depois_de_acordar() -> void:
 	if not (_resumo[1] as Dictionary).is_empty():
-		manha.abrir(_resumo[1], ajustes, _resumo[0])
+		manha.abrir(_resumo[1], ajustes, _resumo[0], mundo)
 		_abriu_painel()
-	elif _falta_o_fim():
-		_mostrar_fim()
-
-
-func _falta_o_fim() -> bool:
-	return mundo.relogio.dia > ajustes.dias and not guia.feitos.has(&"viu_fim")
-
-
-# ------------------------------------------------------------------ o fim dos dez dias
-## A fazenda da pessoa trabalhando em camera lenta, os numeros dela e a pergunta que o teste quer responder.
-func _mostrar_fim() -> void:
-	heroi.hide()
-	_filme = mapa.mundo(ajustes)
-	_filme.de_dados(mundo.para_dados(false))
-	for id in _filme.economia.caixote:          # so no filme: nao falta nada para a esteira
-		if ajustes.itens()[id].venda > 0:
-			_filme.economia.caixote[id] = 99
-	roca.ligar(_filme)
-	oficina.ligar(_filme)
-	_volta = 0.0
-	Compasso.por_segundo = 7.0
-	Som.tocar("fim")
-	Som.musica("fim")
-	fim.abrir(mundo)
-	_abriu_painel()
-
-
-func _rodar_filme(delta: float) -> void:
-	_volta += delta
-	for i in _filme.relogio.medir(delta * 0.5):
-		_filme.producao.passo()
-	ambiente.assistir(Vector2(2.5 + 5.0 * cos(_volta * 0.12), 1.0 + 3.0 * sin(_volta * 0.12)), 17.0, delta, 0.8)
-
-
-func _fechar_fim() -> void:
-	guia.ouvir(&"viu_fim")
-	_filme = null
-	roca.ligar(mundo)
-	oficina.ligar(mundo)
-	Compasso.por_segundo = opcoes.valores.poses
-	fim.hide()
-	_fechar_paineis()
-	hud.recado("A fazenda continua sua. De vez em quando, eles voltam…", 5.0)
-	gravar()
 
 
 # ------------------------------------------------------------------ Ressecados
 func _comecar_ataque() -> void:
 	_abriu_painel()
-	heroi.hide()                                # entrou em casa; dali so da para olhar
 	efeitos.marcar(Vector2.ZERO, false)
-	assistir.ao_vivo()
+	var em_casa := por_dentro.aberto
+	if em_casa:
+		por_dentro.sair()
+	assistir.ao_vivo(em_casa)
 	gravar()
 
 
@@ -596,10 +664,12 @@ func _virou_dia(r: Dictionary) -> void:
 	if r.presente > 0:
 		partes.append("deixaram %d sementes de repolho na sua porta" % r.presente)
 	var frase := "Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
-	if mundo.sinal().get("quando") == "amanha":
-		frase += "\nApareceram pegadas secas %s da fazenda…" % ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][mundo.sinal().lados[0]]
+	var sinal := mundo.sinal()
+	if sinal.get("quando") in ["amanha", "depois"]:
+		var lado: String = ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][sinal.lados[0]]
+		frase += "\nApareceram pegadas secas %s da fazenda…" % lado if sinal.quando == "amanha" else "\nA Iara viu poeira %s. Eles chegam depois de amanhã." % lado
 	_resumo = [frase, r.ataque]
-	if (r.ataque as Dictionary).is_empty() and not _falta_o_fim():
+	if (r.ataque as Dictionary).is_empty():
 		hud.recado(frase, 5.0)
 
 
@@ -611,11 +681,13 @@ func _leu_o_resumo() -> void:
 
 # ------------------------------------------------------------------ paineis
 func _com_painel() -> bool:
-	return construir.aberto or assistir.aberto or fim.visible or _paineis().any(func(p: Control) -> bool: return p.visible)
+	return construir.aberto or assistir.aberto or _paineis().any(func(p: Control) -> bool: return p.visible)
 
 
 func _paineis() -> Array[Control]:
-	return [caixote, laboratorio, pausa, pergunta, manha]
+	var t: Array[Control] = [caixote, laboratorio, pausa, pergunta, manha]
+	t.append_array(telas.values())
+	return t
 
 
 func _abriu_painel() -> void:
@@ -636,6 +708,8 @@ func _fechar_paineis() -> void:
 		return
 	for p in _paineis():
 		p.hide()
+	_camera_da_tela = false
+	vila_viva.encarar("", Vector2.INF)
 	heroi.show()
 	sinais.show()
 	ambiente.noite = mundo.relogio.escuro()
@@ -694,15 +768,19 @@ func _aliviar(delta: float) -> void:
 ## Musica, passarinho, moinho girando e forno aceso: acompanham a hora do dia e a distancia.
 func _escutar() -> void:
 	var noite := ambiente.noite > 0.5
-	Som.ambiente("noite" if noite else "dia")
-	if _filme != null:
-		Som.musica("fim")
-	elif assistir.aberto:
-		Som.musica("ataque")
+	var dia := mundo.relogio.dia
+	var estacao: String = ESTACOES[Calendario.estacao(dia)]
+	Som.ambiente("noite" if noite else "dia_" + estacao)
+	if assistir.aberto:
+		Som.musica("grandao" if assistir.mundo.ataque != null and assistir.mundo.ataque.onda.get("grandao", "") != "" else "ataque")
+	elif por_dentro.aberto:
+		Som.musica("dentro")
+	elif not Calendario.festa(dia).is_empty():
+		Som.musica("festa_%s" % Calendario.festa(dia).id)
 	else:
-		Som.musica("noite" if noite else "dia")
+		Som.musica("noite" if noite else ("feira" if Calendario.feira(dia) else "dia_" + estacao))
 	var onde := ambiente.alvo()
-	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"]]:
+	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"], ["tacho", "tacho_laco"], ["queijeira", "queijeira_laco"], ["tear", "tear_laco"]]:
 		var perto := 99.0
 		for o in oficina.mundo.obras.todas(x[0]):
 			if o.receita >= 0 and not o.rachada:
@@ -780,12 +858,11 @@ func _notification(o_que: int) -> void:
 			_antes = Time.get_ticks_usec()      # o tempo que passou fora nao e engasgo
 			_sair_da_frente(false)
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if fim.visible:
-				pass                            # so sai pelo botao: a resposta importa
-			elif assistir.aberto:
+			if assistir.aberto:
 				if assistir.replay:
 					assistir.fechar()
 			elif _com_painel():
-				_fechar_paineis()
+				if not telas.values().any(func(t: Painel) -> bool: return t.visible and t.voltar()):
+					_fechar_paineis()
 			else:
 				_abrir_pausa()

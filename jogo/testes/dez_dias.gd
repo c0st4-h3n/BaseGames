@@ -1,5 +1,5 @@
 extends "res://testes/jogo_base.gd"
-## O criterio do Marco 4: a partida de dez dias, do comeco ao fim, no jogo de verdade, com as telas, as noites e o final.
+## Dez dias seguidos no jogo de verdade, com as telas e as noites. Nasceu do criterio do Marco 4.
 
 
 ## Espera ate `pronto` dar verdadeiro. Falso se passar do limite: o jogo travou.
@@ -35,7 +35,7 @@ func teste_dez_dias() -> void:
 			jogo.assistir._velocidade = 4
 		else:
 			jogo._dormir(true)
-		_certo(await _ate(func() -> bool: return m.relogio.dia == dia + 1 and (_livre() or jogo.manha.visible or jogo.fim.visible)), "dia %d: amanheceu" % dia)
+		_certo(await _ate(func() -> bool: return m.relogio.dia == dia + 1 and (_livre() or jogo.manha.visible)), "dia %d: amanheceu" % dia)
 		_igual(jogo.manha.visible, vem, "dia %d: resumo so quando teve ataque" % dia)
 		if jogo.manha.visible:
 			jogo.manha._ver.pressed.emit()
@@ -45,22 +45,18 @@ func teste_dez_dias() -> void:
 			await _quadros(2)
 			if jogo.manha.visible:
 				jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
-			_certo(await _ate(func() -> bool: return _livre() or jogo.fim.visible), "dia %d: voltou para a fazenda" % dia)
+			_certo(await _ate(func() -> bool: return _livre()), "dia %d: voltou para a fazenda" % dia)
 		var hora := Time.get_ticks_usec()
 		jogo.gravar()
 		pior = maxi(pior, Time.get_ticks_usec() - hora)
 		nos.append(get_tree().get_node_count())
-	_igual(ataques, 3, "tres ataques")
-	_certo(await _ate(func() -> bool: return jogo.fim.visible, 300), "e no fim, a tela do fim")
-	jogo.fim._pergunta.get_child(1).get_child(0).pressed.emit()
-	jogo.fim.fechou.emit()
-	_certo(await _ate(_livre), "e a fazenda continua")
-	# cresce enquanto aparecem pecas novas (um lote por tipo) e depois para. O ultimo dia tem a tela do fim aberta
-	_certo(nos[-2] < nos[-4] + 20, "nao junta sujeira na cena: %s" % [nos])
+	_igual(ataques, range(1, 11).filter(func(d: int) -> bool: return not Ataque.do_dia(m.semente, d).is_empty()).size(), "um ataque por semana")
+	_certo(await _ate(_livre), "e o mundo continua aberto depois do dia dez")
+	# cresce enquanto aparecem pecas novas (um lote por tipo) e depois para
+	_certo(nos[-1] < nos[-3] + 20, "nao junta sujeira na cena: %s" % [nos])
 	print("       %s" % jogo.relatorio.texto(m).replace("\n", "\n       "))
 	print("       pecas na cena por dia %s, pior gravacao %.1f ms" % [nos, pior / 1000.0])
 	_fechar()
 	await _abrir(false)
 	_igual(jogo.mundo.relogio.dia, 11, "fechou e abriu no dia 11")
-	_certo(not jogo.fim.visible, "sem repetir o fim")
 	_fechar()

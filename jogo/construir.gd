@@ -32,14 +32,14 @@ var _chao := MeshInstance3D.new()
 var _ocupado := Image.create_empty(Grade.TAMANHO.x, Grade.TAMANHO.y, false, Image.FORMAT_L8)
 var _textura: ImageTexture
 var _tinta := ShaderMaterial.new()
-var _passeio: Rect2
+var _cenario: Cenario                           ## ate onde a camera vai: cresce com as terras
 
 
-func montar(de: Mundo, amb: Ambiente, ofi: Oficina, passeio: Rect2) -> void:
+func montar(de: Mundo, amb: Ambiente, ofi: Oficina, cenario: Cenario) -> void:
 	mundo = de
 	ambiente = amb
 	oficina = ofi
-	_passeio = passeio
+	_cenario = cenario
 	painel.montar(mundo)
 	painel.escolheu.connect(_escolher)
 	painel.confirmou.connect(_confirmar)
@@ -74,14 +74,14 @@ func montar(de: Mundo, amb: Ambiente, ofi: Oficina, passeio: Rect2) -> void:
 	hide()
 
 
-func abrir(onde: Vector2, aba := "") -> void:
+func abrir(onde: Vector2, aba := "", ja := "") -> void:
 	aberto = true
 	_camera = onde
 	_dedos.clear()
 	_pintar_chao()
 	show()
 	painel.abrir(aba)
-	_escolher("")
+	_escolher(ja)
 
 
 func fechar() -> void:
@@ -109,7 +109,7 @@ func _empurrar_camera(delta: float) -> void:
 
 
 func _levar_camera(p: Vector2) -> void:
-	_camera = p.clamp(_passeio.position + Vector2(3, 1), _passeio.end - Vector2(3, 1))
+	_camera = p.clamp(_cenario.passeio.position + Vector2(3, 1), _cenario.passeio.end - Vector2(3, 1))
 
 
 # ------------------------------------------------------------------ escolher

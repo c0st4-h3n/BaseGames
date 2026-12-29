@@ -58,6 +58,14 @@ func alcanca(id: String) -> bool:
 	return (_tabela[id].get("antes", []) as Array).all(func(x: String) -> bool: return vivas.has(x))
 
 
+## Quantos canteiros as terras revividas somam aos da fazenda.
+func canteiros() -> int:
+	var n := 0
+	for id in vivas:
+		n += int(dados(id).get("canteiros", 0))
+	return n
+
+
 ## O retangulo que envolve tudo que esta vivo, em quadrados.
 func contorno() -> Rect2i:
 	var r := _areas[FAZENDA]
