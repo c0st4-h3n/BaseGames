@@ -31,6 +31,7 @@ var _arrasta := &""                             ## o que o dedo esta fazendo: ca
 var _pega := Vector2.ZERO
 var _ultimo := Grade.NADA                 ## ultimo quadrado riscado
 var _riscados: Array[Vector2i] = []             ## postos por este dedo
+var _girada := {}                               ## a esteira que este toque girou, e como ela estava: {q, giro}
 var _previa := Node3D.new()
 var _anel: MeshInstance3D
 var _aneis := Lotes.new()
@@ -339,6 +340,9 @@ func tocar(e: InputEvent) -> void:
 				# dois dedos: sempre camera. O que o primeiro pos sem querer volta para a mao
 				if _arrasta == &"riscar" and _riscados.size() == 1:
 					mundo.retirar(_riscados[0])
+				if _arrasta == &"riscar" and not _girada.is_empty():
+					mundo.girar(_girada.q, _girada.giro)
+				_girada = {}
 				_arrasta = &"camera"
 				painel.recolher(false)
 		elif _dedos.has(e.index):
@@ -358,6 +362,7 @@ func tocar(e: InputEvent) -> void:
 func _encostou(p: Vector2) -> void:
 	_comeco = p
 	_riscados.clear()
+	_girada = {}
 	var chao := ambiente.no_chao(p)
 	var c := mundo.ajustes.construcao(id)
 	if id == "guardar":
@@ -438,7 +443,10 @@ func _riscar(q: Vector2i) -> void:
 		mundo.girar(de, giro)
 	if ja == id:
 		if de == Grade.NADA and id == "esteira":        # um toque numa esteira que ja existe: gira
+			_girada = {q = q, giro = mundo.obras.em(q).giro}
 			mundo.girar(q)
+		else:
+			_girada = {}                        # o risco seguiu em frente: ja nao e um toque
 		_ultimo = q
 		return
 	if ja != "" or mundo.impede(id, q) != "":
