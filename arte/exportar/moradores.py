@@ -32,6 +32,7 @@ class Bicho:
         s.quadril_x, s.quadril_z, s.pe_x, s.abre = C * .50, .06, C * .55, 10
         s.tornozelo, s.pe_y = .09, (.12, .07)  # altura do tornozelo; da ponta do pe e do calcanhar ate o eixo
         s.boca = (0, -.3, .2)                 # no espaco da cabeca
+        s.rp = .09                            # grossura da perna
         s.asa = False                         # braco chato: controla para onde a pena aponta
         s.nariz_alto = 8                      # quanto a cabeca ja olha para cima, para a camera do jogo ver o rosto
         s.ferr = (0, 0, 0)                    # como a ferramenta fica quando nao trabalha
@@ -111,7 +112,9 @@ def pose(b, **p):
         M['braco_' + l], M['antebraco_' + l] = entre(o, c, l1, pena), entre(c, m, l2, pena)
         M['mao_' + l] = mtr(*m) @ livre @ mrot(0, 0, ferr[2] + p['giro']) @ mrot(ferr[0], ferr[1]) @ mesc(max(.001, p['sz_ferr'] if s > 0 else 1))
         F = mrot(0, 0, p['giro_pe']) @ mtr(s * (b.pe_x + p['lado_pe'] * u), -pe[0] * u, pe[1] * u) @ mrot(0, 0, s * b.abre) @ em((0, -b.pe_y[0] if pe[2] > 0 else b.pe_y[1], 0), mrot(pe[2])); M['pe_' + l] = F
-        t = F @ np.array([0, 0, b.tornozelo, 1]); M['perna_' + l] = entre(Mt @ V((s * b.quadril_x, 0, b.quadril_z)), V(t[:3]), b.canela())
+        t = V((F @ np.array([0, 0, b.tornozelo, 1]))[:3]); h = Mt @ V((s * b.quadril_x, 0, b.quadril_z)); d = h - t
+        t += d.normalized() * b.rp * b.k * d.length / b.canela() * .62 * max(0, -math.sin(R(pe[2])))       # sentado, com a sola para a frente, a ponta redonda da perna furaria a sola
+        M['perna_' + l] = entre(h, t, b.canela())
     r1, r2 = p['rabo'], p['rabo2']; M['rabo'] = mtr(*pv('rabo')) @ mrot(*r1); M['rabo2'] = mtr(*(np.array(pv('rabo2')) - pv('rabo'))) @ mrot(*r2)
     for s, l, o in ((1, 'E', p['orelha'][0]), (-1, 'D', p['orelha'][1])): M['orelha_' + l] = mtr(*pv('orelha_' + l)) @ mrot(o[0], s * o[1], 0)
     e = max(p['banca'], .001); M['bancada'] = mtr(*pv('bancada')) @ mesc(e); x, f, z, a, c, d = p['obra']
@@ -334,20 +337,25 @@ def modelar_bicho(b, corpos):
 
 def montar(b, quadros, senta=False):
     """Parametros -> matrizes. A sola, a barriga e o rabo nunca passam do chao; sentado, a barriga encosta nele."""
-    out = []; baixo = lambda M, ossos: min((globais(M)[o] @ b.malha_do[o].T)[2].min() for o in ossos if o in b.malha_do)
+    out = []; baixo = lambda M, ossos: min([(globais(M)[o] @ b.malha_do[o].T)[2].min() for o in ossos if o in b.malha_do] or [9.])
     for p in quadros:
         p = {k: x for k, x in p.items() if k not in SECOS}; M = pose(b, **p)
         for _ in range(4):
             z = baixo(M, ('tronco', 'cabeca'))
             if z > -.002 and not (senta and z > .004): break
             p['quadril'] += -z / b.u / p['sz']; M = pose(b, **p)
-        for _ in range(14):
-            if baixo(M, ('rabo', 'rabo2', 'tronco')) > -.004: break
-            p['rabo'] = (p['rabo'][0] + 6,) + tuple(p['rabo'][1:]); M = pose(b, **p)
+        for _ in range(8):                            # rabo que encosta no chao vira para cima, enquanto isso ajudar; o que faltar, sobe a raiz
+            z = baixo(M, ('rabo', 'rabo2'))
+            if z > -.004: break
+            antes = p['rabo']; p['rabo'] = (antes[0] + 6,) + tuple(antes[1:]); N = pose(b, **p)
+            if baixo(N, ('rabo', 'rabo2')) < z + .003: p['rabo'] = antes; break
+            M = N
+        sobe = max(0, -baixo(M, ('rabo', 'rabo2')) - .004)
         for _ in range(6):
             z = [baixo(M, ('antebraco_' + l,)) for l in 'ED']
             if min(z) > -.004: break
             p['palma'] = tuple(a + max(0, -x) * 1.1 for a, x in zip(p.get('palma', (0, 0)), z)); M = pose(b, **p)
+        if sobe: M['rabo'] = mtr(0, 0, sobe * 1.05 / p['sz']) @ M['rabo']
         for l in 'ED':
             z = baixo(M, ('pe_' + l,))
             if z < 0: M['pe_' + l] = mtr(0, 0, -z) @ M['pe_' + l]

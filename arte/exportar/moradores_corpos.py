@@ -207,6 +207,7 @@ def asas(b, c, ponta, larg=.085, mao_c=None):
 
 def pes_ave(b, c, r=.032, dedo=.095):
     """Canela fina e tres dedos."""
+    b.rp = r
     lp = b.canela()
     for l in 'ED':
         with no('perna_' + l): g = G(c); g.membro((0, 0, 0), (0, 0, lp), r); g.fim()
@@ -249,9 +250,9 @@ def angola(b):
     olhos(pele, .118, .045, .047, esc=(.85, 1.15, .5)); bochechas(pele, .150, -.052, .030, '#EFA79A')
     bico_baixo(b, [(0, -.20, .143), (0, -.27, .132), (0, -.315, .122)], [(.046, .022), (.034, .018), (.014, .010)], '#D9822B', 26, (0, -.17, .14), LINGUA)
     # bolsa de carta
-    cinta(p, [(-38, 62), (-10, 30), (30, 2), (62, -14)], .017, '#8A5A3A', (0, 0, .17), 3); cinta(p, [(-38, 62), (-90, 58), (-150, 40), (160, 10), (105, -12)], .017, '#8A5A3A', (0, 0, .17), 2)
+    cinta(p, [(-38, 62), (-10, 30), (30, 2), (54, -14)], .017, '#8A5A3A', (0, 0, .17), 3); cinta(p, [(-38, 62), (-90, 58), (-150, 40), (160, 10), (110, -8), (80, -12)], .017, '#8A5A3A', (0, 0, .17), 2)
     with no('tronco'):
-        q, m = p.polar(80, -16); M = base_em(q, m); g = G('#F2B233'); g.caixa((.215, .165, .090), (0, -.01, .038), M=M); g.caixa((.225, .085, .022), (0, .040, .088), M=M); g.fim(bevel=.018)
+        q, m = p.polar(62, -14); M = base_em(q, m); g = G('#F2B233'); g.caixa((.215, .165, .090), (0, -.01, .038), M=M); g.caixa((.225, .085, .022), (0, .040, .088), M=M); g.fim(bevel=.018)
         g = G('cal'); g.caixa((.120, .085, .014), (.018, .100, .030), (0, 0, -9), M=M); g.caixa((.110, .080, .014), (-.030, .092, .052), (0, 0, 8), M=M); g.fim(bevel=.004); g = G('#D2452F'); g.bola(.020, (0, .012, .100), (1, 1, .5), M=M, irr=0); g.fim()
     with no('mao_E', 'Oficio'):
         g = G('cal'); g.caixa((.170, .016, .120), (0, -.015, .060)); g.fim(bevel=.006); g = G('#E3D3B4'); g.fio([(-.080, -.026, .115), (0, -.026, .052), (.080, -.026, .115)], .006); g.fim(); g = G('#D2452F'); g.bola(.020, (0, -.028, .055), (1, .5, 1), irr=0); g.fim()
@@ -316,7 +317,7 @@ def regador_verde():
     c.fio([(0, -.055, -.115), (0, -.045, -.015), (0, .03, .012), (0, .115, -.05), (0, .115, -.16)], .017); d = V((0, -.24, .19)).normalized(); c.cone(.026, .056, .040, (0, 0, 0), segs=9, M=Matrix.Translation((0, -.25, -.085)) @ V((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4()); c.fim(bevel=.006)
 
 
-@bicho(altura=1.15, L=.14, T=.35, C=.235, fundo=.92, braco=(.150, .145), pe_x=.12, tornozelo=.075, nariz_alto=2, jeito=dict(vivo=1.15, peso=.9, tempo=.9, passo=.32, poses_passo=8, alto_pe=.12, ginga=5., bracos=.55, peito=6., danca='roda', abana=12, abana_vezes=2, rabo_mole=.8, orelha_tique=((2, 0, 30), (14, 1, 30)), pisca_em=(6, 17), solta=(.50, .30, -.62),
+@bicho(altura=1.15, L=.14, T=.35, C=.235, fundo=.92, braco=(.150, .145), pe_x=.12, tornozelo=.075, nariz_alto=2, jeito=dict(vivo=1.15, peso=.9, tempo=.9, rabo_sentado=(-26, 0, 0), passo=.32, poses_passo=8, alto_pe=.12, ginga=5., bracos=.55, peito=6., danca='roda', abana=12, abana_vezes=2, rabo_mole=.8, orelha_tique=((2, 0, 30), (14, 1, 30)), pisca_em=(6, 17), solta=(.50, .30, -.62),
        olhada=[(0, 0, 0, 0), (1, 0, 0, 0), (3, 30, -4, 6), (7, 32, -4, 6), (8, -28, 2, -6), (11, -30, 0, -6), (13, 0, -8, 0), (18, 10, -6, 12), (21, 8, -6, 12), (24, 0, 0, 0)]))
 def quati(b):
     """Vendedor de feira: focinho empinado, mascara e o rabo de aneis em pe que nem bandeira."""

@@ -207,11 +207,6 @@ def comemorar(b):
                   (6, dict(quadril=.02, pulo=.10 * v, sz=1.11, giro=-10, cab=(-8, -5, 0), maos=al(.85), pes=pe(28))), (7, dict(pulo=.19 * v, sz=1.05, cab=(-11, -9, -8), maos=al(1.0), chapeu=.03, olho=1)), (9, dict(quadril=-.08, pulo=0, sz=1 - .13 * w, giro=0, cab=(5, 0, 0), maos=(.85, .1, .40), chapeu=0, pes=pe(0), olho=0)), (11, dict(quadril=.01, sz=1.04, cab=(-5, 0, 0), maos=(.60, .15, -.40))), (13, dict(BASE, maos=None, boca=0)))
 
 
-def fim(b, qs, laco):
-    """A ultima pose de quem toca uma vez ja e a primeira de `parado`, para a volta nao dar tranco."""
-    return qs
-
-
 # ------------------------------------------------------------------ o oficio de cada um (tudo laco; a bancada so existe aqui)
 def t_capivara(b):
     """Abre a massa: empurra, puxa, empurra, bate com o rolo e recomeca com outra bolinha."""
@@ -305,8 +300,8 @@ TRABALHOS = dict(sapo=t_sapo, preguica=t_preguica, onca=t_onca, jabuti=t_jabuti,
 # ------------------------------------------------------------------ o que so um deles faz
 def susto_tatu(b):
     """Tatu assustado vira bola: encolhe tudo atras da casca, balanca e espia."""
-    bola_ = dict(quadril=-(b.L - .12) / b.u, sz=.86, incl=46, cab=(58, 0, 0), csz=.92, maos=('peito', .10, -.06, .02), pes=((.10, .0, 0), (.10, .0, 0)), orelha=((-60, 10), (-60, 10)), olho=1, boca=0)
-    return chaves(b, 18, (0, dict(boca=1)), (1, dict(quadril=-.05, sz=.92, cab=(4, 0, 0))), (2, dict(pulo=.14, quadril=.02, sz=1.14, incl=-10, cab=(-12, 0, 0), maos=(1., .2, .5), pes=((0, 0, 20), (0, 0, 20)))), (4, dict(bola_, pulo=.06)), (5, dict(pulo=0, sz=.80)), (6, dict(sz=.88, tomba=7)), (8, dict(tomba=-6)), (10, dict(tomba=3)), (11, dict(tomba=0)), (13, dict(incl=30, cab=(20, 0, 18), olho=0)), (14, dict(cab=(20, 0, -18))), (16, dict(quadril=-.03, sz=1.05, incl=4, cab=(4, 0, 0), maos=(.45, .2, -.6), orelha=((0, 0), (0, 0)), pes=((0, 0, 0), (0, 0, 0)))), (17, dict(BASE, maos=None)))
+    bola_ = dict(quadril=-(b.L - .16) / b.u, sz=.90, incl=52, cab=(50, 0, 0), pesc=(-.17, -.27), csz=.88, rabo=(75, 0, 0), rabo2=(55, 0, 0), maos=('peito', .10, -.06, .02), pes=((.02, .0, 0), (.02, .0, 0)), orelha=((-100, 0), (-100, 0)), olho=1, boca=0)
+    return chaves(b, 18, (0, dict(boca=1)), (1, dict(quadril=-.05, sz=.92, cab=(4, 0, 0))), (2, dict(pulo=.14, quadril=.02, sz=1.14, incl=-10, cab=(-12, 0, 0), maos=(1., .2, .5), pes=((0, 0, 20), (0, 0, 20)))), (4, dict(bola_, pulo=.06)), (5, dict(pulo=0, sz=.84)), (6, dict(sz=.94, tomba=7)), (8, dict(tomba=-6)), (10, dict(tomba=3)), (11, dict(tomba=0)), (13, dict(incl=26, cab=(-4, 0, 18), pesc=(0, -.10), orelha=((-20, 0), (-20, 0)), rabo=(0, 0, 0), rabo2=(0, 0, 0), olho=0)), (14, dict(cab=(-4, 0, -18))), (16, dict(quadril=-.03, sz=1.05, incl=4, cab=(4, 0, 0), pesc=(0, 0), maos=(.45, .2, -.6), orelha=((0, 0), (0, 0)), pes=((0, 0, 0), (0, 0, 0)))), (17, dict(BASE, maos=None)))
 
 
 def susto_jabuti(b):
