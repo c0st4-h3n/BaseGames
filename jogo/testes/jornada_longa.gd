@@ -686,3 +686,66 @@ func _celular_em(nomes: Array) -> void:
 			vezes += 1
 		_certo(not _com_tela(), "%s: o voltar do celular fecha em até 3 toques (foram %d)" % [nome, vezes])
 		_certo(vezes < 4 and _direcional() != null, "%s: e o jogo volta a andar" % nome)
+
+
+## Mata o app com cada tela aberta e abre de novo: a fazenda volta do disco igual, sem tela nenhuma presa, e segue andando.
+func teste_celular_fechar_no_meio() -> void:
+	await _uma_fazenda_andando()
+	for nome: String in _telas_de_hoje().keys().filter(func(n: String) -> bool: return not n.begins_with("caderno") or n == "caderno Hoje"):
+		if desistiu:
+			break
+		await _telas_de_hoje()[nome].call()
+		if not _com_tela():
+			_falhou("a tela \"%s\" não abriu" % nome)
+			continue
+		var era := _estado()
+		await _fechar_o_jogo()
+		await _reabrir()
+		_igual(_diferenca(era, _estado(), ""), "", "%s: fechado e reaberto, a fazenda volta igual" % nome)
+		_certo(not _com_tela(), "%s: e o jogo reabre na fazenda, sem tela" % nome)
+		var onde: Vector2 = jogo.heroi.lugar()
+		var foi := 0.0
+		for lado: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:      # de um lado pode ter obra
+			_andar(lado)
+			await _quadros(20)
+			foi = maxf(foi, jogo.heroi.lugar().distance_to(onde))
+		_andar(Vector2.ZERO)
+		await _quadros(5)
+		_certo(foi > 0.3, "%s: e o direcional anda" % nome)
+	await _terminar()
+
+
+## Toque duplo no botao grande: a tela abre embaixo do dedo, e o segundo toque nao pode comprar, gastar nem escolher nada nela.
+func teste_celular_toque_duplo() -> void:
+	await _uma_fazenda_andando()
+	var m: Mundo = jogo.mundo
+	var grande := func() -> Vector2: return _visto(jogo.hud._acao).get_center()
+	var de := {
+		"caixote": func() -> bool: return await _usar(jogo._lugar_caixote, "Caixote", false),
+		"laboratorio": func() -> bool: return await _na_obra(m.obras.todas(Obras.LABORATORIO)[0], "Pesquisar", false),
+		"mesa": func() -> bool: return await _na_obra(m.obras.todas("mesa")[0], "Mesa", false),
+		"banca": func() -> bool: return await _na_obra(m.obras.todas("banca")[0], "Banca", false),
+		"porta": func() -> bool: return await _usar(jogo._lugar_porta, "Dormir", false),
+	}
+	for nome: String in de:
+		if desistiu or not await de[nome].call():
+			continue
+		await _quadros(10)
+		var era := _bens()
+		await _martelar(grande.call(), 4)
+		await _quadros(30)
+		_igual(_diferenca(era, _bens(), ""), "", "%s: tocar 4 vezes no botão grande só abre a tela" % nome)
+		await _foto("depois de " + nome)
+		for i in 4:
+			if _com_tela():
+				await _voltar_do_celular()
+	for b: Array in [["pausa", _achar("figura pausa").c], ["caderno", jogo.hud._caderno], ["construir", jogo.hud._construir]]:
+		var p := _visto(b[1]).get_center()
+		var era := _bens()
+		await _martelar(p, 6)
+		await _quadros(30)
+		_igual(_diferenca(era, _bens(), ""), "", "%s: tocar 6 vezes só abre a tela" % b[0])
+		for i in 4:
+			if _com_tela():
+				await _voltar_do_celular()
+	await _terminar()
