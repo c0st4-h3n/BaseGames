@@ -42,6 +42,7 @@ func encher() -> void:
 		var janta := mini(vila.porcoes_na_mesa(), n)
 		if janta < n:
 			_bilhete(g, "mesa", _fig("mesa", "vila_prato"), "A mesa está vazia" if janta == 0 else "Faltam %d pratos na mesa" % (n - janta) if n - janta > 1 else "Falta 1 prato na mesa", "Quem janta gosta mais de você", caderno.ir.bind(&"tela", {qual = &"mesa", aba = &"mesa"}))
+	_do_joao(g)
 	if bilhetes.is_empty():
 		g.columns = 1
 		var v := VilaPecas.coluna(10, BoxContainer.ALIGNMENT_CENTER)
@@ -51,6 +52,37 @@ func encher() -> void:
 		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(i)
 		v.add_child(VilaPecas.ao_meio(VilaPecas.texto("Um dia calmo. A roça e a vizinhança são todas suas.", 32, Estilo.CLARO, -1)))
+
+
+## A obra que esta andando; ou, com o Joao parado e a conta fechando, o que ja da para pedir.
+func _do_joao(g: Control) -> void:
+	if not mundo.vila.chegou(Empreitada.QUEM):
+		return
+	var e := mundo.empreitada
+	if not e.fila.is_empty():
+		var s := e.servico(0)
+		var frase := "O João %s." % {0: "acaba hoje", 1: "acaba amanhã"}.get(int(s.dias), "acaba em %d dias" % s.dias)
+		if e.fila.size() > 1:
+			frase += " Mais %d na fila" % (e.fila.size() - 1)
+		_bilhete(g, "obra", _com_o_joao(VilaObras.figura(s)), VilaObras.nome(mundo, s), frase,
+			caderno.trocar.bind(&"terras", s.id) if s.tipo == &"terra" else caderno.trocar.bind(&"vizinhos", s.id + "/familia"))
+		return
+	for id in mundo.terras.todas():
+		if mundo.por_que_nao_chamar(id) == "":
+			_bilhete(g, "terra", _com_o_joao("vila_seca"), "Já dá para chamar o João", mundo.terras.dados(id).nome, caderno.trocar.bind(&"terras", id))
+			break
+	for m in mundo.ajustes.moradores:
+		if VilaFamilia.tem(mundo, m.id) and mundo.vila.pode_crescer(m.id) and mundo.por_que_nao_aumentar(m.id) == "":
+			_bilhete(g, "casa", _com_o_joao("casa_" + m.id), "Dá para aumentar a casa %s %s" % [m.de, m.chama], "Chega mais um da família", caderno.trocar.bind(&"vizinhos", m.id + "/familia"))
+			break
+
+
+func _com_o_joao(figura: String) -> Control:
+	var f := VilaPecas.item(figura, 96)
+	var r := VilaPecas.retrato(VilaObras.o_joao(mundo), 52)
+	r.position = Vector2(-8, 50)
+	f.add_child(r)
+	return f
 
 
 func _fig(id: String, reserva := "") -> Control:
@@ -86,7 +118,7 @@ func _pedido(g: Control, p: Dictionary) -> void:
 	var h := VilaPecas.linha(6)
 	v.add_child(h)
 	h.add_child(Estilo.icone("vila_prazo", 28))
-	h.add_child(Estilo.rotulo(VilaPecas.prazo(p.ate, mundo.vila.dia()), 23, Estilo.CORAL.darkened(0.12) if p.ate <= mundo.vila.dia() else Estilo.CLARO))
+	h.add_child(Estilo.rotulo(VilaPecas.prazo(p.ate, mundo.vila.dia()), 24, Estilo.CORAL.darkened(0.12) if p.ate <= mundo.vila.dia() else Estilo.CLARO))
 	h.add_child(Estilo.icone("moeda", 30))
 	h.add_child(Estilo.rotulo(str(p.moedas), 25))
 	for i: String in p.premio:
@@ -159,6 +191,6 @@ func _aviso(figura: String, a: String, b: String, cor: Color, letra := Estilo.TI
 	l.add_child(Estilo.icone(figura, 50))
 	var v := VilaPecas.coluna(-9, BoxContainer.ALIGNMENT_CENTER)
 	l.add_child(v)
-	v.add_child(Estilo.rotulo(a, 23, letra))
-	v.add_child(Estilo.rotulo(b, 23, letra if letra == Color.WHITE else Estilo.CLARO))
+	v.add_child(Estilo.rotulo(a, 24, letra))
+	v.add_child(Estilo.rotulo(b, 24, letra if letra == Color.WHITE else Estilo.CLARO))
 	return p

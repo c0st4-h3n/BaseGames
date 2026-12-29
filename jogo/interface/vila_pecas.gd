@@ -218,8 +218,13 @@ static func aquecer(ajustes: Ajustes) -> void:
 	for id: String in ["coracao", "coracao_vazio", "gosta", "careta", "pergunta", "presente", "tchau", "prazo", "prato", "seta", "virar", "fechar", "loja", "feira",
 			"encomenda", "festa", "casa", "conversa", "hoje", "vizinhos", "carta", "terras", "ano", "album", "seca"]:
 		Acervo.figura("vila_" + id)
+	for id: String in ["machado", "picareta", "obra", "familia"]:
+		Acervo.figura(id)
 	for m in ajustes.moradores:
 		Acervo.figura(m.id)
+	for e: String in Ajustes.familias():
+		for i in (Ajustes.familias()[e].parentes as Array).size():
+			Acervo.figura("%s_%d" % [e, i + 1])
 	for id in ajustes.itens():
 		Acervo.figura(id)
 
@@ -231,12 +236,23 @@ static func tem_figura(id: String) -> bool:
 
 ## O rosto de um vizinho num botao de massa da cor dele. Sem foto, a primeira letra do nome.
 static func retrato(m: Morador, lado: float, escondido := false) -> Control:
+	return _rosto(m.id, m.chama, Color(m.cor), lado, escondido)
+
+
+## O rosto de um parente: {nome, cor}. `i` conta de 0, na ordem em que chegam.
+static func retrato_parente(especie: String, i: int, lado: float) -> Control:
+	var p: Dictionary = Ajustes.familias()[especie].parentes[i]
+	var foto := "%s_%d" % [especie, i + 1]
+	return _rosto(foto if tem_figura(foto) else especie, p.nome, Color(p.cor), lado, false)
+
+
+static func _rosto(foto: String, nome: String, tom: Color, lado: float, escondido: bool) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(lado, lado)
 	c.size = c.custom_minimum_size
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var f := Panel.new()
-	var cor := Color(m.cor).lerp(Estilo.CREME, 0.55) if not escondido else APAGADO
+	var cor := tom.lerp(Estilo.CREME, 0.55) if not escondido else APAGADO
 	var s := Estilo.bola(cor)
 	s.border_width_bottom = int(maxf(3.0, lado * 0.05))
 	s.border_color = cor.darkened(0.18)
@@ -245,15 +261,15 @@ static func retrato(m: Morador, lado: float, escondido := false) -> Control:
 	c.add_child(cheio(f))
 	if escondido:
 		c.add_child(cheio(Estilo.icone("vila_pergunta", lado * 0.6), Vector4.ONE * lado * 0.18))
-	elif tem_figura(m.id):
-		var i := Estilo.icone(m.id, lado)
+	elif tem_figura(foto):
+		var i := Estilo.icone(foto, lado)
 		if _redondo == null:
 			_redondo = ShaderMaterial.new()
 			_redondo.shader = load("res://interface/vila_retrato.gdshader")
 		i.material = _redondo
 		c.add_child(cheio(i, Vector4(0, 0, 0, lado * 0.045)))
 	else:
-		var l := ao_meio(Estilo.rotulo(m.chama.get_slice(" ", m.chama.get_slice_count(" ") - 1).left(1), int(lado * 0.5), Color(m.cor).darkened(0.35)))
+		var l := ao_meio(Estilo.rotulo(nome.get_slice(" ", nome.get_slice_count(" ") - 1).left(1), int(lado * 0.5), tom.darkened(0.35)))
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		c.add_child(cheio(l))
 	return c
@@ -269,7 +285,7 @@ static func item(id: String, lado: float, n := "", cor := Estilo.TINTA) -> Contr
 	i.name = "I"
 	c.add_child(cheio(i))
 	if n != "":
-		c.add_child(ficha(n, clampi(int(lado * 0.3), 22, 34), cor))
+		c.add_child(ficha(n, clampi(int(lado * 0.3), 24, 34), cor))
 	return c
 
 
@@ -315,6 +331,51 @@ static func preco(e: Economia, moedas: int, itens: Dictionary, lado := 44.0, cob
 	return l
 
 
+## A mesma conta em fichas: figura grande em cima, o numero embaixo. O que falta fica vermelho, com quanto a pessoa tem.
+static func conta(e: Economia, moedas: int, itens: Dictionary, lado := 92.0) -> HBoxContainer:
+	var l := linha(8, BoxContainer.ALIGNMENT_CENTER)
+	var tudo := {"moeda": moedas} if moedas > 0 else {}
+	tudo.merge(itens)
+	for id: String in tudo:
+		var n := int(tudo[id])
+		var tem := e.moedas if id == "moeda" else e.total(id)
+		var f := PanelContainer.new()
+		var s := liso(PAPEL if tem >= n else Color("ffdccf"), 22, 4)
+		s.content_margin_bottom = 2
+		f.add_theme_stylebox_override(&"panel", s)
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f.custom_minimum_size.x = lado
+		var c := coluna(-8, BoxContainer.ALIGNMENT_CENTER)
+		f.add_child(c)
+		var i := Estilo.icone(id, lado * 0.66)
+		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		c.add_child(i)
+		var falta := id != "moeda" and tem < n  # moeda ja aparece no alto da tela, e "4/10500" nao cabe
+		c.add_child(ao_meio(Estilo.rotulo("%d/%d" % [tem, n] if falta else FazendaFolha.milhar(n), 28, Estilo.TINTA if tem >= n else Estilo.CORAL.darkened(0.2))))
+		l.add_child(f)
+	return l
+
+
+## Quanto ja foi feito, de 0 a 1, numa barra de massa.
+static func barra(parte: float, alto := 40.0, cor := Estilo.VERDE) -> Control:
+	var b := Barra.new()
+	b.parte = clampf(parte, 0.0, 1.0)
+	b.cor = cor
+	b.custom_minimum_size.y = alto
+	return b
+
+
+## Um lugar que ainda nao tem ninguem: a beirada tracejada de um retrato.
+static func vaga(lado: float, figura := "mais") -> Control:
+	var v := Vaga.new()
+	v.custom_minimum_size = Vector2(lado, lado)
+	v.size = v.custom_minimum_size
+	var i := cheio(Estilo.icone(figura, lado * 0.4), Vector4.ONE * lado * 0.3)
+	i.modulate.a = 0.5
+	v.add_child(i)
+	return v
+
+
 ## Para que serve uma coisa que a vila faz: [{id, nome}] do que da para ver em figura.
 static func usos(ajustes: Ajustes, item_id: String, maximo := 5) -> Array[Dictionary]:
 	var r: Array[Dictionary] = []
@@ -334,6 +395,12 @@ static func usos(ajustes: Ajustes, item_id: String, maximo := 5) -> Array[Dictio
 	for x in ajustes.roupas:
 		if x.custa.has(item_id):
 			r.append({id = x.id, nome = x.nome, nivel = x.nivel, tipo = "roupa"})
+	for x in ajustes.receitas:
+		if x.entra.has(item_id) and not r.any(func(o: Dictionary) -> bool: return o.id == x.sai):
+			r.append({id = x.sai, nome = ajustes.itens()[x.sai].nome, nivel = x.nivel, tipo = "receita"})
+	for m in ajustes.moradores:
+		if m.especie != "" and (Ajustes.familias()[m.especie].casa as Array).any(func(o: Dictionary) -> bool: return (o.custa as Dictionary).has(item_id)):
+			r.append({id = "casa_" + m.id, nome = "Casa %s %s" % [m.de, m.chama], tipo = "familia"})
 	for t: Dictionary in Ajustes.terras():
 		if (t.get("custa", {}) as Dictionary).has(item_id):
 			r.append({id = "vila_terras", nome = t.nome, tipo = "terra"})
@@ -448,3 +515,29 @@ static func voar(pai: Control, id: String, de: Vector2, para: Vector2, n := 1, l
 		if i == 0 and chegou.is_valid():
 			t.tween_callback(chegou)
 		t.tween_callback(f.queue_free)
+
+
+class Barra extends Control:
+	var parte := 0.0
+	var cor := Estilo.VERDE
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var raio := int(size.y * 0.5)
+		draw_style_box(Estilo.caixa(PAPEL.darkened(0.04), raio, 0, 0), Rect2(Vector2.ZERO, size))
+		if parte > 0.0:
+			draw_style_box(Estilo.caixa(cor, raio - 5, 4, 0), Rect2(5, 5, maxf(size.y - 6.0, (size.x - 10.0) * parte), size.y - 10.0))
+
+
+class Vaga extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := size.x * 0.5
+		draw_circle(size * 0.5, r - 2.0, Color(APAGADO, 0.28), true, -1, true)
+		for i in 14:
+			var a := TAU * i / 14.0
+			draw_arc(size * 0.5, r - 4.0, a, a + TAU / 14.0 * 0.58, 6, APAGADO.darkened(0.12), 5.0, true)

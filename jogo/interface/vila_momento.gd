@@ -88,17 +88,27 @@ static func amizade(mundo: Mundo, id: String, nivel: int) -> VilaMomento:
 	var l := VilaPecas.linha(12, BoxContainer.ALIGNMENT_CENTER)
 	# o que muda na banca: e a razao de ser amigo
 	var agora := Vila.rende(nivel, false)
-	if agora > Vila.rende(nivel - 1, false):
+	var titulo := ("%s gosta mais de você!" if nivel < 5 else "%s: amizade para a vida toda!") % m.chama
+	var diz := ""
+	if m.especie != "":                         # a familia nao poe na banca: a amizade abre a obra da casa
+		if (Ajustes.familias()[m.especie].casa as Array).any(func(o: Dictionary) -> bool: return int(o.nivel) == nivel):
+			l.add_child(novidade({tipo = "obra", id = "casa_" + id, nome = "Casa maior"}))
+	elif agora > Vila.rende(nivel - 1, false):
 		l.add_child(ganho(m.produz, agora, "Na banca, quando janta"))
+	if id == Empreitada.QUEM and nivel == Mundo.FERRO:
+		l.add_child(novidade({tipo = "presente", id = "machado", nome = "Machado de ferro"}))
+		titulo = "Um machado de ferro para você!"
+		diz = "Agora árvore grande e rochedo também caem na sua mão."
 	var novas := mundo.vila.libera(id, nivel)
-	for x in novas.slice(0, CABEM):
+	var cabem := CABEM + 1 - l.get_child_count()
+	for x in novas.slice(0, cabem):
 		l.add_child(novidade(x, mundo))
-	if novas.size() > CABEM:
-		l.add_child(Estilo.rotulo("+%d" % (novas.size() - CABEM), 34, Estilo.CLARO))
+	if novas.size() > cabem:
+		l.add_child(Estilo.rotulo("+%d" % (novas.size() - cabem), 34, Estilo.CLARO))
 	if l.get_child_count() == 0:                # todo nivel traz ao menos uma carta
 		l.add_child(novidade({tipo = "carta", id = "vila_carta", nome = "Vem carta aí"}))
 	var v := VilaMomento.new()
-	v.montar(f, ("%s gosta mais de você!" if nivel < 5 else "%s: amizade para a vida toda!") % m.chama, [l])
+	v.montar(f, titulo, [l] if diz == "" else [VilaPecas.ao_meio(VilaPecas.texto(diz, 28, Estilo.CLARO, 800)), l])
 	return v
 
 
@@ -110,7 +120,7 @@ static func ganho(item: String, n: int, legenda: String) -> Control:
 	var i := VilaPecas.item(item, 86, "× %d" % n)
 	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	c.add_child(i)
-	c.add_child(VilaPecas.ao_meio(VilaPecas.texto(legenda, 22, Estilo.TINTA, 150)))
+	c.add_child(VilaPecas.ao_meio(VilaPecas.texto(legenda, 24, Estilo.TINTA, 160)))
 	return b
 
 
@@ -127,7 +137,8 @@ static func novidade(x: Dictionary, mundo: Mundo = null) -> Control:
 		i = Estilo.icone(x.id if VilaPecas.tem_figura(x.id) else {"receita": "forno", "roupa": "linha", "premio": "vila_festa"}.get(x.tipo, "vaso"), 78)
 	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(i)
-	v.add_child(VilaPecas.ao_meio(VilaPecas.texto(x.nome, 22, Estilo.TINTA, 136)))
-	var tipo: String = {"receita": "receita", "roupa": "roupa", "premio": "prêmio", "carta": "amanhã"}.get(x.tipo, "peça")
-	v.add_child(VilaPecas.ao_meio(Estilo.rotulo(tipo, 20, Estilo.CLARO)))
+	v.add_child(VilaPecas.ao_meio(VilaPecas.texto(x.nome, 24, Estilo.TINTA, 142)))
+	var tipo: String = {"receita": "receita", "roupa": "roupa", "premio": "prêmio", "carta": "amanhã", "obra": "com o João", "presente": ""}.get(x.tipo, "peça")
+	if tipo != "":
+		v.add_child(VilaPecas.ao_meio(Estilo.rotulo(tipo, 24, Estilo.CLARO)))
 	return c

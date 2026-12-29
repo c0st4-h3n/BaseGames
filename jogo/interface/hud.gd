@@ -15,7 +15,9 @@ const LER := 0.055                              ## segundos por letra de recado
 const BOTAO := 200.0
 const CASA := 108.0                             ## cada lugar da barra
 const JUNTO := 10
-const CABEM := 4                                ## sementes a mostra; mais que isso, a barra rola
+const FERRAMENTAS: Array[String] = [Mira.ENXADA, Mira.MACHADO] ## vem primeiro na barra, e nao tem conta
+const CABEM := 5                                ## casas a mostra; mais que isso, a barra rola
+const VAO := 14                                 ## a mais entre as ferramentas e as sementes: sao duas coisas
 const SEGUNDA := 118.0
 const LARGO := 700.0                            ## o texto mais largo de dica e recado
 const DA_ESTACAO := ["da Primavera", "do Verão", "do Outono", "do Inverno"]
@@ -117,9 +119,24 @@ func mostrar_acao(icone: String, nome: String) -> void:
 		return
 	_acao_atual = [icone, nome]
 	_acao_icone.texture = Acervo.figura(icone)
-	_acao_nome.text = nome
+	_escrever_acao(nome)
 	Estilo.pintar_redondo(_acao, Estilo.CORAL if nome != "" else Color("c9b79d"), BOTAO)
 	_acao_icone.modulate.a = 1.0 if nome != "" else 0.45
+
+
+## "Pedir ao Joao" nao cabe numa linha do botao redondo: vai em duas, e a figura sobe e encolhe para dar lugar.
+func _escrever_acao(nome: String) -> void:
+	var letra := _acao_nome.get_theme_font(&"font")
+	var duas := " " in nome and letra.get_string_size(nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x > BOTAO * 0.78
+	var corte := nome.rfind(" ")
+	_acao_nome.text = nome.left(corte) + "\n" + nome.substr(corte + 1) if duas else nome
+	_acao_nome.offset_top = -100.0 if duas else -78.0
+	_acao_nome.offset_bottom = -26.0 if duas else -30.0
+	var lado := 84.0 if duas else 104.0
+	_acao_icone.custom_minimum_size = Vector2(lado, lado)
+	_acao_icone.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	for x: StringName in [&"offset_top", &"offset_bottom"]:
+		_acao_icone.set(x, _acao_icone.get(x) - (42.0 if duas else 22.0))
 
 
 ## O que mais da para fazer com o mesmo alvo. Nome vazio esconde.
@@ -166,7 +183,7 @@ func mostrar_escolha(id: String) -> void:
 	if _casas.has(id):
 		pular(_casas[id].get_child(0))
 		_rola.ensure_control_visible(_casas[id])
-	elif id != Mira.ENXADA and mundo != null:
+	elif id not in FERRAMENTAS and mundo != null:
 		_sem_estacao.call_deferred()
 
 
@@ -370,12 +387,12 @@ func _mostrar_estacao() -> void:
 		x.add_child(foto)
 		x.add_child(VilaPecas.ao_meio(Estilo.rotulo(c.nome, 25)))
 		l.add_child(x)
-	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("sementes novas no caixote", 23, Estilo.CLARO)))
+	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("sementes novas no caixote", 25, Estilo.CLARO)))
 	var enfeites := VilaPecas.linha(6, BoxContainer.ALIGNMENT_CENTER)
 	v.add_child(enfeites)
 	for c in mundo.enfeites_da_estacao(e):
 		enfeites.add_child(Estilo.icone(c.id, 62))
-	var t := Estilo.rotulo("enfeites\nnovos", 23, Estilo.CLARO)
+	var t := Estilo.rotulo("enfeites\nnovos", 25, Estilo.CLARO)
 	t.add_theme_constant_override(&"line_spacing", -10)
 	enfeites.add_child(t)
 	_chegou.reset_size()
@@ -515,7 +532,7 @@ func _fazer_barra() -> void:
 	_area.add_child(_rola)
 	# rolar tira o dedo do botao sem avisar, e a Godot engoliria o proximo `button_down` dele
 	_rola.scroll_started.connect(func() -> void:
-		for b: Button in _barra.get_children():
+		for b in _barra.get_children():
 			b.notification(Control.NOTIFICATION_FOCUS_EXIT))
 	_barra.add_theme_constant_override(&"separation", JUNTO)
 	_barra.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -523,38 +540,45 @@ func _fazer_barra() -> void:
 	_encher_barra()
 
 
-## Enxada e as sementes da estacao. So refaz quando a estacao muda.
+## Enxada, machado e as sementes da estacao. So refaz quando a estacao muda.
 func _encher_barra() -> void:
 	var e := Calendario.estacao(mundo.relogio.dia) if mundo != null else -1
 	if _barra.get_child_count() > 0 and e == _estacao:
 		return
 	_estacao = e
 	VilaPecas.esvaziar(_barra)
-	var ids: Array[String] = [Mira.ENXADA]
+	var ids: Array[String] = FERRAMENTAS.duplicate()
 	if mundo != null:
 		for c in mundo.da_estacao():
 			ids.append(c.id)
 	for id: String in _contas:
 		_casas.erase(id)
-	_casas.erase(Mira.ENXADA)
+	for id in FERRAMENTAS:
+		_casas.erase(id)
 	_contas.clear()
 	for id in ids:
+		var ferramenta: bool = id in FERRAMENTAS
+		if not ferramenta and id == ids[FERRAMENTAS.size()]:
+			var vao := Control.new()
+			vao.custom_minimum_size.x = VAO - JUNTO
+			vao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_barra.add_child(vao)
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.custom_minimum_size = Vector2(CASA, CASA)
 		b.material = VilaPecas.massa()
-		_por_no_meio(b, Estilo.icone(id if id == Mira.ENXADA else "semente_" + id, 84))
-		if id != Mira.ENXADA:
+		_por_no_meio(b, Estilo.icone(id if ferramenta else "semente_" + id, 84))
+		if not ferramenta:
 			_contas[id] = VilaPecas.ficha("0", 27)
 			b.add_child(_contas[id])
 		# escolher na hora em que o dedo encosta, sem esperar soltar; quando a barra rola, so ao soltar
-		(b.button_down if ids.size() <= CABEM + 1 else b.pressed).connect(escolheu.emit.bind(id))
+		(b.button_down if ids.size() <= CABEM else b.pressed).connect(escolheu.emit.bind(id))
 		Estilo.com_som(b, "escolher")
 		_barra.add_child(b)
 		_casas[id] = b
-	var largo := mini(ids.size(), CABEM + 1) * (CASA + JUNTO) - JUNTO
-	_rola.clip_contents = ids.size() > CABEM + 1
+	var largo := mini(ids.size(), CABEM) * (CASA + JUNTO) - JUNTO + (VAO if ids.size() > FERRAMENTAS.size() else 0)
+	_rola.clip_contents = ids.size() > CABEM
 	_rola.offset_right = -14.0 - BOTAO - 18.0 - SEGUNDA - 22.0
 	_rola.offset_left = _rola.offset_right - largo
 	_rola.offset_top = -CASA - 4.0
@@ -590,6 +614,8 @@ func _fazer_acao() -> void:
 	_acao_nome.offset_top = -78
 	_acao_nome.offset_bottom = -30
 	_acao_nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_acao_nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_acao_nome.add_theme_constant_override(&"line_spacing", -14)
 	_acao.add_child(_acao_nome)
 	_segunda = Estilo.redondo(VilaPecas.MEL, SEGUNDA)
 	_segunda.material = VilaPecas.massa()
