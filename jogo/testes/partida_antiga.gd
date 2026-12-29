@@ -85,3 +85,38 @@ func teste_cria_a_pessoa() -> void:
 	_certo(jogo.telas[&"criar"].visible and not jogo.mundo.aparencia.feito, "abre a tela de criar")
 	_igual(jogo.mundo.relogio.dia, 6, "na fazenda dela")
 	_fechar()
+
+
+## A 0.3.3 tambem e de verdade. A tela de cartas mostra e abre a do Joao, que ainda nem chegou, e a noite passa.
+func teste_da_033_com_a_carta_do_joao() -> void:
+	for nome: String in ["dia20", "dia52", "vila40"]:
+		Salvamento.new().apagar()
+		DirAccess.copy_absolute("res://testes/partidas_033/%s.save" % nome, Salvamento.new().atual())
+		await _abrir(false)
+		var m: Mundo = jogo.mundo
+		var dia := m.relogio.dia
+		_certo(not m.vila.estado.has("joao"), "%s: o Joao ainda nao mora la" % nome)
+		var qual := -1
+		for i in m.vila.cartas.size():
+			if m.vila.cartas[i].qual == "mudou_040":
+				qual = i
+		_certo(qual >= 0 and not m.vila.cartas[qual].lida, "%s: a carta esta la, fechada" % nome)
+		var tijolo := m.economia.total("tijolo")
+		jogo._abrir_tela(&"caderno")
+		var c: PainelCaderno = jogo.telas[&"caderno"]
+		c.trocar(&"cartas")
+		await _quadros(5)
+		var pagina: VilaPagCartas = c.paginas[&"cartas"]
+		_certo(pagina.envelopes.has(qual), "%s: o envelope aparece" % nome)
+		pagina.abrir_carta(qual)
+		await _quadros(30)
+		_certo(m.vila.cartas[qual].lida and m.economia.total("tijolo") == tijolo + 3, "%s: abre, com os tres tijolos" % nome)
+		jogo._fechar_paineis()
+		await _quadros(5)
+		m.dormir()
+		await _quadros(30)
+		_certo(m.relogio.dia == dia + 1 and jogo.gravar(), "%s: a noite passa e grava" % nome)
+		_fechar()
+		await _abrir(false)
+		_igual(jogo.mundo.vila.cartas.filter(func(x: Dictionary) -> bool: return x.qual == "mudou_040").size(), 1, "%s: uma carta so" % nome)
+		_fechar()

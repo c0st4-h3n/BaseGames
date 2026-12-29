@@ -7,7 +7,7 @@ const CAIXOTE := "caixote"
 const LABORATORIO := "laboratorio"
 
 ## canto -> {id, q, lado: Vector2i, giro, cor (indice em roupas.json: cores, ou -1), rachada, entrada, saida, receita, falta, itens}
-## So quando existe: `so` (a unica receita que a maquina faz), `carinho` (dia do ultimo), `dobro` (a proxima sai em dobro),
+## So quando existe: `so` (a unica receita que a maquina faz), `hoje` e `cota` (lugar de trabalho: quanto a familia faz no dia e quanto ainda sai),
 ## `ultima` (receita que terminou por ultimo), `vez` (de qual saida e a vez) e `caida` (cerca ou enfeite, durante a noite).
 var feitas: Dictionary[Vector2i, Dictionary] = {}
 var _onde: Dictionary[Vector2i, Vector2i] = {}  ## quadrado -> canto

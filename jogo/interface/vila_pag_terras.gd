@@ -100,14 +100,14 @@ func escolher(id: String) -> void:
 	reviver = VilaPecas.botao("Reviver", "gota", Estilo.VERDE, 330, 38)
 	reviver.custom_minimum_size.y = 104
 	reviver.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	VilaPecas.acender(reviver, mundo.por_que_nao_reviver(id) == "", Estilo.VERDE)
+	VilaPecas.acender(reviver, mundo.por_que_nao_chamar(id) == "", Estilo.VERDE)
 	reviver.pressed.connect(_reviver.bind(id))
 	_lado.add_child(reviver)
 
 
 func _reviver(id: String) -> void:
-	var nao := mundo.por_que_nao_reviver(id)
-	if not mundo.reviver(id):
+	var nao := mundo.por_que_nao_chamar(id)
+	if not mundo.chamar(id):
 		VilaPecas.negar(reviver)
 		recado(nao if nao != "" else "Agora não deu. Tente de novo.")
 		return

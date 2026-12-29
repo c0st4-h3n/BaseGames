@@ -356,6 +356,7 @@ func teste_riscar_caminho() -> void:
 	await _abrir()
 	var m: Mundo = jogo.mundo
 	E.rica(m, 1000)
+	m.economia.mochila.pedra = 30
 	for id in m.economia.pecas:
 		m.economia.pecas[id] = 0
 	var c := await _construir("caminhos", "caminho_pedra")

@@ -301,6 +301,8 @@ func _olhar_o_ceu() -> void:
 
 func _mirar() -> void:
 	_mira = Mira.procurar(mundo, heroi.lugar(), heroi.frente(), na_mao, _parado > 0.4 and guia.basico())
+	if _mira.has("chave"):                      # arvore e pedra ainda nao tem gesto: quem liga e a frente do visual
+		_mira = {acao = Mira.NADA, q = Grade.NADA}
 	# caixote e porta ganham quando esta virado para eles, ou quando nao ha nada para fazer na roca
 	var obra := _obra_perto()
 	if not obra.is_empty():
@@ -333,8 +335,6 @@ func _outra_coisa() -> StringName:
 	var o := mundo.obras.em(_mira.q) if _mira.q != Grade.NADA else {}
 	if o.is_empty():
 		return &""
-	if _mira.acao != &"carinho" and mundo.pode_carinho(_mira.q):
-		return &"carinho"
 	return &"receitas" if _mira.acao not in [&"receitas", &"consertar"] and mundo.producao.e_maquina(o) else &""
 
 
@@ -347,8 +347,6 @@ func _obra_perto() -> Dictionary:
 		var acao: StringName = {Obras.LABORATORIO: &"laboratorio", "mesa": &"mesa", "banca": &"banca"}.get(o.id, &"")
 		if acao == &"":
 			acao = mundo.acao_na_obra(o)
-		if acao == &"" and mundo.pode_carinho(q):
-			acao = &"carinho"
 		if acao == &"" and mundo.producao.e_maquina(o):
 			acao = &"receitas"
 		if acao == &"":
@@ -422,14 +420,7 @@ func _fazer(acao: StringName) -> void:
 		&"receitas":
 			_abrir_tela(&"maquina", {q = _mira.q})
 		&"carinho":
-			var q: Vector2i = _mira.q
-			if q == Grade.NADA:
-				heroi.agir(&"carinho", vaca.lugar(), "", _agradar_a_vaca)
-				return
-			heroi.agir(&"carinho", Obras.meio(mundo.obras.em(q)), "", func() -> void:
-				if mundo.carinho(q):
-					var c := Obras.meio(mundo.obras.em(q))
-					efeitos.soltar("Coracao", Vector3(c.x, 1.2, c.y), 5))
+			heroi.agir(&"carinho", vaca.lugar(), "", _agradar_a_vaca)
 		&"vestir":
 			_abrir_tela(&"criar", {primeira = false})
 		&"arrumar":
@@ -645,7 +636,7 @@ func _fato(nome: StringName, dados: Dictionary) -> void:
 	elif nome == &"pesquisou":
 		_vendeu = true
 		hud.recado("Descoberto: %s! Já dá para construir." % ajustes.pesquisa(dados.pesquisa).nome.to_lower(), 4.0)
-	if nome not in [&"produziu", &"entregou"]:      # isso a fazenda faz sozinha
+	if nome not in [&"produziu", &"entregou"] and dados.get("quem") != Empreitada.QUEM: # isso a fazenda faz sozinha
 		_fez_hoje = 0 if nome == &"dormiu" else _fez_hoje + 1
 	guia.ouvir(nome, dados)
 	relatorio.ouvir(nome, dados)

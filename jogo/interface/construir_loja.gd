@@ -192,7 +192,7 @@ func _encher_ficha() -> void:
 	_medir.call_deferred()
 
 
-## Maquina mostra o que faz; criacao, o que come e o que da.
+## Maquina mostra o que faz, e de que.
 func _encher_faz(c: Construcao) -> void:
 	VilaPecas.esvaziar(_faz)
 	var entra: Array[String] = []
@@ -207,8 +207,8 @@ func _encher_faz(c: Construcao) -> void:
 	_faz.visible = not sai.is_empty()
 	if sai.is_empty():
 		return
-	if c.criacao != "" or entra.size() + sai.size() <= 6:
-		_faz.add_child(Estilo.rotulo("Come" if c.criacao != "" else "De", 25, Estilo.CLARO))
+	if entra.size() + sai.size() <= 6:
+		_faz.add_child(Estilo.rotulo("De", 25, Estilo.CLARO))
 		_por_figuras(entra)
 		var seta := Estilo.icone("vila_seta", 32)
 		seta.size_flags_vertical = Control.SIZE_SHRINK_CENTER

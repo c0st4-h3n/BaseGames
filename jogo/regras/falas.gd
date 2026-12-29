@@ -27,6 +27,10 @@ const RESERVA := {
 	"sem_comida": [["Hoje fiz só para mim. Amanhã a gente vê a mesa."]],
 	"comeu": [["Jantei muito bem ontem."]],
 	"banca": [["Deixei uma coisa para você na banca."]],
+	"obra": [["Hoje o serviço é aqui. Pisa com cuidado."]],
+	"obra_pronta": [["Pronto! A terra está aberta."]],
+	"aumentou": [["Casa maior, do jeito que pediram."]],
+	"cresceu": [["Chegou {parente}! A casa ficou mais animada."]],
 }
 const CARTA_RESERVA := {
 	"chegando": ["Ouvi falar da sua fazenda.", "Amanhã passo aí para ver se cabe mais um."],

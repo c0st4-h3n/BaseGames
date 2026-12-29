@@ -1,7 +1,8 @@
 extends "res://testes/base.gd"
 ## A vila so com as regras: quem chega, a amizade, a mesa, a banca, os pedidos, a loja, as festas, e um ano inteiro de vizinhanca.
 
-const TODOS := ["capivara", "tatu", "angola", "tamandua", "quati", "arara", "tucano", "sapo", "preguica", "onca", "jabuti", "lobo"]
+const TODOS := ["capivara", "tatu", "joao", "galinha", "angola", "vaca", "tamandua", "quati", "ovelha", "arara", "tucano", "sapo", "preguica", "onca", "jabuti", "lobo"]
+const SEM_ROUPA := ["joao", "galinha", "vaca", "ovelha"] ## ainda nao ha roupa de nivel 5 deles: em cada nivel vem enfeite ou movel
 
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 
@@ -108,6 +109,12 @@ func teste_ordem_da_chegada() -> void:
 	m.obras.por("casa_tatu", Vector2i(20, 12), Vector2i(3, 3))
 	for i in 10:
 		_virar(m)
+	for i in 2:                                 # o Joao e a Filo tambem so pedem dia
+		var quem: String = ["joao", "galinha"][i]
+		_igual(m.vila.esperando, quem, "%s so pede dia" % quem)
+		m.obras.por("casa_" + quem, Vector2i(24 + i * 4, 12), Vector2i(3, 3))
+		for vez in 10:
+			_virar(m)
 	_igual(m.vila.esperando, "", "sem amizade, a angola nao vem")
 
 
@@ -214,7 +221,7 @@ func teste_pedidos_possiveis() -> void:
 	for caso in 12:
 		var m := _vila(TODOS.slice(0, 2 + caso), mini(caso / 2, 5), 1, caso)
 		m.economia.terra = 12 + caso * 2
-		var maquinas: Array = ["moinho", "forno", "tacho", "galinheiro", "curral", "queijeira", "ovelheiro", "tear"].slice(0, caso * 3 / 4)
+		var maquinas: Array = ["moinho", "forno", "tacho", "granja", "leiteria", "queijeira", "fiacao", "tear"].slice(0, caso * 3 / 4)
 		for i in maquinas.size():
 			m.obras.por(maquinas[i], Vector2i(i * 3, 16), Vector2i(2, 2))
 		for i in 168:
@@ -247,6 +254,9 @@ func _possivel(m: Mundo, item: String, maquinas: Array, fundo: int) -> bool:
 		return c.estacao == Calendario.estacao(m.relogio.dia)
 	if ajustes.itens()[item].grupo == "vila":
 		return m.vila.nivel(ajustes.itens()[item].de) >= 1
+	for e: String in Ajustes.familias():
+		if Ajustes.familias()[e].faz == item:
+			return m.vila.por_dia(e) > 0 and maquinas.has(Ajustes.familias()[e].trabalho)
 	return fundo < 7 and ajustes.receitas.any(func(r: Receita) -> bool:
 		return r.sai == item and maquinas.has(r.maquina) and (r.morador == "" or m.vila.nivel(r.morador) >= r.nivel) \
 			and r.entra.keys().all(func(x: String) -> bool: return _possivel(m, x, maquinas, fundo + 1)))
@@ -355,7 +365,8 @@ func teste_um_precisa_do_outro() -> void:
 			var i := ajustes.itens()[id]
 			_certo(i.grupo == "vila" and i.de != m.id and not m.nao_curte.has(id), "%s nao pediria %s" % [m.id, id])
 			querem[id] = true
-	_igual(querem.size(), 12, "todo produto tem quem precise")
+	var fazem := ajustes.moradores.filter(func(m: Morador) -> bool: return m.especie == "") # ovo, leite e la, todo mundo pede como comida
+	_igual(querem.size(), fazem.size(), "todo produto tem quem precise")
 	var m := _vila(["arara", "preguica"], 2)
 	m.economia.mochila.palha = 30
 	var p := {}
@@ -414,10 +425,10 @@ func teste_quem_tem_bastante_ajuda() -> void:
 
 # ------------------------------------------------------------------ loja, feira e festa
 func teste_loja() -> void:
-	var m := _vila(TODOS.slice(0, 4), 1)
+	var m := _vila(TODOS.slice(0, TODOS.find("quati")), 1)
 	_virar(m)
 	_igual(m.vila.loja.size(), 0, "sem o Quati nao tem loja")
-	m = _vila(TODOS.slice(0, 5), 1)
+	m = _vila(TODOS.slice(0, TODOS.find("quati") + 1), 1)
 	var v := m.vila
 	var ids := {}
 	var feira := 0
@@ -607,7 +618,7 @@ func teste_usar() -> void:
 
 
 func teste_depois_do_ataque() -> void:
-	var m := _vila(TODOS.slice(0, 8), 1)
+	var m := _vila(["capivara", "tatu", "angola", "tamandua", "quati", "arara", "tucano", "sapo"], 1)
 	var v := m.vila
 	for i in 5:
 		m.obras.por("moinho", Vector2i(i * 3, 16), Vector2i(2, 2)).rachada = true
@@ -665,7 +676,7 @@ func teste_rotina() -> void:
 
 
 func teste_rotina_do_ataque() -> void:
-	var m := _vila(TODOS.slice(0, 11), 2, 23)
+	var m := _vila(TODOS.slice(0, -1), 2, 23)
 	var v := m.vila
 	v.esperando = "lobo"
 	v.saber_do_ataque({quando = "hoje"})
@@ -722,10 +733,13 @@ func teste_todo_vizinho_libera() -> void:
 	for mo in ajustes.moradores:
 		var tudo: Array = []
 		for n in range(1, Vila.PONTOS.size()):
+			_certo(mo.id not in SEM_ROUPA or not m.vila.libera(mo.id, n).is_empty(), "%s nivel %d nao libera nada" % [mo.id, n])
 			for x: Dictionary in m.vila.libera(mo.id, n):
 				_certo(x.nome != "" and x.id != "", "%s nivel %d: coisa sem nome" % [mo.id, n])
 				tudo.append(x)
 		_certo(tudo.size() >= 2, "%s libera so %d" % [mo.id, tudo.size()])
+		if mo.id in SEM_ROUPA:
+			continue
 		var no_5 := m.vila.libera(mo.id, 5).filter(func(x: Dictionary) -> bool: return x.tipo == "roupa")
 		_igual(no_5.size(), 1, "%s: roupa do nivel 5" % mo.id)
 		if not no_5.is_empty():
@@ -765,7 +779,7 @@ func teste_equilibrio() -> void:
 			for id: String in custa:
 				procura[id] = procura.get(id, 0) + int(custa[id])
 	# o que se gasta sempre, e nao so uma vez: por estacao, jogando normal
-	var sempre := {"pao": "mesa (2 porcoes cada)", "selo": "encomendas", "cupom": "loja", "tinta": "pintar", "cancao": "um dia de criacao em dobro", "apito": "ataques",
+	var sempre := {"pao": "mesa (2 porcoes cada)", "selo": "encomendas", "cupom": "loja", "tinta": "pintar", "cancao": "um dia das familias em dobro", "apito": "ataques",
 		"historia": "roda de historia, 1 por dia", "mapinha": "busca, 1 por dia"}
 	var barato := INF
 	for id in ajustes.itens():
@@ -784,15 +798,16 @@ func teste_equilibrio() -> void:
 		print("       %-9s %-9s vale %2d, amada custa %2.0f; devolve por nivel (barata/amada) %s; tabelas pedem %2d; sempre: %s" % [mo.id, x.id, x.venda, ama, volta, procura.get(x.id, 0), sempre.get(x.id, "-")])
 		_certo(x.venda >= barato, "%s come mais do que produz ja no nivel 1" % mo.id)
 		_certo(Vila.rende(5, true) * x.venda >= ama, "%s nunca paga a comida que ama" % mo.id)
-		_certo(procura.get(x.id, 0) >= 12 or sempre.has(x.id), "%s quase nao serve para nada: %d" % [x.id, procura.get(x.id, 0)])
+		var receitas := ajustes.receitas.any(func(r: Receita) -> bool: return r.entra.has(x.id))
+		_certo(procura.get(x.id, 0) >= 12 or sempre.has(x.id) or receitas, "%s quase nao serve para nada: %d" % [x.id, procura.get(x.id, 0)])
 
 
-## A Festa Junina so com o que se planta no inverno e o que se cria: bolsa vazia no primeiro dia, uma fazenda media e so a Capitu, nivel 2.
+## A Festa Junina so com o que se planta no inverno e o que se cria: bolsa vazia no primeiro dia, uma fazenda media, a Capitu, a Filo e a Mimosa, nivel 2.
 func teste_junina_so_no_inverno() -> void:
 	for ano in [1, 2, 5]:
-		var m := _vila(["capivara"], 2, (ano - 1) * Calendario.ANO + Calendario.ESTACAO * 3)
+		var m := _vila(["capivara", "galinha", "vaca"], 2, (ano - 1) * Calendario.ANO + Calendario.ESTACAO * 3)
 		m.economia.terra = 24
-		var maquinas := ["moinho", "forno", "galinheiro", "curral", "queijeira"]
+		var maquinas := ["moinho", "forno", "granja", "leiteria", "queijeira"]
 		for i in maquinas.size():
 			m.obras.por(maquinas[i], Vector2i(i * 3, 16), Vector2i(2, 2))
 		_igual(Calendario.dia_da_estacao(m.relogio.dia + 1), 1, "vespera do inverno")
@@ -816,12 +831,18 @@ func teste_junina_so_no_inverno() -> void:
 func _roca(m: Mundo, viz: Vizinhanca) -> void:
 	var dia := m.relogio.dia
 	m.economia.terra = maxi(m.economia.terra, mini(36, 12 + dia / 7 * 6))
-	var maquinas := {"moinho": 3, "forno": 5, "tacho": 12, "galinheiro": 16, "curral": 24, "queijeira": 26, "ovelheiro": 34, "tear": 36}
+	if dia >= 12 and not m.terras.vivas.has("sul"): # dezesseis casas nao cabem na terra de nascenca
+		m.terras.vivas["sul"] = true
+		viz.centro = Vector2i(10, 26)
+	var maquinas := {"moinho": 3, "forno": 5, "tacho": 12, "queijeira": 26, "tear": 36}
 	var i := 0
 	for id: String in maquinas:
 		if dia >= maquinas[id] and m.obras.todas(id).is_empty():
 			m.obras.por(id, Vector2i(11 + i % 4 * 4, 8 + i / 4 * 5), Vector2i.ONE * ajustes.construcao(id).lado)
 		i += 1
+	for e: String in Ajustes.familias():        # aqui o relogio nao anda: o que a familia fez no dia entra de uma vez
+		if not m.obras.todas(Ajustes.familias()[e].trabalho).is_empty():
+			m.economia.mochila[Ajustes.familias()[e].faz] += m.vila.por_dia(e)
 	var f := m.vila.proxima_festa()
 	var receitas := ajustes.receitas.duplicate()
 	var quer := {}
@@ -876,10 +897,11 @@ func teste_um_ano() -> void:
 		if semente == 0:
 			print("       chegaram: %s" % ", ".join(chegou))
 		print("       ano 1, semente %d: niveis %s, %s, %d moedas, o dia social mais longo levou %d s" % [semente, niveis, viz.conta, m.economia.moedas, tempo])
-		_igual(m.vila.estado.size(), 12, "os doze chegaram")
+		_igual(m.vila.estado.size(), TODOS.size(), "os dezesseis chegaram")
 		_certo(avisou.size() >= 9, "quase todos escrevem na vespera: %s" % [avisou])
 		_certo(niveis.filter(func(n: int) -> bool: return n > 3).size() >= 6, "metade passou do nivel 3: %s" % [niveis])
-		_certo(niveis.all(func(n: int) -> bool: return n >= 3) and niveis.count(5) in range(1, 5), "todos entre 3 e 5, e no maximo quatro no 5: %s" % [niveis])
+		var antigos := m.vila.estado.keys().filter(func(id: String) -> bool: return m.vila.estado[id].chegou <= 42) # o Ruda chega na ultima semana
+		_certo(antigos.all(func(id: String) -> bool: return m.vila.nivel(id) >= 3) and niveis.count(5) in range(1, 5), "todos entre 3 e 5, e no maximo quatro no 5: %s" % [niveis])
 		_certo(m.vila.album.festas.size() >= 3, "festas: %s" % m.vila.album.festas)
 	# quem da atencao so a um terco dos vizinhos por dia
 	for semente in [9, 2, 4]:
@@ -921,7 +943,7 @@ func teste_tres_anos() -> void:
 	_igual(repetidas, 0, "lista maior andando do que guardada")
 	_certo(m.vila.niveis.values().all(func(n: int) -> bool: return n == 5), "depois de tres anos, todo mundo e amigo: %s" % [m.vila.niveis])
 	var p := m.vila.progresso()
-	_certo(p.plantas[0] == 12 and p.vizinhos[0] == 12 and p.festas[0] == 4 and p.segredos[0] == 4, "o album quase cheio: %s" % p)
+	_certo(p.plantas[0] == 12 and p.vizinhos[0] == TODOS.size() and p.festas[0] == 4 and p.segredos[0] == 4, "o album quase cheio: %s" % p)
 
 
 ## Quem so da comida e guarda tudo, sem usar nada, tambem nao fica soterrado.
@@ -934,18 +956,24 @@ func teste_quem_nao_usa_nada() -> void:
 		m.vila.pegar_da_banca()
 	var tem := {}
 	for mo in ajustes.moradores:
-		tem[mo.produz] = m.economia.total(mo.produz)
+		if mo.especie == "":                    # o que as familias fazem espera no lugar de trabalho
+			tem[mo.produz] = m.economia.total(mo.produz)
 	print("       tres anos sem usar nada: ", tem)
 	_certo(tem.values().all(func(n: int) -> bool: return n >= 40 and n <= 120), "parado demais: %s" % tem)
 
 
-## As doze casas, a mesa e a banca cabem na fazenda de verdade, sem mexer na roca.
+## As dezesseis casas, os lugares de trabalho, a mesa e a banca cabem na fazenda de verdade, sem mexer na roca.
 func teste_cabe_no_mapa() -> void:
 	var m := Mapa.new().mundo(ajustes)
 	m.com_ataques = false
 	var viz := Vizinhanca.new(m)
-	for id: String in ["mesa", "banca"] + TODOS.map(func(x: String) -> String: return "casa_" + x):
-		if TODOS.has(id.trim_prefix("casa_")) and TODOS.find(id.trim_prefix("casa_")) == 6: # ate o Tucano, a pessoa ja reviveu a terra de baixo
+	var tudo: Array[String] = ["mesa", "banca"]
+	for x: String in TODOS:
+		tudo.append("casa_" + x)
+		if ajustes.morador(x).especie != "":
+			tudo.append(Ajustes.familias()[ajustes.morador(x).especie].trabalho)
+	for id in tudo:
+		if id == "casa_vaca":                   # ate a Mimosa, dia 12, o Joao ja abriu a terra de baixo
 			m.terras.vivas["sul"] = true
 			viz.centro = Vector2i(10, 26)
 		m.economia.pecas[id] = 1

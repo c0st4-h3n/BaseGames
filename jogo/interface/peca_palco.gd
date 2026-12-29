@@ -71,7 +71,7 @@ func mostrar(c: Construcao) -> void:
 	for f in _peca.get_children():
 		_peca.remove_child(f)
 		f.queue_free()
-	var partes := PecaInteira.partes(c.id, 0, c.lado) + PecaInteira.bicho(c)
+	var partes := PecaInteira.partes(c.id, 0, c.lado)
 	if c.id == "virote":
 		partes = [["Virote_pedra", Transform3D.IDENTITY]]
 	var caixa := AABB()

@@ -1,5 +1,5 @@
 extends "res://testes/base.gd"
-## A dica depois do comeco: vizinhos, processar, bicho e terra. Curta, na hora certa, e nunca manda fazer o que nao da.
+## A dica depois do comeco: vizinhos, processar, familias e terra. Curta, na hora certa, e nunca manda fazer o que nao da.
 
 const AMIGOS := preload("res://testes/amigos.gd")
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
@@ -190,6 +190,11 @@ func teste_processar_e_criar() -> void:
 	_igual(g.dizer(m, "").alvo, &"laboratorio", "ja da: aponta o laboratorio")
 	m.pesquisar("irrigador")
 	m.economia.moedas = 500
+	_certo("Terras" not in g.dizer(m, "").frase, "sem o Joao ninguem abre terra: %s" % g.dizer(m, "").frase)
+	AMIGOS.ensinar(m, "joao", 1)
+	m.economia.pecas.casa_joao = 1
+	m.vila.estado.joao.conheceu = true
+	m.obras.por("casa_joao", Vector2i(24, 4), Vector2i(3, 3)) # longe da roca
 	_certo("Terras" in g.dizer(m, "").frase, "com moeda para a terra, ela vem antes dos outros desejos: %s" % g.dizer(m, "").frase)
 	g.feitos[&"dica_terra_ja"] = Guia.LER       # tres dias depois, os desejos de sempre
 	m.economia.moedas = 10
@@ -197,23 +202,13 @@ func teste_processar_e_criar() -> void:
 	m.economia.moedas = 9999
 	_igual(g.dizer(m, "").barra, "construir", "e manda construir")
 	m.comprar_peca("irrigador"); m.construir("irrigador", _lugar(m, "irrigador"))
-	for id: String in ["forno", "esteira", "criacao"]:
+	for id: String in ["forno", "esteira"]:
 		m.economia.sabe[id] = true
-	_certo("galinheiro" in g.dizer(m, "").frase, "a criacao: %s" % g.dizer(m, "").frase)
-	m.comprar_peca("galinheiro")
-	var q := _lugar(m, "galinheiro")
-	m.construir("galinheiro", q)
-	_certo("galinheiro usa milho." in g.dizer(m, "").frase, "o que ele come: %s" % g.dizer(m, "").frase)
-	m.economia.mochila.milho = 4
-	_igual(g.dizer(m, "").alvo, &"galinheiro", "leve o milho")
-	m.abastecer(q)
-	_certo("carinho" in g.dizer(m, "").frase, "e um carinho")
-	m.carinho(q)
 	_certo("Tacho" in g.dizer(m, "").frase or "tacho" in g.dizer(m, "").frase, "depois o tacho: %s" % g.dizer(m, "").frase)
 	for p in ajustes.pesquisas:
 		m.economia.sabe[p.id] = true
 	m.economia.mochila.ferragem = 20
-	for id: String in ["tacho", "curral", "queijeira", "ovelheiro", "tear"]:
+	for id: String in ["tacho", "queijeira", "tear"]:
 		m.economia.moedas = 9999
 		m.comprar_peca(id); m.construir(id, _lugar(m, id))
 	for id: String in ajustes.itens():          # com tudo de pe, explicar qualquer item acaba (nenhuma receita da volta)
@@ -224,11 +219,51 @@ func teste_processar_e_criar() -> void:
 		g.dizer(m, "")
 	g.feitos.erase(&"dica_terra")
 	m.economia.moedas = 100
-	_certo("Terra de baixo: faltam 300 moedas." in g.dizer(m, "").frase, "por fim a terra: %s" % g.dizer(m, "").frase)
+	_certo("Terra de baixo: faltam %d moedas." % (int(m.terras.dados("sul").preco) - 100) in g.dizer(m, "").frase, "por fim a terra: %s" % g.dizer(m, "").frase)
 	m.economia.moedas = 9999
-	_certo("abra o caderno, em Terras." in g.dizer(m, "").frase and g.dizer(m, "").barra == "caderno", "e onde se revive: %s" % g.dizer(m, ""))
-	m.reviver("sul")
+	_certo("no caderno, em Terras." in g.dizer(m, "").frase and g.dizer(m, "").barra == "caderno", "e onde se revive: %s" % g.dizer(m, ""))
+	AMIGOS.abrir_terra(m, "sul")
 	_igual(g.dizer(m, "").frase, "", "e depois se cala")
+
+
+## O Joao chegou, a terra, a moita e a casa maior: cada dica na hora dela, e cada uma se cala quando a pessoa faz.
+func teste_o_joao_e_as_familias() -> void:
+	var m := _mundo()
+	var g := _sabido(m, Guia.PASSOS.size())
+	for id: String in ["pos_na_mesa", "pegou_da_banca", "pedido_feito", "colheu_de_novo"]:
+		g.feitos[StringName(id)] = 1
+	m.economia.moedas = 10
+	_certo("João" not in g.dizer(m, "").frase, "sem ele, nada: %s" % g.dizer(m, "").frase)
+	AMIGOS.ensinar(m, "joao", 1)
+	m.obras.por("casa_joao", Vector2i(24, 4), Vector2i(3, 3))
+	var f := g.dizer(m, "")
+	_certo("Converse com ele" in f.frase and f.alvo == &"casa_joao", "ele chegou: %s" % f)
+	m.vila.conversar("joao")
+	m.economia.moedas = 9999
+	f = g.dizer(m, "")
+	_certo("Chame o Mestre João para a terra de baixo" in f.frase and f.barra == "caderno", "a terra: %s" % f)
+	_certo(m.chamar("sul"), "chama")
+	f = g.dizer(m, "")
+	_certo("moitas" in f.frase and f.alvo == &"moita", "bata na moita: %s" % f)
+	var onde := Guia.mais_perto(m, &"moita", Vector2.ZERO)
+	var k: Vector2i = m.objetos.em("sul").filter(func(x: Vector2i) -> bool: return m.objetos.lista[x].onde == onde.onde)[0]
+	_certo(not m.objetos.lista[k].grande, "aponta uma pequena")
+	AMIGOS.limpar(m, "sul")
+	_certo(not g.feitos.has(&"cortou"), "o que o Joao derruba nao ensina a pessoa")
+	g.feitos.erase(&"reviveu")
+	AMIGOS.ensinar(m, "galinha", 1)
+	m.obras.por("casa_galinha", Vector2i(24, 9), Vector2i(3, 3))
+	m.obras.por("granja", Vector2i(28, 9), Vector2i(2, 2))
+	_certo("Filó" not in g.dizer(m, "").frase, "sem madeira nao manda aumentar: %s" % g.dizer(m, "").frase)
+	m.economia.mochila.madeira = 99; m.economia.mochila.pedra = 99
+	f = g.dizer(m, "")
+	_certo("casa da Filó pode crescer" in f.frase and "ovo" in f.frase, "a casa: %s" % f)
+	_certo(m.aumentar("galinha"), "aumenta")
+	_certo("pode crescer" not in g.dizer(m, "").frase, "e nao repete")
+	m.economia.pecas.granja = 1
+	m.obras.tirar(Vector2i(28, 9))
+	f = g.dizer(m, "")
+	_certo("granja da Filó" in f.frase and f.barra == "construir", "o lugar de trabalho na mao: %s" % f)
 
 
 ## Falta item para a pesquisa: a dica diz o que fazer agora para arranjar, e so o que da para fazer.

@@ -3,6 +3,7 @@ extends "res://testes/base.gd"
 ## Mudou um preco nas tabelas? E aqui que se ve se alguma planta ou receita passou a mandar em tudo, ou se o ano ficou vazio.
 
 const COMECO: Array[Vector2i] = [Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
+const MATERIAL: Array[String] = ["madeira", "pedra", "tijolo"]
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var mapa := Mapa.new()
 
@@ -23,6 +24,8 @@ func _custo(id: String, fundo := 0) -> Array:
 	var c := ajustes.cultivo(id)
 	if c != null:
 		return [float(c.dias), float(c.semente)]
+	if _das_familias(id):                       # nao toma canteiro: entra pelo que renderia vendido
+		return [0.0, _venda(id)]
 	var melhor := [INF, INF]
 	if fundo < 6:
 		for r in ajustes.receitas:
@@ -41,6 +44,11 @@ func _custo(id: String, fundo := 0) -> Array:
 func _por_canteiro(id: String) -> float:
 	var c := _custo(id)
 	return (_venda(id) - c[1]) / c[0]
+
+
+## Ovo, leite e la: quem faz sao as vizinhas.
+func _das_familias(id: String) -> bool:
+	return ajustes.itens()[id].grupo == "criacao"
 
 
 func _multi(r: Receita) -> bool:
@@ -88,21 +96,29 @@ func teste_receitas() -> void:
 func teste_cadeias() -> void:
 	var fim := {}
 	for r in ajustes.receitas:
-		fim[r.sai] = _por_canteiro(r.sai)
+		if _custo(r.sai)[0] > 0.0:              # queijo, tecido e pao de queijo nao pedem canteiro
+			fim[r.sai] = _por_canteiro(r.sai)
 	print("       por canteiro-dia: ", fim.keys().map(func(k: String) -> String: return "%s %.1f" % [k, fim[k]]))
 	for c in ajustes.cultivos:                  # toda planta tem um uso que rende bem mais que vender crua
 		var usos := ajustes.receitas.filter(func(r: Receita) -> bool: return r.entra.has(c.id))
+		if c.id == "repolho":                   # a comida mais barata da mesa: um pe da um jantar, e quem janta faz bem mais
+			for x in ajustes.cultivos:
+				_certo(c.semente <= x.semente and ajustes.itens()[c.id].porcoes >= ajustes.itens()[x.id].porcoes, "%s alimenta mais barato que o repolho" % x.id)
+			for especie: String in Ajustes.familias():
+				var f: Dictionary = Ajustes.familias()[especie]
+				_certo((int(f.cada[1]) - int(f.cada[0])) * _venda(f.faz) > _venda(c.id), "o jantar da %s paga o repolho" % especie)
+			continue
 		_certo(not usos.is_empty(), "%s so serve para vender" % c.id)
 		var melhor := 0.0
 		for r: Receita in usos:
-			melhor = maxf(melhor, _por_canteiro(r.sai))
+			melhor = maxf(melhor, fim[r.sai])
 		_certo(melhor >= 1.3 * _por_canteiro(c.id), "%s: cru %.1f, feito %.1f" % [c.id, _por_canteiro(c.id), melhor])
 	for r in ajustes.receitas:
-		if _multi(r):                           # e o prato rende mais que a media do que entra nele
+		if _multi(r) and fim.has(r.sai):        # e o prato rende mais que a media do que entra nele
 			var soma := 0.0
 			var peso := 0.0
 			for id in r.entra:
-				soma += _por_canteiro(id) * _custo(id)[0] * r.entra[id]
+				soma += (_venda(id) - _custo(id)[1]) * r.entra[id]
 				peso += _custo(id)[0] * r.entra[id]
 			_certo(fim[r.sai] > 1.2 * soma / peso, "%s rende %.1f, os ingredientes soltos %.1f" % [r.sai, fim[r.sai], soma / peso])
 	var v := fim.values()
@@ -120,8 +136,8 @@ func _viver(dias: int, foco: float, semente := -1, cru := false, sorte := 0) -> 
 	var j := Jogador.new(m, foco)
 	j.cru = cru
 	j.viz = Vizinhanca.new(m)
-	j.viz.atencao = 0.4                         # fala com quatro ou cinco vizinhos por dia, em rodizio
-	var r := {j = j, m = m, ganho = [], falta = [], sonho = [], novo = [], moedas = []}
+	j.viz.atencao = 0.3                         # fala com quatro ou cinco vizinhos por dia, em rodizio
+	var r := {j = j, m = m, ganho = [], falta = [], sonho = [], novo = [], moedas = [], preso = [], pilha = {}}
 	var antes := 0
 	var tinha := 0
 	for d in dias:
@@ -135,7 +151,48 @@ func _viver(dias: int, foco: float, semente := -1, cru := false, sorte := 0) -> 
 		var quer := _desejos(m, ritmo)
 		r.falta.append(quer.min() if not quer.is_empty() else INF)
 		r.sonho.append(quer.max() if not quer.is_empty() else 0.0)
+		r.preso.append(_preso(m))
+		var pede := _ainda_pede(m)
+		for id: String in MATERIAL:
+			r.pilha[id] = maxi(r.pilha.get(id, 0), m.economia.total(id) - pede.get(id, 0))
 		m.dormir()
+	return r
+
+
+## O que falta de material para a proxima terra ou casa que o dinheiro ja paga.
+func _preso(m: Mundo) -> Array:
+	var r := []
+	var obras: Array[Dictionary] = []
+	for id in m.vila.presentes():
+		var o := m.vila.proxima_obra(id)
+		if not o.is_empty() and m.vila.nivel(id) >= int(o.nivel) and m.economia.moedas >= int(o.moedas):
+			obras.append(o.custa)
+	if m.lote() == 0 and m.vila.chegou(Empreitada.QUEM):
+		for id in m.terras.todas():
+			if not m.terras.vivas.has(id) and not m.terras.em_obra.has(id) and m.terras.alcanca(id) and m.economia.moedas >= int(m.terras.dados(id).preco):
+				obras.append(m.terras.dados(id).get("custa", {}))
+				break
+	for custa in obras:
+		for item: String in custa:
+			if item in MATERIAL and m.economia.total(item) < int(custa[item]) and not item in r:
+				r.append(item)
+	return r
+
+
+## Tudo que as terras e as casas que faltam ainda vao pedir.
+func _ainda_pede(m: Mundo) -> Dictionary:
+	var r := {}
+	var obras: Array[Dictionary] = []
+	for especie: String in Ajustes.familias():
+		var casa: Array = Ajustes.familias()[especie].casa
+		for x: Dictionary in casa.slice(maxi(0, m.vila.familia(especie) - 1)):
+			obras.append(x.custa)
+	for id in m.terras.todas():
+		if not m.terras.vivas.has(id) and not m.terras.em_obra.has(id):
+			obras.append(m.terras.dados(id).get("custa", {}))
+	for custa in obras:
+		for item: String in custa:
+			r[item] = r.get(item, 0) + int(custa[item])
 	return r
 
 
@@ -211,7 +268,7 @@ func teste_o_ano() -> void:
 	_certo(s.max() <= 3.0 * s[3], "do segundo mes em diante nao dispara: %s" % [s])
 	# no fim do ano tem a maior parte das coisas, e o que falta e o mais caro: sonho para os outros anos
 	_certo(m.terras.vivas.size() - 1 >= 4, "terras revividas: %d de 8" % (m.terras.vivas.size() - 1))
-	for id: String in ["moinho", "forno", "tacho", "galinheiro", "curral", "queijeira", "ovelheiro", "tear", "irrigador"]:
+	for id: String in ["moinho", "forno", "tacho", "granja", "leiteria", "queijeira", "fiacao", "tear", "irrigador"]:
 		_certo(not m.obras.todas(id).is_empty(), "construiu %s" % id)
 	for p in ajustes.pesquisas:
 		if not p.custo.has("raspa"):
@@ -277,11 +334,28 @@ func teste_tres_anos() -> void:
 	_certo(r.moedas.max() <= 12.0 * renda, "o maior monte de moedas, %d, vale mais de doze dias de %.0f" % [r.moedas.max(), renda])
 	_certo(renda <= 3.0 * _soma(r.ganho.slice(28, 56)) / 28.0, "a renda nao dispara: %.0f" % renda)
 	var sobra := {}
-	for id: String in ["ferragem", "muda", "palha", "linha", "tinta"]:
+	for id: String in ["ferragem", "muda", "palha", "linha", "tinta"] + MATERIAL:
 		sobra[id] = m.economia.total(id)
 		_certo(sobra[id] <= 120, "%s sobrando: %d" % [id, sobra[id]])
 	print("       sobrou: ", sobra)
-	_igual(m.vila.estado.size(), 12, "os doze moram aqui")
+	_igual(m.vila.estado.size(), 16, "os dezesseis moram aqui")
+	for especie: String in Ajustes.familias():
+		_igual(m.vila.familia(especie), 4, "a familia da %s esta completa" % especie)
+	_igual(m.terras.vivas.size() - 1, 8, "e todas as terras abriram")
+
+
+## Madeira, pedra e tijolo: quem ja tem o dinheiro nao fica parado por causa deles, e o que sobra sempre tem onde usar.
+func teste_material() -> void:
+	for foco: float in [0.3, 0.6]:
+		var r := _viver(Calendario.ANO, foco)
+		for item in MATERIAL:
+			var parado := _seguidos(r.preso, func(x: Array) -> bool: return item in x)
+			_certo(parado <= 6, "foco %.1f: %d dias seguidos com dinheiro e sem %s" % [foco, parado, item])
+		print("       foco %.1f: o maior monte alem do que as obras pedem %s, dias com dinheiro e sem material %d" % [foco, r.pilha, r.preso.filter(func(x: Array) -> bool: return not x.is_empty()).size()])
+		_certo(r.pilha.values().max() <= 60, "um monte sem uso: %s" % r.pilha)
+	for item in MATERIAL:                       # e depois da ultima terra e da ultima casa?
+		var usos := ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.custa.has(item) and not c.unica and c.tipo in ["enfeite", "movel", "chao"])
+		_certo(usos.size() >= 3 and usos.any(func(c: Construcao) -> bool: return c.lote > 1), "%s serve para %d enfeites" % [item, usos.size()])
 
 
 ## O mesmo tempo de jogo, com e sem maquina.

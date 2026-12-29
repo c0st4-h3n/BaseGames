@@ -27,3 +27,16 @@ static func ensinar(m: Mundo, id: String, nivel: int) -> void:
 				v.estado.erase(x.id); v.niveis.erase(x.id)
 				v.estado[x.id] = e; v.niveis[x.id] = n
 	v.mudou.emit()
+
+
+## A terra viva de uma vez, paga e tudo: o Joao chega se for preciso, e o que e seco cai na ordem dele. Para testes que nao sao sobre a obra.
+static func abrir_terra(m: Mundo, id: String) -> bool:
+	if not m.vila.estado.has("joao"):
+		ensinar(m, "joao", 1)
+	return m.chamar(id) and limpar(m, id)
+
+
+static func limpar(m: Mundo, id: String) -> bool:
+	while m.terras.em_obra.has(id):
+		m._joao_derrubou(m.objetos.proximo(id))
+	return m.terras.vivas.has(id)

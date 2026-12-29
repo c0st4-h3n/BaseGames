@@ -1,11 +1,13 @@
 class_name Terras
 extends RefCounted
-## Quais pedacos do mapa ja voltaram a vida. O do meio ("fazenda") e de nascenca; os outros sao terra seca ate a pessoa reviver.
+## Quais pedacos do mapa ja voltaram a vida. O do meio ("fazenda") e de nascenca; os outros sao terra seca ate a pessoa chamar o Joao.
+## Enquanto ha coisa seca de pe a terra esta em obra: da para andar nela, nao para construir. Limpa, ela revive sozinha.
 
 const FAZENDA := "fazenda"
 const VIZINHA := ["norte", "leste", "sul", "oeste"] ## a terra de cada Mapa.Lado
 
 var vivas: Dictionary[String, bool] = {FAZENDA: true}
+var em_obra: Dictionary[String, bool] = {}
 var _areas: Dictionary[String, Rect2i] = {FAZENDA: Rect2i(Vector2i.ZERO, Grade.FAZENDA)}
 var _tabela: Dictionary[String, Dictionary] = {}
 
@@ -43,6 +45,17 @@ func viva(q: Vector2i) -> bool:
 	return vivas.has(de(q))
 
 
+## Por onde se entra nela, vindo da casa, em metros.
+func entrada(id: String) -> Vector2:
+	var r := _areas[id]
+	return Vector2.ZERO.clamp(Grade.centro(r.position) - Vector2(0.5, 0.5), Grade.centro(r.end) - Vector2(0.5, 0.5))
+
+
+## Esta em obra agora? So as terras de fora.
+func na_obra(q: Vector2i) -> bool:
+	return not em_obra.is_empty() and em_obra.has(de(q))
+
+
 ## A dois quadrados de terra seca ou do fim do mapa: fica livre para os ataques entrarem.
 func beirada(q: Vector2i) -> bool:
 	for d in Obras.DIRECOES:
@@ -51,9 +64,9 @@ func beirada(q: Vector2i) -> bool:
 	return false
 
 
-## Da para reviver agora? As de canto pedem as duas vizinhas antes.
+## Da para comecar agora? As de canto pedem as duas vizinhas antes.
 func alcanca(id: String) -> bool:
-	if not _tabela.has(id) or vivas.has(id):
+	if not _tabela.has(id) or vivas.has(id) or em_obra.has(id):
 		return false
 	return (_tabela[id].get("antes", []) as Array).all(func(x: String) -> bool: return vivas.has(x))
 
