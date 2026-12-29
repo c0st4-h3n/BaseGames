@@ -174,7 +174,7 @@ def tatu(b):
         r = lambda z: C * 1.22 * math.sqrt(max(.02, 1 - ((z / T - .40) / .82) ** 2)); f = [(-.30, .02)] + [(.02 + .125 * i, .02 + .125 * (i + 1)) for i in range(4)] + [(.52, 1.14)]
         for i, (a, z) in enumerate(f):
             a, z = a * T, z * T; k = 3 if i in (0, len(f) - 1) else 1; e = .018 if 0 < i < len(f) - 1 else .012
-            pf = [(r(a) + e * .3, a - .012), (r(a) + e + .010, a + .004)] + [(r(a + (z - a) * j / k) + e * (1 - j / k), a + (z - a) * j / k) for j in range(1, k + 1)]; concha(pf, casca if i % 2 == 0 else claro, -92, 92, (1, .96), esp=.022, n=max(8, lados(C)))
+            pf = [(r(a) + e * .3, a - .012), (r(a) + e + .010, a + .004)] + [(r(a + (z - a) * j / k) + e * (1 - j / k), a + (z - a) * j / k) for j in range(1, k + 1)]; concha(pf, casca if i % 2 == 0 else claro, -92, 92, (1, .96), esp=.045, n=max(8, lados(C)))
         b.ombro = (C * .84, -.075, T * .80)
     membros(b, pele_, .074, .068, .084, perna=pele_, rp=.086, pe=casca, pe_r=(.092, .125, .060), dedo_cor='#F0E6D2', dedo_pe=3)
     with no('rabo', piv=(0, .24, -.02)): loft([(0, .19, -.0), (0, .33, -.045), (0, .45, -.04)], [.085, .066, .050], casca, manchas=[(lambda v: .022 - np.abs(((v[:, 1] - .2) % .09) - .045), claro, 0)], k=2, ponta=(.2, 1))

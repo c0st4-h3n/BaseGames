@@ -1,7 +1,7 @@
 """Confere os moradores contra o contrato, direto do .glb: nomes, triangulos, osso, chave em degrau, sola no chao, pe que nao escorrega, junta que nao abre.
 
 Uso: python conferir_moradores.py [ids] [--buracos GODOT]
-     --buracos: abre a folha de poses com o avesso da massa em rosa (todas as animacoes, tres lados) e conta os pontos rosa. Precisa de tela (xvfb-run).
+     --buracos: abre a folha de poses com o avesso da massa em rosa (todas as animacoes, de frente e de costas, no tamanho do jogo) e procura mancha rosa. Precisa de tela (xvfb-run).
 """
 import json, os, struct, subprocess, sys, tempfile
 import numpy as np
@@ -101,16 +101,26 @@ def conferir(i, ficha, tabela, ossos_do_personagem):
     print('%-10s %4d triangulos  %3d KB  altura %.2f  anda a %.2f m/s (escorrega %.1f mm)  chao %+.1f mm  junta %.1f mm (%s)' % (i, total, kb, alto, ficha['passada'], max(desliza, default=0) * 1000, pior_sola * 1000, pior_junta[0] * 1000, pior_junta[1])); return total, kb
 
 
-def buracos(ids, godot):
+def manchas(arq):
+    """(pontos rosa, miolos): miolo e ponto com os oito vizinhos rosa tambem. Ponto solto na emenda de duas pecas nao e buraco."""
     from PIL import Image
+    x = np.asarray(Image.open(arq).convert('RGB')).astype(int); r = (x[..., 0] - x[..., 1] > 40) & (x[..., 2] - x[..., 1] > 40); m = r[1:-1, 1:-1].copy()
+    for a in (0, 1, 2):
+        for b in (0, 1, 2): m &= r[a:r.shape[0] - 2 + a, b:r.shape[1] - 2 + b]
+    return r.sum(), m.sum()
+
+
+def buracos(ids, godot):
     for i in ids:
-        soma = 0
-        for giro in (-35, 60, 180):
-            for anims in (ANIMS[:6], ANIMS[6:]):
-                f = tempfile.mktemp('.png'); subprocess.run(['xvfb-run', '-a', '-s', '-screen 0 2400x2400x24', godot, '--path', JOGO, '--rendering-method', 'mobile', '--resolution', '2000x2000', '--audio-driver', 'Dummy', '-s', os.path.join(AQUI, 'folha_moradores.gd'), '--', 'saida=' + f, 'bicho=' + i, 'anim=' + ','.join(anims), 'quantas=9', 'colunas=9', 'celula=1.8', 'largura=16.5', f'giro={giro}', 'avesso=1'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=200)
-                x = np.asarray(Image.open(f).convert('RGB')).astype(int); rosa = (x[..., 0] > 150) & (x[..., 2] > 150) & (x[..., 1] < 110); soma += rosa.sum(); os.remove(f)
-        print('%-10s %5d pontos rosa em 6 folhas de 4 milhoes' % (i, soma))
-        if soma > 600: erro(i, 'buraco a vista:', soma, 'pontos')
+        soma, miolo = 0, 0
+        for giro in (-35, 150):
+            for anims in (ANIMS[:4], ANIMS[4:8], ANIMS[8:]):
+                f = tempfile.mktemp('.png'); subprocess.run(['xvfb-run', '-a', '-s', '-screen 0 1600x1600x24', godot, '--path', JOGO, '--rendering-method', 'mobile', '--resolution', '1400x1400', '--audio-driver', 'Dummy', '-s', os.path.join(AQUI, 'folha_moradores.gd'), '--', 'saida=' + f, 'bicho=' + i, 'anim=' + ','.join(anims), 'quantas=6', 'colunas=6', 'celula=1.75', 'largura=10.8', f'giro={giro}', 'avesso=1'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=200)
+                a, m = manchas(f); soma += a; miolo += m
+                if m: os.replace(f, os.path.join(tempfile.gettempdir(), f'buraco_{i}_{giro}_{anims[0]}.png'))
+                else: os.remove(f)
+        print('%-10s %5d pontos soltos, %4d em mancha' % (i, soma, miolo))
+        if miolo: erro(i, 'buraco a vista: folha guardada em', tempfile.gettempdir())
 
 
 if __name__ == '__main__':
