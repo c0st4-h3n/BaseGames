@@ -492,3 +492,85 @@ func teste_ataque_do_grandao() -> void:
 	await _rotina("milho")
 	await _conferir_guardado("no dia seguinte ao Grandão")
 	await _terminar()
+
+
+# ------------------------------------------------------------------ a terra
+## Junta 400 moedas, revive a Terra de baixo pelo caderno, constroi nela, anda ate la, abre canteiro, planta e colhe.
+func teste_terra() -> void:
+	await _comecar(31)
+	_ouvir_marcos()
+	var m: Mundo = jogo.mundo
+	var preco: int = int(m.terras.dados("sul").preco)
+	while m.economia.moedas < preco + 160 and _dia() < 12 and not desistiu:
+		await _arrumar_a_vila()
+		await _rotina("repolho", true, true)
+	if _com_tela():
+		await _fechar_tela()
+	await _rotina("repolho", false)
+	_marco("juntou para a terra")
+	var pag: VilaPagTerras = await _abrir_terras()
+	await _aperte_este(pag.pedacos["sul"])
+	await _quadros(10)
+	await _foto("terra de baixo")
+	_certo(_le("Terra de baixo") and pag.reviver != null, "tocar no pedaço conta que terra é: %s" % [_escrito()])
+	var antes := m.economia.moedas
+	await _aperte_este(pag.reviver)
+	await _quadros(150)
+	_pagou(antes, -preco, "reviver a terra")
+	_certo(m.terras.vivas.has("sul"), "a terra reviveu")
+	_certo(_le("voltou a viver"), "e a tela comemora: %s" % [_escrito()])
+	await _foto("reviveu")
+	await _aperte("Que bonito!")
+	await _quadros(20)
+	# construir la
+	if _tem_botao("Construir aqui"):
+		await _aperte("Construir aqui")
+		await _quadros(40)
+		_certo(jogo.construir.aberto, "o botão leva direto para construir")
+	await _foto("construir na terra nova")
+	var q := _vaga("cerca", Vector2i(17, 28))
+	_certo(m.terras.area("sul").has_point(q), "há lugar na terra nova: %s" % q)
+	await _riscar_no_chao("cerca", [q, q + Vector2i(1, 0), q + Vector2i(2, 0)] as Array[Vector2i])
+	_certo(m.obras.id_em(q) == "cerca", "a cerca ficou na terra nova")
+	await _fechar_tela()
+	# plantar la
+	if m.economia.terra <= m.cultivos.canteiros.size():
+		await _comprar_terra()
+		await _fechar_tela()
+	_certo(m.economia.terra > m.cultivos.canteiros.size(), "a terra nova deixa abrir mais canteiros (%d de %d)" % [m.cultivos.canteiros.size(), m.economia.terra])
+	var onde := Grade.NADA
+	for y in range(27, 33):
+		for x in range(8, 24):
+			if onde == Grade.NADA and m.cabe(Vector2i(x, y)) and not m.obras.tem(Vector2i(x, y)) and _pisa(Grade.centro(Vector2i(x, y))) and _reto(Grade.centro(Vector2i(x, y)), Grade.centro(Vector2i(x, y)) + Vector2(0, 1)):
+				onde = Vector2i(x, y)
+	_certo(await _cavar([onde]) == 1, "abre canteiro na terra nova, em %s" % onde)
+	await _foto("na terra nova")
+	await _comprar_semente("repolho", 2)
+	await _fechar_tela()
+	await _escolher("repolho")
+	await _cuidar()
+	var la := m.cultivos.canteiros.keys().filter(func(x: Vector2i) -> bool: return m.terras.area("sul").has_point(x))
+	_igual(la.size(), 1, "um canteiro na terra nova")
+	_igual(m.cultivos.canteiros[la[0]].cultivo if not la.is_empty() else "", "repolho", "e com repolho plantado")
+	_marco("plantou na terra nova")
+	await _dormir_na_cama()
+	await _conferir_guardado("com a terra nova viva")
+	_fechar_o_jogo(true)
+	await _reabrir()
+	m = jogo.mundo
+	_certo(m.terras.vivas.has("sul"), "fechou e abriu: a terra segue viva")
+	if _com_tela():
+		await _fechar_tela()
+	await _colher_tudo()
+	_certo(m.cultivos.vazio(la[0]), "e o repolho de lá foi colhido")
+	await _terminar()
+
+
+func _abrir_terras() -> VilaPagTerras:
+	var c: PainelCaderno = jogo.telas[&"caderno"]
+	await _aperte_este(jogo.hud._caderno)
+	await _ate(func() -> bool: return c.visible, 60)
+	await _quadros(20)
+	await _aperte("Terras", c)
+	await _quadros(20)
+	return c.paginas[&"terras"]
