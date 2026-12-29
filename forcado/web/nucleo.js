@@ -45,7 +45,7 @@ const J = (() => {
     const pecas = {}; for (const [n, [x, y, z]] of Object.entries(mundo.pecas ?? {})) { const q = pecas[n] = new T.Group(); q.position.set(x, y, z); q.name = n; grupo.add(q); }
     await Promise.all(Object.entries(mundo.g ?? {}).map(async ([n, g]) => { const [a, b] = n.split('|'), q = new T.Mesh(ENG.geomW(g), await J.fazMaterial(b ?? a)); q.name = n; if (b) { q.position.copy(pecas[a].position).negate(); pecas[a].add(q); } else { q.frustumCulled = false; grupo.add(q); } }));
     limpa(); mundo.g = null; J.z = { id, def: d, mundo, grupo, marcas: mundo.marcas ?? {}, pecas, mem: {} }; cena.add(grupo); if (chamas) cena.remove(chamas); chamas = fazChamas(mundo.luz); cena.add(chamas); ceu.visible = lua.visible = !d.interior;
-    const P = J.P, o = typeof onde === 'string' ? J.marca(onde) : onde ?? J.marca('inicio') ?? { x: 0, z: 0, yaw: 0 }; Object.assign(P, { x: o.x, z: o.z, yaw: o.yaw ?? 0, pitch: 0, vx: 0, vz: 0, y: J.alt(o.x, o.z) + 1.52 }); J.S.zona = id;
+    const P = J.P, de = Object.keys(J.z.marcas).find(m => m.startsWith('de_')), o = (typeof onde === 'string' ? J.marca(onde) : onde) ?? J.marca('inicio') ?? (de ? J.marca(de) : null) ?? { x: 0, z: 0, yaw: 0 }; Object.assign(P, { x: o.x, z: o.z, yaw: o.yaw ?? 0, pitch: 0, vx: 0, vz: 0, y: J.alt(o.x, o.z) + 1.52 }); J.S.zona = id;
     faixas(); J.povoa(); d.entra?.(); climaJa = true; J.modo = 'jogo'; UI.carrega(null); aoChegar?.(); J.emite('entra', id); J.salva();
   };
   /* marca exportada pelo cenário. O yaw da marca é o de um personagem (0 olha para +Z); para a câmera do jogador, viramos meia-volta. */
@@ -134,7 +134,7 @@ const J = (() => {
     const P = J.P, a = J.camAdd;
     if (planos) { const q = planos.l[planos.i]; planos.t += dt; const k = sm(0, 1, planos.t / q.t); cam.position.set(...q.p); if (q.vai) cam.position.lerp(alvoV.set(...q.vai), k); const m = q.a2 ? V3(...q.a).lerp(V3(...q.a2), k) : V3(...q.a); mira.lookAt(cam.position, m, cam.up); cam.quaternion.setFromRotationMatrix(mira); if (tremor > 0) { tremor = Math.max(0, tremor - dt * 2.4); cam.rotateX(R(-1, 1) * tremor * .02); cam.rotateY(R(-1, 1) * tremor * .02); } cam.fov = q.fov ?? 50; if (planos.t >= q.t) { planos.i++; planos.t = 0; if (planos.i >= planos.l.length) J.pulaCena(); } }
     else if (plano) { plano.t = Math.min(1, plano.t + dt * 1.9); const k = sm(0, 1, plano.t); cam.position.lerp(plano.p, k * .22 + (k >= 1 ? 1 : 0)); if (!J.calmo) cam.position.y += Math.sin(J.t * .7) * .0016; mira.lookAt(cam.position, plano.a, cam.up); qA.setFromRotationMatrix(mira); k < 1 ? cam.quaternion.slerp(qA, .16) : cam.quaternion.copy(qA); cam.fov = k < 1 ? lerp(cam.fov, plano.fov, .15) : plano.fov; }
-    else { tremor = Math.max(0, tremor - dt * 3.2); const q = J.calmo ? 0 : tremor * .02, v = clamp(Math.hypot(P.vx, P.vz) / 4, 0, 1.3), m = J.calmo ? .4 : 1; const s = Math.sin(P.yaw), c = Math.cos(P.yaw); cam.position.set(P.x - s * -a.z, P.y + Math.abs(Math.cos(P.passo)) * .035 * v + a.y, P.z - c * -a.z); eu.set(P.pitch + a.pitch * m + R(-q, q), P.yaw + a.yaw * m + R(-q, q), a.roll * m + R(-q, q) + Math.sin(P.passo) * .004 * v + (P.est === 'morto' ? .5 * sm(0, 1.2, P.et) : 0)); cam.quaternion.setFromEuler(eu); cam.fov = lerp(cam.fov, (J.retrato ? 74 : 64) + a.fov, 1 - Math.exp(-dt * 14)); }
+    else { tremor = Math.max(0, tremor - dt * 3.2); const q = J.calmo ? 0 : tremor * .02, v = clamp(Math.hypot(P.vx, P.vz) / 4, 0, 1.3), m = J.calmo ? .4 : 1; const s = Math.sin(P.yaw), c = Math.cos(P.yaw); cam.position.set(P.x - s * -a.z, P.y + Math.abs(Math.sin(P.passo)) * .035 * v + a.y, P.z - c * -a.z); eu.set(P.pitch + a.pitch * m + R(-q, q), P.yaw + a.yaw * m + R(-q, q), a.roll * m + R(-q, q) + Math.sin(P.passo) * .004 * v + (P.est === 'morto' ? .5 * sm(0, 1.2, P.et) : 0)); cam.quaternion.setFromEuler(eu); cam.fov = lerp(cam.fov, (J.retrato ? 74 : 64) + a.fov, 1 - Math.exp(-dt * 14)); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 
@@ -181,7 +181,7 @@ const J = (() => {
     J.tamanho(); const q = new URLSearchParams(location.search);
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.16, '#bbb'); g.addColorStop(.4, '#3c3c3c'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); J.K.halo = new T.CanvasTexture(c);
     const [tc, tl, td] = await Promise.all([ENG.tex('ceu.jpg', { nomip: true }), ENG.tex('lua.jpg'), ENG.tex('t_detalhe.jpg', { aniso: 8 })]); U.uDet.value = td; ceu = ENG.skyMesh(tc); cena.add(ceu); lua = ENG.addSprite(tl, 235); lua.position.copy(luaDir).multiplyScalar(380); lua.material.color.setRGB(.66, .70, .74); lua.material.depthTest = true; lua.renderOrder = -9; cena.add(lua);
-    J.S = J.novo(); await BRACOS.carrega(); UI.inicia(); requestAnimationFrame(laco); if (q.has('arena')) { const l = (q.get('arena') || '').split(',').filter(Boolean); J.arena(l, q); } else await UI.capa(); J.emite('pronto'); window.PRONTO = true;
+    J.S = J.novo(); await BRACOS.carrega(); UI.inicia(); requestAnimationFrame(laco); if (q.has('arena')) { const l = (q.get('arena') || '').split(',').filter(Boolean); await J.arena(l, q); } else await UI.capa(); J.emite('pronto'); window.PRONTO = true;
   };
   return J;
 })();
