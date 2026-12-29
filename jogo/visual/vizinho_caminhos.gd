@@ -14,12 +14,14 @@ const APERTO := 4.5                             ## ha um poste ou tronco bem na 
 const CANTEIRO := 5.0
 const ESTEIRA := 4.0
 const CERCA := 16.0
+const BAIXA := 22.0
 const DE_TERRA := [Vector2(-6.75, -3.92), Vector2(-5.45, -3.92), Vector2(-4.95, -3.22), Vector2(-3.95, -2.8), Vector2(-2.7, -2.86), Vector2(-1.3, -2.88), Vector2(-0.55, -2.5),
 	Vector2(-0.22, -1.7), Vector2(-0.2, -0.75), Vector2(-0.55, 0.35), Vector2(-0.72, 1.8), Vector2(-0.5, 3.5), Vector2(-0.12, 5.3), Vector2(0.22, 7.3), Vector2(0.48, 9.6), Vector2(0.68, 12.2),
 	Vector2(0.75, 19), Vector2(-0.75, 19), Vector2(-0.85, 15.2), Vector2(-1.0, 12.2), Vector2(-1.2, 9.6), Vector2(-1.48, 7.3), Vector2(-1.85, 5.3), Vector2(-2.22, 3.5), Vector2(-2.36, 1.8),
 	Vector2(-2.32, 0.45), Vector2(-2.75, -0.62), Vector2(-3.85, -1.18), Vector2(-5.15, -1.72), Vector2(-6.15, -2.5), Vector2(-6.8, -3.25)] ## o desenho da peca Caminho_fazenda (arte/exportar/mapa.py)
 const FOLGA := 0.24
 const CERCAS := ["cerca", "cerquinha_branca", "cerca_viva"] ## as que se pulam
+const BAIXAS := ["canteiro_rosa", "canteiro_margarida", "canteiro_lavanda", "banco_tronco", "sapo_pedra"] ## tambem se pulam, se a volta for longa ou nem existir: enfeite nao pode prender ninguem em casa
 
 var mundo: Mundo
 var _cenario: Cenario
@@ -86,11 +88,13 @@ func _conferir(q: Vector2i) -> void:
 
 func _quanto_custa(q: Vector2i) -> float:
 	if not mundo.pisa(q):
-		return 0.0
+		return BAIXA if mundo.terras.viva(q) and not mundo.obras.tem(q) and _so_mato(Grade.centro(q)) else 0.0
 	var o := mundo.obras.em(q)
 	if not o.is_empty():
 		if o.id in CERCAS:
 			return CERCA
+		if o.id in BAIXAS:
+			return BAIXA
 		if o.id == "amarelinha":
 			return CALCADA                      # ninguem resiste
 		if o.id == "esteira":
@@ -100,7 +104,7 @@ func _quanto_custa(q: Vector2i) -> float:
 		return 0.0
 	var c := Grade.centro(q)
 	if _cenario.dentro(c, FOLGA):
-		return 0.0
+		return BAIXA if _so_mato(c) else 0.0
 	if mundo.cultivos.tem(q):
 		return CANTEIRO
 	if _cenario.dentro(c, 0.5):
@@ -109,6 +113,18 @@ func _quanto_custa(q: Vector2i) -> float:
 				return APERTO
 		return BEIRADA
 	return ESTRADA if _estrada[Grade.indice(q)] == 1 else 1.0
+
+
+## O que ha aqui e so arbusto ou pedra: da para pular.
+func _so_mato(p: Vector2) -> bool:
+	var tem := false
+	for b: Dictionary in _cenario._perto(p):
+		var l: Vector2 = (p - b.centro).rotated(b.giro)
+		if absf(l.x) < b.meia.x + FOLGA and absf(l.y) < b.meia.y + FOLGA:
+			if b.peca not in ["Arbusto", "Pedra"] or maxf(b.meia.x, b.meia.y) > 0.6:
+				return false
+			tem = true
+	return tem
 
 
 func custo(p: Vector2) -> float:
@@ -145,14 +161,14 @@ func _passa(q: Vector2i) -> bool:
 
 func _entrada(p: Vector2) -> Vector2i:
 	var q := Grade.quadrado(p)
-	if _passa(q):
+	if _passa(q) and _custo[Grade.indice(q)] != BAIXA:
 		return q
 	var melhor := Grade.NADA
 	var perto := INF
 	for y in range(-4, 5):
 		for x in range(-4, 5):
 			var v := q + Vector2i(x, y)
-			if _passa(v):
+			if _passa(v) and _custo[Grade.indice(v)] != BAIXA:
 				var d := Grade.centro(v).distance_squared_to(p)
 				if d < perto:
 					perto = d
@@ -177,7 +193,7 @@ func rota(de: Vector2, para: Vector2) -> Array[Dictionary]:
 	var saltando := false
 	for i in ids.size():
 		var q := ids[i]
-		var cerca := _custo[Grade.indice(q)] == CERCA
+		var cerca := _custo[Grade.indice(q)] >= CERCA
 		var c := Grade.centro(q)
 		if cerca:
 			if not saltando and trecho.size() > 0:

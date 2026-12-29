@@ -627,6 +627,28 @@ func teste_espera_ocupada() -> void:
 	_fechar()
 
 
+## Enfeite nao prende ninguem: com a casa toda cercada de flor, sai num pulinho, e nao numa fumacinha.
+func teste_ninguem_fica_preso() -> void:
+	var vv := await _vila(["capivara"], 0.35, 22)
+	var m: Mundo = jogo.mundo
+	var o := m.obras.em(m.vila.casa_de("capivara"))
+	var canto := Grade.quadrado(Obras.meio(o)) - Vector2i(3, 3)
+	for y in 7:
+		for x in 7:
+			var q := canto + Vector2i(x, y)
+			if (x in [0, 6] or y in [0, 6]) and Grade.dentro(q) and m.obras.em(q).is_empty():
+				m.obras.por("canteiro_rosa", q, Vector2i.ONE)
+	vv.caminhos.sujar()
+	var de := vv.roteiro._calcada("capivara", 0.0)
+	var v := vv.gente["capivara"]
+	v.assentar(&"parado")
+	v.show()
+	v.levar(de, 0.0)
+	var faz := vv.roteiro._ir("capivara", vv.roteiro.praca()).map(func(a: Dictionary) -> StringName: return a.faz)
+	_certo(&"pular" in faz and &"levar" not in faz, "sai pulando as flores: %s" % [faz])
+	_fechar()
+
+
 ## Atras da propria casa: da a volta, e nao atravessa a parede.
 func teste_sai_pelos_fundos() -> void:
 	var vv := await _vila(TODOS, 0.35, 22)
