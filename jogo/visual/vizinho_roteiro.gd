@@ -15,7 +15,7 @@ const MESA := [[Vector2(-0.45, -0.80), 0.37, 0.0, false], [Vector2(0.45, -0.80),
 	[Vector2(-1.25, 1.48), 0.25, 2.4, true], [Vector2(1.25, 1.48), 0.25, -2.4, true]]
 const AO_LADO: Array[Vector2] = [Vector2(-0.8, -0.15), Vector2(0.8, -0.15), Vector2(-0.8, 0.2), Vector2(0.8, 0.2), Vector2(-0.65, -0.6), Vector2(0.65, -0.6), Vector2(-1.1, 0.0), Vector2(1.1, 0.0)] ## mais o raio dele, para o lado
 ## O vidro da janela de cada casa, medido na malha: x, altura do rosto, z.
-const JANELAS := {"capivara": Vector3(0.48, 0.92, 0.65), "tatu": Vector3(0.02, 0.74, 0.56), "angola": Vector3(0.45, 0.93, 0.44), "tamandua": Vector3(0.55, 0.9, 0.62), "quati": Vector3(-0.5, 1.05, 0.7), "arara": Vector3(0.62, 0.93, 0.42),
+const JANELAS := {"capivara": Vector3(0.48, 0.86, 0.84), "tatu": Vector3(0.02, 0.74, 0.56), "angola": Vector3(0.45, 0.93, 0.44), "tamandua": Vector3(0.55, 0.9, 0.62), "quati": Vector3(-0.5, 1.05, 0.7), "arara": Vector3(0.62, 0.93, 0.42),
 	"tucano": Vector3(0.52, 0.95, 0.52), "sapo": Vector3(0.0, 0.85, 0.66), "preguica": Vector3(0.5, 0.95, 0.27), "onca": Vector3(0.42, 0.93, 0.46), "jabuti": Vector3(0.2, 0.72, 0.88), "lobo": Vector3(0.0, 0.6, 0.6)}
 const HORA_DE_JANTAR := 0.82                    ## do dia: da tempo de chegar antes de escurecer
 const FLORES: Array[String] = ["canteiro_margarida", "canteiro_rosa", "canteiro_lavanda", "roseira", "vaso", "vaso_girassol", "arco_flor", "bromelia", "muda_ipe"]
@@ -225,6 +225,10 @@ func _assento(id: String, centro: Vector2, raio: float, quais := []) -> Dictiona
 		if _ocupa.get(a.nome, id) != id or (not quais.is_empty() and not a.tipo in quais):
 			continue
 		var d: float = (a.p as Vector2).distance_to(centro) + (absi(hash([id, a.nome])) % 100) * 0.02
+		if a.tipo == "mesa_piquenique" and a.nome.ends_with(" 1"):       # de costas para a camera, so quem nao tampa o outro
+			var outro: String = _ocupa.get(a.nome.replace(" 1", " 0"), "")
+			if outro != "" and vv.gente.has(outro) and vv.gente[outro].raio() + vv.gente[id].raio() > 0.6:
+				continue
 		if a.tipo == "balanco" and id in ["onca", "tamandua", "jabuti"]:
 			continue                            # nao cabem na tabua
 		if d < perto:

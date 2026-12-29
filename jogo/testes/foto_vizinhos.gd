@@ -99,6 +99,8 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 			batidas(int(a.get("espera", "200")))
 			if a.has("limpa"):
 				jogo.hud.hide()
+			if a.has("sem"):                        # para contar os desenhos de cada coisa
+				jogo.vila_viva.hide()
 			if a.has("janela"):                     # todos na janela de uma vez
 				for id: String in jogo.vila_viva.gente:
 					jogo.vila_viva.roteiro.por_na_janela(id)
