@@ -499,7 +499,7 @@ func _do_oficio() -> Array[Button]:
 			if Calendario.feira(vila.dia()):
 				r.append(_escolha(&"feira", "Feira", "vila_feira", VilaPecas.MEL, _abrir_bandeja.bind(&"feira")))
 		"arara": r.append(_escolha(&"roupas", "Roupas", "linha", Estilo.CREME, ir.bind(&"tela", {qual = &"criar", primeira = false})))
-		"tucano" when VilaPintar.pode(mundo): r.append(_escolha(&"pintar", "Pintar", "tinta", Estilo.CREME, _abrir_bandeja.bind(&"pintar")))
+		"tucano": r.append(_escolha(&"pintar", "Pintar", "tinta", Estilo.CREME, _abrir_bandeja.bind(&"pintar")))
 		"sapo": r.append(_escolha(&"cancao", "Canção", "cancao", Estilo.CREME, _usar.bind("cancao")))
 		"onca": r.append(_escolha(&"obra", "Defesas", "besta", Estilo.CREME, ir.bind(&"construir", {aba = "defesa"})))
 		"jabuti": r.append(_escolha(&"historia", "Um caso", "historia", Estilo.CREME, _usar.bind("historia")))

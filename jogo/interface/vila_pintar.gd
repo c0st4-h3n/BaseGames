@@ -7,11 +7,6 @@ var potes: Array[Button] = []
 var _q := Grade.NADA
 
 
-## So quando as regras da fazenda ja sabem pintar.
-static func pode(de: Mundo) -> bool:
-	return de.has_method(&"pintar")
-
-
 func encher() -> void:
 	limpar()
 	casas.clear()
@@ -21,8 +16,7 @@ func encher() -> void:
 	var lista: Array[Dictionary] = []
 	for q in mundo.obras.feitas:
 		var o := mundo.obras.feitas[q]
-		var c := mundo.ajustes.construcao(o.id)
-		if c != null and (c.cores or c.mora != ""):
+		if mundo.pode_pintar(o.q):
 			lista.append(o)
 	if lista.is_empty():
 		vazio("tinta", "Ainda não tem casa nem enfeite para pintar.")
@@ -81,7 +75,7 @@ func _escolher(q: Vector2i) -> void:
 
 func _pintar(cor: int) -> void:
 	var o := mundo.obras.em(_q)
-	if o.is_empty() or not mundo.call(&"pintar", _q, cor):
+	if o.is_empty() or not mundo.pintar(_q, cor):
 		VilaPecas.negar(potes[cor])
 		avisou.emit("Já está dessa cor." if int(o.get("cor", -1)) == cor else "Falta tinta. O Téo deixa na banca quando janta.")
 		return

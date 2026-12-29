@@ -96,8 +96,8 @@ func trocar(qual: StringName, id := "") -> void:
 			abas[x[0]].add_theme_stylebox_override(e, s)
 		(abas[x[0]].get_child(0).get_node(^"T") as Label).add_theme_color_override(&"font_color", Estilo.TINTA)
 	var p := paginas[qual]
-	if id != "" and p.has_method(&"abrir_em"):
-		p.call(&"abrir_em", id)
+	if id != "":
+		p.abrir_em(id)
 	p.show()
 	p.encher()
 	var n := mundo.vila.cartas.filter(func(c: Dictionary) -> bool: return not c.lida).size()

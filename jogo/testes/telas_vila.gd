@@ -604,30 +604,24 @@ func teste_caderno_terras() -> void:
 	jogo._fechar_paineis()
 	jogo._abrir_tela(&"caderno", {aba = &"terras", id = "sul"})
 	await _esperar(0.3)
-	if m.has_method(&"reviver"):
-		m.economia.moedas = 99999
-		p.escolher("sudeste")
-		await _quadros(3)
-		await _apertar(p.reviver)
-		_certo(not m.terras.vivas.has("sudeste"), "a de canto pede as vizinhas antes")
-		p.escolher("sul")
-		await _quadros(3)
-		await _apertar(p.reviver)
-		_certo(m.terras.vivas.has("sul"), "reviveu")
-		await _esperar(2.4)
-		_certo(p._momento != null, "e a tela comemora")
-		await _apertar(p._momento.botao_pronto())
-		_certo(p._momento == null and p.pedacos["sul"]._viva, "agora e verde")
+	m.economia.moedas = 99999
+	p.escolher("sudeste")
+	await _quadros(3)
+	await _apertar(p.reviver)
+	_certo(not m.terras.vivas.has("sudeste"), "a de canto pede as vizinhas antes")
+	p.escolher("sul")
+	await _quadros(3)
+	await _apertar(p.reviver)
+	_certo(m.terras.vivas.has("sul"), "reviveu")
+	await _esperar(2.4)
+	_certo(p._momento != null, "e a tela comemora")
+	await _apertar(p._momento.botao_pronto())
+	_certo(p._momento == null and p.pedacos["sul"]._viva, "agora e verde")
 	_fechar()
 
 
 func teste_pintar() -> void:
 	var m := await _vila(["tucano", "capivara"])
-	if not VilaPintar.pode(m):                  # as regras de pintar ainda nao chegaram: o Teo nao oferece
-		await _conversar("tucano")
-		_certo(not _conversa().botoes.has(&"pintar"), "sem a regra, sem o botao")
-		_fechar()
-		return
 	E.dar(m, {"tinta": 0})
 	await _conversar("tucano")
 	var c := _conversa()

@@ -18,6 +18,11 @@ func encher() -> void:
 	pass
 
 
+## Abre direto num vizinho, numa terra, numa pagina do album.
+func abrir_em(_id: String) -> void:
+	pass
+
+
 ## Voltar um passo aqui dentro. Falso quando nao ha para onde.
 func voltar() -> bool:
 	return false

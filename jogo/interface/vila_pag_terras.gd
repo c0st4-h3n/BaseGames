@@ -93,26 +93,21 @@ func escolher(id: String) -> void:
 		var faltam: Array = (d.antes as Array).filter(func(x: String) -> bool: return not t.vivas.has(x)).map(func(x: String) -> String: return t.dados(x).nome)
 		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Antes dela, %s." % " e ".join(faltam), 30, Estilo.CLARO, -1)))
 	else:
-		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Dá para plantar, construir e receber gente nela.", 26, Estilo.CLARO, -1)))
+		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Cabem casas, enfeites e mais %d canteiros." % int(d.canteiros), 27, Estilo.CLARO, -1)))
 	var paga := VilaPecas.mancha(VilaPecas.TRIGO, 28, 12)
 	_lado.add_child(paga)
 	paga.add_child(VilaPecas.preco(mundo.economia, int(d.preco), d.get("custa", {}), 58))
 	reviver = VilaPecas.botao("Reviver", "gota", Estilo.VERDE, 330, 38)
 	reviver.custom_minimum_size.y = 104
 	reviver.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	VilaPecas.acender(reviver, _por_que_nao(id) == "", Estilo.VERDE)
+	VilaPecas.acender(reviver, mundo.por_que_nao_reviver(id) == "", Estilo.VERDE)
 	reviver.pressed.connect(_reviver.bind(id))
 	_lado.add_child(reviver)
 
 
-## As regras de reviver sao do mundo. Enquanto ele nao souber, a tela diz isso em vez de fingir.
-func _por_que_nao(id: String) -> String:
-	return mundo.call(&"por_que_nao_reviver", id) if mundo.has_method(&"por_que_nao_reviver") else "Esta terra ainda está descansando."
-
-
 func _reviver(id: String) -> void:
-	var nao := _por_que_nao(id)
-	if nao != "" or not mundo.call(&"reviver", id):
+	var nao := mundo.por_que_nao_reviver(id)
+	if not mundo.reviver(id):
 		VilaPecas.negar(reviver)
 		recado(nao if nao != "" else "Agora não deu. Tente de novo.")
 		return
