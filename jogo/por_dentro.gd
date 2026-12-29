@@ -186,7 +186,8 @@ func _abrir() -> void:
 
 
 func _fechar() -> void:
-	_ouvir(false)
+	if not passando():                          # a cortina ainda precisa abrir: ela solta o Compasso quando acabar
+		_ouvir(false)
 	_alvo = {}
 	_deitado = false
 	if painel.visible:
@@ -529,7 +530,6 @@ func arrumar() -> void:
 func _acordar() -> void:
 	if not visible or _heroi == null:
 		return
-	_deitado = false
 	var cama := _tem("cama")
 	var q: Vector2i = cama.q if not cama.is_empty() else chao.cama_no_chao
 	_heroi.levar(chao.vaga(chao.origem + MovelPecas.meio(q) + Vector2(0.3, 0.2)))
@@ -539,7 +539,6 @@ func _acordar() -> void:
 
 
 func _deitar() -> void:
-	_deitado = true
 	var cama := _tem("cama")
 	var q: Vector2i = cama.q if not cama.is_empty() else chao.cama_no_chao
 	if q == Casa.NADA:
@@ -562,7 +561,8 @@ func seguir(quem: Vector3, delta: float) -> void:
 	if _barra != null and _barra.visible:
 		_barra.hide()
 	if _jogo != null and _jogo._dormindo != _deitado and not passando():
-		if _jogo._dormindo:
+		_deitado = _jogo._dormindo
+		if _deitado:
 			_deitar()
 	if painel.visible:
 		quarto.olhar(painel.sobra(), delta)

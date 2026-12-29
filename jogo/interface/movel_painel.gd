@@ -83,6 +83,7 @@ func montar(de: Mundo) -> void:
 			[&"por", "Pôr aqui", "", Estilo.VERDE]]:
 		var b := VilaPecas.botao(x[1], x[2], x[3])
 		b.pressed.connect(_apertou.bind(x[0]))
+		b.mouse_filter = Control.MOUSE_FILTER_STOP # senao o toque tambem vai para o quarto, que esta atras
 		_botoes.add_child(b)
 		_acoes[x[0]] = b
 	gui_input.connect(_encostou)
@@ -346,7 +347,7 @@ func _apertou(o_que: StringName) -> void:
 				Som.tocar("girar", -4.0)
 			elif arrumar_casa.mover(escolhido, escolhido.q, (int(escolhido.giro) + 1) % 4):
 				Som.tocar("girar", -4.0)
-				_escolher(mundo.casa.em(escolhido.q))
+				_escolher(arrumar_casa.em(escolhido.id, escolhido.q))
 				casa.pecas.pular(escolhido)
 				_atualizar()
 		&"cor":
@@ -355,10 +356,10 @@ func _apertou(o_que: StringName) -> void:
 			_escolher(este)
 		&"guardar":
 			var id: String = escolhido.id
-			var q: Vector2i = escolhido.q
+			var este := escolhido
 			var de := casa.quarto.na_tela(casa.pecas.no_de(escolhido).position + Vector3(0, 0.5, 0))
 			largar()
-			if arrumar_casa.guardar(q):
+			if arrumar_casa.guardar(este):
 				Som.tocar("remover", -2.0)
 				if _cartoes.has(id):
 					VilaPecas.voar(voo, id, de, _cartoes[id].get_global_rect().get_center().clamp(Vector2.ZERO, size), 1, 100)
@@ -388,7 +389,7 @@ func _por_na_casa() -> void:
 	if arrumar_casa.por(id, q, na_mao.giro):
 		Som.tocar("movel")
 		largar()
-		_escolher(mundo.casa.em(q))
+		_escolher(arrumar_casa.em(id, q))
 		_atualizar()
 
 
@@ -436,12 +437,12 @@ func _mostrar_cores() -> void:
 func _tingir(b: CriarBolota) -> void:
 	if escolhido.is_empty() or b.indice == int(escolhido.cor):
 		return
-	if not arrumar_casa.pintar(escolhido.q, b.indice):
+	if not arrumar_casa.pintar(escolhido, b.indice):
 		VilaPecas.negar(b)
 		_dizer("Precisa de 1 tinta. O Tucano faz.")
 		return
 	Som.tocar("tingir")
-	escolhido = mundo.casa.em(escolhido.q)
+	escolhido = arrumar_casa.em(escolhido.id, escolhido.q)
 	casa.pecas.pular(escolhido)
 	_atualizar()
 
@@ -526,7 +527,7 @@ func _soltou(p: Vector2, cancelou: bool) -> void:
 	largar()
 	if q != de.q and ruim == "" and not cancelou and arrumar_casa.mover(de, q):
 		Som.tocar("movel")
-		_escolher(mundo.casa.em(q))
+		_escolher(arrumar_casa.em(de.id, q))
 		casa.pecas.pular(escolhido)
 		_atualizar()
 		return

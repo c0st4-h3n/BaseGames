@@ -88,15 +88,42 @@ func por(id: String, q: Vector2i, giro: int) -> bool:
 func mover(de: Dictionary, para: Vector2i, giro := -1) -> bool:
 	if de.is_empty() or (para == de.q and giro in [-1, de.giro]) or impede(de.id, para, de) != "":
 		return false
-	return _fazer(casa.mover.bind(de.q, para, giro))
+	return _fazer(_so_ele.bind(de, casa.mover.bind(de.q, para, giro)))
 
 
-func guardar(q: Vector2i) -> bool:
-	return _fazer(casa.tirar.bind(q))
+func guardar(m: Dictionary) -> bool:
+	return not m.is_empty() and _fazer(_so_ele.bind(m, casa.tirar.bind(m.q)))
 
 
-func pintar(q: Vector2i, cor: int) -> bool:
-	if not _fazer(casa.pintar.bind(q, cor)):
+## A peca com este nome que esta neste quadrado, mesmo com outra por cima.
+func em(id: String, q: Vector2i) -> Dictionary:
+	return Casa._em(casa._camada(mundo.ajustes.construcao(id)), q)
+
+
+## A regra mexe no que esta por cima no quadrado: o movel, e nao o quadro atras nem o tapete embaixo.
+## Aqui se sabe em qual o dedo tocou, entao os outros saem da frente enquanto ela trabalha.
+func _so_ele(m: Dictionary, o_que: Callable) -> bool:
+	var minha := casa._camada(mundo.ajustes.construcao(m.id))
+	var fora: Array = []
+	for camada: Dictionary[Vector2i, Dictionary] in [casa.moveis, casa.paredes, casa.tapetes]:
+		if is_same(camada, minha):
+			break
+		var x := Casa._em(camada, m.q)
+		if not x.is_empty():
+			fora.append([camada, x])
+			camada.erase(x.q)
+	casa.set_block_signals(true)
+	var deu: bool = o_que.call()
+	for x: Array in fora:
+		x[0][x[1].q] = x[1]
+	casa.set_block_signals(false)
+	if deu:
+		casa.mudou.emit()
+	return deu
+
+
+func pintar(m: Dictionary, cor: int) -> bool:
+	if m.is_empty() or not _fazer(_so_ele.bind(m, casa.pintar.bind(m.q, cor))):
 		return false
 	if cor >= 0:
 		_tintas += 1
