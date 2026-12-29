@@ -335,7 +335,7 @@ const UI = (() => {
   }
   const avancaJa = () => { if (!conv.pronto) completa(); if (conv && !conv.opcoes) { conv.pronto = false; proxima(); if (conv && !conv.pronto && conv.txt !== undefined) completa(); } };
 
-  function carrega(n, f) { const e = $('#carrega'); if (n) { const z = J.z, id = Object.keys(J.zonas).find(k => J.zonas[k].nome === n); e.innerHTML = `<div>${id && HIST.zonas[id] ? brasao(id === 'coutada' || id === 'pavilhao' ? 'javali' : 'raspado') : garfo('estabulo')}<h2>${lim(id === 'capa' ? 'Forcado' : n)}</h2><p>${lim(f || HIST.zonas[id]?.frase || '')}</p>${id && HIST.zonas[id] ? `<p class="conselho">${lim(HIST.dica())}</p>` : ''}</div>`; vis(e, true); vis($('#hud'), false); vis($('#morte'), false); visto.dedos = false; vis($('#dedos'), false); } else { vis(e, false); if (!naCapa) vis($('#hud'), true); } }
+  function carrega(n, f) { const e = $('#carrega'); if (n) { const z = J.z, id = Object.keys(J.zonas).find(k => J.zonas[k].nome === n); e.innerHTML = `<div>${id && HIST.zonas[id] ? brasao(id === 'coutada' || id === 'pavilhao' ? 'javali' : 'raspado') : garfo('estabulo')}<h2>${lim(id === 'capa' ? 'Forcado' : n)}</h2><p>${lim(f || HIST.zonas[id]?.frase || '')}</p>${id && HIST.zonas[id] ? `<p class="conselho">${lim(HIST.dica())}</p>` : ''}<p class="baixou"></p></div>`; vis(e, true); vis($('#hud'), false); vis($('#morte'), false); visto.dedos = false; vis($('#dedos'), false); } else { vis(e, false); if (!naCapa) vis($('#hud'), true); } }
 
   return {
     inicia() {

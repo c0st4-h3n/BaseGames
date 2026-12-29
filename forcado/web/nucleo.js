@@ -37,7 +37,7 @@ const J = (() => {
   J.carregaPersonagem = async n => J.K[n] ??= await ENG.loadChar(n);
   /* onde: nome de uma marca do cenário ou { x, z, yaw } (yaw de câmera: 0 olha para -Z) */
   J.vaiPara = async (id, onde, aoChegar) => {
-    const d = J.zonas[id]; if (!d) { console.warn('zona desconhecida: ' + id); return; } J.modo = 'carrega'; UI.carrega(d.nome ?? id, d.frase ?? '');
+    const d = J.zonas[id]; if (!d) { console.warn('zona desconhecida: ' + id); return; } J.modo = 'carrega'; UI.carrega(d.nome ?? id, d.frase ?? ''); baixados();
     const ant = J.z; if (ant) { ant.def.sai?.(); J.emite('sai', ant.id); }
     const nomes = new Set([...(d.personagens ?? []), ...(d.inimigos ?? []).map(q => J.tipos[q.tipo]?.malha ?? q.tipo), ...(d.npcs ?? []).map(q => q.malha ?? q.tipo)]);
     let mundo; const grupo = new T.Group(), [m] = await Promise.all([d.monta ? d.monta(grupo) : ENG.json(d.arquivo + '.json'), ...[...nomes].map(n => J.carregaPersonagem(n).catch(e => console.warn('sem personagem ' + n + ': ' + e.message)))]); mundo = m;
@@ -177,8 +177,11 @@ const J = (() => {
   let ult = 0, soma = 0, cont = 0; const laco = ms => { requestAnimationFrame(laco); if (J.manual) return; const real = (ms - ult) / 1000, d = Math.min(.05, real || .016); ult = ms; if (document.hidden) return; J.passo(d); if (++cont > 40) { soma += Math.min(.1, real); if (cont % 45 === 0) { if (soma / 45 > .026 && J.escala > .55) { J.escala *= .84; J.tamanho(); } soma = 0; } } };
 
   /* ------------------------------------------------------------ início. ?arena=batedor,sabujo&forma=guerra&nos=a,b&nivel=3 abre a arena de testes */
+  /* quanto já baixou, na tela de carregamento */
+  const baixados = () => { let ini = null; ENG.onBytes = b => { ini ??= b; const e = document.querySelector('#carrega .baixou'); if (e) e.textContent = ((b - ini) / 1048576).toFixed(1).replace('.', ',') + ' MB'; }; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { I.larga(); if (J.modo === 'jogo' && !J.manual) UI.abre('pausa'); SOM.ctx?.suspend?.(); } else SOM.ctx?.resume?.(); });
   J.inicia = async () => {
-    J.tamanho(); const q = new URLSearchParams(location.search);
+    baixados(); J.tamanho(); const q = new URLSearchParams(location.search);
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.16, '#bbb'); g.addColorStop(.4, '#3c3c3c'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); J.K.halo = new T.CanvasTexture(c);
     const [tc, tl, td] = await Promise.all([ENG.tex('ceu.jpg', { nomip: true }), ENG.tex('lua.jpg'), ENG.tex('t_detalhe.jpg', { aniso: 8 })]); U.uDet.value = td; ceu = ENG.skyMesh(tc); cena.add(ceu); lua = ENG.addSprite(tl, 235); lua.position.copy(luaDir).multiplyScalar(380); lua.material.color.setRGB(.66, .70, .74); lua.material.depthTest = true; lua.renderOrder = -9; cena.add(lua);
     J.S = J.novo(); await BRACOS.carrega(); UI.inicia(); requestAnimationFrame(laco); if (q.has('arena')) { const l = (q.get('arena') || '').split(',').filter(Boolean); await J.arena(l, q); } else await UI.capa(); J.emite('pronto'); window.PRONTO = true;

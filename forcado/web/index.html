@@ -109,7 +109,7 @@ kbd{display:inline-block;min-width:1.55em;padding:.05em .38em .12em;margin-right
 
 /* ---------- morte e carregamento */
 #morte{display:grid;place-content:center;text-align:center;background:linear-gradient(transparent 22%,#0a0207d8 38% 66%,transparent 82%);transition:opacity .9s linear .5s;text-shadow:0 2px 0 #000}#morte h2{font-size:6rem;color:#c42f42;text-shadow:0 4px 0 #22040a}#morte .causa{font-size:1.5rem;margin:.5rem 0 .3rem}#morte .perda{color:#d6bf94}#morte .levanta{margin-top:1.3rem;font-size:1.2rem}
-#carrega{display:grid;place-items:center;background:#0b0610;text-align:center;font-size:1.25rem}#carrega>div{width:min(38rem,88vw)}#carrega .brasao{width:6rem;height:7.2rem}#carrega .garfo{width:7rem;height:8.4rem}#carrega h2{font-size:3.4rem;margin:.9rem 0 .5rem;color:#f0dfb8}#carrega .conselho{margin-top:1.6rem;color:#b9a582}#carrega .brasao,#carrega .garfo{animation:pulsa 1.6s infinite alternate}@keyframes pulsa{0%{opacity:.45}}
+#carrega{display:grid;place-items:center;background:#0b0610;text-align:center;font-size:1.25rem}#carrega>div{width:min(38rem,88vw)}#carrega .brasao{width:6rem;height:7.2rem}#carrega .garfo{width:7rem;height:8.4rem}#carrega h2{font-size:3.4rem;margin:.9rem 0 .5rem;color:#f0dfb8}#carrega .baixou{margin-top:1.2rem;min-height:1.4em;color:#8f7d62}#carrega .conselho{margin-top:1.6rem;color:#b9a582}#carrega .brasao,#carrega .garfo{animation:pulsa 1.6s infinite alternate}@keyframes pulsa{0%{opacity:.45}}
 
 /* ---------- toque */
 #dedos{display:none;pointer-events:none}.toque #dedos{display:block}.toque #dedos.some{display:none}.toque #mira{opacity:.5}
@@ -135,7 +135,7 @@ kbd{display:inline-block;min-width:1.55em;padding:.05em .38em .12em;margin-right
 <div id="cartao" class="some"><div class="arte"></div><div class="textos"><div class="t"></div><div class="s"></div></div><div class="conta-c"></div><button id="pula" tabindex="-1">Pular</button></div>
 <div id="menu" class="some"></div>
 <div id="morte" class="some"><h2>Você caiu</h2><p class="causa"></p><p class="perda"></p><p class="levanta some"></p></div>
-<div id="carrega" class="some"></div>
+<div id="carrega"><div><h2>Forcado</h2><p>Todo bicho tem dono.</p><p class="baixou"></p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="engine.js"></script><script src="som.js"></script><script src="nucleo.js"></script><script src="jogador.js"></script><script src="inimigo.js"></script><script src="bracos.js"></script><script src="golpes.js"></script>
 <!-- módulos -->
@@ -154,6 +154,14 @@ kbd{display:inline-block;min-width:1.55em;padding:.05em .38em .12em;margin-right
 <script src="zonas/coutada.js"></script>
 <script src="zonas/pavilhao.js"></script>
 <script src="ui.js"></script>
-<script>J.inicia().catch(e => { console.error(e); const c = document.querySelector('#carrega'); c.classList.remove('some'); c.textContent = 'Não carregou: ' + e.message; });</script>
+<script>
+/* versão nova com a página aberta: a página recarrega sozinha e o jogo volta com o mesmo progresso, mesmo sem armazenamento no navegador */
+{
+  const h = window.claude?.hot, erro = e => { console.error(e); const c = document.querySelector('#carrega'); c.classList.remove('some'); c.textContent = 'Não carregou: ' + e.message; };
+  try { h?.snapshot?.(() => ({ S: J.S?.zona && !/^(arena|capa)$/.test(J.S.zona) ? J.S : null })); } catch { }
+  const vai = d => { if (d?.S && !J.le()) { J.reserva = d.S; } return J.inicia().catch(erro); };
+  h?.ready ? h.ready(vai) : vai(h?.data);
+}
+</script>
 </body>
 </html>
