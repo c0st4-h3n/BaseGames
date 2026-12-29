@@ -1,15 +1,19 @@
 class_name Guia
 extends RefCounted
-## A dica do comeco: uma frase por vez, ate a pessoa ter feito cada coisa uma vez. Aceita qualquer ordem,
-## e so manda fazer o que da para fazer agora com o que a pessoa tem na mao.
+## Uma frase por vez: primeiro o comeco guiado, ate a pessoa ter feito cada coisa uma vez, depois o proximo desejo.
+## Aceita qualquer ordem, e so manda fazer o que da para fazer agora com o que a pessoa tem na mao.
 
-## [fato que cumpre, quantas vezes]
+## O comeco. [fato que cumpre, quantas vezes]
 const PASSOS := [[&"colheu", 2], [&"plantou", 1], [&"regou", 1], [&"vendeu", 1], [&"comprou", 1], [&"abriu", 1], [&"plantou_no_novo", 1], [&"dormiu", 1],
 	[&"construiu_moinho", 1], [&"abasteceu", 1], [&"pegou", 1], [&"pesquisou_forno", 1], [&"construiu_forno", 1],
 	[&"pesquisou_esteira", 1], [&"construiu_esteira", 1], [&"entregou", 1]]
 const BASICO := 8                               ## os primeiros passos, so da roca
+const LER := 3                                  ## dias dizendo a mesma coisa: a pessoa ja leu, e a dica se cala
+## Depois do comeco: [ideia, maquina que ela libera], na ordem em que uma ajuda a outra
+const IDEIAS := [["irrigador", "irrigador"], ["criacao", "galinheiro"], ["tacho", "tacho"], ["curral", "curral"], ["curral", "queijeira"], ["tear", "ovelheiro"], ["tear", "tear"]]
 
 var feitos: Dictionary[StringName, int] = {}
+var _dizendo := &""                             ## a dica que esta na tela, para contar os dias
 
 
 func ouvir(nome: StringName, dados := {}) -> void:
@@ -18,10 +22,9 @@ func ouvir(nome: StringName, dados := {}) -> void:
 		feitos[StringName("%s_%s" % [nome, dados.get("peca", dados.get("pesquisa", ""))])] = 1
 	if nome == &"plantou" and feitos.has(&"abriu"):
 		feitos[&"plantou_no_novo"] = 1
-	if nome == &"dormiu" and atual() == &"entregou":
-		feitos[&"insistiu"] = feitos.get(&"insistiu", 0) + 1
-		if feitos[&"insistiu"] >= 3:            # tres dias dizendo a mesma coisa: a pessoa ja leu
-			feitos[&"entregou"] = 1
+	if nome == &"dormiu" and _dizendo != &"":
+		feitos[_dizendo] = feitos.get(_dizendo, 0) + 1
+		_dizendo = &""
 
 
 func atual() -> StringName:
@@ -31,6 +34,7 @@ func atual() -> StringName:
 	return &""
 
 
+## Fez o comeco inteiro.
 func acabou() -> bool:
 	return atual() == &""
 
@@ -45,12 +49,19 @@ func basico() -> bool:
 
 ## O que mostrar agora: {frase, alvo: &"" | pronto | vazio | sede | porta | nome de uma obra, barra: "" ou o que tocar na barra}
 func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
+	_dizendo = &""
+	if not mundo.livre():                       # no ataque ninguem manda em nada
+		return _fala("")
 	if mundo.economia.pecas.get("besta", 0) > 0 and not feitos.has(&"construiu_besta") and not mundo.sinal().is_empty():
 		var lado: String = Mapa.NOMES[mundo.sinal().lados[0]]
 		return _fala("Vem ataque %s! Você já tem uma besta: toque no martelo e ponha perto da roça, desse lado." % lado, &"", "construir")
+	if basico():
+		var v := _vizinhos(mundo)
+		if v.frase != "":
+			return v
 	match atual():
 		&"":
-			return _fala("")
+			return _desejos(mundo)
 		&"colheu":
 			if _tem(mundo, &"pronto"):
 				return _fala("Chegue perto dos repolhos e segure o botão grande, à direita.", &"pronto")
@@ -81,21 +92,14 @@ func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
 
 
 func _maquinas(mundo: Mundo) -> Dictionary:
-	var e := mundo.economia
 	match atual():
 		&"construiu_moinho": return _obra(mundo, "moinho", "Próximo passo: um moinho.", "Toque no martelo e construa o moinho.")
-		&"construiu_forno": return _obra(mundo, "forno", "Agora um forno: broa vale 70.", "Toque no martelo e construa o forno.")
+		&"construiu_forno": return _obra(mundo, "forno", "Agora um forno: broa vale %d." % mundo.ajustes.itens().broa.venda, "Toque no martelo e construa o forno.")
 		&"abasteceu":
 			if mundo.obras.todas("moinho").is_empty():
 				return _fala("Ponha o moinho no chão: toque no martelo.", &"", "construir")
-			if e.mochila.milho > 0:
-				return _fala("Leve o milho ao moinho.", &"moinho")
-			for q in mundo.cultivos.canteiros:
-				if mundo.cultivos.canteiros[q].cultivo == "milho":
-					return _fala("Quando o milho ficar no ponto, colha e leve ao moinho.")
-			if e.sementes.milho > 0:
-				return _fala("O moinho usa milho. Plante a semente que você tem.")
-			return _fala("O moinho usa milho. Compre semente no caixote.", &"caixote")
+			var f := _alimentar(mundo, "moinho")
+			return f if f.frase != "" else _desejos(mundo)
 		&"pegou":
 			for o in mundo.obras.todas("moinho") + mundo.obras.todas("forno"):
 				if not o.saida.is_empty():
@@ -104,22 +108,115 @@ func _maquinas(mundo: Mundo) -> Dictionary:
 		&"pesquisou_forno": return _pesquisa(mundo, "forno")
 		&"pesquisou_esteira": return _pesquisa(mundo, "esteira")
 		&"construiu_esteira": return _obra(mundo, "esteira", "Com esteiras, a fazenda trabalha sozinha.", "Toque no martelo e risque esteiras com o dedo.")
-		&"entregou": return _fala("Ligue em volta: caixote, moinho, forno e de volta ao caixote.")
+		&"entregou":
+			if not _cansou(&"dica_volta"):
+				return _dica(&"dica_volta", "Ligue em volta: caixote, moinho, forno e de volta ao caixote.")
+			return _desejos(mundo)
+	return _fala("")
+
+
+## Como por a primeira comida nesta maquina, com o que da na estacao. Vazia se nada da estacao serve nela.
+func _alimentar(mundo: Mundo, maquina: String) -> Dictionary:
+	var onde: String = mundo.ajustes.construcao(maquina).nome.to_lower()
+	for id in mundo.economia.mochila:
+		if mundo.economia.mochila[id] > 0 and mundo.producao.usa(maquina, id):
+			return _fala("Leve %s ao %s." % [mundo.ajustes.itens()[id].plural, onde], StringName(maquina))
+	var serve := mundo.da_estacao().filter(func(c: Cultivo) -> bool: return mundo.producao.usa(maquina, c.id))
+	for c: Cultivo in serve:
+		for q in mundo.cultivos.canteiros:
+			if mundo.cultivos.canteiros[q].cultivo == c.id:
+				return _fala("Quando der para colher %s, leve ao %s." % [c.plural, onde])
+	for c: Cultivo in serve:
+		if mundo.economia.sementes[c.id] > 0:
+			return _fala("O %s usa %s. Plante a semente que você tem." % [onde, c.plural])
+	if serve.is_empty():
+		return _fala("")
+	return _fala("O %s usa %s. Compre semente no caixote." % [onde, serve[0].plural], &"caixote")
+
+
+## A vila: quem chegou, a mesa, a banca e o primeiro pedido.
+func _vizinhos(mundo: Mundo) -> Dictionary:
+	var pecas := mundo.economia.pecas
+	for m in mundo.ajustes.moradores:
+		var casa := "casa_" + m.id
+		if pecas.get(casa, 0) > 0 and mundo.obras.todas(casa).is_empty():
+			return _fala("Tem gente no portão! Toque no martelo e escolha o lugar da casa %s %s." % [m.de, m.nome], &"", "construir")
+	if pecas.get("mesa", 0) > 0 and mundo.obras.todas("mesa").is_empty() and not _cansou(&"dica_mesa"):
+		return _dica(&"dica_mesa", "Falta a mesa da vila, onde todos jantam. Ela está no martelo.", &"", "construir")
+	if pecas.get("banca", 0) > 0 and mundo.obras.todas("banca").is_empty() and not _cansou(&"dica_banca"):
+		return _dica(&"dica_banca", "Ponha a banca: ali os vizinhos deixam o que fazem.", &"", "construir")
+	if not mundo.obras.todas("mesa").is_empty() and not feitos.has(&"pos_na_mesa") and not _cansou(&"dica_comida"):
+		for id in mundo.ajustes.itens():
+			if mundo.ajustes.itens()[id].porcoes > 0 and mundo.economia.total(id) > 0:
+				return _dica(&"dica_comida", "Ponha comida na mesa da vila. Quem janta produz de manhã.", &"mesa")
+	if not mundo.vila.banca.is_empty() and not mundo.obras.todas("banca").is_empty() and not feitos.has(&"pegou_da_banca") and not _cansou(&"dica_pegar"):
+		return _dica(&"dica_pegar", "Tem coisa nova na banca. É presente dos vizinhos: pegue!", &"banca")
+	if not feitos.has(&"pedido_feito") and not _cansou(&"dica_pedido"):
+		for p in mundo.vila.pedidos:
+			if mundo.economia.total(p.item) >= p.n:
+				var m := mundo.ajustes.morador(p.de)
+				return _dica(&"dica_pedido", "Você já tem o que %s pediu: %s. Leve até lá." % [m.chama, mundo.quantia(p.item, p.n)], StringName("casa_" + p.de))
+	return _fala("")
+
+
+## Depois do comeco, o proximo desejo que falta: ideia, maquina, bicho, terra.
+func _desejos(mundo: Mundo) -> Dictionary:
+	for x: Array in IDEIAS:
+		var ideia: String = x[0]
+		var maquina: String = x[1]
+		if not mundo.obras.todas(maquina).is_empty():
+			if not mundo.producao.bicho(mundo.obras.todas(maquina)[0]).is_empty():
+				var f := _bicho(mundo, maquina)
+				if f.frase != "":
+					return f
+			continue
+		var qual := StringName("dica_" + (maquina if mundo.economia.sabe.get(ideia, false) else ideia))
+		if _cansou(qual) or (mundo.ajustes.pesquisa(ideia).antes != "" and not mundo.economia.sabe.get(mundo.ajustes.pesquisa(ideia).antes, false)):
+			continue
+		var c := mundo.ajustes.construcao(maquina)
+		var f := _pesquisa(mundo, ideia) if not mundo.economia.sabe.get(ideia, false) \
+			else _obra(mundo, maquina, "%s: %s" % [c.nome, c.texto.left(1).to_lower() + c.texto.substr(1)], "Toque no martelo e construa: %s." % c.nome.to_lower())
+		_dizendo = qual
+		return f
+	if not feitos.has(&"reviveu") and not _cansou(&"dica_terra"):
+		for id in mundo.terras.todas():
+			if not mundo.terras.vivas.has(id) and mundo.terras.alcanca(id):
+				var falta := mundo.por_que_nao_reviver(id)
+				var nome: String = mundo.terras.dados(id).nome
+				return _dica(&"dica_terra", "A terra seca pode voltar a viver. %s: %s" % [nome, "vá até a placa." if falta == "" else falta.left(1).to_lower() + falta.substr(1)])
+	return _fala("")
+
+
+## A criacao: a primeira comida e o primeiro carinho.
+func _bicho(mundo: Mundo, casa: String) -> Dictionary:
+	var fez := StringName("dica_come_" + casa)
+	for o in mundo.obras.todas(casa):
+		if o.receita < 0 and o.saida.is_empty() and o.entrada.is_empty() and not _cansou(fez):
+			var f := _alimentar(mundo, casa)
+			if f.frase != "":
+				_dizendo = fez
+				return f
+		if not feitos.has(&"carinho") and mundo.pode_carinho(o.q) and not _cansou(&"dica_carinho"):
+			return _dica(&"dica_carinho", "Faça um carinho nos bichos: a próxima vez rende em dobro.", StringName(casa))
 	return _fala("")
 
 
 static func _obra(mundo: Mundo, id: String, porque: String, faca: String) -> Dictionary:
-	var preco := mundo.ajustes.construcao(id).preco
-	if mundo.economia.pecas[id] == 0 and mundo.economia.moedas < preco:
-		return _fala("%s Custa %d moedas, você tem %d." % [porque, preco, mundo.economia.moedas])
+	if mundo.economia.pecas[id] > 0:
+		return _fala(faca, &"", "construir")
+	var falta := mundo.falta_para(id)
+	if falta != "":
+		return _fala("%s %s" % [porque, falta])
 	return _fala(faca, &"", "construir")
 
 
 static func _pesquisa(mundo: Mundo, id: String) -> Dictionary:
-	var p := mundo.ajustes.pesquisa(id)
+	var nome: String = mundo.ajustes.pesquisa(id).nome.to_lower()
+	var custo := mundo.custo(id)
 	if mundo.pode_pesquisar(id):
-		return _fala("Leve 2 fubás ao laboratório e descubra: %s." % p.nome.to_lower(), &"laboratorio")
-	return _fala("Junte 2 fubás para descobrir: %s. Você tem %d." % [p.nome.to_lower(), mundo.economia.total("fuba")])
+		return _fala("Leve %s ao laboratório e descubra: %s." % [mundo.lista(custo), nome], &"laboratorio")
+	var tem: Array = custo.keys().filter(func(x: String) -> bool: return mundo.economia.total(x) < int(custo[x])).map(func(x: String) -> String: return str(mundo.economia.total(x)))
+	return _fala("Junte %s para descobrir: %s.%s" % [mundo.lista(custo), nome, " Você tem %s." % tem[0] if custo.size() == 1 else ""])
 
 
 func _plantar(mundo: Mundo, na_mao: String, frase: String) -> Dictionary:
@@ -135,14 +232,24 @@ func _plantar(mundo: Mundo, na_mao: String, frase: String) -> Dictionary:
 	return _fala(frase, &"vazio")
 
 
-## A semente que da para plantar agora: a que esta na mao, se tiver, ou a primeira que tiver.
+## A semente que da para plantar agora: a que esta na mao, se tiver e for da estacao, ou a primeira que tiver.
 static func com_semente(mundo: Mundo, na_mao: String) -> String:
-	if mundo.economia.sementes.get(na_mao, 0) > 0:
+	if mundo.economia.sementes.get(na_mao, 0) > 0 and mundo.na_estacao(na_mao):
 		return na_mao
-	for c in mundo.ajustes.cultivos:
+	for c in mundo.da_estacao():
 		if mundo.economia.sementes[c.id] > 0:
 			return c.id
 	return ""
+
+
+func _cansou(qual: StringName) -> bool:
+	return feitos.get(qual, 0) >= LER
+
+
+## Uma dica que se cala depois de uns dias.
+func _dica(qual: StringName, frase: String, alvo := &"", barra := "") -> Dictionary:
+	_dizendo = qual
+	return _fala(frase, alvo, barra)
 
 
 static func _fala(frase: String, alvo := &"", barra := "") -> Dictionary:
