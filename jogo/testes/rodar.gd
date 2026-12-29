@@ -4,7 +4,22 @@ extends Node
 const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "dez_dias", "revisao", "folego", "da_prova", "textos", "pecas_da_roca", "vila", "casa_e_roupa", "falas", "ajuda", "sons", "mapa", "pecas_da_criacao", "pecas_de_enfeite", "estacoes", "criacao", "terras", "guia", "caos", "equilibrio", "noite", "telas_vila", "telas_fazenda", "moradores", "boneco", "lugar", "vizinhos"]
 
 
+
+## Um erro de script interrompe o teste no meio sem nenhuma conferencia falhar. Aqui ele vira falha.
+class Ouvido extends Logger:
+	var erros: PackedStringArray = []
+	var _um := Mutex.new()                      # quem avisa pode ser outra linha de execucao
+
+	func _log_error(_funcao: String, arquivo: String, linha: int, codigo: String, motivo: String, _avisar: bool, tipo: int, _de_onde: Array[ScriptBacktrace]) -> void:
+		if tipo == ERROR_TYPE_SCRIPT:
+			_um.lock()
+			erros.append("%s:%d %s" % [arquivo.get_file(), linha, motivo if motivo != "" else codigo])
+			_um.unlock()
+
+
 func _ready() -> void:
+	var ouvido := Ouvido.new()
+	OS.add_logger(ouvido)
 	get_window().size = Vector2i(1600, 720)         # sem tela, a janela nasce quadrada
 	var so := ""
 	for x in OS.get_cmdline_user_args():
@@ -25,10 +40,15 @@ func _ready() -> void:
 				continue
 			var antes: int = t.falhas
 			var hora := Time.get_ticks_msec()
+			var ja := ouvido.erros.size()
 			await t.call(m.name)
+			for e in ouvido.erros.slice(ja):
+				t.falhas += 1
+				print("   falhou: erro de script em ", e)
 			print("%s  %-10s %-34s %5d ms" % ["ok   " if t.falhas == antes else "FALHA", arquivo, (m.name as String).trim_prefix("teste_"), Time.get_ticks_msec() - hora])
 		falhas += t.falhas
 		feitos += t.feitos
 		t.queue_free()
+	OS.remove_logger(ouvido)
 	print("%d conferencias, %d falhas" % [feitos, falhas])
 	get_tree().quit(1 if falhas > 0 or feitos == 0 else 0)

@@ -616,7 +616,27 @@ func teste_caderno_terras() -> void:
 	await _esperar(2.4)
 	_certo(p._momento != null, "e a tela comemora")
 	await _apertar(p._momento.botao_pronto())
-	_certo(p._momento == null and p.pedacos["sul"]._viva, "agora e verde")
+	_certo(p._momento == null, "a comemoracao fecha")
+	_certo(not c.visible, "o caderno fecha")
+	await _quadros(3)
+	_certo(jogo.cenario.festejando(), "a camera vai ver a terra reviver")
+	var passos: int = m.relogio.passos
+	for i in 900:
+		await get_tree().process_frame
+		if not jogo.cenario.festejando():
+			break
+	_certo(jogo.cenario.vivas.has("sul") and m.relogio.passos - passos < 5, "a festa acaba, e o dia nao andou enquanto isso")
+	await _quadros(3)
+	_certo(jogo.hud._area.visible, "e os controles voltam")
+	# com pressa de construir, nao tem festa: a terra ja esta la
+	jogo._abrir_tela(&"caderno", {aba = &"terras", id = "norte"})
+	await _esperar(0.3)
+	for i in m.terras.dados("norte").get("custa", {}):
+		if i != "moedas":
+			E.dar(m, {i: 99})
+	_certo(m.reviver("norte"), "norte: " + m.por_que_nao_reviver("norte"))
+	jogo._pediu(&"construir", {})
+	_certo(jogo.construir.aberto and jogo.cenario.vivas.has("norte") and jogo._por_festejar.is_empty(), "construir na terra nova, sem esperar")
 	_fechar()
 
 
@@ -745,6 +765,8 @@ func teste_a_carta_cabe() -> void:
 func teste_sem_vazar() -> void:
 	await _abrir()
 	E.cheia(jogo.mundo, 2)
+	jogo.oficina.refazer()
+	await _quadros(60)                          # as casas saem do andaime antes da primeira contagem
 	var tudo := [[&"conversa", {id = "quati"}], [&"conversa", {id = "capivara", presente = true}], [&"mesa", {aba = &"mesa"}], [&"mesa", {aba = &"banca"}],
 		[&"caderno", {aba = &"hoje"}], [&"caderno", {aba = &"vizinhos"}], [&"caderno", {aba = &"cartas"}], [&"caderno", {aba = &"terras"}], [&"caderno", {aba = &"ano"}], [&"caderno", {aba = &"album"}]]
 	for x: Array in tudo:
