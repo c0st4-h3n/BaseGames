@@ -261,11 +261,12 @@ func apontar_fora(alvo: Vector2, heroi: Vector2, ligada: bool) -> void:
 ## Aponta uma casa da barra, ou nenhuma.
 func apontar_barra(id: String) -> void:
 	_rumo_barra.visible = _casas.has(id)
-	_rumo_barra.rotation = PI / 2 if id != "construir" else -PI / 2      # o martelo fica em cima: a seta sobe
+	var em_cima := id in ["construir", "caderno"]               # em cima, a seta fica embaixo do botao e aponta para o alto
+	_rumo_barra.rotation = -PI / 2 if em_cima else PI / 2
 	if _rumo_barra.visible:
 		var c := _casas[id]
 		var sobe := 6.0 if Time.get_ticks_msec() / 350 % 2 == 0 else 0.0
-		_rumo_barra.global_position = c.global_position + Vector2(c.size.x * 0.5, -48.0 - sobe if id != "construir" else c.size.y + 48.0 + sobe)
+		_rumo_barra.global_position = c.global_position + Vector2(c.size.x * 0.5, c.size.y + 48.0 + sobe if em_cima else -48.0 - sobe)
 
 
 ## Solta o que os dedos estavam segurando. Ao sair do app, nem todo aparelho avisa que o dedo levantou.

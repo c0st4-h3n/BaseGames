@@ -14,6 +14,17 @@ func teste_dica_ate_a_esteira() -> void:
 		await _terminar()
 
 
+## Seguindo so as dicas, a terra seca tambem volta a viver: a dica diz onde, e o robo chega la por ela.
+func teste_dica_ate_a_terra() -> void:
+	await _comecar(77)
+	_ouvir_marcos()
+	await _viver_pela_dica(func() -> bool: return marcos.has("reviveu sul"), 24)
+	_tabela(["construiu esteira", "entregou broa", "pesquisou irrigador", "pesquisou criacao", "reviveu sul"])
+	_certo(marcos.has("reviveu sul"), "a dica leva até a primeira terra")
+	await _conferir_guardado("depois da terra")
+	await _terminar()
+
+
 ## Um dia de quem quer ver a fazenda crescer: roca, maquinas, a pesquisa e a obra que derem, e cama.
 func _dia_de_fabrica(planta: String, pesquisas: Array[String], obras: Array[String], onde: Dictionary) -> void:
 	var m: Mundo = jogo.mundo

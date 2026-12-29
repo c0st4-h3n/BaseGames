@@ -67,9 +67,24 @@ func teste_processar_e_criar() -> void:
 	var g := _sabido(m, Guia.PASSOS.size())
 	_certo(g.acabou(), "sabe o comeco todo")
 	_certo("1 doce de abóbora" in g.dizer(m, "").frase and "irrigador" in g.dizer(m, "").frase, "o irrigador: %s" % g.dizer(m, "").frase)
+	m.economia.sabe.forno = true
+	m.economia.moedas = 300
+	m.comprar_peca("forno"); m.construir("forno", _lugar(m, "forno"))
+	_certo("Compre semente de abóbora" in g.dizer(m, "").frase, "e com o forno de pe, como se faz: %s" % g.dizer(m, "").frase)
+	for i in Guia.LER:                          # tres dias lendo "compre semente": cansou
+		g.dizer(m, "")
+		m.dormir()
+	_certo("irrigador" not in g.dizer(m, "").frase, "quem nao liga para a dica fica em paz: %s" % g.dizer(m, "").frase)
+	m.abrir(Vector2i(18, 12))
+	m.economia.sementes.abobora = 1
+	m.plantar(Vector2i(18, 12), "abobora")
+	_certo("irrigador" in g.dizer(m, "").frase, "mas quem deu o passo ouve o seguinte: %s" % g.dizer(m, "").frase)
 	m.economia.mochila.doce = 1
 	_igual(g.dizer(m, "").alvo, &"laboratorio", "ja da: aponta o laboratorio")
 	m.pesquisar("irrigador")
+	m.economia.moedas = 500
+	_certo("Terras" in g.dizer(m, "").frase, "com moeda para a terra, ela vem antes dos outros desejos: %s" % g.dizer(m, "").frase)
+	g.feitos[&"dica_terra_ja"] = Guia.LER       # tres dias depois, os desejos de sempre
 	m.economia.moedas = 10
 	_certo("Faltam 50 moedas" in g.dizer(m, "").frase, "diz quanto falta: %s" % g.dizer(m, "").frase)
 	m.economia.moedas = 9999
@@ -96,6 +111,7 @@ func teste_processar_e_criar() -> void:
 		m.comprar_peca(id); m.construir(id, _lugar(m, id))
 	for id: String in ajustes.itens():          # com tudo de pe, explicar qualquer item acaba (nenhuma receita da volta)
 		_certo(Guia._como(m, id).frase.length() < 60, "como arranjar %s: %s" % [id, Guia._como(m, id).frase])
+	m.economia.moedas = 100
 	for i in 20:
 		m.dormir()
 		g.dizer(m, "")
@@ -103,6 +119,7 @@ func teste_processar_e_criar() -> void:
 	m.economia.moedas = 100
 	_certo("Terra de baixo: faltam 300 moedas." in g.dizer(m, "").frase, "por fim a terra: %s" % g.dizer(m, "").frase)
 	m.economia.moedas = 9999
+	_certo("abra o caderno, em Terras." in g.dizer(m, "").frase and g.dizer(m, "").barra == "caderno", "e onde se revive: %s" % g.dizer(m, ""))
 	m.reviver("sul")
 	_igual(g.dizer(m, "").frase, "", "e depois se cala")
 

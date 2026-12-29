@@ -1041,7 +1041,7 @@ const MANDA := [                                ## o que a dica pede, do pedaco 
 	["segure o botão grande, à direita", &"roca"], ["plante", &"roca"], ["regue", &"roca"], ["colha alguma", &"roca"],
 	["venda", &"vender"], ["tem semente", &"comprar"], ["compre semente", &"comprar"], ["compre mais no caixote", &"comprar"],
 	["ao laboratório", &"laboratorio"], ["pegue na máquina", &"pegar"], ["para pegar", &"pegar"], ["leve", &"levar"], ["ponha comida", &"mesa"], ["na banca", &"banca"],
-	["durma", &"dormir"], ["faça um carinho", &"carinho"]]
+	["abra o caderno, em terras", &"terras"], ["durma", &"dormir"], ["faça um carinho", &"carinho"]]
 
 
 ## O que esta dica manda fazer agora. Vazio: so conta alguma coisa ("Faltam 12 moedas"), e a pessoa segue a vida.
@@ -1149,6 +1149,15 @@ func _obedecer(frase: String) -> bool:
 				for o in m.obras.todas(id):
 					if m.acao_na_obra(o) == &"pegar":
 						return await _na_obra(o, "Pegar")
+		&"terras":
+			var pag: VilaPagTerras = await _abrir_terras()
+			if pag.reviver == null or not _tem_botao("Reviver"):
+				return false
+			await _aperte_este(pag.reviver)
+			await _quadros(150)
+			await _aperte("Quero ver!")
+			await _ate(func() -> bool: return jogo.cenario.festejando(), 120)
+			return await _ate(func() -> bool: return not jogo.cenario.festejando(), 900)
 		&"mesa": return await _por_na_mesa(6) > 0
 		&"banca": return await _pegar_da_banca()
 	return false

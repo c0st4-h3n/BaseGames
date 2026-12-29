@@ -161,6 +161,9 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 
 ## Depois do comeco, o proximo desejo que falta: ideia, maquina, bicho, terra.
 func _desejos(mundo: Mundo) -> Dictionary:
+	var terra := _terra(mundo, true)
+	if terra.frase != "":
+		return terra
 	for x: Array in IDEIAS:
 		var ideia: String = x[0]
 		var maquina: String = x[1]
@@ -171,19 +174,33 @@ func _desejos(mundo: Mundo) -> Dictionary:
 					return f
 			continue
 		var qual := StringName("dica_" + (maquina if mundo.economia.sabe.get(ideia, false) else ideia))
-		if _cansou(qual) or (mundo.ajustes.pesquisa(ideia).antes != "" and not mundo.economia.sabe.get(mundo.ajustes.pesquisa(ideia).antes, false)):
+		if mundo.ajustes.pesquisa(ideia).antes != "" and not mundo.economia.sabe.get(mundo.ajustes.pesquisa(ideia).antes, false):
 			continue
 		var c := mundo.ajustes.construcao(maquina)
 		var f := _pesquisa(mundo, ideia) if not mundo.economia.sabe.get(ideia, false) \
 			else _obra(mundo, maquina, "%s: %s" % [c.nome, c.texto.left(1).to_lower() + c.texto.substr(1)], "Toque no martelo e construa: %s." % c.nome.to_lower())
+		if f.has("etapa"):                      # cada passo conta os seus dias: quem comprou a semente ainda ouve para onde levar
+			qual = StringName("%s_%s" % [qual, f.etapa])
+		if _cansou(qual):
+			continue
 		_dizendo = qual
 		return f
-	if not feitos.has(&"reviveu") and not _cansou(&"dica_terra"):
-		for id in mundo.terras.todas():
-			if not mundo.terras.vivas.has(id) and mundo.terras.alcanca(id):
-				var falta := mundo.por_que_nao_reviver(id)
-				var nome: String = mundo.terras.dados(id).nome
-				return _dica(&"dica_terra", "A terra seca pode voltar a viver. %s: %s" % [nome, "vá até a placa." if falta == "" else falta.left(1).to_lower() + falta.substr(1)])
+	return _terra(mundo, false)
+
+
+## A primeira terra seca. `ja`: so se der para reviver agora, e entao vem antes dos outros desejos.
+func _terra(mundo: Mundo, ja: bool) -> Dictionary:
+	var qual := &"dica_terra_ja" if ja else &"dica_terra"
+	if feitos.has(&"reviveu") or _cansou(qual):
+		return _fala("")
+	for id in mundo.terras.todas():
+		if mundo.terras.vivas.has(id) or not mundo.terras.alcanca(id):
+			continue
+		var falta := mundo.por_que_nao_reviver(id)
+		if falta == "":
+			return _dica(qual, "A terra seca pode voltar a viver. %s: abra o caderno, em Terras." % mundo.terras.dados(id).nome, &"", "caderno")
+		if not ja:
+			return _dica(qual, "A terra seca pode voltar a viver. %s: %s" % [mundo.terras.dados(id).nome, falta.left(1).to_lower() + falta.substr(1)])
 	return _fala("")
 
 
@@ -217,7 +234,9 @@ static func _pesquisa(mundo: Mundo, id: String) -> Dictionary:
 		return _fala("Leve %s ao laboratório e descubra: %s." % [mundo.lista(custo), nome], &"laboratorio")
 	var tem: Array = custo.keys().filter(func(x: String) -> bool: return mundo.economia.total(x) < int(custo[x])).map(func(x: String) -> String: return str(mundo.economia.total(x)))
 	var como := _como(mundo, custo.keys().filter(func(x: String) -> bool: return mundo.economia.total(x) < int(custo[x]))[0])
-	return _fala("Junte %s para descobrir: %s.%s%s" % [mundo.lista(custo), nome, " Você tem %s." % tem[0] if custo.size() == 1 else "", " " + como.frase if como.frase != "" else ""], como.alvo)
+	var f := _fala("Junte %s para descobrir: %s.%s%s" % [mundo.lista(custo), nome, " Você tem %s." % tem[0] if custo.size() == 1 else "", " " + como.frase if como.frase != "" else ""], como.alvo)
+	f.etapa = como.frase.get_slice(" ", 0).to_lower()          # compre, plante, quando, leve, tem
+	return f
 
 
 ## Como se arranja isto com o que ja esta na fazenda: pegar pronto, levar a planta a maquina, ou plantar. Vazia se ainda nao da.

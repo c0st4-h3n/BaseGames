@@ -242,3 +242,16 @@ func teste_comemoracao_por_cima_do_mapa() -> void:
 		if b.c == pag.pedacos["sul"]:
 			_certo(b.ordem < ver.ordem, "o pedaço do mapa fica embaixo do cartão")
 	await _terminar()
+
+
+## A seta que aponta um botao de cima (martelo e caderno) fica embaixo dele, inteira na tela; a que aponta a barra fica por cima dela.
+func teste_seta_da_dica() -> void:
+	await _comecar(11)
+	var h: Hud = jogo.hud
+	for id: String in ["construir", "caderno", "enxada", "repolho"]:
+		h.apontar_barra(id)
+		var c := h._casas[id].get_global_rect()
+		var p := h._rumo_barra.global_position
+		_certo(_tela().grow(-30).has_point(p) and not c.has_point(p), "a seta de %s aparece na tela, fora do botão: %s" % [id, p])
+		_igual(p.y > c.get_center().y, id in ["construir", "caderno"], "e do lado de dentro da tela (%s)" % id)
+	await _terminar()
