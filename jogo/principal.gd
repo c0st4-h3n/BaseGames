@@ -365,7 +365,7 @@ func _fazer(acao: StringName) -> void:
 	match acao:
 		&"conversar", &"presentear":
 			vila_viva.encarar(_mira.id, heroi.lugar())
-			_abrir_tela(&"conversa", {id = _mira.id, presente = acao == &"presentear"})
+			_abrir_tela(&"conversa", {id = _mira.id, presente = acao == &"presentear", onde = vila_viva.onde(_mira.id)})
 		&"mesa", &"banca":
 			_abrir_tela(&"mesa", {aba = acao})
 		&"carinho":
@@ -540,7 +540,7 @@ func _guiar(solto: bool) -> void:
 
 
 func _fato(nome: StringName, dados: Dictionary) -> void:
-	if SONS.has(nome):
+	if SONS.has(nome) and not (nome == &"subiu" and telas[&"conversa"].visible):      # a conversa faz a festa dela
 		Som.tocar(SONS[nome], 0.0, 0.0 if nome == &"pesquisou" else 0.06)
 	if nome == &"reviveu":
 		cenario.reviver(dados.terra)
