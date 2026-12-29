@@ -967,7 +967,9 @@ func _telas_de_hoje() -> Dictionary[String, Callable]:
 	r["construir"] = func() -> void:
 		await _aperte_este(jogo.hud._construir)
 		await _quadros(30)
-	r["peca na mao"] = func() -> void: await _pegar_peca("besta")
+	r["peca na mao"] = func() -> void:
+		m.economia.pecas.besta = maxi(m.economia.pecas.besta, 1) # sem moeda a loja nao deixa levar
+		await _pegar_peca("besta")
 	for x: Array in [["mesa", "Mesa"], ["banca", "Banca"]]:
 		r[x[0]] = func() -> void:
 			await _na_obra(m.obras.todas(x[0])[0], x[1])
