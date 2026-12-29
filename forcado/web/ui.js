@@ -161,10 +161,13 @@ const UI = (() => {
   const impede = id => { const n = ARVORE.nos[id], s = S(), c = casaDo(n); if (s.nos[id]) return 'feito'; if (c && !s.selos[c]) return `Trancado. Pede o ${HIST.casas[c].selo?.nome ?? 'selo de outra casa'}`; const p = [n.pede ?? []].flat().filter(x => x && !s.nos[x]); if (p.length) return 'Antes: ' + p.map(x => ARVORE.nos[x]?.nome ?? x).join(', '); if (s.lascas < n.custo) { const q = n.custo - s.lascas; return q > 1 ? `Faltam ${q} lascas de brasão` : 'Falta 1 lasca de brasão'; }; const r = J.podeComprar ? J.podeComprar(id) : true; return r === false ? 'Ainda não' : typeof r === 'string' ? r : null; };
   const compraNo = id => { if (J.compraNo) { const r = J.compraNo(id); if (r === false) return false; if (!S().nos[id]) return false; } else { S().lascas -= ARVORE.nos[id].custo; S().nos[id] = 1; J.recalcula(); } J.salva(); return true; };
 
+  /* de altar para altar, pela cera. Só a tela do altar chega aqui */
+  const viaja = id => { const s = S(), a = s.altares?.[id]; if (!a || id === s.altar?.id) return false; fecha(); s.altar = { zona: a.zona, x: a.x, z: a.z, yaw: a.yaw, id }; J.salva(); J.vaiPara(a.zona, { x: a.x, z: a.z, yaw: a.yaw }); return true; };
+
   const TELAS = {
     /* ---------------------------------------------------------- pausa */
     pausa() {
-      const el = janela('estreita', base === 'capa' ? 'Forcado' : 'Pausa', `<nav class="lista">${[['volta', 'Continuar'], ['diario', 'Diário'], ['arvore', 'Garfo'], ['opcoes', 'Opções'], ['controles', 'Controles'], ['sair', 'Sair para a capa']].map(([id, t]) => `<button class="it" data-id="${id}">${t}</button>`).join('')}</nav><p class="lugar">${lim(J.z?.def.nome ?? '')}. Nível ${S().nivel}. ${tempo(S().tempo)}.</p>`, atalhos([[['Esc'], 'voltar ao jogo']]));
+      const el = janela('estreita', base === 'capa' ? 'Forcado' : 'Pausa', `<nav class="lista">${[['volta', 'Continuar'], ...(base !== 'capa' && CARTA.tem() ? [['carta', 'Carta das Terras']] : []), ['diario', 'Diário'], ['arvore', 'Garfo'], ['opcoes', 'Opções'], ['controles', 'Controles'], ['sair', 'Sair para a capa']].map(([id, t]) => `<button class="it" data-id="${id}">${t}</button>`).join('')}</nav><p class="lugar">${lim(J.z?.def.nome ?? '')}. Nível ${S().nivel}. ${tempo(S().tempo)}.</p>`, atalhos([[['Esc'], 'voltar ao jogo']]));
       liga(el, '.it', (e) => { const id = e.dataset.id; pilha[pilha.length - 1].foco = id; if (id === 'volta') fecha(); else if (id === 'sair') { J.salva(); location.reload(); } else abre(id); }); return pronta(el);
     },
     /* ---------------------------------------------------------- opções */
@@ -177,8 +180,8 @@ const UI = (() => {
     },
     /* ---------------------------------------------------------- controles */
     controles() {
-      const T = J.I.toque, l = T ? [['Polegar esquerdo', 'Andar. Empurrado até o fim, correr'], ['Polegar direito', 'Olhar'], [ic('atk'), 'Golpe leve. Toques seguidos emendam'], [ic('pesado'), 'Segurar e soltar: golpe pesado'], [ic('bloqueio'), 'Bloquear, ou o golpe secundário da forma'], [ic('esquiva'), 'Esquivar para onde anda'], [ic('pao'), 'Comer um pão'], [ic('agacha'), 'Agachar'], ['Faixa no centro', 'Falar, pegar, abrir'], ['Números', 'Trocar a forma do garfo']]
-        : [[['W', 'A', 'S', 'D'], 'Andar'], [['Mouse'], 'Olhar'], [['Shift'], 'Correr'], [['Espaço'], 'Esquivar'], [['Botão esquerdo'], 'Golpe leve. Cliques seguidos emendam'], [['Botão esquerdo'], 'Segurar e soltar: golpe pesado', 'segure'], [['Q'], 'Golpe pesado, sem demora'], [['Botão direito'], 'Bloquear, ou o golpe secundário da forma'], [['E'], 'Falar, pegar, abrir'], [['R'], 'Comer um pão'], [['F'], 'Poder do selo'], [['C'], 'Agachar'], [['1', '2', '3', '4'], 'Trocar a forma do garfo'], [['Tab'], 'Garfo e diário'], [['Esc'], 'Pausa']];
+      const T = J.I.toque, l = T ? [['Polegar esquerdo', 'Andar. Empurrado até o fim, correr'], ['Polegar direito', 'Olhar'], [ic('atk'), 'Golpe leve. Toques seguidos emendam'], [ic('pesado'), 'Segurar e soltar: golpe pesado'], [ic('bloqueio'), 'Bloquear, ou o golpe secundário da forma'], [ic('esquiva'), 'Esquivar para onde anda'], [ic('pao'), 'Comer um pão'], [ic('agacha'), 'Agachar'], ['Faixa no centro', 'Falar, pegar, abrir'], ['Números', 'Trocar a forma do garfo'], ['Bússola', 'Tocar nela abre a carta']]
+        : [[['W', 'A', 'S', 'D'], 'Andar'], [['Mouse'], 'Olhar'], [['Shift'], 'Correr'], [['Espaço'], 'Esquivar'], [['Botão esquerdo'], 'Golpe leve. Cliques seguidos emendam'], [['Botão esquerdo'], 'Segurar e soltar: golpe pesado', 'segure'], [['Q'], 'Golpe pesado, sem demora'], [['Botão direito'], 'Bloquear, ou o golpe secundário da forma'], [['E'], 'Falar, pegar, abrir'], [['R'], 'Comer um pão'], [['F'], 'Poder do selo'], [['C'], 'Agachar'], [['1', '2', '3', '4'], 'Trocar a forma do garfo'], [['Tab'], 'Garfo e diário'], [['M'], 'Carta das Terras'], [['Esc'], 'Pausa']];
       const el = janela('media', 'Controles', `<dl class="teclas">${l.map(([t, x]) => `<div><dt>${Array.isArray(t) ? t.map(tecla).join('') : t}</dt><dd>${x}</dd></div>`).join('')}</dl><button class="it so" data-id="ok">Entendi</button>`); liga(el, '.it', volta); return pronta(el);
     },
     /* ---------------------------------------------------------- altar: descanso e nível */
@@ -191,9 +194,11 @@ const UI = (() => {
     },
     /* ---------------------------------------------------------- viagem entre altares já acesos */
     viagem() {
-      const s = S(), l = Object.entries(s.altares ?? {}).filter(([id]) => id !== s.altar?.id), el = janela('media', 'Seguir a cera', `<p class="fala">A cera escorre de um altar para o outro. Você também cabe.</p><div class="lista">${l.map(([id, a]) => `<button class="it" data-id="${id}">${lim(a.nome)}<small style="margin-left:.8em;opacity:.7">${lim(J.zonas[a.zona]?.nome ?? '')}</small></button>`).join('')}<button class="it" data-id="volta">Ficar aqui</button></div>`, atalhos([[['↑', '↓'], 'escolher'], [['Enter'], 'ir'], [['Esc'], 'voltar']]));
-      liga(el, '.it', e => { const a = s.altares[e.dataset.id]; if (!a) return volta(); fecha(); s.altar = { zona: a.zona, x: a.x, z: a.z, yaw: a.yaw, id: a.id }; J.salva(); J.vaiPara(a.zona, { x: a.x, z: a.z, yaw: a.yaw }); }); return pronta(el);
+      const s = S(), l = Object.entries(s.altares ?? {}).filter(([id]) => id !== s.altar?.id), el = janela('media', 'Seguir a cera', `<p class="fala">A cera escorre de um altar para o outro. Você também cabe.</p><div class="lista">${l.map(([id, a]) => `<button class="it" data-id="${id}">${lim(a.nome)}<small style="margin-left:.8em;opacity:.7">${lim(J.zonas[a.zona]?.nome ?? '')}</small></button>`).join('')}${CARTA.tem() ? '<button class="it" data-id="carta">Escolher na carta</button>' : ''}<button class="it" data-id="volta">Ficar aqui</button></div>`, atalhos([[['↑', '↓'], 'escolher'], [['Enter'], 'ir'], [['Esc'], 'voltar']]));
+      liga(el, '.it', e => e.dataset.id === 'carta' ? abre('carta', { viagem: true }) : viaja(e.dataset.id) || volta()); return pronta(el);
     },
+    /* ---------------------------------------------------------- Carta das Terras. O desenho e o manejo ficam em carta.js */
+    carta(d, t) { const el = CARTA.tela(d, t, { janela, atalhos, garfo, lim, viaja }); if (base !== 'capa' && pilha.length === 1) $('header', el).append(abas('carta')); return pronta(el); },
     /* ---------------------------------------------------------- árvore: o garfo inteiro, um dente por caminho */
     arvore(d, t) {
       const altar = !!d?.altar, ids = Object.keys(ARVORE.nos), X = { guerreiro: 17, assassino: 50, mago: 83 }, por = { guerreiro: [], assassino: [], mago: [] }; ids.forEach(id => (por[ramoDe(id)] ??= []).push(id));
@@ -226,7 +231,8 @@ const UI = (() => {
     bilhete(d) { const b = typeof d === 'string' ? HIST.bilhetes[d] : d?.id && HIST.bilhetes[d.id] || d || {}; if (b.id) HIST.achou(b.id); const el = cria(`<section class="papel solto" role="dialog" aria-label="${lim(b.titulo)}">${bilheteHtml(b)}<button class="it so" data-id="ok">Guardar no diário</button></section>`); liga(el, '.it', volta); return el; }
   };
   const bilheteHtml = b => `<h3>${lim(b?.titulo)}</h3>${String(b?.texto ?? '').split(/\n\s*\n/).map(p => `<p>${lim(p).replace(/\n/g, '<br>')}</p>`).join('')}`;
-  const abas = q => { const e = cria(`<div class="abas">${[['arvore', 'Garfo'], ['diario', 'Diário']].map(([k, n]) => `<button tabindex="-1" class="${k === q ? 'ja' : ''}" data-aba="${k}">${n}</button>`).join('')}${J.I.toque ? '' : tecla('Q')}</div>`); $$('button', e).forEach(b => b.addEventListener('click', () => b.dataset.aba !== q && troca(b.dataset.aba))); return e; };
+  const ABAS = () => [['arvore', 'Garfo'], ['diario', 'Diário'], ...(CARTA.tem() ? [['carta', 'Carta']] : [])];
+  const abas = q => { const e = cria(`<div class="abas">${ABAS().map(([k, n]) => `<button tabindex="-1" class="${k === q ? 'ja' : ''}" data-aba="${k}">${n}</button>`).join('')}${J.I.toque ? '' : tecla('Q')}</div>`); $$('button', e).forEach(b => b.addEventListener('click', () => b.dataset.aba !== q && troca(b.dataset.aba))); return e; };
   const nega = e => { SOM.toca('nega'); if (!e) return; e.classList.remove('nega'); void e.offsetWidth; e.classList.add('nega'); };
   const LOJAS = {
     caranguejo() {
@@ -332,8 +338,9 @@ const UI = (() => {
     if (cart) { if (c === 'Escape') { cart.i = cart.l.length; cart.t = 9; return fimCartoes(); } if (ok || /Arrow(Right|Down)/.test(c)) passaCartao(); return; }
     if (conv) { const n = /^(?:Digit|Numpad)([1-9])$/.exec(c); if (n && conv.opcoes) return responde(+n[1] - 1); if (n && !conv.pronto) return completa(); if (conv.opcoes) { if (/ArrowUp|KeyW/.test(c)) return anda(0, -1); if (/ArrowDown|KeyS/.test(c)) return anda(0, 1); if (ok) return focado()?.click(); return; } if (c === 'Escape') { completa(); while (conv && !conv.opcoes) avancaJa(); return; } if (ok) avanca(); return; }
     if (J.modo === 'morto') { if (ok || c === 'Escape') levanta(); return; } if (J.modo !== 'menu' && J.modo !== 'capa') return;
+    if (pilha[pilha.length - 1]?.q === 'carta' && CARTA.tecla(e, a)) return e.preventDefault();
     const d = ({ ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] })[c]; if (d) { e.preventDefault(); const f = focado(); if (d[0] && f?.ajusta) return f.ajusta(d[0]); return anda(...d); }
-    const topo = pilha[pilha.length - 1]?.q; if (ok) return focado()?.click(); if (!pilha.length) return; if (a === 'menu') return topo === 'arvore' || topo === 'diario' ? fecha() : undefined; if (c === 'KeyQ' && $('#menu .abas')) return troca(topo === 'arvore' ? 'diario' : 'arvore'); if (a === 'pausa' || c === 'Backspace') return volta();
+    const topo = pilha[pilha.length - 1]?.q; if (ok) return focado()?.click(); if (!pilha.length) return; if (a === 'menu') return /^(arvore|diario|carta)$/.test(topo) ? fecha() : undefined; if (a === 'mapa' && base !== 'capa') { if (topo === 'carta') return fecha(); if (/^(arvore|diario|pausa)$/.test(topo) && CARTA.tem()) return troca('carta'); return; } if (c === 'KeyQ' && $('#menu .abas')) { const l = ABAS().map(q => q[0]); return troca(l[(l.indexOf(topo) + 1) % l.length]); } if (a === 'pausa' || c === 'Backspace') return volta();
   }
   const avancaJa = () => { if (!conv.pronto) completa(); if (conv && !conv.opcoes) { conv.pronto = false; proxima(); if (conv && !conv.pronto && conv.txt !== undefined) completa(); } };
 
@@ -345,7 +352,7 @@ const UI = (() => {
       addEventListener('pointerdown', () => ligaSom(), { capture: true }); addEventListener('keydown', () => ligaSom(), { capture: true, once: true }); addEventListener('keydown', e => { if (e.repeat && J.modo === 'menu' && /^Arrow|^Key[WASD]$/.test(e.code)) aperta(e); });
       $('#fala').addEventListener('pointerdown', e => { if (!e.target.closest('button')) { e.preventDefault(); avanca(); } }); $('#cartao').addEventListener('pointerdown', e => { e.preventDefault(); passaCartao(); }); addEventListener('pointerdown', () => { if (J.modo === 'morto') levanta(); }, { capture: true });
       $('#menu').addEventListener('pointerdown', e => { if (e.target.id === 'menu' && pilha.length) volta(); }); $('#pula').addEventListener('click', () => { if (cart) { cart.i = cart.l.length; fimCartoes(); } }); $('#pula').addEventListener('pointerdown', e => e.stopPropagation());
-      $('#hud').addEventListener('pointerdown', e => { const b = e.target.closest('[data-f]'); if (b) J.trocaForma(+b.dataset.f); }); document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === J.cv) jaTravou = true; });
+      $('#hud').addEventListener('pointerdown', e => { const b = e.target.closest('[data-f]'); if (b) J.trocaForma(+b.dataset.f); if (e.target.closest('#bussola') && J.modo === 'jogo') { e.preventDefault(); e.stopPropagation(); CARTA.abre(); } }); document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === J.cv) jaTravou = true; });
       J.on('ferido', i => dano(i)); J.on('bloqueou', i => dano(i, 'aparado')); J.on('ferido', () => { H.vida.classList.remove('bate'); void H.vida.offsetWidth; H.vida.classList.add('bate'); });
       /* no mundo aberto (J.z.aberto) 'entra' acontece longe, fora de vista: quem dá o nome do lugar é 'pisa', quando o jogador põe o pé dentro */
       J.on('entra', id => { avisoNaChegada = avisoNaChegada && avisos.length > 0; if (!J.z.aberto && id !== zonaVista && HIST.zonas[id] && !avisoNaChegada) tituloArea(id); avisoNaChegada = false; zonaVista = id; });
@@ -353,7 +360,7 @@ const UI = (() => {
       J.on('nivel', n => nota(`Nível ${n}`));
     },
     capa, jogando() { vis($('#hud'), true); }, carrega,
-    quadro(d) { hud(d); andaAvisos(d); digita(d); dedos(d); if (J.z?.id === 'capa') cameraCapa(d); if (cart) { cart.t += d; if (cart.t > 1.5) $('#cartao').classList.add('segundo'); } if (morte && !morte.foi) { const a = morte.t; morte.t += d; if (a <= 1.5 && morte.t > 1.5) vis($('#morte .levanta'), true); if (morte.t > 14) levanta(); } },
+    quadro(d) { hud(d); CARTA.fundo(d); andaAvisos(d); digita(d); dedos(d); if (J.z?.id === 'capa') cameraCapa(d); if (cart) { cart.t += d; if (cart.t > 1.5) $('#cartao').classList.add('segundo'); } if (morte && !morte.foi) { const a = morte.t; morte.t += d; if (a <= 1.5 && morte.t > 1.5) vis($('#morte .levanta'), true); if (morte.t > 14) levanta(); } },
     nota, aviso: (a, b, s, c) => aviso(a, b, s, c), dica(t) { if (t === dicaAtual) return; dicaAtual = t; vis(H.dica, !!t); if (t) H.dica.innerHTML = (J.I.toque ? '' : tecla('E')) + `<span>${lim(t)}</span>`; },
     chefe(e, titulo) { chefeE = e; if (!H.chefe) return; vis(H.chefe, !!e); $('#hud').classList.toggle('luta', !!e); if (e) { chefeLenta = e.vida / e.vidaMax; visto.ch = visto.chl = null; const n = e.o?.nome ?? e.k?.nome ?? '', t = titulo ?? e.k?.titulo ?? ''; $('b', H.chefe).textContent = n; $('em', H.chefe).textContent = t === n ? '' : t; } },
     cobres(n) { if (!H.cobres) return; const e = cria(`<s>+${n}</s>`, H.cobres); setTimeout(() => e.remove(), 1000); }, semFolego() { H.folego.classList.remove('bate'); void H.folego.offsetWidth; H.folego.classList.add('bate'); SOM.toca('sem_folego'); },

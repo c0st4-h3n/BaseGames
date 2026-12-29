@@ -4,9 +4,9 @@ from npcs_comum import *
 PELE = dict(pele='#b07a58', pele2='#5c3022')
 def queimado(c, X, Y, Z):
     n = c.noise((16, 16, 16), 4, 7); m = sm(.16, .0, X * -1 + .02) * sm(.0, .12, Z) * sm(.80, .5, Z + (n - .5) * .5) * sm(.05, .12, X) * sm(.44, .56, n + .12); c.over(rgb('#a8493a') * (.55 + .9 * n)[:, None], m * .8); c.H += .012 * m * n; c.over(rgb('#241c1a'), sm(.60, .74, c.noise(9, 4, 21)) * .55)
-CB = Cabeca((0, -.05, 1.385), .285, larg=1.0, boca=.13, sorriso=-.014, cor_olho=dict(iris='#6fc2b0', fundo='#cfc4ac', ri=.56, rp=.24), brilho=.6, so_olho='.R', palp=dict(tilt=12, cut=.30), olho=dict(r=.062, ex=.160, sai=.40, fora=.04),
+CB = Cabeca((0, -.05, 1.385), .285, larg=1.0, boca=.13, sorriso=-.014, cor_olho=dict(iris='#6fc2b0', fundo='#cfc4ac', ri=.56, rp=.24), brilho=.75, so_olho='.R', palp=dict(tilt=12, cut=.42), olho=dict(r=.062, ex=.160, sai=.40, fora=.04),
     linhas=dict(queixo0=dict(f=.35, w=.28), queixo=dict(f=.42, w=.325), sulco=dict(w=.345), labio_i=dict(w=.35, f=.412), boca_i=dict(w=.352), oco=dict(w=.352), boca_s=dict(w=.352), narina=dict(nariz=.07, asa=.5), ponta=dict(nariz=.115, asa=.42), maca=dict(nariz=.09, w=.375), palp_i=dict(nariz=.07), olho=dict(nariz=.034), sobr=dict(f=.452, nariz=.0)),
-    tinta=dict(**PELE, labio='#6e342a', cabelo='#4a2316', sobr=(.592, .028, .16, .0), rugas=.35, olheira=.7, naso=.45, extra=queimado, seed=6), dente=dict(n=8, col='#c2b088'))
+    tinta=dict(**PELE, labio='#6e342a', cabelo='#4a2316', sobr=(.592, .028, .16, .0), rugas=.35, olheira=.55, naso=.45, extra=queimado, seed=6), dente=dict(n=8, col='#c2b088'))
 @painter
 def avental(c):
     PAINT['leather'](c, col='#5f3c26', seed=4); c.mul(.75 + .5 * c.streak(18, 5, 3, 4)); n = c.noise((11, 11, 11), 4, 9); c.dark(sm(.60, .72, n), .8)

@@ -1,7 +1,7 @@
 """Monteiro: caçador grande da Casa do Javali. Pele de javali nas costas, a cabeça do bicho de capuz, barba, dentes ruins, cinto de armadilhas e lança de cruzeta.
 A lança é animada pelo caminho dela no espaço (P: onde a mão direita pega; D: guinada, inclinação, giro; M: distância da mão esquerda pelo cabo) e os dois braços vão atrás por IK."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from passos import *; from mats import *
+from passos import *; from mats import *; from caretas import *
 
 # ------------------------------------------------------------------ pintura
 @painter
@@ -45,15 +45,15 @@ def cinta(c, col='#6a4a2c', lam=None): PAINT['leather'](c, col=col, seed=31, lam
 # ------------------------------------------------------------------ medidas
 SR, ER, WR = (-.37, .02, 1.55), (-.53, .07, 1.17), (-.47, -.26, 1.02); SL, EL, WL = (.37, .02, 1.55), (.53, .07, 1.17), (.47, -.26, 1.02); K = 1.45
 GR, GL = V(-.47 + .043 * K, -.26 - .1 * K, 1.02), V(.47 - .043 * K, -.26 - .1 * K, 1.02)      # eixo do cabo em cada mão, em repouso (cabo na vertical)
-CB = {'head', 'queixo', 'barba', 'orelha.R', 'orelha.L'}; enc = lambda p: CAB + (V(*p) - CAB) * ENC
+CB = {'head', 'queixo', 'barba', 'orelha.R', 'orelha.L', 'olho.R', 'olho.L', 'palp.R', 'palp.L'}; enc = lambda p: CAB + (V(*p) - CAB) * ENC
 def parts():
     P = []; H = 'head'; cima = (0, 0, 1); tras = (0, 1, 0)
     # rosto fundo no capuz
     P.append(loft('cara', [((0, -.12, 1.762), .112, .128), ((0, -.135, 1.80), .134, .152), ((0, -.135, 1.86), .140, .156), ((0, -.12, 1.92), .130, .142), ((0, -.10, 1.98), .09, .10), ((0, -.09, 2.0), 0, 0)], n=12, bone=H, paint='rosto', res=1.8, angle=62)); P.append(plate('ceu_b', [(-.10, -.11), (.10, -.11), (.10, .11), (-.10, .11)], 0, at=(0, -.12, 1.766), R=eul(90, 0, 0), bone=H, paint='black', res=.3, two=True))
     P.append(loft('mandib', [((0, -.09, 1.622), 0, 0), ((0, -.11, 1.63), .080, .092), ((0, -.135, 1.68), .118, .135), ((0, -.142, 1.738), .120, .138), ((0, -.135, 1.735), .098, .112), ((0, -.12, 1.70), .06, .07), ((0, -.12, 1.69), 0, 0)], n=12, bone='queixo', paint='mandib', res=1.1))
     P.append(loft('nariz', [((-.004, -.285, 1.888), .013, .014), ((.004, -.312, 1.862), .024, .024), ((.012, -.332, 1.828), .036, .032), ((.012, -.312, 1.806), .030, .022), ((.010, -.29, 1.80), 0, 0)], n=6, bone=H, paint='skin', col='#a45e4a', col2='#5a2a22', res=1.5))
-    P.append(loft('sobr', [((-.135, -.195, 1.906), .006, .010, (1, 0, 0)), ((-.075, -.278, 1.914), .024, .020, (1, 0, 0)), ((0, -.292, 1.896), .018, .016, (1, 0, 0)), ((.075, -.278, 1.914), .024, .020, (1, 0, 0)), ((.135, -.195, 1.906), .006, .010, (1, 0, 0))], n=5, bone=H, paint='barba_p', front=(0, -1, 0), res=1.2))
-    for s, k in (('R', -1), ('L', 1)): at, d = (k * .057, -.272, 1.870), (k * .18, -1, -.02); P.append(eye('olho' + s, at, d, .021, H, ('#ffb43a', '#fff2b8'), n=7, flat_=.7)); P.append(lid('palp' + s, at, d, .024, H, 'skin', tilt=k * -20, cut=.45, n=6, col='#7a4a3c'))
+    P.append(loft('sobr', adensa([((-.135, -.195, 1.906), .006, .010, (1, 0, 0)), ((-.075, -.278, 1.914), .024, .020, (1, 0, 0)), ((0, -.292, 1.896), .018, .016, (1, 0, 0)), ((.075, -.278, 1.914), .024, .020, (1, 0, 0)), ((.135, -.195, 1.906), .006, .010, (1, 0, 0))]), n=5, bone=H, paint='barba_p', front=(0, -1, 0), res=1.2))
+    for s, k in (('R', -1), ('L', 1)): at, d = (k * .057, -.272, 1.870), (k * .18, -1, -.02); P.append(eye('olho' + s, at, d, .021, 'olho.' + s, ('#ffb43a', '#fff2b8'), n=7, flat_=.7)); P.append(lid('palp' + s, at, d, .024, 'palp.' + s, 'skin', tilt=k * -20, cut=.45, n=6, col='#7a4a3c'))
     for i, (a, h, w, dz) in enumerate(((-44, .036, .015, 0), (-26, .044, .017, 0), (-9, .030, .016, 0), (24, .040, .018, 0), (42, .030, .014, 0))): P.append(plate(f'dente_c{i}', [(-w, 0), (w, 0), (w * .75, -h), (-w * .5, -h * .85)], .014, at=(.122 * math.sin(rad(a)), -.125 - .138 * math.cos(rad(a)), 1.768), R=eul(0, 0, a) @ eul(6, 4 * math.sin(i * 3), 0), bone=H, paint='dente', res=1.3))
     for i, (a, h, w) in enumerate(((-36, .034, .015), (-14, .046, .017), (6, .026, .015), (34, .042, .017))): P.append(plate(f'dente_b{i}', [(-w, 0), (w, 0), (w * .4, h), (-w * .7, h * .8)], .014, at=(.112 * math.sin(rad(a)), -.135 - .122 * math.cos(rad(a)), 1.728), R=eul(0, 0, a) @ eul(-6, 5 * math.sin(i * 2), 0), bone='queixo', paint='dente', res=1.3))
     for k in (-1, 1): P.append(loft('bigode' + 'RL'[k > 0], [((k * .012, -.306, 1.790), .012, .016), ((k * .060, -.300, 1.782), .024, .024), ((k * .110, -.250, 1.735), .022, .024), ((k * .130, -.215, 1.655), .013, .014), ((k * .128, -.215, 1.60), 0, 0)], n=5, bone=H, paint='barba_p', seed=k, front=(0, -1, 0)))
@@ -102,13 +102,18 @@ def parts():
     P.append(loft('cruzeta', [(zz(2.30, -.175), 0, 0), (zz(2.265, -.165), .016, .018, (1, 0, .3)), (zz(2.235, -.10), .018, .020, (1, 0, 0)), (zz(2.235, 0), .021, .024, (1, 0, 0)), (zz(2.235, .10), .018, .020, (1, 0, 0)), (zz(2.265, .165), .016, .018, (1, 0, 0)), (zz(2.30, .175), 0, 0)], n=5, bone=L, paint='ferro_m', seed=5, front=(0, -1, 0)))
     for j, z in enumerate((.66, 1.28, 1.95)): P.append(loft(f'corda{j}', [(zz(z), .029, .029), (zz(z + .13), .029, .029)], n=6, bone=L, paint='cinta', col='#7a6844', lam=[i / 7 for i in range(8)]))
     P.append(plate('trapo', [(-.05, .0), (.05, .0), (.075, -.16), (.03, -.15), (.045, -.33), (-.01, -.22), (-.05, -.29), (-.065, -.12)], 0, at=zz(2.10, 0, -.03), bone='trapo', paint='cloth', col='#6a2018', col2='#240a0a', two=True, res=1.1))
+    so, bg, ca = acha(P, 'sobr'), acha(P, 'bigodeR', 'bigodeL'), acha(P, 'cara')
+    for s, k in (('.R', -1), ('.L', 1)):
+        campo(so + ca, 'sob_d' + s, (k * .040, -.28, 1.908), (.038, .08, .05), (0, -.003, .026)); campo(so + ca, 'sob_f' + s, (k * .105, -.25, 1.910), (.042, .08, .05), (0, -.002, .026)); campo(so + ca, 'franze', (k * .035, -.28, 1.905), (.045, .08, .05), (-k * .010, -.008, -.018))
+        campo(bg, 'sorri' + s, (k * .13, -.21, 1.62), (.05, .08, .075), (k * .030, -.020, .062)); campo(bg, 'nojo' + s, (k * .07, -.28, 1.77), (.06, .08, .06), (k * .004, -.010, .026)); campo(bg, 'triste' + s, (k * .13, -.21, 1.62), (.05, .08, .08), (-k * .020, -.004, -.03)); campo(bg, 'largo', (k * .13, -.21, 1.64), (.05, .08, .1), (k * .022, 0, .012))
+    gira(so + bg + ca, np.eye(3) * ENC)
     for p in P:
         if set().union(*[set(b) for b in p.bones]) & CB and p.name not in ('gibao', 'manto'): p.v = np.array([enc(q) for q in p.v])
     return P
 
 # ------------------------------------------------------------------ esqueleto
 t3 = lambda p: tuple(float(x) for x in p)
-bones = [('root', None, (0, 0, 0), (0, 0, .2)), ('hips', 'root', (0, .02, 1.0), (0, .02, 1.16)), ('chest', 'hips', (0, .04, 1.22), (0, .02, 1.60)), ('head', 'chest', (0, -.07, 1.68), (0, -.10, 1.98)), ('queixo', 'head', (0, -.05, 1.755), (0, -.24, 1.70)), ('barba', 'queixo', (0, -.225, 1.60), (0, -.27, 1.34)), ('orelha.R', 'head', (-.150, .01, 2.13), (-.24, .04, 2.30)), ('orelha.L', 'head', (.150, .01, 2.13), (.24, .04, 2.30)),
+bones = [('root', None, (0, 0, 0), (0, 0, .2)), ('hips', 'root', (0, .02, 1.0), (0, .02, 1.16)), ('chest', 'hips', (0, .04, 1.22), (0, .02, 1.60)), ('head', 'chest', (0, -.07, 1.68), (0, -.10, 1.98)), ('queixo', 'head', (0, -.05, 1.755), (0, -.24, 1.70)), ('barba', 'queixo', (0, -.225, 1.60), (0, -.27, 1.34)), *[o for s, k in (('.R', -1), ('.L', 1)) for o in ossos_olho(s, (k * .057, -.272, 1.870), (k * .18, -1, -.02))[:2]], ('orelha.R', 'head', (-.150, .01, 2.13), (-.24, .04, 2.30)), ('orelha.L', 'head', (.150, .01, 2.13), (.24, .04, 2.30)),
     ('arm.R', 'chest', SR, ER), ('fore.R', 'arm.R', ER, WR), ('hand.R', 'fore.R', WR, t3(GR)), ('lanca', 'hand.R', t3(GR), t3(GR + V(0, 0, .5))), ('trapo', 'lanca', t3(GR + V(0, -.03, 1.08)), t3(GR + V(0, -.03, .80))), ('arm.L', 'chest', SL, EL), ('fore.L', 'arm.L', EL, WL), ('hand.L', 'fore.L', WL, t3(GL)),
     ('capa1', 'chest', (0, .30, 1.44), (0, .38, 1.08)), ('capa2', 'capa1', (0, .38, 1.08), (0, .42, .66)), ('trapa1', 'hips', (.296, -.143, .98), (.33, -.16, .72)), ('trapa2', 'hips', (.319, .094, .98), (.35, .10, .74)), ('trapa3', 'hips', (-.332, .042, .98), (-.37, .05, .72))]
 for s, k in (('.R', -1), ('.L', 1)): bones += [('thigh' + s, 'hips', (k * .155, .02, .96), (k * .185, -.02, .53)), ('shin' + s, 'thigh' + s, (k * .185, -.02, .53), (k * .19, .04, .11)), ('foot' + s, 'shin' + s, (k * .19, .04, .11), (k * .198, -.14, .02))]

@@ -100,7 +100,7 @@ const MAPA = (() => {
     { id: 'menires', nome: 'As Sete Velhas', x: -278, z: -300, giro: 0, r: 12, peca: 'menires' },
     { id: 'celeiro', nome: 'Celeiro da Talha', x: 168, z: -52, giro: .3, r: 12, peca: 'celeiro' },
     { id: 'balsa', nome: 'Balsa Parada', x: -112, z: 352, giro: .4, r: 7, peca: 'balsa' },
-    { id: 'poco', nome: 'Poço Lacrado', x: -178, z: 72, giro: .9, r: 7, peca: 'poco' },
+    { id: 'poco', nome: 'Poço Lacrado', x: -178, z: 72, giro: .9, r: 7, peca: 'poco_lacrado' },
     { id: 'sinos', nome: 'Campo dos Sinos', x: 134, z: -300, giro: -1.1, r: 9, peca: 'sinos' },
     { id: 'jaulas', nome: 'Jaulas da Marquesa', x: 26, z: 228, giro: -1.4, r: 8, peca: 'jaulas' }
   ];

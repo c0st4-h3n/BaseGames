@@ -1,7 +1,7 @@
 """Besteiro: caçador encapuzado como falcão de caça. Não enxerga: mira de ouvido, com o pescoço comprido e a orelha virada para a presa.
 Besta de osso (fêmur e costelas) com corda de tripa; a corda, as vergas e o virote têm ossos próprios."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from batedor import *; from batedor import _quadro3
+from batedor import *; from batedor import _quadro3; from caretas import *
 
 # ------------------------------------------------------------------ pintura
 @painter
@@ -49,7 +49,7 @@ ANG = math.degrees((MEIO - ENG_) / PIV)    # giro do osso 'corda' que leva a cor
 def parts():
     P = []; H = 'head'
     # ---- cabeça
-    P.append(loft('rosto', [((0, -.232, 1.652), 0, 0, (0, 0, 1)), ((0, -.222, 1.664), .026, .024, (0, 0, 1)), ((0, -.190, 1.700), .054, .062, (0, 0, 1)), ((0, -.172, 1.745), .070, .086, (0, 0, 1)), ((0, -.155, 1.800), .084, .106, (0, 0, 1)), ((0, -.150, 1.860), .092, .112, (0, 0, 1)), ((0, -.145, 1.90), .085, .10, (0, 0, 1))], n=12, bone=H, paint='rosto', res=1.7, angle=62))
+    P.append(loft('rosto', adensa([((0, -.232, 1.652), 0, 0, (0, 0, 1)), ((0, -.222, 1.664), .026, .024, (0, 0, 1)), ((0, -.190, 1.700), .054, .062, (0, 0, 1)), ((0, -.172, 1.745), .070, .086, (0, 0, 1)), ((0, -.155, 1.800), .084, .106, (0, 0, 1)), ((0, -.150, 1.860), .092, .112, (0, 0, 1)), ((0, -.145, 1.90), .085, .10, (0, 0, 1))], 1, 5), n=16, bone=H, paint='rosto', res=1.7, angle=62))
     P.append(tubo('nariz', [((0, -.225, 1.880), .020, .016), ((0, -.268, 1.846), .021, .024), ((0, -.322, 1.808), .022, .026), ((0, -.352, 1.770), .017, .017), ((0, -.350, 1.742), 0, 0)], n=7, ini=(0, 0, 1), bone=H, paint='skin', col='#d8a084', col2='#7a3a30', seed=6, res=1.5))
     for k in (-1, 1): P.append(tubo(f'narina{k}', [((k * .010, -.300, 1.782), .010, .010), ((k * .024, -.306, 1.776), .013, .015), ((k * .030, -.300, 1.774), 0, 0)], n=5, bone=H, paint='skin', col='#c08a70', col2='#5a2a24'))
     ax = (0, .42, 1); P.append(loft('capuz', [((0, -.142, 1.780), .099, .128, ax), ((0, -.147, 1.796), .112, .142, ax), ((0, -.150, 1.840), .114, .141, (0, .3, 1)), ((0, -.150, 1.893), .112, .136, (0, .15, 1)), ((0, -.143, 1.950), .094, .112, (0, 0, 1)), ((0, -.132, 1.992), .060, .070, (0, 0, 1)), ((0, -.126, 2.010), .026, .030, (0, 0, 1))], n=12, bone=H, paint='capuz', res=1.7, angle=60))
@@ -113,6 +113,9 @@ def parts():
         for j in range(1): z = .30; r = .062; P.append(loft(f'correia{j}.' + s, [((x * 1.065, .022 + .008 * j, z), r * .92, r * 1.02), ((x * 1.065, .022 + .008 * j, z + .010), r * 1.08, r * 1.2), ((x * 1.065, .022 + .008 * j, z + .024), r * .95, r * 1.05)], n=8, bone=c, paint='couro', col='#c08a34'))
         P.append(loft('pe.' + s, [((x * 1.07, .108, .044), 0, 0), ((x * 1.07, .094, .046), .036, .040, (0, 1, 0)), ((x * 1.07, .020, .056), .046, .055, (0, 1, 0)), ((x * 1.10, -.080, .044), .049, .042, (0, 1, 0)), ((x * 1.13, -.160, .030), .040, .028, (0, 1, 0)), ((x * 1.14, -.225, .034), .020, .017, (0, 1, 0)), ((x * 1.14, -.262, .058), 0, 0)], n=8, bone=p_, paint='couro', col='#4a2614', seed=70 + k, front=(0, 0, 1)))
         for j, a in enumerate((30, 200)): t = rad(a + 40 * k); g = V(x * 1.07 + .058 * math.sin(t), .022 - .062 * math.cos(t), .135); P.append(lathe(f'guizo{j}.' + s, [(0, .021), (.021, .004), (.018, -.010), (0, -.021)], at=tuple(g), n=6, bone=c, paint='guizo'))
+    # caretas: a boca costurada suga e sopra; as calotas do falcoeiro fazem de sobrancelha
+    ro = acha(P, 'rosto'); campo(ro, 'sopro', (0, -.27, 1.722), (.050, .07, .032), (0, -.030, 0)); campo(ro, 'lab_i', (0, -.255, 1.690), (.05, .06, .025), (0, -.004, -.012))
+    for s, k in (('.R', -1), ('.L', 1)): campo(ro, 'sopro', (k * .058, -.205, 1.735), (.030, .06, .034), (k * .016, -.008, 0)); campo(ro, 'largo', (k * .045, -.24, 1.725), (.03, .06, .03), (k * .014, .006, .003)); campo(ro, 'sorri' + s, (k * .05, -.23, 1.735), (.03, .06, .03), (k * .006, -.004, .018)); c = acha(P, f'calota{k}'); campo(c, 'sob_f' + s, (0, 0, 1.878), 9, lambda v, k=k: (0, -.004, .016 + (v[0] * k - .066) * .25)); campo(c, 'franze', (0, 0, 1.878), 9, lambda v, k=k: (-k * .006, -.010, -.010 + (v[0] * k - .066) * .35))
     return P
 VIR2 = (WR2['L'] + PEGA['L'][0] * .125 - aB * .06, nrm((-.10, -.25, .96)), nrm((0, 1, .26)))   # virote seguro pelos dedos da mão esquerda
 def ossos():

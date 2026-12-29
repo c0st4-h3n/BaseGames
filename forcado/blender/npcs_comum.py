@@ -13,7 +13,7 @@ def seg(X, Z, a, b):
     ex, ey = b[0] - a[0], b[1] - a[1]; wx, wy = X - a[0], Z - a[1]; t = np.clip((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1); return np.hypot(wx - ex * t, wy - ey * t)
 
 @painter
-def rosto(c, o, h, vs, pele, pele2, labio='#6e3a34', cabelo='#4a4038', ex=.165, ez=.515, boca=.14, sobr=(.605, .022, .0, .0), barba=0., rugas=.4, olheira=.6, suave=.35, sorriso=0., extra=None, seed=0, naso=.6, narina=.9):
+def rosto(c, o, h, vs, pele, pele2, labio='#6e3a34', cabelo='#4a4038', ex=.165, ez=.515, boca=.14, sobr=(.605, .022, .0, .0), barba=0., rugas=.4, olheira=.6, suave=.35, sorriso=0., extra=None, seed=0, naso=.6, narina=.9, vd=None):
     X = (c.x - o[0]) / h; Y = (c.y - o[1]) / h; Z = (c.z - o[2]) / h; A = np.abs(X); fr = sm(.02, -.12, Y); PAINT['skin'](c, col=pele, col2=pele2, seed=seed, wr=.6); c.C = c.C * (1 - suave) + suave * rgb(pele)
     zm = .21 + sorriso * np.clip(A / boca, 0, 1.3) ** 2
     c.over(rgb('#8a4a3c') * .8, (sm(.10, .0, np.hypot(A - .22, Z - .40)) * .28 + sm(.09, .0, np.hypot(X, Z - .33)) * .3) * fr); c.dark(sm(.13, .02, np.hypot((A - .27) * 1.2, (Z - .30) * .8)) * fr, .38)
@@ -28,7 +28,9 @@ def rosto(c, o, h, vs, pele, pele2, labio='#6e3a34', cabelo='#4a4038', ex=.165, 
         c.dark(sm(.5, .95, np.sin(X * 210 + w * 3)) * sm(.04, .02, np.abs(Z - .262)) * (A < boca) * fr, max(0, rugas - .5) * 1.4)
     # lábios pela linha da malha: entre labio_i e boca_i, boca_s e labio_s
     v = c.v; lb = sm(vs[4] - .004, vs[4] + .003, v) * (v < vs[5]) + (v > vs[7]) * sm(vs[8] + .001, vs[8] - .006, v); c.over(rgb(labio) * (.6 + .8 * c.noise(40, 2, 8)[:, None]), lb * sm(boca + .02, boca - .01, A) * fr * .8)
-    bo = (v > vs[5]) * (v < vs[7]) * sm(boca + .06, boca + .02, A); c.over(rgb('#1c0608'), bo * fr); c.dark(sm(.008, .0, np.minimum(np.abs(v - vs[5]), np.abs(v - vs[7]))) * sm(boca + .02, boca - .01, A) * fr, .85)
+    bo = (v > vs[5]) * (v < vs[7]) * sm(boca + .06, boca + .02, A); c.over(rgb('#1c0608'), bo * fr)
+    if vd: c.over(rgb(labio) * .7, bo * fr * np.maximum(sm(vd[0], vs[5], v), sm(vd[1], vs[7], v)) * .8)
+    c.dark(sm(.008, .0, np.minimum(np.abs(v - vs[5]), np.abs(v - vs[7]))) * sm(boca + .02, boca - .01, A) * fr, .85)
     c.dark(sm(.03, .0, np.hypot(A - .042, (Z - .312) * 1.6)) * (Y < -.40), narina)
     if extra: extra(c, X, Y, Z)
 @painter
@@ -40,45 +42,99 @@ def olho_h(c, iris='#c8a040', fundo='#d8cdb4', ri=.52, rp=.22, veia=.4):
     d = 1 - c.v; a = 2 * math.pi * c.u; X, Y_ = d * np.sin(a), d * np.cos(a); n = fbm(np.stack([X * 6, Y_ * 6, d * 0], -1), 3); c.col(rgb(fundo) * .72, rgb(fundo), n); c.over(rgb('#8a2a24'), sm(.55, 1.0, d) * (.35 + .65 * n) * veia); i = rgb(iris); r = np.hypot(X, Y_)
     c.over(i * (.55 + .9 * fbm(np.stack([np.cos(a) * 4, np.sin(a) * 4, r * 2], -1), 2)[:, None]), sm(ri + .03, ri - .03, r)); c.dark(sm(.09, .02, np.abs(r - ri)), .75); c.dark(sm(rp + .03, rp - .03, r), .97); c.over(V(1, 1, 1), sm(.11, .05, np.hypot(X - .18, Y_ + .2)) * .9); c.dark(sm(.82, 1., d), .8)
 @painter
-def dentes(c, col='#c9b98a', n=9): c.col(rgb(col) * .8, rgb(col), c.noise(30)); c.dark(sm(.32, .48, np.abs((c.u * n) % 1 - .5)), .85); c.dark(sm(.55, 1., c.v), .6)
+def dentes(c, col='#c9b98a', n=9, baixo=False): c.col(rgb(col) * .7, rgb(col), c.noise(30)); f = np.abs((c.u * n) % 1 - .5); c.dark(sm(.26, .47, f), .95); c.mul(1.1 - .5 * f); c.dark(sm(.55, 0., c.v) if baixo else sm(.45, 1., c.v), .7)
 
+# malha fina do rosto: as facetas são as das LINHAS acima (só divididas), com canto de boca de verdade, lábio com volume, boca oca e sobrancelha solta para as caretas
+COL = [0, 4, 8, 13, 19, 25, 32, 40, 50, 62, 75, 105, 140, 180]; FINO = [-c for c in COL[:0:-1]] + COL; CANTO = 25
+FILAS = ['gola', 'queixo0', 'queixo', 'sulco', 'labio_i', 'labio_ic', 'boca_i', 'dent_i', 'oco', 'dent_s', 'boca_s', 'labio_sc', 'labio_s', 'filtro', 'narina', 'ponta', 'maca0', 'maca', 'palp_i', 'olho', 'palp_s', 'sobr', 'sobr1', 'testa', 'alto', 'topo0', 'topo']
+PUXA = dict(queixo=.2, sulco=.6, labio_i=1, labio_ic=1, boca_i=1, dent_i=1, oco=1, dent_s=1, boca_s=1, labio_sc=1, labio_s=1, filtro=.55, narina=.1)              # quanto cada fila acompanha o canto da boca
+#  peso da mandíbula por ângulo: 0, 13, 19, canto, 32, 50, 75, 105
+MAND = dict(gola=(.5, .48, .45, .42, .4, .2, 0, 0), queixo0=(1, 1, 1, 1, 1, .8, .3, 0), queixo=(1, 1, 1, 1, 1, .75, .3, 0), sulco=(1, 1, .98, .93, .84, .5, .16, 0), labio_i=(1, 1, .93, .74, .55, .28, .07, 0), labio_ic=(1, .98, .86, .56, .42, .2, .05, 0), boca_i=(1, .96, .8, .42, .32, .15, .03, 0),
+    dent_i=(1, .96, .8, .42, .32, .15, .03, 0), oco=(.5, .5, .46, .42, .32, .15, .03, 0), dent_s=(0, .04, .14, .42, .32, .15, .03, 0), boca_s=(0, .04, .14, .42, .32, .15, .03, 0), labio_sc=(0, .02, .09, .28, .24, .11, .02, 0), labio_s=(0, 0, .04, .16, .17, .08, .01, 0), filtro=(0, 0, 0, .06, .09, .05, 0, 0))
 class Cabeca:
     """Cabeca(o, h, linhas={nome: {campo: valor}}, larg, ...): o = ponto do queixo no eixo da cabeça; h = altura.
-    .pecas, .ossos (palp, queixo) e .sup(ang, z, fora) = ponto na superfície, para encostar cabelo, chapéu, tapa-olho."""
-    def __init__(s, o, h, linhas=None, larg=1., fundo=1., boca=.15, sorriso=0., olho=dict(r=.066, ex=.165, sai=.40, dentro=0.), palp=dict(tilt=0., cut=.35), osso='head', res=1.5, tinta=None, dente=dict(), quadrado=.88, ang=52, cor_olho=dict(), brilho=.45, so_olho=None, tufo=None):
-        s.o, s.h, s.osso = V(*o), h, osso; cp = ('zf', 'zb', 'w', 'f', 'b', 'nariz', 'asa', 'orb'); L = []
+    .pecas, .ossos (queixo, palp com palp.R/.L e palpi.R/.L embaixo, olho.R/.L) e .sup(ang, z, fora) = ponto na superfície, para encostar cabelo, chapéu, tapa-olho.
+    As caretas (web/rosto.js) saem em Part.m: bico largo fecha lab_s lab_i fv sorri triste nojo sob_d sob_f franze bochecha queixinho lingua."""
+    def __init__(s, o, h, linhas=None, larg=1., fundo=1., boca=.15, sorriso=0., olho=dict(r=.066, ex=.165, sai=.40, dentro=0.), palp=dict(tilt=0., cut=.35), osso='head', res=1.5, tinta=None, dente=dict(), quadrado=.88, ang=52, cor_olho=dict(), brilho=.45, so_olho=None, tufo=None, labio=1., lingua='#8e4c46', palpi=dict()):
+        s.o, s.h, s.osso, s.boca, s.sorriso = V(*o), h, osso, boca, sorriso; cp = ('zf', 'zb', 'w', 'f', 'b', 'nariz', 'asa', 'orb'); L = []
         for n, v in LINHAS.items(): d = dict(zip(cp, v)); d.update((linhas or {}).get(n, {})); d['n'] = n; L.append(d)
-        s.L = L; an = np.radians(ANG); G_ = np.zeros((len(L), len(an), 3)); ig = [l['n'] for l in L]
+        s.L = L; an = np.radians(ANG); G_ = np.zeros((len(L), len(an), 3)); li = {l['n']: i for i, l in enumerate(L)}; s.li = li
         for i, l in enumerate(L):
             for j, a in enumerate(an):
                 sa, ca, g = math.sin(a), math.cos(a), abs(ANG[j]); q = lambda x: math.copysign(abs(x) ** quadrado, x); x = l['w'] * larg * q(sa); f = l['f']
-                if l['n'] == 'oco': f -= .10 * float(np.interp(g, [0, 19, 32], [1, .95, 0]))
                 y = -(f if ca > 0 else l['b'] * fundo) * q(ca); y -= l['nariz'] * float(np.interp(g, [0, 8, 19, 32], [1, .62, l['asa'], 0])); y += l['orb'] * float(np.interp(g, [8, 19, 32, 50, 75], [0, .55, 1, .6, 0]))
                 k = float(sm(35., 125., g)); z = l['zf'] + (l['zb'] - l['zf']) * k
                 if 4 <= i <= 8: z += sorriso * min(1.2, abs(x) / boca) ** 2 * float(np.interp(g, [0, 32, 60, 80], [1, 1, .5, 0]))
                 G_[i, j] = (x, y, z)
-        s.G = G_; frente = slice(4, 13); d = np.linalg.norm(np.diff(G_[:, frente], axis=0), axis=2).mean(1) + 1e-4; vs = np.concatenate([[0], np.cumsum(d)]); alt = vs[-1] * h; vs = vs / vs[-1]; du = np.linalg.norm(np.diff(G_[12], axis=0), axis=1); us = np.concatenate([[0], np.cumsum(du)]); per = us[-1] * h; us = us / us[-1]; s.vs = vs
-        m, n = G_.shape[:2]; F, U_ = [], []
+        s.G = G_; F_ = s.fina(labio); s.F = F_; fi = {n: i for i, n in enumerate(FILAS)}; frente = slice(FINO.index(-50), FINO.index(50) + 1); d = np.linalg.norm(np.diff(F_[:, frente], axis=0), axis=2).mean(1) + 1e-4
+        d[fi['boca_i']:fi['boca_s']] *= .4; vs = np.concatenate([[0], np.cumsum(d)]); alt = vs[-1] * h; vs = vs / vs[-1]; du = np.linalg.norm(np.diff(F_[fi['maca']], axis=0), axis=1); us = np.concatenate([[0], np.cumsum(du)]); per = us[-1] * h; us = us / us[-1]; s.vs = [float(vs[fi[n]]) for n in LINHAS]
+        m, n = F_.shape[:2]; F, U_ = [], []; dentro = lambda i, j: FILAS[i] in ('dent_i', 'oco', 'dent_s', 'boca_s') and abs(FINO[j]) >= CANTO; id_ = lambda i, j: (fi['boca_i'] if dentro(i, j) else i) * n + j        # do canto da boca para fora os lábios são uma pele só
         for i in range(m - 1):
             for j in range(n - 1):
-                f = [i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j]; uv = [(us[j], vs[i]), (us[j + 1], vs[i]), (us[j + 1], vs[i + 1]), (us[j], vs[i + 1])]
-                if i == m - 2: f = f[:3]; uv = uv[:3]
-                F.append(f); U_.append(uv)
-        B = []; wj = {0: ([0, 32, 50, 75], [.5, .4, .2, 0]), 1: ([0, 32, 50, 75, 105], [1, 1, .8, .3, 0]), 2: ([0, 32, 50, 75, 105], [1, 1, .75, .3, 0]), 3: ([0, 32, 50, 75, 105], [1, .9, .6, .2, 0]), 4: ([0, 19, 32, 50, 75], [1, 1, .6, .3, 0]), 5: ([0, 8, 19, 32, 50, 75], [1, 1, .85, .35, .12, 0]), 6: ([0, 8, 19, 32, 50, 75], [.5, .5, .42, .2, .06, 0])}
-        for i in range(m):
-            for j in range(n): w = float(np.interp(abs(ANG[j]), *wj[i])) if i in wj else 0.; B.append({osso: 1 - w, 'queixo': w} if w > 0 else {osso: 1.})
-        t = dict(pele='#b09078', pele2='#5a3a30'); t.update(tinta or {}); tw = lambda p: s.o + V(*p) * h
-        R_ = Part('rosto', [tw(p) for p in G_.reshape(-1, 3)], F, U_, (per, alt), B, 'rosto', res=res, angle=ang, o=tuple(s.o), h=h, vs=[float(x) for x in vs], ex=olho.get('ex', .165), ez=L[14]['zf'], boca=boca, sorriso=sorriso, **t); s.pecas = [R_]
-        r = olho['r']; ez = L[14]['zf']; ex = olho.get('ex', .165); s.olhos = []
+                q = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)][:3 if i == m - 2 else 4]; f, uv = [], []
+                for a, b in q:
+                    k = id_(a, b)
+                    if k not in f: f.append(k); uv.append((us[b], vs[a]))
+                if len(f) > 2: F.append(f); U_.append(uv)
+        s.peso = np.array([[float(np.interp(abs(g), [0, 13, 19, CANTO, 32, 50, 75, 105], MAND[r])) if r in MAND else 0. for g in FINO] for r in FILAS]); B = [{osso: 1 - w, 'queixo': w} if w > 0 else {osso: 1.} for w in s.peso.ravel()]
+        t = dict(pele='#b09078', pele2='#5a3a30'); t.update(tinta or {}); tw = lambda p: s.o + V(*p) * h; s.tw = tw
+        R_ = Part('rosto', [tw(p) for p in F_.reshape(-1, 3)], F, U_, (per, alt), B, 'rosto', res=res, angle=ang, o=tuple(s.o), h=h, vs=s.vs, vd=(float(vs[fi['dent_i']]), float(vs[fi['dent_s']])), ex=olho.get('ex', .165), ez=L[li['olho']]['zf'], boca=boca, sorriso=sorriso, **t); s.pecas = [R_]; ez = L[li['olho']]['zf']; s.ez = ez; R_.m = {k: d.reshape(-1, 3) * h for k, d in s.caretas().items()}
+        r = olho['r']; ex = olho.get('ex', .165); s.olhos = []; oss = []
         for k, lado in ((-1, '.R'), (1, '.L')):
             if so_olho and lado != so_olho: continue
-            sf = s.sup(k * 32, ez, 0, unid=True); c0 = V(k * ex, sf[1] + r * (1 - olho.get('sai', .4)) - .0, ez); dr = V(k * olho.get('fora', .10), -1, olho.get('cima', 0.)); co = dict(cor_olho); s.olhos.append(tw(c0)); at = tuple(tw(c0))
-            e = eye('olho' + lado, at, tuple(dr), r * h, osso, ('#fff', '#000'), n=10, glow=brilho); e.paint = 'olho_h'; e.kw = co; s.pecas.append(e); s.pecas.append(lid('palp' + lado, at, tuple(dr), r * h, 'palp', 'pele', tilt=k * palp.get('tilt', 0.), cut=palp.get('cut', .35), n=6, col=t['pele'], col2=t['pele2'], lv=palp.get('lv', .8)))
-        dn = dict(z0=.236, z1=.196, f=.392, can=0., col='#c9b98a', n=9); dn.update(dente)
+            sf = s.sup(k * 32, ez, 0, unid=True); c0 = V(k * ex, sf[1] + r * (1 - olho.get('sai', .4)) - .0, ez); dr = V(k * olho.get('fora', .10), -1, olho.get('cima', 0.)); co = dict(cor_olho); s.olhos.append(tw(c0)); at = tuple(tw(c0)); fr_ = tuple(tw(c0 + V(0, -.2, 0)))
+            e = eye('olho' + lado, at, tuple(dr), r * h, 'olho' + lado, ('#fff', '#000'), n=10, glow=brilho); e.paint = 'olho_h'; e.kw = co; s.pecas.append(e); s.pecas.append(lid('palp' + lado, at, tuple(dr), r * h, 'palp' + lado, 'pele', tilt=k * palp.get('tilt', 0.), cut=palp.get('cut', .35), n=6, col=t['pele'], col2=t['pele2'], lv=palp.get('lv', .8)))
+            if palpi is not None: q = lid('palpi' + lado, at, tuple(dr), r * h * palpi.get('r', 1.), 'palpi' + lado, 'pele', tilt=180 - k * palpi.get('tilt', 0.), cut=palpi.get('cut', .58), n=6, col=t['pele'], col2=t['pele2'], lv=palpi.get('lv', .62)); q.two = False; s.pecas.append(q)
+            oss += [('olho' + lado, osso, at, fr_), ('palp' + lado, 'palp', at, fr_), ('palpi' + lado, osso, at, fr_)]
+        dn = dict(z0=.244, z1=.194, can=0., col='#c9b98a', n=9, dentro=.030); dn.update(dente or {}); c = slice(FINO.index(0), FINO.index(62) + 1); fl = F_[fi['boca_s'], c]; zb = lambda x: float(np.interp(abs(x), fl[:, 0], fl[:, 2])) - .2105; yb = lambda x: float(np.interp(abs(x), fl[:, 0], fl[:, 1]))      # os dentes acompanham a curva do lábio, por dentro
         if dente is not None:
-            aa = np.radians(np.linspace(-26, 26, 13)); W = L[7]['w'] * larg; lin = lambda z, f, pt: [tw((W * math.sin(a), -f * math.cos(a), z - (dn['can'] if pt and i in (3, 9) else 0) - (dn['can'] * .25 if pt and i in (2, 4, 8, 10) else 0))) for i, a in enumerate(aa)]
-            s.pecas.append(grid('dentes', [lin(dn['z1'], dn['f'] - .008, True), lin(dn['z0'], dn['f'], False)], bone=osso, paint='dentes', col=dn['col'], n=dn['n'], res=1.4, lv=1.2))
-        s.ossos = [('queixo', osso, tuple(tw((0, .10, .34))), tuple(tw((0, -.35, .05)))), ('palp', osso, tuple(tw((0, s.sup(32, ez, 0, unid=True)[1] + r * (1 - olho.get('sai', .4)), ez))), tuple(tw((0, -.5, ez))))]
+            xx = np.linspace(-1, 1, 13) * boca * .86; lin = lambda z, q, pt: [tw((x, yb(x) + q, z + .6 * zb(x) - (dn['can'] if pt and i in (3, 9) else 0) - (dn['can'] * .25 if pt and i in (2, 4, 8, 10) else 0))) for i, x in enumerate(xx)]
+            s.pecas.append(grid('dentes', [lin(dn['z1'], dn['dentro'] + .006, True), lin(dn['z0'], dn['dentro'], False)], bone=osso, paint='dentes', col=dn['col'], n=dn['n'], res=2.4, lv=dn.get('lv', 1.1))); s.pecas[-1].ao = .55; bi = np.linspace(-1, 1, 9) * boca * .74
+            s.pecas.append(grid('dentes_i', [[tw((x, yb(x) + dn['dentro'] + q, z + .6 * zb(x))) for x in bi] for z, q in ((.176, .010), (dn.get('zi', .209), .014))], bone='queixo', paint='dentes', col=dn['col'], n=max(3, dn['n'] - 2), baixo=True, res=2., lv=dn.get('lv', 1.1) * .8)); s.pecas[-1].ao = .5
+        lg = boca * .62; f0 = L[li['boca_s']]['f']; T_ = [[(lg * x * w_, -(f0 - r_), z - .010 * abs(x) ** 2) for x in (-1, -.55, 0, .55, 1)] for r_, w_, z in ((.24, 1., .186), (.15, 1., .200), (.085, .86, .204), (.050, .6, .200), (.044, .5, .184))]
+        g = grid('lingua', [[tw(p) for p in l] for l in T_[::-1]], bone='queixo', paint='pele', col=lingua, col2='#3a1416', lv=.75, res=1.); g.m = {'lingua': np.array([[(0, -.018 * k, .040 * k)] * 5 for k in (1., 1.05, .7, .2, 0)]).reshape(-1, 3) * h}; g.ao = .5; s.pecas.append(g)
+        s.ossos = [('queixo', osso, tuple(tw((0, .10, .34))), tuple(tw((0, -.35, .05)))), ('palp', osso, tuple(tw((0, s.sup(32, ez, 0, unid=True)[1] + r * (1 - olho.get('sai', .4)), ez))), tuple(tw((0, -.5, ez))))] + oss
+    def fina(s, labio):
+        """grade fina [FILAS][FINO] em alturas de cabeça"""
+        li, G_ = s.li, s.G; gg = np.linspace(0, 75, 301); H = {}
+        def lin(n, g): return V(*[np.interp(g, ANG, G_[li[n]][:, q]) for q in range(3)])
+        for n in li: xs = np.array([lin(n, a)[0] for a in gg]); H[n] = float(gg[min(300, int(np.searchsorted(xs, s.boca)))])
+        base = dict(labio_ic=('labio_i', 'boca_i', .5), dent_i=('boca_i', 'boca_i', 0), oco=('boca_i', 'boca_s', .5), dent_s=('boca_s', 'boca_s', 0), labio_sc=('boca_s', 'labio_s', .45), maca0=('ponta', 'maca', .5), sobr1=('sobr', 'testa', .42)); R_ = np.zeros((len(FILAS), len(FINO), 3))
+        for i, n in enumerate(FILAS):
+            a, b, t = base.get(n, (n, n, 0)); th = H[a] * (1 - t) + H[b] * t; k = PUXA.get(n, 0)
+            for j, g in enumerate(FINO): u = abs(g); q = math.copysign(float(np.interp(u, [0, CANTO, 75, 180], [0, CANTO + (th - CANTO) * k, 75, 180])), g); R_[i, j] = lin(a, q) * (1 - t) + lin(b, q) * t
+        f = {n: i for i, n in enumerate(FILAS)}; bi, bs = R_[f['boca_i']].copy(), R_[f['boca_s']].copy()
+        for j, g in enumerate(FINO):
+            u = abs(g); t = max(0., 1 - (u / CANTO) ** 2.4); c = (bi[j] + bs[j]) / 2; vol = labio * t ** .6
+            for n, dy, dz in (('boca_i', 0, -.0016), ('dent_i', .040, -.011), ('oco', .19, .002), ('dent_s', .040, .011), ('boca_s', 0, .0016)): R_[f[n], j] = c + V(0, dy * t, dz * t)
+            R_[f['labio_ic'], j] += V(0, -.013 * vol, 0); R_[f['labio_sc'], j] += V(0, -.010 * vol, 0); R_[f['labio_i'], j] += V(0, .004 * vol, 0)
+        return R_
+    def caretas(s):
+        """deslocamentos de cada careta na grade fina, em alturas de cabeça. Frente é -y; .R é x negativo."""
+        G_ = s.F; X, Z = G_[..., 0], G_[..., 2]; A = np.abs(X); sg = np.sign(X); f = {n: i for i, n in enumerate(FILAS)}; bo = s.boca; fre = np.array([1. if abs(g) <= 75 else 0. for g in FINO])[None]; zc = .21 + s.sorriso; zs = s.L[s.li['sobr']]['zf']; ez = s.ez
+        fila = lambda **k: np.array([k.get(n, 0.) for n in FILAS])[:, None] * fre; TODA = fila(queixo=.12, sulco=.45, labio_i=1, labio_ic=1, boca_i=1, dent_i=1, oco=1, dent_s=1, boca_s=1, labio_sc=1, labio_s=1, filtro=.5, narina=.1)
+        SUP = fila(boca_s=1, dent_s=1, labio_sc=.95, labio_s=.72, filtro=.25, oco=.3); INF = fila(boca_i=1, dent_i=1, labio_ic=.95, labio_i=.68, sulco=.2, oco=.3); tc = np.cos(np.pi / 2 * np.clip(A / bo, 0, 1)); o = np.zeros_like(X); g = lambda cx, cz, rx, rz: np.exp(-(((A - cx) / rx) ** 2 + ((Z - cz) / rz) ** 2)) * fre
+        def corre(dx):
+            """anda dx para fora ao longo da própria fila: o y acompanha a curva do rosto"""
+            dy = np.zeros_like(X)
+            for i in range(len(FILAS)): r = f['boca_s'] if FILAS[i] in ('dent_i', 'oco', 'dent_s') else i; c = slice(FINO.index(0), FINO.index(75) + 1); xs, ys = G_[r, c, 0], G_[r, c, 1]; dy[i] = np.interp(A[i] + dx[i], xs, ys) - np.interp(A[i], xs, ys)
+            return dy
+        def D(dx=o, dy=o, dz=o): return np.stack([sg * dx, corre(dx) + dy, dz], -1)
+        fx = np.where(A <= bo, A / bo, np.array(sm(bo * 2.1, bo, A)) * np.array([float(sm(56, 27, abs(g))) for g in FINO])[None]); M = {}
+        M['bico'] = D(-.50 * bo * fx * TODA, -.050 * TODA * np.exp(-(A / (1.1 * bo)) ** 2), .020 * tc * fila(boca_s=1, dent_s=1, labio_sc=.8, labio_s=.25) - .018 * tc * fila(boca_i=1, dent_i=1, labio_ic=.8, labio_i=.2))
+        M['largo'] = D(.034 * fx ** 1.2 * TODA, .004 * TODA * tc, -.004 * tc * fila(labio_s=1, labio_sc=.6) + .004 * tc * fila(labio_i=1, labio_ic=.6))
+        M['fecha'] = D(o, tc ** .5 * fila(boca_s=.012, labio_sc=.016, labio_s=.004, boca_i=.012, labio_ic=.017, labio_i=.004), tc ** .5 * fila(labio_s=-.008, labio_sc=-.008, labio_i=.007, labio_ic=.006, boca_i=.001, boca_s=.001))
+        t7 = tc ** .7; M['lab_s'] = D(o, .008 * t7 * SUP, .036 * t7 * SUP); M['lab_i'] = D(o, -.006 * t7 * INF, -.036 * t7 * INF)
+        M['fv'] = D(o, tc ** .5 * fila(boca_i=.034, dent_i=.034, labio_ic=.026, labio_i=.008), tc ** .5 * fila(boca_i=.016, dent_i=.016, labio_ic=.020, labio_i=.012, sulco=.004))
+        for lado, k in (('.R', -1), ('.L', 1)):
+            h = np.array(sm(-.035, .05, X * k)); gc = g(bo, zc, .080, .070) * h * np.maximum(TODA, .35 * fila(maca0=1, ponta=1, narina=1)); ch = g(.215, .385, .090, .060) * h
+            M['sorri' + lado] = D(.026 * gc + .010 * ch, .004 * gc - .016 * ch, .040 * gc + .016 * ch); M['triste' + lado] = D(-.006 * gc, o, -.036 * gc - .004 * ch)
+            n = g(.075, .325, .045, .045) * h; u = np.exp(-((A - .55 * bo) / (.42 * bo)) ** 2) * h * fila(boca_s=1, dent_s=1, labio_sc=1, labio_s=.8, filtro=.4, oco=.3); p = g(.055, .45, .05, .055) * h
+            M['nojo' + lado] = D(.006 * n, -.006 * p, .022 * n + .034 * u + .008 * ch + .006 * p); baixo = np.array(sm(ez - .02, zs - .01, Z))
+            M['sob_d' + lado] = D(o, -.004 * g(.085, zs, .07, .05) * h, .042 * g(.080, zs + .01, .075, .065) * h * baixo); M['sob_f' + lado] = D(o, o, .038 * g(.235, zs + .01, .085, .065) * h * baixo)
+        b = g(.085, zs, .055, .05); M['franze'] = D(-.020 * b, -.014 * b, -.012 * b); b = g(.235, .27, .10, .085); M['bochecha'] = np.stack([sg * .030 * b, -.018 * b, o], -1); b = g(0, .09, .12, .055); M['queixinho'] = D(o, -.010 * b - .014 * tc * INF, .020 * b + .015 * tc * INF)
+        # do canto para fora, os vértices repetidos não existem na malha: zera para não pesar no arquivo
+        fora = np.array([[n in ('dent_i', 'oco', 'dent_s', 'boca_s') and abs(c) >= CANTO for c in FINO] for n in FILAS]); return {k: np.where(fora[..., None], 0, d) for k, d in M.items()}
     def sup(s, ang, z, fora=0., unid=False):
         """ponto da superfície no ângulo (graus, 0 = frente, + = esquerda dele) e altura z (0..1), afastado `fora` (em alturas de cabeça)"""
         ang = (ang + 180) % 360 - 180; j = max(0, min(len(ANG) - 2, int(np.searchsorted(ANG, ang, 'right')) - 1)); k = (ang - ANG[j]) / (ANG[j + 1] - ANG[j]); col = s.G[:, j] * (1 - k) + s.G[:, j + 1] * k; ii = [i for i in range(9, len(s.L))]; zz = [col[i][2] for i in ii]; p = V(*[np.interp(z, zz, [col[i][q] for i in ii]) for q in range(3)]); p[2] = min(z, 1.) if z >= zz[0] else z
@@ -152,7 +208,6 @@ class Ator:
         f = chaves(ks, laco) if isinstance(ks, list) else ks; r = s.resp if resp is None else resp; n = max(1, round(dur / s.ritmo)); w = lambda t: 1. if laco else min(1, t / .4, (dur - t) / .4)
         def g(t):
             b = S(t * n / dur) * r * w(t); p = {'chest': (1.2 * b, 0, .5 * S(t * n / dur, .3) * w(t)), 'hips': (0, .5 * S(t / dur, .1) * w(t), 0), 'head': (-.7 * b + (1.6 * S(t * 3 / dur, .2) if fala else 0), 0, 0)}
-            if fala: p['queixo'] = (boca(t, dur, fala, seed), 0, 0)
             q = extra(t) if extra else ({}, (0, 0, 0)); return soma(p, q[0]), tuple(V(.004 * S(t / dur, .1) * w(t), 0, .003 * b) + V(*q[1]))
         return arrasta(mais(f, g), s.atr, dur if laco else None)
     def clipe(s, dur, ks, R=None, L=None, laco=1, fala=0, seed=0, resp=None, em=None, pes=None, extra=None, **meta):

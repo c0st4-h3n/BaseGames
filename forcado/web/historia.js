@@ -2,7 +2,7 @@
    HIST.fala('quem') devolve a função usada em `falar` nos NPCs. Uma linha de conversa pode ser:
      'texto'                      fala do personagem
      '(texto)'                    narração, em itálico, sem voz
-     { t, o: [[resposta, () => novas linhas | nada]], f() ao aparecer, g: 'gesto do NPC' }
+     { t, o: [[resposta, () => novas linhas | nada]], f() ao aparecer, g: 'gesto do NPC', e: 'careta' }   a careta das outras linhas vem da lista CARAS
    HIST.treino(passo) devolve { titulo, duque: [falas], texto, objetivo, elogio, deNovo } e vira o próprio texto quando usado como string. */
 'use strict';
 const HIST = (() => {
@@ -208,11 +208,31 @@ const HIST = (() => {
   const VOZ = { duque: [104, 'triangle', .030], dita: [172, 'square', .014], quiteria: [150, 'triangle', .028], jonas: [330, 'square', .012], monge: [74, 'sine', .055], caranguejo: [118, 'sawtooth', .013], chaleira: [236, 'sine', .034], ninguem: [90, 'sine', .02] };
   const voz = q => { const [f, t, v] = VOZ[q] ?? VOZ.ninguem; SOM.tom?.(v, .004, .055, f * (1 + (Math.random() - .5) * .22), f * .86, t); };
 
+  /* ------------------------------------------------------------ cara de cada fala, pelo começo do texto (web/rosto.js). Linha em objeto também aceita e: 'riso .6'. Sem etiqueta, o rosto adivinha pela pontuação. */
+  const CARAS = {
+    'riso .5': ['Veio. Bom', 'Cutuca.', 'Rápido. É assim', 'Você volta.', 'Boa Cria.', 'Deve ser tímido', 'Mas morreram de barriga', 'Igual!', 'Leva, leva'],
+    'riso .9': ['Palha até no lustre', 'Um de vocês dois', 'Perdeu para a palha', 'Falta o dono', 'Você voltou!', 'PLIM!', 'Balançava!', 'Um inteiro?', 'Já decidi!', 'Dizem que o porco', 'Eu sei! Cachorro', 'O Barão apagou', 'Olha só. O jantar', 'Magro. Vai dar', 'Meninas!', 'Cuidado com a cabeça'],
+    'orgulho': ['Isso. De novo', 'Nem piscou', 'Rápido. Eu quase', 'Ele repetia. Eu não', 'Raspei.', 'Sobrou madeira', 'Já fiz o que o ferro', 'Esse garfo não melhora', 'Se quebrou, foi você', 'Agora fura direito', 'Ouviu o som', 'Três têmperas', 'Em guarda', 'Nunca tive!', 'Esta ponte é minha'],
+    'terno .8': ['Vem até aqui', 'Quieto agora', 'Não agradeça', 'Descansou?', 'Fique por perto', 'Toma. Era o dinheiro', 'Entra. Não repara', 'Vai com Deus', 'Sopa é para quem', 'Ele não calou a boca', 'Obrigado. É raro', 'A ponte é sua', 'Passe, se quiser', 'Boa noite. Perdão', 'Está vazia', 'Voltou. A água', 'Voltou cedo', 'Você emagreceu', 'Senta. Estou'],
+    'ironia': ['Mais perto. Eu não', 'Aquele ali é de palha', 'Ele não vai se', 'Não tem? Finge', 'Mais alto. Protege', 'Para o lado', 'Ele é que devia', 'Dormiu no seu canto', 'É mais raro', 'Moribundo fala', 'De jantar. Ninguém', 'Um porco com', 'Caçamos juntos', 'É vinho', 'Pesado, Cria', 'Esqueceu alguma', 'Se é para ferrar', 'Põe na bigorna', 'Trouxe cobre', 'Então não tapa', 'Paga em dia', 'O Jonas deve', 'Avisa chuva', 'Vendia nabo', 'E o aluguel', 'Eu. Sou um senhorio', 'Olha com o olho', 'Toda lua', 'Se veio chorar', 'Vendo pão', 'Olhar é de graça', 'Tudo fresco', 'Bom gosto', 'Isso paga a goteira', 'Cobre primeiro', 'Falei com o garfo', 'Vem cá, vem', 'Contou até três', 'Come. Engorda', 'Muro. Anotado', 'Com licença', 'O povo assoprou'],
+    'frio': ['Levanta, Cria', 'Vem.', 'O garfo tem ponta', 'Segura. Segura', 'De novo. Tenho', 'Sai da frente, Cria', 'Quando o braço', 'Palha não morde', 'Hoje o garfo vira', 'Bom. Quem fala muito', 'Porque você vem', 'Tem um homem de palha', 'Os donos estão virando', 'Você começa pelo', 'Traga o selo', 'Agora o selo', 'Couro de javali', 'Você mente mal', 'Bom.', 'Montaria caiu', 'Já falamos disso', 'Está.', 'Não vá longe', 'Não corra', 'Come antes', 'Vai. E volta', 'Mordida antiga', 'Chega de palha', 'Todos estão', 'Eles põem saco', 'Mas bata', 'Cobres fortalecem', 'Direto. Eu também', 'Lança é coisa', 'Boa caçada'],
+    'raiva .7': ['Agora com raiva', 'Com dente torto', 'Não senta nessa', 'Os homens do Barão', 'Eu bato no ferro', 'Vendi por necessidade', 'Encosta na torre', 'Meu irmão também', 'Fogo de cozinha começa'],
+    'triste': ['Voltou o chapéu', 'Bento. Levaram', 'Meu irmão trabalhava', 'Canhoto. Teimoso', 'Que pena. Eu queria', 'Eu ia lá com a colher', 'Toda noite eu ponho', 'Está frio na mata', 'Eu não tenho com o que', 'Precisa. Eu é que', 'Jonas. Nove anos', 'Achou meu filho', 'Ninguém pode', 'Escorreu tudo', 'Eram cinco velas', 'São.', 'Queimar, não', 'Quando sopram', 'Fui sacristão', 'De longe.', 'Ah.', 'Servi chá', 'Ele nunca terminou', 'É o que sobrou', 'O outro eu devolvi', 'Daqui se vê', 'Toda noite confiro', 'Quando ele disser', 'Uma vela a menos', 'O pavio de Montaria', 'E homem eu já fui', 'Quem... quem', 'Bicho velho'],
+    'cansado': ['O resto é pavio', 'Cada altar tem', 'Ainda aqui. Menos', 'Falta pouco', 'Fale. Pouco', 'Trinta anos. Fome', 'Escuta. Quatro casas', 'Amarrei no banco', 'Mês passado', 'Umidade!', 'É o que todo mundo', 'Leva tempo', 'Um pouco amassado', 'Noite fria', 'Disseram que foi fogo', 'Falta cobre', 'Fala rápido. O ferro'],
+    'medo .8': ['Eles voltam já', 'Eu sou o Jonas', 'Cuidado com o vento', 'E os sabujos cheiraram', 'Se eu assobiar', 'Ainda estou aqui'],
+    'nojo .8': ['Isto caiu do casaco', 'Com isso eu não vendo', 'Morreram dois', 'Morreu o Barão'],
+    'surpresa .8': ['Ei! Você!', 'Neste fundo?', 'ESTOU FALANDO', 'Tchau! Espera!', 'Lá tem tigela', 'De longe! Lá', 'Contou que os sabujos', 'Você vai ouvir', 'Olha a goteira', 'Perdão. Ferveu', 'Um momento. Prendeu'],
+    'duvida': ['Ele disse alguma coisa', 'Deixa eu ver', 'Ela te estranhou', 'Agora ele revida', 'Ainda aqui, Cria', 'Pergunta.', 'Quem é', 'Vai matar o Barão', 'Berrou?', 'Quando ele passa', 'Com você eles', 'Que mais?', 'Esse garfo é do canil', 'Cinco nobres', 'Três dentes', 'As pontas pedem', 'Esse garfo. Dente', 'Pois não?', 'Para o cachorro', 'Mais?', 'E?'],
+    'pensa': ['Nem tudo se segura', 'É do Barão. Fugiu', 'A gente sempre erra', 'Cardal. Uma vila', 'Cheguei na quarta', 'Há trinta anos, na Jura', '…', 'Eu aviso quando', 'Sapo. Coruja', 'Um prego cheio', 'Quando quiser']
+  };
+  const indice = {}; for (const [e, l] of Object.entries(CARAS)) for (const t of l) (indice[t.slice(0, 2)] ??= []).push([t, e]); for (const l of Object.values(indice)) l.sort((a, b) => b[0].length - a[0].length);
+  const cara = t => indice[t.slice(0, 2)]?.find(q => t.startsWith(q[0]))?.[1] ?? null;
+
   /* uma frase por nó da árvore do garfo; a explicação e o efeito ficam em ARVORE */
   const NOS = {
     g1: 'A palha tinha dois motivos para temer. Agora tem três.', g2: 'Prender a arma do outro é falta de educação. Continue.', g3: 'Dói igual. Você é que parou de reclamar.', g4: 'Quem planta é o povo. Quem colhe, até hoje, era outro.', g5: 'O Sapo engole primeiro e pergunta depois. Não pergunta.',
     a1: 'Fino como conversa de herdeiro.', a2: 'A raposa não foge. Ela só nunca está.', a3: 'Garfo que perde dente ainda é garfo. Homem que perde dente é aviso.', a4: 'Você cresceu no canto escuro de um canil. Isto não é novidade.', a5: 'Quem dorme sob a Coruja não ouve a asa. Quem não dorme também não.',
     m1: 'O duque manda apagar toda chama verde. Nunca disse por quê.', m2: 'Coleira de luz. Desta vez, no pescoço dos outros.', m3: 'Em Cardal diziam que é gente procurando a porta de casa.', m4: 'Eles têm medo do escuro. Mostre o contrário.', m5: 'A Lampreia apagou todos os faróis da costa. Um a um, com a boca.'
   };
-  return { nos: NOS, fala, treino, TREINO, objetivo, tarefas, abertura, final, bilhetes, achou, leBilhete, bilhetesLidos, casas: CASAS, zonas: ZONAS, itens: ITENS, morte, dica, lojista, voz, falas };
+  return { nos: NOS, cara, fala, treino, TREINO, objetivo, tarefas, abertura, final, bilhetes, achou, leBilhete, bilhetesLidos, casas: CASAS, zonas: ZONAS, itens: ITENS, morte, dica, lojista, voz, falas };
 })();

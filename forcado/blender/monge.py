@@ -20,15 +20,36 @@ def page(c):
     r = np.hypot((c.u - .72) * c.w, (c.v - .72) * c.h); c.over(rgb('#7a1a1a'), ph * sm(.012, .004, np.abs(r - .035)) * .9); c.over(rgb('#3a1208'), sm(.6, .78, c.noise(12, 4, 6)) * .7); c.dark(sm(.12, 0, np.minimum(c.u, 1 - c.u)), .4)
 WR, WL = V(-.20, -.40, 1.075), V(.20, -.40, 1.075); ELB = V(.40, -.02, 1.09); DR, NR, DL, NL = V(.35, -1, .05), V(.1, .1, 1), V(-.35, -1, .05), V(-.1, .1, 1)
 MR, BR = mao('R', WR, DR, NR, 'waxhand', 1.3, (6, 12), long=1.25); ML, BL = mao('L', WL, DL, NL, 'waxhand', 1.3, (6, 12), long=1.25); LC = V(0, -.55, 1.2); LT = np.array(eul(34, 0, 0)); LUP = LT @ V(0, 1, 0)          # centro do livro e direção da lombada
+# ------------------------------------------------------------------ rosto: a vela tem malha fina só na frente. Olhos e boca são buracos de verdade; as caretas (Part.m, web/rosto.js) esticam a cera em volta deles.
+BZ, OX, OZ = 1.655, .078, 1.80
+def rosto_vela(melt):
+    AV = [0, 6, 12, 18, 24, 30, 36, 43, 52, 66, 88, 115, 147, 180]; AV = [-a for a in AV[:0:-1]] + AV; ZV = [1.50, 1.555, 1.585, 1.610, 1.633, 1.655, 1.677, 1.702, 1.730, 1.757, 1.783, 1.808, 1.836, 1.862, 1.886, 1.915, 1.96, 2.02, 2.08]
+    pz = (1.5, 1.6, 1.72, 1.84, 1.96, 2.08); rx = lambda z: np.interp(z, pz, (.135, .15, .16, .158, .15, .142)); ry = lambda z: np.interp(z, pz, (.13, .145, .155, .15, .145, .138)); oy = lambda z: np.interp(z, pz, (0, 0, -.005, 0, 0, 0)); frente = lambda x, z: oy(z) - ry(z) * np.sqrt(np.maximum(0, 1 - (x / rx(z)) ** 2))
+    re_ = lambda x, z: np.hypot((np.abs(x) - OX) / .8, (z - OZ) / 1.15) / .047; rb = lambda x, z: np.hypot(x / .95, (z - BZ) / 1.5) / .036
+    cava = lambda x, z: .042 * sm(1.2, .55, re_(x, z)) + .045 * sm(1.2, .5, rb(x, z)) - .013 * sm(.03, .0, np.abs(z - 1.872 - .25 * (np.abs(x) - .08))) * sm(.075, .05, np.abs(np.abs(x) - .08))
+    R = [[melt(V(rx(z) * math.sin(rad(a)), oy(z) - ry(z) * math.cos(rad(a)) + (float(cava(rx(z) * math.sin(rad(a)), z)) if abs(a) < 80 else 0), z)) for a in AV] for z in ZV]; topo = [((2.095, .11, .105)), (2.03, .05, .05), (2.02, 0, 0)]
+    R += [[melt(V(x * math.sin(rad(a)), -y * math.cos(rad(a)), z)) for a in AV] for z, x, y in topo]; g = grid('vela', R, bone=H, paint='wax', res=1.6, angle=70); X, Y, Z = g.v.T; fr = (Y < -.02) * (Z < 1.99)
+    def leva(x1, z1, dy=0.):
+        """o vértice escorrega pela superfície da vela até (x1, z1); dy > 0 afunda"""
+        x1, z1 = np.where(fr, x1, X), np.where(fr, z1, Z); return np.stack([x1 - X, (frente(x1, z1) - frente(X, Z) + dy) * fr, z1 - Z], 1)
+    r, e = rb(X, Z), re_(X, Z); w = sm(2.9, 1., r); wb = sm(3.6, 1.2, r); boca = lambda sx, sz, dz=0., dy=0.: leva(X * (1 + (sx - 1) * w), Z + ((Z - BZ) * (sz - 1) + dz) * w, dy * w); g.m = m = {}
+    m['abre'] = boca(1.08, 1.5, -.008, .012); m['fecha'] = boca(1.12, .12, .004, -.022); m['largo'] = boca(1.6, .58); m['bico'] = boca(.60, .70, 0, -.024); m['bochecha'] = leva(X, Z, -.016 * sm(3.4, 1.8, r) * sm(.6, 1.4, r))
+    m['cai'] = leva(X * (1 - .10 * wb), Z - wb * (.022 + .030 * sm(BZ + .03, BZ - .05, Z)), -.006 * wb)
+    for s, lado in ((-1, '.R'), (1, '.L')):
+        l = sm(-.012, .02, X * s); canto = w * l * np.clip(np.abs(X) / .034, 0, 1.3); m['sorri' + lado] = leva(X + s * .012 * canto, Z + .034 * canto); m['triste' + lado] = leva(X + s * .004 * canto, Z - .030 * canto); wo = sm(1.75, 1.02, e) * (X * s > .02)
+        m['pisca' + lado] = leva(X, Z + (1.782 + (Z - OZ) * .10 - Z) * wo, -(cava(X, Z) * .95 + .004) * wo); gs = lambda x0, q=.034: np.exp(-((X * s - x0) / q) ** 2 - ((Z - 1.875) / .034) ** 2)
+        m['sob_d' + lado] = leva(X, Z + .034 * gs(.042)); m['sob_f' + lado] = leva(X, Z + .032 * gs(.112)); m.setdefault('franze', np.zeros_like(g.v)); m['franze'] = m['franze'] + leva(X - s * .012 * gs(.045), Z - .020 * gs(.045), -.010 * gs(.045))
+    P = [g]
+    for s in (-1, 1): P.append(plate('brasa' + 'RL'[s > 0], [(s * OX + .018 * math.sin(k * 1.257), OZ + .022 * math.cos(k * 1.257)) for k in range(5)], 0, at=(0, -.119, 0), bone='brasa.' + 'RL'[s > 0], paint='glowp', a='#ff7a18', b='#ffe9a0', glow=1.))
+    P.append(loft('gota', [((0, -.158, 1.578), 0, 0), ((0, -.159, 1.586), .011, .010), ((0, -.157, 1.600), .009, .008), ((0, -.153, 1.622), 0, 0)], n=5, bone='gota', paint='skin', col='#dccb9c', col2='#8a6a40', angle=80)); return P
 def parts():
     P = []
     def melt(p): a = math.atan2(p[0], -p[1]); t = max(0, (p[2] - 1.9) / .2); p[2] += t * (.03 * math.sin(a * 2 + .7) + .028 * math.sin(a * 3 + 2)); k = 1 + .045 * math.sin(a * 5 + p[2] * 3); p[0] *= k; p[1] *= k; return p
-    P.append(loft('vela', [((0, 0, 1.50), .135, .13), ((0, 0, 1.6), .15, .145), ((0, -.005, 1.72), .16, .155), ((0, 0, 1.84), .158, .15), ((0, 0, 1.96), .15, .145), ((0, 0, 2.08), .142, .138), ((0, 0, 2.095), .11, .105), ((0, 0, 2.03), .05, .05), ((0, 0, 2.02), 0, 0)], n=14, bone=H, paint='wax', deform=melt, res=1.6, angle=70))
+    P += rosto_vela(melt)
     for i, (a, z0, z1, r) in enumerate(((28, 2.06, 1.80, .03), (62, 2.05, 1.66, .034), (108, 2.07, 1.86, .03), (150, 2.06, 1.62, .036), (205, 2.07, 1.75, .032), (250, 2.05, 1.70, .034), (292, 2.06, 1.60, .036), (330, 2.07, 1.90, .026))):
         o = V(math.sin(rad(a)), -math.cos(rad(a)), 0) * .148; P.append(loft(f'pingo{i}', [(o + V(0, 0, z1 - .02), 0, 0), (o * 1.09 + V(0, 0, z1), r * .95, r * .8), (o * 1.06 + V(0, 0, z1 + .06), r * .85, r * .7), (o * .99 + V(0, 0, (z0 + z1) / 2 + .03), r * .6, r * .5), (o * .93 + V(0, 0, z0), r * .5, r * .5)], n=6, bone=H, paint='skin', col='#dccb9c', col2='#8a6a40', front=tuple(o), wr=.3, angle=70))
     P.append(loft('pavio', [((0, 0, 2.02), .012, .012), ((.008, 0, 2.15), .009, .009)], n=4, bone=H, paint='black'))
     for i in range(2): P.append(plate(f'chama{i}', [(0, 2.11), (.045, 2.15), (.062, 2.21), (.05, 2.28), (.022, 2.36), (.004, 2.47), (-.02, 2.37), (-.052, 2.28), (-.06, 2.21), (-.042, 2.15)], 0, R=eul(0, 0, i * 90), bone='chama', paint='flame', glow=1., two=True, res=1.1))
-    for s in (-1, 1): P.append(plate('brasa' + 'RL'[s > 0], [(s * .078 + .017 * math.sin(k * 1.257), 1.80 + .021 * math.cos(k * 1.257)) for k in range(5)], 0, at=(0, -.1405, 0), bone=H, paint='glowp', a='#ff7a18', b='#ffe9a0', glow=1.))
     P.append(loft('capuz', [((0, .03, 1.36), .27, .21), ((0, .02, 1.46), .265, .225), ((0, .03, 1.545), .225, .20), ((0, .03, 1.58), .19, .17), ((0, .03, 1.53), .155, .14)], n=12, bone='chest', paint='habit', res=1.05)); P.append(loft('capuz_t', [((0, .19, 1.50), .15, .06), ((0, .28, 1.38), .14, .08), ((0, .31, 1.22), .09, .05), ((0, .32, 1.08), 0, 0)], n=8, bone='chest', paint='habit'))
     P.append(weigh(loft('habito', [((0, .04, 0), .42, .38), ((0, .03, .25), .355, .32), ((0, .02, .6), .295, .255), ((0, .01, .95), .245, .20), ((0, 0, 1.18), .275, .215), ((0, .01, 1.35), .285, .2), ((0, .02, 1.46), .2, .16)], n=14, paint='habit'), lambda v: skirt(1., .1)(v) if v[2] < 1. else {'chest': min(1, (v[2] - .95) / .2), 'hips': 1 - min(1, (v[2] - .95) / .2)}))
     P.append(loft('corda', [((0, .01, .945), .262, .215), ((0, .01, .995), .262, .215)], n=14, bone='hips', paint='rope', res=1.1)); P.append(loft('corda_p', [((-.08, -.255, .36), .02, .02), ((-.08, -.262, .40), .03, .03), ((-.085, -.24, .66), .016, .016), ((-.08, -.215, .96), .018, .018)], n=5, bone='hips', paint='rope'))
@@ -43,7 +64,7 @@ def parts():
 def waxhand(c): PAINT['skin'](c, col='#dccb9c', col2='#7a5c38', seed=6, wr=.6)
 @painter
 def flame(c): d = np.abs(c.u - .5) * 2; c.col(rgb('#ff5a10'), rgb('#ffe27a'), sm(.95, .2, d + c.v * .55)); c.over(V(1, 1, .92), sm(.62, .1, d + np.abs(c.v - .22) * 1.4)); c.over(rgb('#2a50ff'), sm(.16, .0, c.v) * .6)
-bones = humanoid(hip=.96, chest=1.12, neck=1.48, head=1.5, sh=(.27, .01, 1.36), el=tuple(ELB), wr=tuple(WL), legx=.13, knee=.5, extra=BR + BL + [('chama', 'head', (0, 0, 2.1), (0, 0, 2.4)), ('chamap', 'chama', (0, 0, 2.42), (0, 0, 2.5)), ('livro', 'chest', (0, -.5, 1.15), (0, -.7, 1.2)), ('folha', 'livro', tuple(LC + LT @ V(0, 0, .046)), tuple(LC + LT @ V(0, .2, .046)))])
+bones = humanoid(hip=.96, chest=1.12, neck=1.48, head=1.5, sh=(.27, .01, 1.36), el=tuple(ELB), wr=tuple(WL), legx=.13, knee=.5, extra=BR + BL + [('brasa.R', 'head', (-OX, .04, OZ), (-OX, -.12, OZ)), ('brasa.L', 'head', (OX, .04, OZ), (OX, -.12, OZ)), ('gota', 'head', (0, -.153, 1.622), (0, -.158, 1.578)), ('chama', 'head', (0, 0, 2.1), (0, 0, 2.4)), ('chamap', 'chama', (0, 0, 2.42), (0, 0, 2.5)), ('livro', 'chest', (0, -.5, 1.15), (0, -.7, 1.2)), ('folha', 'livro', tuple(LC + LT @ V(0, 0, .046)), tuple(LC + LT @ V(0, .2, .046)))])
 E = Esq(bones); M = Maos(E, R=(WR, DR, NR), L=(WL, DL, NL))
 # ------------------------------------------------------------------ animação: lento, devoto e meio surdo. As mãos moram no livro; a chama tem vida própria.
 PES = {'foot.R': [(0, (0, 0), -8)], 'foot.L': [(0, (0, 0), 8)]}; RR, RL = M.base('R'), M.base('L'); RR['f'] = RL['f'] = (4, 6, 0); LV_ = {'R': 'livro', 'L': 'livro'}

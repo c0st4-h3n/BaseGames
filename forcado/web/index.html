@@ -81,6 +81,13 @@ kbd{display:inline-block;min-width:1.55em;padding:.05em .38em .12em;margin-right
 .no.pode{background:var(--cor)}.no.pode:before{background:#1d1412}.no.pode .ic{color:var(--cor)}.no.feito{background:#f3e2b6}.no.feito:before{background:var(--fundo)}.no.feito .ic{color:#fff6e0}.no.sel{background:#ffd37a;width:min(3.7rem,14vh);height:min(3.7rem,14vh);z-index:2}.no.sel:before{inset:4px}.no:focus{background:#fff}
 .ficha{padding:1rem 1.1rem;background:#0e070890;border:2px solid #000;box-shadow:inset 0 0 0 2px #ffe8c414;overflow:auto;touch-action:pan-y}.ficha .qual{color:var(--cor)}.ficha h3{font-size:2.1rem;margin:.1rem 0 .5rem;color:#f6e8c8}.custo{display:flex;align-items:center;gap:.25rem;font-weight:600;margin-bottom:.7rem}.custo span{margin-left:.35rem}.ficha p{margin-bottom:.6rem;font-size:1.12rem}.ok{color:var(--verde)}.porque{color:#ffb08f}.ficha .efeito{font-weight:600;color:#f0c468}
 .abas{display:flex;gap:.25rem;align-items:center}.abas button{padding:.2rem .9rem .28rem;font-size:1.15rem;background:#1b110dcc;color:var(--gasto)}.abas .ja{background:var(--cera);color:#fff4dc}.abas kbd{margin-left:.5rem}
+/* ---------- carta e bússola */
+.janela.carta{width:98vw;height:96.5vh}.carta .dentro{flex:1;padding:0;overflow:hidden;display:flex}.mesa{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab;background:radial-gradient(ellipse at center,#0a040800 45%,#0a0408d0),var(--couro)}.mesa.pega{cursor:grabbing}.mesa canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.secando{position:absolute;inset:0;display:grid;place-items:center;font-size:1.6rem;font-style:italic;color:var(--gasto)}.secando.some,.etiqueta.some{visibility:hidden;opacity:0}
+.etiqueta{position:absolute;left:1.1rem;bottom:1.1rem;width:min(25rem,calc(100% - 2.2rem));padding:.8rem 1.1rem .9rem;border:10px solid;border-image:var(--friso) 6/6px round;background:var(--couro) padding-box;box-shadow:0 6px 0 #0008;cursor:default}.etiqueta h3{font-size:1.7rem;line-height:1.1;color:#f0dfb8;margin-bottom:.3rem}.etiqueta p{font-size:1.12rem;line-height:1.3;margin:0 0 .3rem}.etiqueta p:last-child{margin:0}.etiqueta .it{margin-top:.5rem}
+.lupa{position:absolute;right:1rem;bottom:1rem;display:flex;flex-direction:column;gap:.35rem}.lupa button{width:2.7rem;height:2.7rem;font:700 1.9rem/2.3rem "Grenze Gotisch",serif;text-align:center;color:#f0dfb8;border:4px solid;border-image:var(--friso) 6/4px;background:#1b110dee;display:grid;place-items:center;cursor:pointer}.lupa button:hover{color:#fff;background:var(--cera)}.lupa .garfo{width:1.5rem;height:1.9rem}
+#bussola{position:absolute;left:50%;top:.75rem;transform:translateX(-50%);transition:opacity .3s linear}#bussola canvas{display:block}#bussola span{display:block;text-align:center;font:500 1.02rem/1 Grenze,serif;color:var(--osso);margin-top:.1rem;white-space:nowrap}#bussola span.some{visibility:hidden}#bussola.briga{opacity:.42}
+.faixa #corpo,.faixa #bolsa,.faixa .d-menu,.faixa .d-pausa{margin-top:2.5rem}.toque #bussola{pointer-events:auto}
 /* diário e papel */
 .diario .dentro{display:grid;grid-template-columns:17.5rem 1fr;gap:1.2rem;height:min(34rem,calc(97vh - 9.4rem));overflow:hidden}.indice{overflow:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#8a745a #1b110d}.indice h3{font-size:1.35rem;color:#d9b878;margin:.7rem 0 .15rem}.indice h3:first-child{margin-top:0}.indice .it{min-height:2rem;font-size:1.1rem;padding:.2rem .6rem .26rem 2rem;flex:none}
 .folha{overflow:auto;padding:1rem 1.3rem;background:#0e070890;touch-action:pan-y;font-size:1.15rem}.folha h3{font-size:2rem;margin-bottom:.7rem}.folha p{margin-bottom:.8rem}.casa{display:flex;gap:1.4rem;margin-bottom:.9rem}.casa .brasao{width:9rem;height:10.8rem}.casa dl{display:grid;grid-template-columns:auto 1fr;gap:.15rem .8rem;margin:0}.casa dt{color:#d9b878}.casa dd{margin:0}.lema{font-style:italic;color:#e9d3a4}.ganho b{color:#ffd37a}
@@ -137,9 +144,9 @@ kbd{display:inline-block;min-width:1.55em;padding:.05em .38em .12em;margin-right
 <div id="morte" class="some"><h2>Você caiu</h2><p class="causa"></p><p class="perda"></p><p class="levanta some"></p></div>
 <div id="carrega"><div><h2>Forcado</h2><p>Todo bicho tem dono.</p><p class="baixou"></p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="engine.js"></script><script src="som.js"></script><script src="nucleo.js"></script><script src="mapa.js"></script><script src="mundo.js"></script><script src="jogador.js"></script><script src="inimigo.js"></script><script src="bracos.js"></script><script src="golpes.js"></script>
+<script src="engine.js"></script><script src="som.js"></script><script src="nucleo.js"></script><script src="mapa.js"></script><script src="mundo.js"></script><script src="pecas.js"></script><script src="lugares.js"></script><script src="jogador.js"></script><script src="inimigo.js"></script><script src="bracos.js"></script><script src="golpes.js"></script>
 <!-- módulos -->
-<script src="historia.js"></script>
+<script src="historia.js"></script><script src="cronica.js"></script>
 <script src="sons.js"></script>
 <script src="npcs.js"></script>
 <script src="rosto.js"></script>
@@ -154,7 +161,7 @@ kbd{display:inline-block;min-width:1.55em;padding:.05em .38em .12em;margin-right
 <script src="zonas/vila.js"></script>
 <script src="zonas/coutada.js"></script>
 <script src="zonas/pavilhao.js"></script>
-<script src="ui.js"></script>
+<script src="ui.js"></script><script src="carta.js"></script>
 <script>
 /* versão nova com a página aberta: a página recarrega sozinha e o jogo volta com o mesmo progresso, mesmo sem armazenamento no navegador */
 {

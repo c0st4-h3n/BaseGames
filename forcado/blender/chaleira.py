@@ -40,6 +40,29 @@ def potlid(c):
 @painter
 def spoonp(c): PAINT['metal'](c, tint='#7f837c', rust=.30, seed=31, dents=1.); d = np.hypot((c.u - .5) * c.w, (c.v - .24) * c.h * .62); c.H -= .02 * sm(.05, .0, d); c.dark(sm(.035, .06, d) * sm(.09, .06, d) * (c.v < .5), .5)
 
+@painter
+def chapa(c, k=1.): PAINT['metal'](c, tint='#93a39c', rust=.30, seed=71, polish=.6, dents=1.2); c.rivets([.12, .5, .88], [.5], .007, 1.3); c.dark(sm(.16, .0, c.v), .75); c.mul(1 + .5 * sm(.78, 1., c.v))
+@painter
+def breu(c): c.col(V(.004, .004, .005), V(.010, .009, .010), c.noise(20))
+# ------------------------------------------------------------------ rosto de lata: brasas que mudam de forma (Part.m), uma chapa de sobrolho por olho, e o bocal: duas chapas furadas que batem como queixo, com a caldeira acesa atrás
+def raio(z): return np.interp(z, (1.525, 1.541, 1.594, 1.668, 1.753, 1.832, 1.869), (.106, .196, .260, .278, .265, .217, .167))
+def casco(x, z, fora=0.): r = raio(z) + fora; return V(x, -.01 - math.sqrt(max(r * r - x * x, 1e-4)) * .97, z)
+def cara_lata():
+    P = []; H = 'head'; T_ = np.linspace(0, 1, 8)
+    for s, l in ((-1, '.R'), (1, '.L')):
+        X_ = .0795 + .1135 * T_; top = np.interp(X_, (.0795, .180, .193), (1.7177, 1.7759, 1.7526)); bas = np.interp(X_, (.0795, .0954, .1537, .193), (1.7177, 1.7081, 1.7177, 1.7526)); me = (top + bas) / 2; al = np.maximum(top - bas, .001); linhas = [bas, me, top]; f = np.array([0, .5, 1.])
+        def malha(q, dx=0.): return np.array([[casco(s * (x + dx * s), z, .004) for x, z in zip(X_, l_)] for l_ in q]).reshape(-1, 3)
+        base = malha(linhas); arco = np.sin(math.pi * T_); ab = lambda k, up=0.: [me + up + (i - .5) * al * k + (i - .5) * .012 * (k - 1) * arco for i in f]
+        m = dict(fecha=ab(.12), abre=ab(1.75, .012), riso=[bas + .036 * arco, me + .032 * arco, top + .022 * arco], triste=[q + .050 * (1 - T_) - .034 * T_ for q in linhas], raiva=[bas - .004 * (1 - T_), me - .006 * (1 - T_) + .004 * T_, top - .30 * al * (1 - T_) + .006 * T_]); m = {k + l: malha(q) - base for k, q in m.items()}; m['olhaX'] = malha(linhas, .020) - base; m['olhaY'] = malha([q + .016 for q in linhas]) - base
+        cres = lambda v, e: np.array([v[i] + V(s * e * (T_[i % 8] * 2 - 1), 0, e * (i // 8 - 1)) for i in range(len(v))])
+        g = grid('orbita' + l, cres(base, .008).reshape(3, 8, 3), bone=H, paint='breu', res=.6); g.m = m; P.append(g); g = grid('olho' + l, (base + V(0, -.003, 0)).reshape(3, 8, 3), bone=H, paint='glowp', a='#ff3a08', b='#ffe08a', r=.75, glow=1., res=1.6); g.m = m; P.append(g)
+        for p in P[-2:]:
+            if s < 0: p.f = [q[::-1] for q in p.f]; p.uv = [q[::-1] for q in p.uv]
+        S_ = np.linspace(0, 1, 7); lin = lambda h, fora: [casco(s * (.046 + .150 * t), 1.772 + .070 * t + .016 * math.sin(math.pi * t) + h, fora) for t in S_]; q = [lin(0, .004), lin(-.001, .024), lin(.017, .022), lin(.036, .004)]; g = grid('sobr' + l, [r[::s] for r in q], bone='sobr' + l, paint='chapa', two=False, res=1.5, angle=50); P.append(g)
+        an = np.linspace(19, 84, 8); ch = lambda z, fora: [V(s * math.sin(rad(a)) * (raio(z) + fora), -.01 - math.cos(rad(a)) * (raio(z) + fora) * .97, z) for a in an][::s]
+        P.append(grid('bocal' + l, [ch(1.572, .004), ch(1.590, .014), ch(1.645, .016), ch(1.690, .016), ch(1.704, .012), ch(1.703, .001)], bone='bocal', paint='kettle', res=1.55, angle=50, two=False)); P.append(grid('caldeira' + l, [ch(z, .003) for z in (1.625, 1.665, 1.700)], bone=H, paint='glowp', a='#c42804', b='#ffb84a', r=1.1, glow=.95, res=.9)); P[-1].ao = .7
+    return P
+
 # colheres da cintura penduradas em cinco pencas que balançam (molas no jogo)
 PENCA = ['pencaT', 'pencaR', 'pencaR', 'pencaF', 'pencaF', 'pencaF', 'pencaF', 'pencaL', 'pencaL', 'pencaT']
 def parts():
@@ -60,8 +83,6 @@ def parts():
     for s in (-1, 1): P.append(loft('alca' + 'RL'[s > 0], [(arc(s * a), .013, .02) for a in (100, 78, 56, 34, 20)], n=5, bone=H, paint='metal', tint='#5a5f63', rust=.42, seed=9, res=1.2))
     P.append(loft('punho', [(arc(a), r, r) for a, r in ((-24, .02), (-20, .03), (0, .034), (20, .03), (24, .02))], n=7, bone=H, paint='wood', col='#6b3f22', front=(0, -1, 0), res=1.2))
     for s in (-1, 1): P.append(lathe('pino' + 'RL'[s > 0], [(.03, -.01), (.03, .015), (.016, .028), (0, .03)], at=(s * .252, .005, 1.77), R=eul(0, s * 90, 0), n=7, bone=H, paint='metal', tint='#4a4f55', rust=.36))
-    # brasas dentro das órbitas
-    for s in (-1, 1): P.append(plate('olho' + 'RL'[s > 0], [(s * a, b) for a, b in ((.075, 1.757), (.17, 1.812), (.182, 1.79), (.145, 1.757), (.09, 1.748))], 0, bone=H, paint='glowp', a='#ff3a08', b='#ffe08a', r=.75, glow=1., res=1.6, bend=lambda p, s=s: V(p[0], -math.sqrt(max(.2585 ** 2 - p[0] ** 2, .001)) * .985, p[2])))
     # gola escura
     P.append(loft('pescoco', [((0, .01, 1.44), .15, .13), ((0, 0, 1.53), .125, .12), ((0, 0, 1.6), .12, .115)], n=10, bone='chest', paint='leather', col='#20242c'))
     P.append(loft('torso', [((0, .01, .9), .215, .155), ((0, .01, 1.02), .195, .145), ((0, .0, 1.15), .275, .205), ((0, -.012, 1.29), .345, .245), ((0, -.005, 1.42), .325, .225), ((0, .01, 1.51), .19, .15)], n=12, bone=['hips', {'hips': .5, 'chest': .5}, 'chest', 'chest', 'chest', 'chest'], paint='torso', res=1.15))
@@ -101,10 +122,11 @@ def parts():
         P.append(loft('bota' + s, [((x * 1.3, -.25, .035), 0, 0), ((x * 1.3, -.235, .04), .045, .032, (0, 1, 0)), ((x * 1.28, -.16, .052), .078, .05, (0, 1, 0)), ((x * 1.24, -.04, .07), .08, .07, (0, 1, 0)), ((x * 1.2, .08, .06), .07, .06, (0, 1, 0)), ((x * 1.2, .11, .05), 0, 0)], n=8, bone='foot' + s, paint='metal', tint='#66807c', rust=.39, seed=65, front=(0, 0, 1), lam=[0, .35, .6, 1.]))
     for p in P:
         if set(p.bones[0]) <= {'head', 'tampa'}: p.v = (p.v - V(0, 0, 1.58)) * 1.06 + V(0, -.01, 1.53)
+    P += cara_lata()
     return P
 
 bones = humanoid(hip=.92, chest=1.12, neck=1.52, head=1.58, sh=(.39, 0, 1.4), el=(.5, .02, 1.1), wr=(.48, -.24, 1.0), elL=(.51, -.02, 1.1), wrL=(.44, -.27, .99), legx=.13,
-    extra=[('tampa', 'head', (0, .15, 1.866), (0, .15, 2.0)), ('pencaF', 'hips', (0, -.17, .93), (0, -.19, .66)), ('pencaT', 'hips', (0, .19, .93), (0, .21, .66)), ('pencaR', 'hips', (-.22, .01, .93), (-.25, .01, .66)), ('pencaL', 'hips', (.22, .01, .93), (.25, .01, .66))])
+    extra=[('bocal', 'head', (0, -.01, 1.70), (0, -.25, 1.66)), ('sobr.R', 'head', (-.125, -.235, 1.80), (-.125, -.33, 1.80)), ('sobr.L', 'head', (.125, -.235, 1.80), (.125, -.33, 1.80)), ('tampa', 'head', (0, .15, 1.866), (0, .15, 2.0)), ('pencaF', 'hips', (0, -.17, .93), (0, -.19, .66)), ('pencaT', 'hips', (0, .19, .93), (0, .21, .66)), ('pencaR', 'hips', (-.22, .01, .93), (-.25, .01, .66)), ('pencaL', 'hips', (.22, .01, .93), (.25, .01, .66))])
 
 # ------------------------------------------------------------------ clipes. Os tempos de hits e avanco são os mesmos de web/inimigos/chaleira.js: mudou aqui, mude lá.
 E = Esq(bones); S = lambda t, p=0.: math.sin(2 * math.pi * (t + p))

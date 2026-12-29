@@ -59,7 +59,11 @@ const ENG = (() => {
         #ifdef USE_INSTANCING
         mm=mm*instanceMatrix;
         #endif
-        vec4 w=mm*vec4(position,1.); w.x+=uSway*sin(uTime*1.3+w.x*.7+w.z*.5)*uv.y*.06; vW=w.xyz; vN=mat3(mm)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
+        vec4 w=mm*vec4(position,1.); w.x+=uSway*sin(uTime*1.3+w.x*.7+w.z*.5)*uv.y*.06; vN=mat3(mm)*normal;
+        #ifdef USE_INSTANCING
+        if(uSway>0.){ vec2 d=w.xz-cameraPosition.xz; float r=length(d)+1e-3, q=smoothstep(1.7,.25,r)*clamp((w.y-mm[3].y)*1.4,0.,1.); w.xz+=d/r*q*(1.5-min(r,1.5))*.95; w.y=mix(w.y,mm[3].y+.12,q*.72); vC*=mix(.62,1.,smoothstep(.0,.9,w.y-mm[3].y))*mix(.72,1.,smoothstep(1.5,9.,r)); }
+        #endif
+        vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform sampler2D map; uniform float uFogAmt,uCut,uEmit,uBias,uSwayF; uniform vec3 uTint; varying vec2 vUv; varying vec3 vN,vW,vC; ${LIGHT} ${CAP} ${FOG}
       
       #ifdef MIX
@@ -108,7 +112,7 @@ const ENG = (() => {
       fragmentShader: `uniform sampler2D map; uniform vec3 uSkyT; uniform float uTime,uOff; varying vec3 d; void main(){ vec3 n=normalize(d); float u=atan(n.x,-n.z)/6.2831853+uOff; float e=asin(clamp(n.y,-1.,1.))/1.5707963; float v=(e+.06)/1.06; vec2 dx=dFdx(vec2(n.x,n.z)); vec3 c=textureLod(map,vec2(u+uTime*.0006,clamp(v,.004,.996)),0.).rgb; gl_FragColor=vec4(c*uSkyT*1.12,1.); }`
     })); m.frustumCulled = false; m.renderOrder = -10; return m;
   }
-  let mSombra; function sombra(r = .6) { mSombra ??= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; void main(){ float d=dot(u,u); gl_FragColor=vec4(.01,.0,.03,.62*pow(max(0.,1.-d),1.6)); }' }); const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mSombra); m.scale.set(r, 1, r); m.renderOrder = 1; return m; }
+  let mSombra, gSombra; function sombra(r = .6) { mSombra ??= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; void main(){ float d=dot(u,u); gl_FragColor=vec4(.01,.0,.03,.62*pow(max(0.,1.-d),1.6)); }' }); const m = new THREE.Mesh(gSombra ??= new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mSombra); m.scale.set(r, 1, r); m.renderOrder = 1; return m; }
   function addSprite(tex, size, col = 0xffffff, fog = false) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); m.scale.set(size, size, 1); return m;
   }

@@ -71,13 +71,13 @@ const ROSTO = (() => {
   }
 
   /* ------------------------------------------------------------ caretas. Sem lado vale para os dois; .R é a direita de quem fala. Ângulos em graus (cab*, olho*); palp fecha com + e arregala com - */
-  const CX = ['sorri.R', 'sorri.L', 'triste.R', 'triste.L', 'nojo.R', 'nojo.L', 'sob_d.R', 'sob_d.L', 'sob_f.R', 'sob_f.L', 'palp.R', 'palp.L', 'palpi.R', 'palpi.L', 'franze', 'bochecha', 'queixinho', 'largo', 'abre', 'lab_s', 'lab_i', 'olhoX', 'olhoY', 'cabX', 'cabY', 'cabZ', 'orelha'], NX = CX.length, IX = Object.fromEntries(CX.map((k, i) => [k, i]));
+  const CX = ['sorri.R', 'sorri.L', 'triste.R', 'triste.L', 'nojo.R', 'nojo.L', 'sob_d.R', 'sob_d.L', 'sob_f.R', 'sob_f.L', 'palp.R', 'palp.L', 'palpi.R', 'palpi.L', 'franze', 'bochecha', 'queixinho', 'largo', 'abre', 'lab_s', 'lab_i', 'olhoX', 'olhoY', 'cabX', 'cabY', 'cabZ', 'orelha', 'vesgo'], NX = CX.length, IX = Object.fromEntries(CX.map((k, i) => [k, i]));
   const cara = o => { const a = new Float32Array(NX); for (const [k, v] of Object.entries(o)) { if (k in IX) a[IX[k]] += v; else if (k + '.R' in IX) { a[IX[k + '.R']] += v; a[IX[k + '.L']] += v; } else console.warn('canal de rosto: ' + k); } return a; };
   const CARAS = {
     seco: {}, riso: { sorri: 1.15, largo: .35, lab_s: .45, abre: .10, palpi: .55, palp: .10, sob_f: .25, sob_d: .15, cabX: -3, cabZ: 3 }, terno: { sorri: .45, sob_d: .5, sob_f: -.1, palpi: .25, palp: .14, cabZ: 5, cabX: 2 }, ironia: { 'sorri.L': .8, 'sorri.R': .05, 'sob_f.R': .75, 'sob_d.R': .35, 'sob_d.L': -.35, palp: .2, palpi: .2, cabZ: -5, cabX: -2 },
     raiva: { sob_d: -1, sob_f: .15, franze: 1, palpi: .5, palp: .02, nojo: .45, triste: .30, lab_s: .15, lab_i: .45, largo: .2, cabX: 6 }, frio: { sob_d: -.35, franze: .25, palp: .18, palpi: .3, sorri: -.25, cabX: 5 }, triste: { sob_d: 1, sob_f: -.6, franze: .35, triste: .85, queixinho: .5, palp: .30, cabX: 8, cabZ: 3, olhoY: 5 }, cansado: { palp: .48, sob_d: .35, sob_f: -.35, triste: .35, cabX: 5, cabZ: -3 },
     medo: { sob_d: 1, sob_f: .45, franze: .55, palp: -.7, palpi: .1, largo: .6, lab_i: .45, triste: .4, abre: .08, cabX: -4 }, surpresa: { sob_d: 1, sob_f: 1, palp: -.9, abre: .12, cabX: -5 }, nojo: { nojo: 1, sob_d: -.6, franze: .6, palpi: .6, palp: .15, triste: .4, queixinho: .35, cabX: -4, cabY: 7 }, duvida: { 'sob_f.R': .9, 'sob_d.R': .5, 'sob_d.L': -.5, franze: .2, 'palpi.L': .4, 'palp.L': .15, triste: .2, cabZ: 6 }, orgulho: { sorri: .4, sob_f: .4, palp: .28, queixinho: .3, cabX: -7 },
-    dor: { palp: .8, palpi: .8, sob_d: -.7, franze: 1, nojo: .7, largo: .7, sorri: .2, cabX: 4 }, susto: { palp: 1, palpi: .9, sob_d: -.8, franze: .8, largo: .6, nojo: .3, cabX: -7 }, chama: { sob_d: .7, sob_f: .8, palp: -.45 }, pensa: { sob_d: .25, 'sob_f.L': .5, franze: .3, queixinho: .35, olhoX: 14, olhoY: -8, cabY: 4 }, aperta: { queixinho: .5, triste: .2, sorri: .1 }, meio: { 'sorri.L': .45, 'palpi.L': .25 }, suspiro: { sob_d: .5, palp: .35, abre: .10, triste: .2, cabX: 4 }, treme: { queixinho: .8, triste: .5, sob_d: .5 }, mastiga: { queixinho: .4, 'bochecha': .5 }, bufa: { bochecha: 1, palp: .25, sob_d: .3 }
+    dor: { palp: .8, palpi: .8, sob_d: -.7, franze: 1, nojo: .7, largo: .7, sorri: .2, cabX: 4 }, susto: { palp: 1, palpi: .9, sob_d: -.8, franze: .8, largo: .6, nojo: .3, cabX: -7 }, chama: { sob_d: .7, sob_f: .8, palp: -.45 }, pensa: { sob_d: .25, 'sob_f.L': .5, franze: .3, queixinho: .35, olhoX: 14, olhoY: -8, cabY: 4 }, aperta: { queixinho: .5, triste: .2, sorri: .1 }, meio: { 'sorri.L': .45, 'palpi.L': .25 }, suspiro: { sob_d: .5, palp: .35, abre: .10, triste: .2, cabX: 4 }, treme: { queixinho: .8, triste: .5, sob_d: .5 }, mastiga: { queixinho: .4, 'bochecha': .5 }, bufa: { bochecha: 1, palp: .25, sob_d: .3 }, vesgo: { sob_d: .4, vesgo: 1, palp: -.2 }, cobica: { sorri: .7, palpi: .5, palp: .1, sob_f: .4, vesgo: .35 }
   };
   for (const k in CARAS) CARAS[k] = cara(CARAS[k]);
   /* sem etiqueta, adivinha pela pontuação e pelas palavras. Devolve [careta, força] */
@@ -95,7 +95,12 @@ const ROSTO = (() => {
     /* um olho só; a sobrancelha faz o serviço do outro */
     dita: { base: { 'sob_d.R': -.28, 'sob_f.R': .18, triste: .12, 'palpi.R': .12 }, boca: .35, ritmo: [1, 1.6], ganho: { 'sob_d.L': 0, 'sob_f.L': 0, 'palp.L': 0, 'palpi.L': 0, sorri: .75 }, vaga: 10, foge: [16, 10], pisca: [2.2, 5.5, .17, .10], tiques: [['duvida', .8, 1.1], ['nojo', .35, .6], ['aperta', .8, .9]], susto: .35, aoSusto: ['duvida', 1, 1.2] },
     quiteria: { base: { palp: .20, sob_d: .42, sob_f: -.35, triste: .28 }, boca: .31, fecha: 66, ritmo: [.85, 1.4], vel: 6, ganho: { palpi: .8 }, vaga: 12, foge: [12, 13], pisca: [1.6, 4.2, .24, .22], tiques: [['treme', .8, 1.2], ['mastiga', .9, 1.4], ['suspiro', .9, 1.3]], cada: [2.5, 6], treme: 1, susto: .8, reza: true },
-    jonas: { base: { palp: -.12, sob_d: .30, sob_f: .15, sorri: .10 }, boca: .42, amplo: { largo: 1.15, bico: 1.1, abre: 1.05 }, ritmo: [1.1, 2.1], vel: 15, ganho: { sob_d: 1.15, sob_f: 1.2 }, vaga: 34, foge: [24, 10], pisca: [.7, 2.6, .13, .38], tiques: [['surpresa', .6, .5], ['bufa', 1, .7], ['medo', .5, .6], ['riso', .7, .8], ['pensa', .8, .7]], cada: [1.2, 3.4], aceno: 1.8, susto: 1.7, lim: [30, 18] }
+    jonas: { base: { palp: -.12, sob_d: .30, sob_f: .15, sorri: .10 }, boca: .42, amplo: { largo: 1.15, bico: 1.1, abre: 1.05 }, ritmo: [1.1, 2.1], vel: 15, ganho: { sob_d: 1.15, sob_f: 1.2 }, vaga: 34, foge: [24, 10], pisca: [.7, 2.6, .13, .38], tiques: [['surpresa', .6, .5], ['bufa', 1, .7], ['medo', .5, .6], ['riso', .7, .8], ['pensa', .8, .7]], cada: [1.2, 3.4], aceno: 1.8, susto: 1.7, lim: [30, 18] },
+    /* cera: tudo chega atrasado e escorre */
+    monge: { base: { triste: .12, sob_d: .15 }, ritmo: [.8, 1.35], vel: 4, vaga: 5, foge: [9, 6], pisca: [3, 8, .62, .05], tiques: [['suspiro', 1, 1.8], ['chama', .8, 1.2], ['bufa', 1, 1.4], ['cansado', .8, 1.6]], cada: [3, 7], aceno: .6, susto: .7, lim: [11, 8], amplo: { abre: 1.05, bico: 1.05, largo: .9 } },
+    /* a boca estala, os olhos na ponta das hastes contam a verdade */
+    caranguejo: { ritmo: [1, 1.8], vel: 8, vaga: 16, foge: [18, 9], pisca: [1.6, 5, .2, .3], tiques: [['ironia', 1, 1], ['riso', .7, .9], ['duvida', 1, 1.1], ['vesgo', 1, .9], ['cobica', 1, 1.2]], cada: [2, 5], aceno: 0, susto: 1.2, lim: [24, 16] },
+    chaleira: { base: { sob_d: -.1 }, ritmo: [.95, 1.6], vel: 11, vaga: 7, foge: [14, 8], pisca: [2, 6, .16, .15], tiques: [['raiva', .5, .8], ['duvida', .9, 1], ['orgulho', .9, 1.2]], aceno: 1.2, susto: .5, lim: [20, 14] }
   };
   const jeito = n => { const k = { ...JEITO.padrao, ...JEITO[n] }; k.base = cara(k.base); const g = new Float32Array(NX).fill(1); for (const [c, v] of Object.entries(k.ganho)) { if (c in IX) g[IX[c]] = v; else { g[IX[c + '.R']] = v; g[IX[c + '.L']] = v; } } k.ganho = g; k.amploV = Float32Array.from(CF, c => k.amplo[c] ?? 1); return k; };
   const prontos = {}, MONTA = {};      // MONTA[nome]: { liga(f), poe(f, dt) } de quem não tem rosto de gente
@@ -186,6 +191,53 @@ const ROSTO = (() => {
       }
       let pit = 0; for (const [i, l] of LADO.entries()) { const e = c.bones['olho' + l]; if (!e) continue; const [yaw, p] = f.mira(e, f.alvoOlho ?? J.cam.position, (i ? 1 : -1) * (k.fora ?? 4), k.lim); gira(osso['olho' + l], p, yaw); pit = p; }
       for (const l of LADO) if (osso['palp' + l]) { const q = clamp(X('palp' + l) + clamp(pit * .022, -.12, .4), -1.2, 1), z = q < 0 ? q * k.abreP : q * k.fecha; gira(osso['palp' + l], lerp(z, k.fecha, f.fech)); const i = clamp(X('palpi' + l), 0, 1.1); gira(osso['palpi' + l], -(i * k.sobeP + f.fech * 7) - Math.min(0, pit) * -.3); }
+    }
+  };
+
+  /* ------------------------------------------------------------ quem não tem rosto de gente. Osso extra: guarda o lugar de origem, porque aqui ele também anda e estica */
+  const pega = (f, ...nomes) => { for (const n of nomes) { const b = f.c.bones[n]; if (b) { f.osso[n] = f.c.add[n] ??= Q(); b.userData.rosto0 = b.position.clone(); } } }, poe = (b, x, y, z) => { const p = b.userData.rosto0; b.position.set(p.x + x, p.y + y, p.z + z); };
+  const sopra = (f, x, z) => { for (const m of f.c.molas ?? []) if (/^chama/.test(m.b.name)) { m.v.x += x; m.v.z += z; } };
+  /* Monge: o buraco da boca estica e escorre, o olho fecha como cera quente, a chama obedece ao sopro da fala, e de vez em quando pinga do lábio */
+  MONTA.monge = {
+    liga(f) { pega(f, 'brasa.R', 'brasa.L', 'gota'); f.gota = { e: 0, t: R(2, 6), y: 0, v: 0 }; },
+    silaba(f, k) { sopra(f, R(-.5, .5) * k, 1.3 * k); f.gota.t -= .12; }, susto(f, k) { sopra(f, R(-2, 2) * k, 3 * k); f.gota.t = 0; },
+    poe(f, dt) {
+      const { s, x, c } = f, w = f.pele?.w, X = n => x[IX[n]], som = f.som, lento = f.cera = suave(f.cera ?? 0, .06 + .22 * som + .28 * (X('triste.R') + X('palp.R')), 2.2, dt), esc = Math.sin(f.t * .7) * .5 + .5;
+      if (w) {
+        w.abre = clamp(s[0] * 1.05 + X('abre') * 2, -.4, 1.3); w.bico = s[1]; w.largo = s[2] * .8 + X('largo') + .35 * (X('sorri.R') + X('sorri.L')) * .5; w.fecha = clamp(s[3] + (1 - som) * (.42 + .10 * Math.sin(f.t * 1.1)) + s[6] * .6 - X('abre') * 3, 0, 1); w.cai = lento + .12 * esc; w.bochecha = X('bochecha') + .3 * s[3] * som; w.franze = X('franze');
+        for (const l of LADO) { w['sorri' + l] = X('sorri' + l) * 1.1; w['triste' + l] = X('triste' + l); w['sob_d' + l] = X('sob_d' + l); w['sob_f' + l] = X('sob_f' + l); w['pisca' + l] = lerp(clamp(X('palp' + l) * .8 + X('palpi' + l) * .3, -.35, .9), 1, f.fech); }
+      }
+      for (const l of LADO) { const b = c.bones['brasa' + l]; if (!b) continue; const [yaw, p] = f.mira(b, J.cam.position, 0, f.k.lim); gira(f.osso['brasa' + l], p, yaw); }
+      if (som > .1) sopra(f, 0, s[0] * dt * 16 + s[6] * dt * 22);
+      const g = f.gota, b = c.bones.gota; if (b) { if ((g.t -= dt) < 0 && !g.v) { g.e = Math.min(1, g.e + dt * .55); if (g.e >= 1) g.v = .02; } if (g.v) { g.v += dt * 1.6; g.y += g.v * dt; if (g.y > .30) { g.y = g.v = g.e = 0; g.t = R(4, 11); } } const e = Math.max(.001, sm(0, 1, g.e)); b.scale.set(e, e * (1 + .5 * sm(.6, 1, g.e) - (g.v ? .4 : 0)), e); poe(b, 0, -g.y - .02 * s[0] - .03 * lento, .012 * sm(0, .05, g.y)); }
+    }
+  };
+  /* Caranguejo-Torre: abas e dedos da boca batem a cada sílaba; hastes sobem, caem, cruzam */
+  MONTA.caranguejo = {
+    liga(f) { pega(f, 'olho.R', 'olho.L', 'globo.R', 'globo.L', 'antena.R', 'antena.L', 'aba.R', 'aba.L', 'boca0.R', 'boca0.L', 'boca1.R', 'boca1.L'); f.ch = 0; }, silaba(f, k) { f.bat = k; }, susto(f, k) { f.cai = 1.1 * k; },
+    poe(f, dt) {
+      const { s, x, c } = f, X = n => x[IX[n]], som = f.som, t = f.t, mastiga = (1 - som) * Math.max(0, Math.sin(t * .8)) * (.5 + .5 * Math.sin(t * 9)); f.bat = suave(f.bat ?? 0, 0, 10, dt); f.cai = suave(f.cai ?? 0, 0, 1.6, dt); const ab = clamp(s[0] * 58 + s[2] * 14 + s[1] * 8 + mastiga * 9 + X('abre') * 90 + (X('sorri.R') + X('sorri.L')) * 5, -2, 74) * (1 - .9 * Math.min(1, s[3]));
+      for (const [i, l] of LADO.entries()) {
+        const k = i ? 1 : -1, tr = Math.sin(t * 38 + i * 2) * som; gira(f.osso['aba' + l], -s[1] * 10, k * ab, k * s[1] * -8);
+        gira(f.osso['boca0' + l], -s[0] * 26 - f.bat * 12 + tr * 7 + mastiga * 8, 0, k * (ab * .32 + s[2] * 14 - s[1] * 16 - s[3] * 8)); gira(f.osso['boca1' + l], -s[0] * 16 + Math.sin(t * 31 + i * 3) * som * 9 + mastiga * 6 * k, 0, k * (ab * .24 + f.bat * 14 - s[1] * 12));
+        /* hastes: sobrancelha para cima = haste em pé e alta; triste = cai para fora; raiva = para dentro e para a frente */
+        const sd = X('sob_d' + l), sf = X('sob_f' + l), tri = X('triste' + l), rai = Math.max(0, -sd), alto = clamp(.045 * (sd * .6 + sf) - .055 * tri - .03 * rai - .09 * f.cai + .012 * X('sorri' + l) - .10 * Math.max(0, X('palp' + l) - .5), -.12, .075); poe(c.bones['olho' + l], 0, alto + .006 * Math.sin(t * 2.1 + i * 1.4), 0);
+        gira(f.osso['olho' + l], rai * 15 + tri * 9 + X('cabX') * .7 - 8 * f.cai, X('cabY') * .6, k * -(tri * 24 - rai * 13 - X('vesgo') * 9) + X('cabZ') * .9);
+        gira(f.osso['antena' + l], -14 * sf + 16 * tri + Math.sin(t * 1.3 + i * 2) * 5 + f.bat * -10, k * (8 * Math.sin(t * .9 + i) + 14 * X('sorri' + l)), k * (-10 * tri + 6 * sd));
+        const b = c.bones['globo' + l], h = c.bones['olho' + l]; va.copy(J.cam.position); h.worldToLocal(va); va.sub(b.position); const o = f.ol, ya = Math.atan2(va.x, Math.max(.05, va.z)) / G, pi = -Math.atan2(va.y, Math.hypot(va.x, va.z)) / G, L = f.k.lim, so = i && o.livre ? -.5 : 1, yaw = clamp(ya * o.v + o.x * so + X('olhoX') - k * (6 * o.v * -1 + X('vesgo') * 20), -L[0], L[0]), p = clamp(pi * o.v + o.y * so + X('olhoY'), -L[1], L[1]); gira(f.osso['globo' + l], p, yaw);
+        const q = clamp(X('palp' + l) + p * .015, -1.2, 1); gira(f.osso['palp' + l] ?? qc, lerp(q < 0 ? q * 26 : q * 66, 74, f.fech)); gira(f.osso['palpi' + l] ?? qc, -clamp(X('palpi' + l), 0, 1.1) * 34 - f.fech * 20);
+      }
+    }
+  };
+  /* Cavaleiro Chaleira: o bocal bate como queixo, a tampa pula na sílaba forte e solta vapor, as brasas mudam de forma atrás das chapas */
+  MONTA.chaleira = {
+    liga(f) { pega(f, 'bocal', 'sobr.R', 'sobr.L', 'tampa'); f.tp = { x: 0, v: 0 }; }, silaba(f, k) { f.tp.v += 5.5 * k; if (f.d < 6 && k > .9) J.vaporChaleira?.(f.c, 1, 1); }, susto(f, k) { f.tp.v += 9 * k; J.vaporChaleira?.(f.c, 1, 1); },
+    poe(f, dt) {
+      const { s, x, c } = f, w = f.pele?.w, X = n => x[IX[n]], e = f.dono?.k ? f.dono : null, t = f.t, T_ = f.tp, q = clamp(s[0] * 15 + s[2] * 3 + s[1] * 5 + X('abre') * 14 + X('largo') * 4 + .5 * Math.sin(t * 1.7) + (f.golpe ?? 0) * 11, -.6, 17) * (1 - .92 * Math.min(1, s[3])); gira(f.osso.bocal, q, 0, Math.sin(t * 43) * s[4] * 1.6);
+      T_.v += (-T_.x * 420 - T_.v * 16) * dt; T_.x += T_.v * dt; if (T_.x < 0) { T_.x = 0; T_.v *= -.45; } if (!e) gira(f.osso.tampa, -Math.min(24, T_.x * 95));
+      for (const [i, l] of LADO.entries()) { const k = i ? 1 : -1, sd = X('sob_d' + l), sf = X('sob_f' + l), fe = X('palp' + l), b = c.bones['sobr' + l]; if (b) { poe(b, 0, clamp(.014 * (sd + sf) - .036 * Math.max(0, fe) - .012 * X('franze') - .034 * f.fech, -.04, .03), 0); gira(f.osso['sobr' + l], 0, 0, k * clamp(-sd * 11 + sf * 9 - X('triste' + l) * 5, -17, 17)); }
+        if (w) { const ri = clamp(X('sorri' + l) * .9 + X('palpi' + l) * .3, 0, 1); w['fecha' + l] = clamp(Math.max(f.fech, Math.max(0, fe) * .75), 0, 1); w['abre' + l] = clamp(-fe * 1.1 + .12 * f.som * s[0] + .08 * f.imp + .04 * Math.sin(t * 9), -.2, 1.1) * (1 - f.fech); w['riso' + l] = ri; w['triste' + l] = clamp(X('triste' + l) * .8 + Math.max(0, sd) * .45, 0, 1); w['raiva' + l] = clamp(-sd + X('franze') * .3, 0, 1); } }
+      if (w) { const [yaw, p] = f.mira(c.bones.bocal ?? c.bones.head, J.cam.position, 0, f.k.lim); w.olhaX = clamp(yaw / 20, -1, 1); w.olhaY = clamp(-p / 24, -.6, .8); }
     }
   };
 

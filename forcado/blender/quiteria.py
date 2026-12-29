@@ -5,12 +5,12 @@ PELE = dict(pele='#a88a70', pele2='#4c3428')
 def vincos(c, X, Y, Z):
     A = np.abs(X); w = c.noise((5, 5, 12), 3, 4); fr = sm(.05, -.10, Y); r = lambda a, b, l=.011, k=.7: c.dark(sm(l, 0, seg(A + (w - .5) * .03, Z + (w - .5) * .03, a, b)) * fr, k)
     for a, b in (((.24, .47), (.33, .40)), ((.25, .44), (.31, .33)), ((.20, .40), (.24, .27)), ((.26, .36), (.27, .20)), ((.17, .455), (.23, .43)), ((.10, .44), (.19, .41)), ((.05, .12), (.10, .05)), ((.20, .19), (.16, .08)), ((.12, .66), (.24, .63)), ((.02, .69), (.22, .69)), ((.02, .74), (.20, .75)), ((.02, .79), (.16, .81))): r(a, b)
-    c.dark(sm(.5, .95, np.sin(X * 190 + w * 4)) * sm(.05, .02, np.abs(Z - .262)) * (A < .12) * fr, .7); c.dark(sm(.5, .95, np.sin(X * 170 + w * 4)) * sm(.045, .02, np.abs(Z - .165)) * (A < .11) * fr, .55)
+    c.dark(sm(.5, .95, np.sin(X * 190 + w * 4)) * sm(.05, .02, np.abs(Z - .262)) * (A < .12) * fr, .16); c.dark(sm(.5, .95, np.sin(X * 170 + w * 4)) * sm(.045, .02, np.abs(Z - .165)) * (A < .11) * fr, .55)
     c.over(rgb('#5a3420'), sm(.60, .70, c.noise(22, 3, 15)) * .5); d = np.hypot(X - .20, Z - .245); c.over(rgb('#4a2a1c'), sm(.028, .018, d) * fr); c.H += .02 * sm(.03, 0, d) * fr
 H0 = V(0, -.215, 1.03)
-CB = Cabeca(H0, .235, larg=.98, boca=.105, sorriso=.012, cor_olho=dict(iris='#b8c4a8', fundo='#d8ccb0', ri=.50, rp=.16, veia=.8), brilho=.55, palp=dict(tilt=-12, cut=.30), olho=dict(r=.068, ex=.158, sai=.46, fora=.06),
+CB = Cabeca(H0, .235, larg=.98, boca=.105, sorriso=-.012, cor_olho=dict(iris='#b8c4a8', fundo='#d8ccb0', ri=.50, rp=.16, veia=.8), brilho=.55, palp=dict(tilt=-12, cut=.30), olho=dict(r=.068, ex=.158, sai=.46, fora=.06),
     linhas=dict(queixo0=dict(f=.40, w=.17), queixo=dict(f=.50, w=.20), sulco=dict(f=.415, w=.24), labio_i=dict(f=.395, w=.265), boca_i=dict(f=.375, w=.28), oco=dict(f=.375, w=.28), boca_s=dict(f=.375, w=.28), labio_s=dict(f=.392, w=.285), filtro=dict(f=.392, w=.30), narina=dict(f=.40, w=.32, nariz=.150, asa=.42), ponta=dict(nariz=.205, asa=.24), maca=dict(f=.415, w=.372, nariz=.155, asa=.10), palp_i=dict(nariz=.115), olho=dict(nariz=.075, orb=.055), sobr=dict(f=.448, nariz=.022)),
-    tinta=dict(**PELE, labio='#5e3630', cabelo='#9a948a', sobr=(.592, .016, -.1, .0), rugas=1., olheira=.55, naso=.95, suave=.25, extra=vincos, seed=11), dente=dict(n=5, col='#9a8450', f=.36))
+    tinta=dict(**PELE, labio='#5e3630', cabelo='#9a948a', sobr=(.592, .016, -.1, .0), rugas=1., olheira=.55, naso=.95, suave=.25, extra=vincos, seed=11), dente=dict(n=5, col='#9a8450', z1=.198, zi=.200))
 @painter
 def olho_leite(c): d = 1 - c.v; n = c.noise(60, 3); c.col(rgb('#8a94a0'), rgb('#d4dce0'), sm(.9, .1, d) * .7 + .3 * n); c.dark(sm(.82, 1., d), .8); c.over(rgb('#7a2c26'), sm(.6, 1., d) * n * .5)
 for p in CB.pecas:
@@ -67,7 +67,7 @@ def dedilha(base, dur, n, amp=(16, 20, 10)):
     def g(t): x = (t * n / dur) % 1; k = float(sm(0, .22, x) - sm(.35, 1., x)); f = base['f']; p = base['p']; return {**base, 'p': (p[0], p[1], p[2] - .010 * k), 'f': (f[0] + amp[0] * k, f[1] + amp[1] * k, f[2] + amp[2] * k)}
     return g
 B0 = {'hips': (4, 0, 0), 'chest': (6, 0, 0), 'head': (4, 0, 0)}; R0 = (0, 0, -.012)
-def reza_baixo(t): a, r = tremor(4.0)(t); return soma(a, {'queixo': (2. + 2. * math.sin(2 * math.pi * 11 * t / 4.) * (.6 + .4 * S(t / 4.)), 0, 0)}), r
+reza_baixo = tremor(4.0)                                  # o murmúrio da reza é da boca viva (web/rosto.js)
 idle = A.clipe(4.0, [(0, B0, (-.008, 0, -.012)), (1.0, {'hips': (4, 1, 1), 'chest': (7, 2, 2), 'head': (12, 5, 3)}, (.006, 0, -.014)), (1.9, {'hips': (4, 1, 2), 'chest': (6, 2, 3), 'head': (4, 9, -6)}, (.012, 0, -.012)), (2.5, {'hips': (4, 0, 1), 'chest': (5, 1, 1), 'head': (0, 12, -8)}, (.008, 0, -.010)), (3.1, {'hips': (4, 0, 0), 'chest': (7, -1, -1), 'head': (11, -3, 2)}, (-.004, 0, -.014)), (4.0, B0, (-.008, 0, -.012))], R=dedilha(RR, 4., 5), extra=reza_baixo)
 # falas: dedo torto que cutuca o ar; aperta o xale; mostra a caveirinha
 DEDO = lambda dz=0., dy=0., a=0.: K((.150, -.36 + dy, .93 + dz), (-.22, -.80, .55 + a), (-.95, .2, -.1), (22, 26, -20), (.75, .4, -.6))

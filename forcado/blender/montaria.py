@@ -2,7 +2,7 @@
 Um bicho usado: marcado a ferro, com lanças velhas que nunca saíram, uma presa quebrada e um olho cego.
 Olha para -Y. Os ossos r{R,L}0..6 (rédeas de corrente) são movidos por corda física em web/inimigos/montaria.js."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import *; from mats import *; from anima import *
+from kit import *; from mats import *; from anima import *; from caretas import *
 RG = np.random.default_rng(11); un = lambda v: np.array(v, float) / (np.linalg.norm(v) + 1e-9)
 
 # ------------------------------------------------------------------ forma do corpo: y, topo, fundo, meia largura
@@ -172,7 +172,7 @@ def parts():
     for s in 'LR': u = unhas(s, .36, -.47, 'hand.' + s) + unhas(s, .33, .975, 'foot.' + s); P += u if s == 'L' else [igual(a, b) for a, b in zip(u, UN)]; UN = u
     # ---- cabeça
     an = [((0, *CA[1:]), 0, 0, -CD)] + [(tuple(CA + CD * s), rx, ry, -CD) for s, rx, ry in TC] + [(tuple(CA + CD * 1.352), 0, 0, -CD)]
-    h = loft('cabeca', an, n=16, front=(0, 0, 1), paint='cara', deform=molda_cab, angle=58, res=1.75); h.bones = [{'snout': 1.} if (v - CA) @ CD > 1.15 else {'head': .5, 'snout': .5} if (v - CA) @ CD > 1.0 else {'head': 1.} if (v - CA) @ CD > .1 else {'head': .5, 'neck': .5} for v in h.v]; P.append(h)
+    an = adensa(an, 4, 7); h = loft('cabeca', an, n=20, front=(0, 0, 1), paint='cara', deform=molda_cab, angle=58, res=1.75); h.bones = [{'snout': 1.} if (v - CA) @ CD > 1.15 else {'head': .5, 'snout': .5} if (v - CA) @ CD > 1.0 else {'head': 1.} if (v - CA) @ CD > .1 else {'head': .5, 'neck': .5} for v in h.v]; P.append(h)
     P.append(loft('queixo', [(tuple(cab(.18, 0, -.24)), 0, 0, -CD), (tuple(cab(.22, 0, -.27)), .29, .15, -CD), (tuple(cab(.50, 0, -.262)), .235, .125, -CD), (tuple(cab(.80, 0, -.215)), .158, .09, -CD), (tuple(cab(1.05, 0, -.178)), .122, .066, -CD), (tuple(cab(1.17, 0, -.165)), .10, .045, -CD), (tuple(cab(1.19, 0, -.16)), 0, 0, -CD)], n=10, bone='jaw', front=(0, 0, 1), paint='queixo', res=1.3, angle=60))
     # presas: a esquerda inteira e enorme; a direita quebrada, com um anel de ouro que alguém pôs para esconder
     TU = [((.115, -1.60, .925), .058), ((.215, -1.685, .925), .062), ((.315, -1.775, 1.01), .058), ((.375, -1.80, 1.17), .050), ((.385, -1.755, 1.34), .038), ((.350, -1.66, 1.49), .023), ((.295, -1.565, 1.585), 0)]
@@ -182,7 +182,7 @@ def parts():
     for k, s in ((-1, '.R'), (1, '.L')):
         p = loft('canino' + s, [(tuple(cab(.90, k * .150, -.085)), .034, .038), (tuple(cab(.93, k * .225, -.055)), .036, .038), (tuple(cab(.93, k * .275, .02)), .026, .026), (tuple(cab(.89, k * .285, .095)), 0, 0)], n=6, bone='head', paint='presa', res=1.4, angle=70, lv=1.4); P.append(p)
         # olho: o esquerdo é uma brasa; o direito, cego e leitoso
-        o = cab(.475, k * .272, .178); d = (k * .88, -.42, .26); cor = ('#ffb02a', '#7a1c04') if k > 0 else ('#a9b4b0', '#525a58'); P.append(eye('olho' + s, tuple(o), d, .058, 'head', cor, slit=.35 if k > 0 else 0, n=10, glow=1. if k > 0 else .35)); P.append(lid('palpebra' + s, tuple(o), d, .058, 'head', 'cara', tilt=-k * 26, cut=.12 if k > 0 else .30, lv=.6))
+        o = cab(.475, k * .272, .178); d = (k * .88, -.42, .26); cor = ('#ffb02a', '#7a1c04') if k > 0 else ('#a9b4b0', '#525a58'); P.append(eye('olho' + s, tuple(o), d, .058, 'olho' + s, cor, slit=.35 if k > 0 else 0, n=10, glow=1. if k > 0 else .35)); P.append(lid('palpebra' + s, tuple(o), d, .058, 'palp' + s, 'cara', tilt=-k * 26, cut=.12 if k > 0 else .30, lv=.6))
         # orelha: a direita rasgada
         e0 = cab_pele(.10, k * 40, -.03); e1, e2, e3 = e0 + V(k * .11, .03, .14), e0 + V(k * .20, .07, .27), e0 + V(k * (.25 if k > 0 else .20), .12, .43 if k > 0 else .32); P.append(loft('orelha' + s, [(tuple(e0), .05, .035), (tuple(e1), .125, .030), (tuple(e2), .10 if k > 0 else .075, .024), (tuple(e3), 0, 0)], n=7, bone='ear' + s, front=(k * .45, -1, 0), paint='orelha', res=1.3, angle=75, lv=.9))
     # ---- crina: cerdas duras da testa à cernelha e do fim da sela à garupa (quatro moldes de pintura)
@@ -236,11 +236,16 @@ def parts():
         h = loft('haste' + nm, [(tuple(p0), .024, .024), (tuple(b + d * L * .5), .027, .027), (tuple(b + d * L), .025, .025), (tuple(b + d * (L + (.09 if q else .02)) + (V(.012, .01, 0) if q else 0)), 0, 0)], n=5, bone=nm, paint='wood', col='#5e4630', seed=j, res=.8, lv=1.15); P.append(h if q not in base else igual(h, base[q])); base.setdefault(q, h)
         if j in (0, 2): P.append(loft('ferro' + nm, [(tuple(p0 - d * .34), 0, 0), (tuple(p0 - d * .12), .055, .014), (tuple(p0 - d * .02), .034, .022), (tuple(p0 + d * .08), .030, .030)], n=6, bone=nm, paint='metal', tint='#77736a', rust=.6, res=.8))
         if j == 0: P.append(plate('flamula', [(0, 0), (.34, -.03), (.30, -.10), (.44, -.20), (.24, -.19), (0, -.16)], 0, at=tuple(b + d * L * .92), R=eul(0, 0, 80), bone='fita', paint='cloth', col='#6e2a26', folds=2, two=True, res=1., lv=1.1))
+    # caretas: beiço levanta por cima das presas, couro do focinho dobra, testa pesa sobre os olhos
+    ca = acha(P, 'cabeca'); eu_ = lambda v: ((v - CA) @ CD, (v - CA) @ CF)
+    for k, s in ((-1, '.R'), (1, '.L')):
+        campo(ca, 'nojo' + s, cab(.96, k * .17, -.10), (.10, .20, .16), CF * .062 + V(k * .020, 0, 0)); campo(ca, 'franze', cab(.40, k * .20, .30), (.13, .16, .16), CF * -.050 + CD * .045); campo(ca, 'sob_d' + s, cab(.42, k * .15, .32), (.10, .14, .14), CF * .055)
+    campo(ca, 'ruga', cab(.86, 0, .18), (.24, .26, .26), lambda v: (CF * (.020 + .020 * math.sin(eu_(v)[0] * 44)) - CD * .030) if eu_(v)[1] > .04 else V(0, 0, 0))
     return P
 
 # ------------------------------------------------------------------ ossos
 def ossos():
-    b = [('root', None, (0, 0, 0), (0, 0, .3)), ('hips', 'root', (0, .80, 1.40), (0, .42, 1.50)), ('lombo', 'hips', (0, .42, 1.50), (0, -.02, 1.52)), ('chest', 'lombo', (0, -.02, 1.52), (0, -.62, 1.60)), ('costela', 'chest', (0, 0, 1.36), (0, 0, 1.5)), ('neck', 'chest', (0, -.62, 1.60), (0, -.96, 1.52)), ('head', 'neck', (0, -.96, 1.52), tuple(cab(.8, 0, 0))), ('jaw', 'head', tuple(cab(.30, 0, -.20)), tuple(cab(1.1, 0, -.18))), ('snout', 'head', tuple(cab(1.02, 0, 0)), tuple(cab(1.3, 0, 0)))]
+    b = [('root', None, (0, 0, 0), (0, 0, .3)), ('hips', 'root', (0, .80, 1.40), (0, .42, 1.50)), ('lombo', 'hips', (0, .42, 1.50), (0, -.02, 1.52)), ('chest', 'lombo', (0, -.02, 1.52), (0, -.62, 1.60)), ('costela', 'chest', (0, 0, 1.36), (0, 0, 1.5)), ('neck', 'chest', (0, -.62, 1.60), (0, -.96, 1.52)), ('head', 'neck', (0, -.96, 1.52), tuple(cab(.8, 0, 0))), ('jaw', 'head', tuple(cab(.30, 0, -.20)), tuple(cab(1.1, 0, -.18))), ('snout', 'head', tuple(cab(1.02, 0, 0)), tuple(cab(1.3, 0, 0))), *[o for s, k in (('.R', -1), ('.L', 1)) for o in ossos_olho(s, cab(.475, k * .272, .178), (k * .88, -.42, .26))[:2]]]
     for k, s in ((-1, '.R'), (1, '.L')): e0 = cab_pele(.10, k * 40, -.03); b.append(('ear' + s, 'head', tuple(e0), tuple(e0 + V(k * .2, .07, .3))))
     b += [('tail', 'hips', (0, 1.29, 1.50), (.02, 1.44, 1.10)), ('tail2', 'tail', (.02, 1.44, 1.10), (.05, 1.47, .75))]
     for k, s in ((-1, '.R'), (1, '.L')):

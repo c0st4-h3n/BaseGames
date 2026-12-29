@@ -13,6 +13,12 @@ def tiles(c):
 @painter
 def window(c):
     c.col(rgb('#c8400c'), rgb('#ffce5a'), sm(.7, .0, np.hypot((c.u - .5) * 1.6, c.v - .35))); g = np.maximum(sm(.07, .04, np.abs(c.u - .5)), np.maximum(sm(.05, .03, np.abs(c.v - .35)), sm(.05, .03, np.abs(c.v - .7)))); c.dark(g, .9); c.dark(sm(.12, .02, np.minimum(np.minimum(c.u, 1 - c.u), c.v)), .7)
+@painter
+def globo(c, cols, slit=0.): c.v = np.clip((c.v - .274) / .726, 0, 1); PAINT['iris'](c, cols, slit)       # olho de esfera funda: pode girar dentro da pálpebra sem mostrar a borda
+@painter
+def aba(c): shell(c, '#d06a48'); c.over(rgb('#e2cfa0'), sm(.72, .95, c.u)); c.dark(sm(.10, .0, np.abs((c.v * 4) % 1 - .5) * .25) * sm(.5, .8, c.u), .5); c.dark(sm(.12, 0, c.u), .6)
+@painter
+def goela(c): r = np.hypot((c.u - .5) * 2, (c.v - .5) * 2); c.col(rgb('#1c0406'), rgb('#a02a1c'), sm(.45, 1., r) * (.6 + .6 * c.noise(40)))
 def parts():
     P = []; B = 'corpo'
     # torre inclinada para trás
@@ -32,9 +38,15 @@ def parts():
     P.append(loft('carapaca', [((0, .30, .62), .30, .22), ((0, .02, .60), .44, .27), ((0, -.22, .58), .42, .24), ((0, -.42, .53), .30, .16), ((0, -.50, .50), .18, .09), ((0, -.52, .49), 0, 0)], n=12, bone=B, paint='shell', front=(0, 0, 1), res=1.2, angle=70))
     for s, k in (('.R', -1), ('.L', 1)):
         e0, e1, e2 = V(k * .13, -.40, .64), V(k * .19, -.50, .84), V(k * .21, -.54, .98)
-        P.append(loft('haste' + s, [(e0, .045, .045), (e1, .03, .03), (e2, .036, .036)], n=6, bone='olho' + s, paint='shell')); P.append(eye('olho' + s, tuple(e2 + V(0, -.01, .03)), (k * .12, -1, .12), .078, 'olho' + s, ('#8dff9a', '#127a5a'), n=10)); P.append(lathe('nuca' + s, [(.082, 0), (.07, .04), (.04, .07), (0, .078)], at=tuple(e2 + V(0, -.008, .03)), R=zto((-k * .12, 1, -.12)), n=9, bone='olho' + s, paint='shell')); P.append(lid('palp' + s, tuple(e2 + V(0, -.01, .03)), (k * .12, -1, .12), .078, 'olho' + s, 'shell', tilt=-k * 14, cut=.18))
-        P.append(loft('antena' + s, [(V(k * .07, -.50, .58), .014, .014), (V(k * .16, -.78, .86), .009, .009), (V(k * .38, -.98, .92), 0, 0)], n=4, bone='olho' + s, paint='shell'))
-        for j in range(2): P.append(loft(f'boca{j}' + s, [(V(k * (.05 + .06 * j), -.49, .50), .034, .028), (V(k * (.06 + .07 * j), -.56, .42), .028, .022), (V(k * (.03 + .05 * j), -.58, .33), 0, 0)], n=5, bone=B, paint='shell', col='#8a3a2c'))
+        P.append(loft('haste' + s, [(e0 + V(k * -.015, .03, -.12), .05, .05), (e0, .045, .045), (e1, .03, .03), (e2, .036, .036)], n=6, bone='olho' + s, paint='shell')); ce, dr, r = tuple(e2 + V(0, -.01, .03)), (k * .12, -1, .12), .078
+        P.append(lathe('olho' + s, [(r * .80, -r * .55), (r, 0), (r * .93, r * .36), (r * .7, r * .7), (r * .37, r * .92), (0, r)], at=ce, R=zto(dr), n=10, bone='globo' + s, paint='globo', cols=('#8dff9a', '#127a5a'), glow=1., res=1.6)); P.append(lathe('nuca' + s, [(.084, .012), (.082, 0), (.07, .04), (.04, .07), (0, .078)][1:], at=tuple(e2 + V(0, -.008, .03)), R=zto((-k * .12, 1, -.12)), n=9, bone='olho' + s, paint='shell'))
+        P.append(lid('palp' + s, ce, dr, r, 'palp' + s, 'shell', tilt=-k * 14, cut=.18)); P.append(lid('palpi' + s, ce, dr, r, 'palpi' + s, 'shell', tilt=180, cut=.66, n=7)); P[-1].two = False
+        P.append(loft('antena' + s, [(V(k * .07, -.50, .58), .014, .014), (V(k * .16, -.78, .86), .009, .009), (V(k * .38, -.98, .92), 0, 0)], n=4, bone='antena' + s, paint='shell'))
+        for j in range(2): P.append(loft(f'boca{j}' + s, [(V(k * (.05 + .06 * j), -.49, .50), .034, .028), (V(k * (.06 + .07 * j), -.56, .42), .028, .022), (V(k * (.03 + .05 * j), -.58, .33), 0, 0)], n=5, bone=f'boca{j}' + s, paint='shell', col='#a04a36'))
+        # abas da boca: duas portas de casca, dentadas no meio, por cima da goela
+        ab = [[(k * x, -.522 - .036 * math.sin(math.pi * min(1, u * .8 + .1)) - .012 * (1 - abs(z)), .512 + .080 * z - .014 * u * (z > 0)) for u, x in ((0, .124), (.33, .088), (.68, .045), (1, .003 + (.020 if i % 2 else 0)))] for i, z in enumerate((-1, -.5, 0, .5, 1))]
+        P.append(grid('aba' + s, ab, bone='aba' + s, paint='aba', two=True, res=1.6, angle=60)); P[-1].ao = .95
+        if k > 0: P[-1].f = [q[::-1] for q in P[-1].f]; P[-1].uv = [q[::-1] for q in P[-1].uv]
         # pinças: a direita é enorme
         big = 1.35 if k < 0 else .95; a0, a1, a2 = V(k * .36, -.26, .55), V(k * .62, -.46, .62), V(k * .56, -.78, .60)
         P.append(loft('braco' + s, [(a0, .09, .09), (a0 * .4 + a1 * .6, .105 * big, .10 * big), (a1, .085 * big, .085 * big)], n=8, bone='arm' + s, paint='shell')); P.append(loft('fore' + s, [(a1 + V(k * .02, .05, 0), .05, .05), (a1, .095 * big, .095 * big), (a2, .085 * big, .085 * big)], n=8, bone='fore' + s, paint='shell'))
@@ -43,10 +55,12 @@ def parts():
         q0 = o + d * .24 * big + V(-k * .09, 0, .0) * big; P.append(loft('polegar' + s, [(q0 - d * .05, .05 * big, .05 * big), (q0 + d * .08 * big + V(-k * .035, 0, 0) * big, .05 * big, .052 * big), (q0 + d * .2 * big + V(-k * .03, 0, 0) * big, .034 * big, .035 * big), (q0 + d * .33 * big + V(k * .035, 0, 0) * big, 0, 0)], n=7, bone='dedo' + s, paint='shell', front=(0, 0, 1), angle=65))
         for j, (y, rr) in enumerate(((-.12, .62), (.12, .74), (.36, .72))):
             a, b, c_, d_ = V(k * .36, y, .52), V(k * (rr - .06), y - .06 + .12 * j, .80 - .05 * j), V(k * (rr + .26), y - .16 + .2 * j, .42), V(k * (rr + .30), y - .24 + .26 * j, .0); P.append(loft(f'perna{j}a' + s, [(a, .06, .07), (b, .062, .075)], n=7, bone=f'perna{j}' + s, paint='shell')); P.append(loft(f'perna{j}b' + s, [(d_, 0, 0), (d_ * .8 + c_ * .2, .022, .026), (c_, .046, .055), (b, .06, .07), (b + V(-k * .03, 0, .03), .02, .02)], n=7, bone=f'tibia{j}' + s, paint='shell'))
+    P.append(plate('goela', [(.112 * math.sin(rad(a)), .512 + .070 * math.cos(rad(a))) for a in range(0, 360, 36)], 0, at=(0, -.526, 0), bone=B, paint='goela', glow=.55, res=1.2)); P[-1].ao = .6
     return P
 bones = [('root', None, (0, 0, 0), (0, 0, .2)), ('corpo', 'root', (0, 0, .55), (0, 0, .8)), ('torre', 'corpo', (0, .3, .7), (0, .3, 1.5))]
 for s, k in (('.R', -1), ('.L', 1)):
-    bones += [('olho' + s, 'corpo', (k * .13, -.4, .62), (k * .2, -.5, .95)), ('arm' + s, 'corpo', (k * .36, -.26, .55), (k * .62, -.46, .62)), ('fore' + s, 'arm' + s, (k * .62, -.46, .62), (k * .56, -.78, .6)), ('hand' + s, 'fore' + s, (k * .56, -.78, .6), (k * .5, -1.1, .68)), ('dedo' + s, 'hand' + s, (k * .45, -.98, .68), (k * .4, -1.2, .72))]
+    ce = (k * .21, -.55, 1.01); fr = (k * .21, -.75, 1.03)
+    bones += [('olho' + s, 'corpo', (k * .13, -.4, .62), (k * .2, -.5, .95)), ('globo' + s, 'olho' + s, ce, fr), ('palp' + s, 'olho' + s, ce, fr), ('palpi' + s, 'olho' + s, ce, fr), ('antena' + s, 'olho' + s, (k * .07, -.50, .58), (k * .16, -.78, .86)), ('aba' + s, 'corpo', (k * .124, -.52, .505), (k * .124, -.60, .505)), *[(f'boca{j}' + s, 'corpo', (k * (.05 + .06 * j), -.49, .50), (k * (.06 + .07 * j), -.56, .42)) for j in range(2)], ('arm' + s, 'corpo', (k * .36, -.26, .55), (k * .62, -.46, .62)), ('fore' + s, 'arm' + s, (k * .62, -.46, .62), (k * .56, -.78, .6)), ('hand' + s, 'fore' + s, (k * .56, -.78, .6), (k * .5, -1.1, .68)), ('dedo' + s, 'hand' + s, (k * .45, -.98, .68), (k * .4, -1.2, .72))]
     for j, (y, rr) in enumerate(((-.12, .62), (.12, .74), (.36, .72))): b_, d_ = (k * (rr - .06), y - .06 + .12 * j, .80 - .05 * j), (k * (rr + .30), y - .24 + .26 * j, .0); bones += [(f'perna{j}' + s, 'corpo', (k * .36, y, .52), b_), (f'tibia{j}' + s, f'perna{j}' + s, b_, d_), (f'pe{j}' + s, f'tibia{j}' + s, d_, tuple(V(*d_) + V(k * .05, 0, 0)))]
 E = Esq(bones); DR, DL = V(.18, -.95, .28), V(-.18, -.95, .28); NR, NL = V(1, .19, 0), V(-1, .19, 0); WR, WL = V(-.56, -.78, .60), V(.56, -.78, .60); M = Maos(E, R=(WR, DR, NR), L=(WL, DL, NL))
 # ------------------------------------------------------------------ animação: uma casa que faz pechincha. Corpo pesado balança, a torre chega atrasada, cada olho cuida de um assunto.

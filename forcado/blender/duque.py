@@ -5,7 +5,7 @@ PELE = dict(pele='#c2a48a', pele2='#7c5a48')
 def nariz_cao(c, X, Y, Z): c.over(rgb('#3a2626'), sm(.075, .02, np.hypot(X, (Z - .335) * 1.1)) * (Y < -.42) * .62); c.dark(sm(.10, .0, np.abs(X)) * sm(.05, .02, np.abs(Z - .272)) * (Y < -.38), .15)
 CB = Cabeca((0, -.045, 1.80), .30, larg=.86, boca=.145, sorriso=.026, cor_olho=dict(iris='#d89a32', fundo='#cbbfa4', ri=.60, rp=.24), brilho=.55, palp=dict(tilt=-9., cut=.42), olho=dict(r=.064, ex=.158, sai=.42, fora=.06),
     linhas=dict(queixo0=dict(f=.37, w=.21), queixo=dict(f=.45, w=.235), sulco=dict(w=.27), labio_i=dict(w=.29), narina=dict(nariz=.10, f=.41), ponta=dict(nariz=.185, zf=.335), maca=dict(nariz=.125, w=.375), palp_i=dict(nariz=.085), olho=dict(nariz=.06), palp_s=dict(nariz=.045), sobr=dict(nariz=.03), testa=dict(f=.40), alto=dict(f=.33)),
-    tinta=dict(**PELE, labio='#62302a', cabelo='#4c433c', sobr=(.612, .017, -.10, .012), rugas=.42, olheira=.55, naso=.75, extra=nariz_cao, seed=3), dente=dict(can=.035, z1=.184, f=.400, col='#e0d4ac', n=9))
+    tinta=dict(**PELE, labio='#62302a', cabelo='#4c433c', sobr=(.612, .017, -.10, .012), rugas=.42, olheira=.55, naso=.75, extra=nariz_cao, seed=3), dente=dict(can=.022, z1=.190, col='#e0d4ac', n=9))
 
 @painter
 def brasao(c):

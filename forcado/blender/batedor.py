@@ -1,7 +1,7 @@
 """Batedor: camponês forçado a espantar a caça. Saco de aniagem na cabeça, trompa de chifre costurada na boca, matraca, tocha apagando.
 Traz também as ajudas de animação usadas por ele e pelo besteiro: maos() (mão por alvo) e pisa() (pé preso ao chão do mundo, mesmo com avanço)."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import *; from mats import *; from anima import *
+from kit import *; from mats import *; from anima import *; from caretas import *
 
 # ------------------------------------------------------------------ ajudas de animação
 nrm = lambda v: V(*v) / (np.linalg.norm(V(*v)) + 1e-9)
@@ -168,7 +168,7 @@ def parts():
     # ---- cabeça
     def amassa(p):
         a = math.atan2(p[0], -(p[1] + .2)); k = 1 + .035 * math.sin(a * 3 + p[2] * 9) + .05 * math.sin(a * 7) * max(0, 1 - abs(p[2] - 1.36) / .07); p[0] *= k; p[1] = (p[1] + .2) * k - .2; return p
-    P.append(loft('saco', [((0, -.12, 1.262), .185, .175, (0, 0, 1)), ((0, -.13, 1.325), .112, .108, (0, 0, 1)), ((0, -.165, 1.385), .165, .168, (0, 0, 1)), ((0, -.20, 1.465), .205, .205, (0, 0, 1)), ((.004, -.21, 1.56), .214, .212, (0, 0, 1)), ((.008, -.20, 1.655), .200, .192, (0, 0, 1)), ((.008, -.18, 1.728), .182, .140, (0, 0, 1)), ((.008, -.165, 1.782), .160, .060, (0, 0, 1)), ((.008, -.16, 1.796), 0, 0)], n=14, bone=H, paint='saco', deform=amassa, res=1.6, angle=66))
+    P.append(loft('saco', adensa([((0, -.12, 1.262), .185, .175, (0, 0, 1)), ((0, -.13, 1.325), .112, .108, (0, 0, 1)), ((0, -.165, 1.385), .165, .168, (0, 0, 1)), ((0, -.20, 1.465), .205, .205, (0, 0, 1)), ((.004, -.21, 1.56), .214, .212, (0, 0, 1)), ((.008, -.20, 1.655), .200, .192, (0, 0, 1)), ((.008, -.18, 1.728), .182, .140, (0, 0, 1)), ((.008, -.165, 1.782), .160, .060, (0, 0, 1)), ((.008, -.16, 1.796), 0, 0)], 2, 6), n=18, bone=H, paint='saco', deform=amassa, res=1.6, angle=66))
     P.append(loft('no', [((0, -.13, 1.305), .118, .114, (0, 0, 1)), ((0, -.13, 1.325), .134, .130, (0, 0, 1)), ((0, -.13, 1.345), .120, .116, (0, 0, 1))], n=10, bone=H, paint='corda', res=1.1)); P.append(plate('no_p', [(-.012, 0), (.012, 0), (.016, -.13), (.004, -.16), (-.014, -.12)], .014, at=(-.055, -.262, 1.325), R=eul(6, 9, -12), bone=H, paint='corda'))
     # pontas do saco: uma em pé, outra caída (mola)
     P.append(tubo('ponta.R', [((-.090, -.168, 1.735), .060, .062), ((-.165, -.162, 1.752), .046, .034), ((-.232, -.152, 1.742), .027, .017), ((-.268, -.146, 1.722), 0, 0)], n=6, ini=(0, -1, 0), bone=[H, 'ponta.R', 'ponta.R', 'ponta.R'], paint='saco', rosto=False, angle=75)); P.append(tubo('ponta.L', [((.105, -.168, 1.735), .060, .062), ((.182, -.160, 1.738), .048, .036), ((.236, -.150, 1.690), .030, .020), ((.252, -.145, 1.628), 0, 0)], n=6, ini=(0, -1, 0), bone=[H, 'ponta.L', 'ponta.L', 'ponta.L'], paint='saco', rosto=False, angle=75))
@@ -176,6 +176,12 @@ def parts():
     # trompa: sai da boca costurada e vira para a esquerda dele
     tr = [(.0, -.36, 1.445), (.018, -.445, 1.412), (.066, -.530, 1.382), (.140, -.590, 1.374), (.222, -.622, 1.402), (.285, -.634, 1.462)]; rr = [.024, .030, .037, .046, .057, .074]
     P.append(tubo('trompa', [(q, r, r) for q, r in zip(tr, rr)] + [((.281, -.633, 1.458), .058, .058, (.063, -.012, .06)), ((.215, -.618, 1.396), .02, .02, (.075, -.025, .035))], n=8, bone='trompa', paint='chifre', res=1.15, angle=62)); P.append(tubo('aro', [((.268, -.632, 1.444), .074, .074), ((.284, -.634, 1.462), .083, .083), ((.290, -.635, 1.470), .075, .075)], n=8, bone='trompa', paint='metal', tint='#8a6a3a', rust=.5)); P.append(tubo('laco', [((.050, -.505, 1.392), .040, .040), ((.066, -.530, 1.383), .046, .046), ((.082, -.546, 1.379), .042, .042)], n=7, bone='trompa', paint='corda'))
+    # caretas: o pano da boca suga e estufa com o fôlego, a testa do saco franze, os furos dos olhos apertam
+    sa, ol = acha(P, 'saco'), acha(P, 'olho.R', 'olho.L'); tudo = sa + ol; campo(tudo, 'sopro', (.0, -.40, 1.475), (.12, .12, .060), (0, -.046, 0)); campo(tudo, 'franze', (-.005, -.42, 1.625), (.12, .12, .045), (0, -.020, -.030)); campo(sa, 'lab_i', (0, -.38, 1.42), (.09, .12, .04), (0, -.012, -.020))
+    for s, k in (('.R', -1), ('.L', 1)):
+        campo(tudo, 'sopro', (k * .15, -.32, 1.465), (.07, .11, .070), (k * .036, -.016, 0)); campo(tudo, 'sob_d' + s, (k * .045, -.42, 1.61), (.05, .1, .045), (0, 0, .026)); campo(tudo, 'sob_f' + s, (k * .13, -.39, 1.61), (.05, .1, .045), (0, 0, .026))
+        for p in acha(P, 'olho' + s): c = p.v.mean(0); campo(p, 'fecha' + s, c, 9, lambda v, c=c: (0, 0, (c[2] - v[2]) * .88)); campo(p, 'abre' + s, c, 9, lambda v, c=c: tuple((v - c) * V(.35, 0, .35)))
+    gira(P, np.array(_cM) @ np.diag(_cE))
     for p in P: p.v = np.array([cabeca(v) for v in p.v])
     # ---- tronco
     def cor(p): k = math.exp(-((p[0] + .07) ** 2 + (p[1] - .27) ** 2 + (p[2] - 1.25) ** 2) / .022); p += V(-.02, .13, .085) * k; return p

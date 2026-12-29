@@ -7,7 +7,7 @@ Animação: a arma guia as mãos. Nas poses há chaves que não são ossos, em m
   mR, aR  ponto e direção da lança na mão direita (ou só o punho);  sL  onde a esquerda pega, em m pelo cabo;  wL  1 = no cabo, 0 = livre em mL
   hW  rotação da cabeça no mundo (o olhar não se perde quando o tronco dobra);  gR, gL  0 punho fechado, 1 mão aberta"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import *; from mats import *; from anima import *
+from kit import *; from mats import *; from anima import *; from caretas import *
 
 # ================================================================== pintura
 OURO = '#b8913a'
@@ -116,7 +116,7 @@ SH, EL, WR = V(.46, .02, 1.84), V(.70, .06, 1.40), V(.66, -.30, 1.10); SM = 1.75
 lad = lambda s, p: tuple(V(-p[0], p[1], p[2])) if s == 'R' else tuple(p)
 CORTE = 1.45                                                       # z de repouso em que a lança parte
 bones = [('root', None, (0, 0, 0), (0, 0, .2)), ('hips', 'root', (0, .02, 1.05), (0, .02, 1.2)), ('chest', 'hips', (0, .04, 1.46), (0, .02, 1.9)), ('head', 'chest', (0, -.10, 2.02), (0, -.10, 2.4)),
-         ('barriga', 'hips', (0, -.02, 1.30), (0, -.5, 1.22)), ('mandibula', 'head', (0, -.16, 2.10), (0, -.5, 2.05)), ('papada', 'head', (0, -.26, 2.04), (0, -.33, 1.80)), ('presas', 'mandibula', (0, -.43, 2.05), (0, -.5, 2.25)),
+         ('barriga', 'hips', (0, -.02, 1.30), (0, -.5, 1.22)), ('mandibula', 'head', (0, -.16, 2.10), (0, -.5, 2.05)), *[o for s, k in (('.R', -1), ('.L', 1)) for o in ossos_olho(s, (k * .094, -.392, 2.232), (k * .22, -1, 0))], ('papada', 'head', (0, -.26, 2.04), (0, -.33, 1.80)), ('presas', 'mandibula', (0, -.43, 2.05), (0, -.5, 2.25)),
          ('orelha.R', 'head', (-.20, -.12, 2.36), (-.36, -.08, 2.48)), ('orelha.L', 'head', (.20, -.12, 2.36), (.36, -.08, 2.48)), ('peruca', 'head', (0, -.14, 2.32), (0, -.14, 2.6)), ('pluma', 'peruca', (.17, -.06, 2.56), (.24, .16, 2.85)), ('rabicho', 'peruca', (0, .06, 2.30), (0, .14, 1.95)),
          ('crina', 'chest', (0, .22, 1.62), (0, .5, 1.8)), ('crina_h', 'head', (0, -.02, 2.32), (0, .1, 2.6)),
          ('x.hips', 'hips', (0, .03, 1.42), (0, .03, 1.5)), ('x.chest', 'chest', (0, .03, 1.42), (0, .03, 1.5)), ('x.barriga', 'barriga', (0, .03, 1.42), (0, .03, 1.5)), ('y.chest', 'chest', (0, .03, 1.60), (0, .03, 1.7)), ('trompa', 'hips', (.50, -.18, 1.12), (.55, -.2, .85))]
@@ -169,8 +169,8 @@ def parts():
     # ---------------- cabeça
     def cara(p):
         x = abs(p[0]); f = max(0, -p[1] - .24) / .2; g = lambda x0, z0, r: math.exp(-(((x - x0) / r) ** 2 + ((p[2] - z0) / (r * .8)) ** 2)); p[1] += f * (.050 * g(.095, 2.232, .055) - .045 * g(.075, 2.30, .06) - .02 * g(.15, 2.13, .07)); p[0] *= 1 + .06 * g(.24, 2.12, .09); return p
-    add(loft('cranio', [((0, -.15, 1.97), .17, .15, (0, 0, 1)), ((0, -.185, 2.05), .235, .20, (0, 0, 1)), ((0, -.205, 2.13), .26, .228, (0, 0, 1)), ((0, -.21, 2.20), .25, .23, (0, 0, 1)), ((0, -.21, 2.255), .24, .228, (0, 0, 1)), ((0, -.205, 2.31), .228, .222, (0, 0, 1)), ((0, -.18, 2.385), .19, .19, (0, 0, 1)), ((0, -.15, 2.445), .11, .12, (0, 0, 1)), ((0, -.14, 2.465), 0, 0)], n=16, bone=H, paint='pele', deform=cara, res=2.0, angle=65, lv=1.15))
-    add(loft('focinho', [((0, -.33, 2.175), .150, .135, (0, -1, -.12)), ((0, -.43, 2.165), .122, .112, (0, -1, -.12)), ((0, -.53, 2.148), .100, .094, (0, -1, -.1)), ((0, -.592, 2.138), .098, .088, (0, -1, 0)), ((0, -.622, 2.137), .114, .100, (0, -1, .08)), ((0, -.642, 2.139), .102, .088, (0, -1, .1))], n=12, bone=H, paint='focinho', front=(0, 0, 1), res=2.3, angle=50))
+    add(loft('cranio', adensa([((0, -.15, 1.97), .17, .15, (0, 0, 1)), ((0, -.185, 2.05), .235, .20, (0, 0, 1)), ((0, -.205, 2.13), .26, .228, (0, 0, 1)), ((0, -.21, 2.20), .25, .23, (0, 0, 1)), ((0, -.21, 2.255), .24, .228, (0, 0, 1)), ((0, -.205, 2.31), .228, .222, (0, 0, 1)), ((0, -.18, 2.385), .19, .19, (0, 0, 1)), ((0, -.15, 2.445), .11, .12, (0, 0, 1)), ((0, -.14, 2.465), 0, 0)], 1, 6), n=22, bone=H, paint='pele', deform=cara, res=2.0, angle=65, lv=1.15))
+    add(loft('focinho', adensa([((0, -.33, 2.175), .150, .135, (0, -1, -.12)), ((0, -.43, 2.165), .122, .112, (0, -1, -.12)), ((0, -.53, 2.148), .100, .094, (0, -1, -.1)), ((0, -.592, 2.138), .098, .088, (0, -1, 0)), ((0, -.622, 2.137), .114, .100, (0, -1, .08)), ((0, -.642, 2.139), .102, .088, (0, -1, .1))], 0, 3), n=12, bone=H, paint='focinho', front=(0, 0, 1), res=2.3, angle=50))
     add(plate('disco', [(.103 * math.sin(rad(i * 30 + 15)), .089 * math.cos(rad(i * 30 + 15))) for i in range(12)], 0, at=(0, -.6425, 2.139), R=eul(-6, 0, 0), bone=H, paint='disco', res=2.6))
     add(loft('queixo', [((0, -.14, 2.03), .20, .10, (0, -1, 0)), ((0, -.28, 2.015), .195, .098, (0, -1, 0)), ((0, -.40, 2.02), .155, .078, (0, -1, .1)), ((0, -.50, 2.035), .105, .052, (0, -1, .15)), ((0, -.55, 2.045), .06, .03, (0, -1, .2)), ((0, -.565, 2.05), 0, 0)], n=10, bone=[{H: .6, 'mandibula': .4}] + ['mandibula'] * 5, paint='queixo', front=(0, 0, 1), res=1.6))
     add(loft('boca', [((0, -.20, 2.09), .13, .05, (0, -1, 0)), ((0, -.42, 2.082), .105, .035, (0, -1, 0)), ((0, -.55, 2.075), .07, .02, (0, -1, 0)), ((0, -.56, 2.075), 0, 0)], n=8, bone=H, paint='goela', front=(0, 0, 1), res=.9))
@@ -185,7 +185,7 @@ def parts():
         add(plate('orelha' + s, [(k * a, b) for a, b in o], .016, at=(k * .19, -.12, 2.35), R=eul(-12, 0, k * 14) @ eul(0, -k * 26, 0), bone='orelha' + s, paint='pelo', seed=5, sem=False, res=1.5, bend=lambda p: V(p[0], p[1] - .05 * math.sin(abs(p[0]) * 9), p[2])))
         # olho direito ainda de gente, pequeno e pálido; o esquerdo já é do bicho
         r = .031 if k < 0 else .039; at = (k * .094, -.392, 2.232); d = (k * .22, -1, .0)
-        add(eye('olho' + s, at, d, r, H, ['#c9d6b8', '#46584a'] if k < 0 else ['#ffb52e', '#a82c06'], slit=0. if k < 0 else .7, n=9)); add(lid('palp' + s, at, d, r * 1.05, H, 'pele', tilt=k * 20, cut=.30, n=6)); add(lid('olheira' + s, at, (d[0], d[1], -.1), r * 1.04, H, 'pele', tilt=180 + k * -6, cut=.52, n=6))
+        add(eye('olho' + s, at, d, r, 'olho' + s, ['#c9d6b8', '#46584a'] if k < 0 else ['#ffb52e', '#a82c06'], slit=0. if k < 0 else .7, n=9)); add(lid('palp' + s, at, d, r * 1.05, 'palp' + s, 'pele', tilt=k * 20, cut=.30, n=6)); add(lid('olheira' + s, at, (d[0], d[1], -.1), r * 1.04, 'palpi' + s, 'pele', tilt=180 + k * -6, cut=.52, n=6))
         for i, (a, z, l) in enumerate(((66, 2.17, .15), (74, 2.09, .17), (88, 2.02, .15), (60, 2.03, .11))):       # suíças de cerda
             c = V(k * math.sin(rad(a)) * .245, -.20 - math.cos(rad(a)) * .21, z); add(plate(f'suica{i}{s}', [(-.045, .045), (.045, .05), (.055, -.02), (.03, -l * .7), (.012, -l * .45), (-.01, -l), (-.028, -l * .5), (-.05, -.03)], 0, at=tuple(c), R=eul(0, 0, k * a) @ eul(-20, k * 14, 0), bone=H, paint='crina_', two=True, res=1.0))
     add(loft('papada', [((0, -.31, 1.79), 0, 0), ((0, -.335, 1.815), .10, .085, (0, 0, 1)), ((0, -.355, 1.875), .178, .145, (0, 0, 1)), ((0, -.335, 1.95), .205, .165, (0, 0, 1)), ((0, -.29, 2.03), .195, .15, (0, 0, 1))], n=12, bone=['papada', 'papada', 'papada', {'papada': .6, H: .4}, H], paint='queixo', res=1.4))
@@ -236,6 +236,14 @@ def parts():
     def trompa(n, o, M, bone): c = lambda a: V(*o) + M @ V(.24 - .24 * math.cos(rad(a)), 0, .24 * math.sin(rad(a))); add(loft(n, [(c(a), r, r) for a, r in ((-72, .017), (-60, .015), (-30, .026), (5, .037), (35, .050), (58, .066), (66, .078))] + [(c(64), .055, .055), (c(40), 0, 0)], n=7, bone=bone, paint='chifre', res=1.1, front=(0, -1, 0)))
     trompa('trompa', (.60, -.24, .93), eul(18, 0, -30) @ eul(0, 160, 0), 'trompa'); trompa('trompa_m', tuple(PEGA), eul(0, 0, 90), 'trompa_m')
     add(loft('cordao', [((.52, -.20, 1.10), .012, .012), ((.58, -.235, 1.0), .012, .012)], n=4, bone='trompa', paint='leather', col='#5a2a1c'))
+    # ---------------- caretas
+    cr, qx = acha(P, 'cranio'), acha(P, 'queixo'); fo = acha(P, 'focinho', 'disco', 'presinha*'); rec = lambda y: float(sm(-.33, -.60, y))
+    for s, k in (('.R', -1), ('.L', 1)):
+        campo(cr, 'sob_d' + s, (k * .055, -.41, 2.298), (.048, .12, .040), (0, -.006, .034)); campo(cr, 'sob_f' + s, (k * .140, -.38, 2.292), (.050, .12, .042), (0, -.004, .032)); campo(cr, 'franze', (k * .052, -.42, 2.292), (.048, .12, .038), (-k * .016, -.024, -.028))
+        campo(cr, 'sorri' + s, (k * .19, -.34, 2.13), (.075, .13, .065), (k * .012, -.026, .034)); campo(cr, 'bochecha', (k * .21, -.31, 2.09), (.09, .15, .08), (k * .040, -.026, 0))
+        campo(fo, 'nojo' + s, (k * .06, -.56, 2.14), (.12, .22, .3), lambda v: (0, .012 * rec(v[1]), .040 * rec(v[1])))
+    campo(fo, 'ruga', (0, -.5, 2.14), (9, 9, 9), lambda v: (v[0] * .10 * rec(v[1]), .060 * rec(v[1]), (.016 * math.sin((v[1] + .33) * 74) if v[2] > 2.15 and v[1] > -.59 else 0) + .014 * rec(v[1]))); campo(fo, 'narina', (0, -.62, 2.139), (.3, .035, .3), lambda v: (v[0] * .20, 0, (v[2] - 2.139) * .24))
+    campo(qx, 'largo', (0, -.44, 2.04), (.3, .14, .2), lambda v: (v[0] * .24, .012, 0)); campo(qx, 'bico', (0, -.50, 2.04), (.3, .13, .2), lambda v: (-v[0] * .28, -.034, .006)); campo(qx, 'lab_i', (0, -.53, 2.05), (.12, .08, .1), (0, -.014, -.022))
     return P
 
 # ================================================================== animação: solucionador

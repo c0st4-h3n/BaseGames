@@ -328,6 +328,8 @@ def build(name, parts, bones=None, size=512, relief=1., ao_pow=1.2, top=.34, con
         pid[yy, xx] = fpart[pi]; PP[yy, xx] = L @ vc[vi[tri]]; NN[yy, xx] = L @ cn[tri]; UV[yy, xx] = L @ uvb[tri]
     col = np.zeros((R, R, 3)); H = np.zeros((R, R)); lit = np.ones((R, R)); LV = {}
     for k, p in enumerate(ex):
+        if getattr(p, 'ao', None) is not None: a[pid == k] = p.ao                    # peça que só aparece com a boca aberta: a oclusão de boca fechada seria preta
+    for k, p in enumerate(ex):
         if hasattr(p, 'share'): continue
         m = pid == k
         if not m.any(): continue
@@ -377,6 +379,8 @@ def build(name, parts, bones=None, size=512, relief=1., ao_pow=1.2, top=.34, con
                     out['j'] += [bn.index(b) for b, _ in ws]; out['w'] += [round(x / tt, 3) for _, x in ws]
             out['i'].append(key[kk])
     out['tris'] = len(tl)
+    mf = exporta_morfos(ex, vc, tl, vi, cn, key)
+    if mf: out['morfos'] = mf
     if bones:
         hd = {b: h for b, _, h, _ in bones}
         out['bones'] = [[b, bn.index(par) if par else -1, [round(float(x), 4) for x in cv(hd[b])]] for b, par, h, t in bones]
@@ -384,6 +388,23 @@ def build(name, parts, bones=None, size=512, relief=1., ao_pow=1.2, top=.34, con
     json.dump(out, open(os.path.join(OUT, name + '.json'), 'w'), separators=(',', ':'))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BLEND, name + '.blend'), compress=True)
     print(f'## {name}: {len(tl)} tris, {len(key)} verts, {size}px, {dens * size:.0f} px/m', flush=True)
+
+def exporta_morfos(ex, vc, tl, vi, cn, key):
+    """caretas: Part.m = {nome: deslocamento de cada vértice da peça, em metros}. Vira {nome: {i, d, n}} no JSON: índices (em diferenças), posição em décimos de milímetro e normal em 1/50,
+    já nos eixos do jogo. Quem soma é web/rosto.js, antes do esqueleto. A normal gira com a pele, então ruga e bico pegam a luz."""
+    D, off = {}, 0
+    for p in ex:
+        for nm, d in getattr(getattr(p, 'share', p), 'm', {}).items(): D.setdefault(nm, np.zeros((len(vc), 3)))[off:off + len(p.v)] = d
+        off += len(p.v)
+    if not D: return None
+    F = vi[tl]; ch = list(key); vk = np.array([k[0] for k in ch]); nk = np.array([k[1] for k in ch], float); cv = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1); res = {}
+    def nor(P): f = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); n = np.zeros_like(P); [np.add.at(n, F[:, k], f) for k in range(3)]; return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
+    n0 = nor(vc)
+    for nm, d in D.items():
+        n1 = nor(vc + d); ax = np.cross(n0, n1); c = np.clip((n0 * n1).sum(1), -.5, 1)[:, None]; ax, c = ax[vk], c[vk]; r = nk * c + np.cross(ax, nk) + ax * (ax * nk).sum(1, keepdims=True) / (1 + c); dn = np.round(cv(r - nk) * 50).astype(int); dp = np.round(cv(d[vk]) * 1e4).astype(int)
+        i = np.where(np.abs(dp).max(1) > 1)[0]
+        if len(i): res[nm] = dict(i=np.diff(i, prepend=0).tolist(), d=dp[i].ravel().tolist(), n=dn[i].ravel().tolist())
+    print('## morfos: ' + ' '.join(f"{k}:{len(v['i'])}" for k, v in res.items()), flush=True); return res
 
 def rot3(e):
     """rotação de pose: graus (x, y, z) nos eixos do personagem ou matriz 3x3 pronta"""
