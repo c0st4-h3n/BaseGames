@@ -23,12 +23,17 @@ const FLORES: Array[String] = ["canteiro_margarida", "canteiro_rosa", "canteiro_
 const ANDAR_DA_MUSICA := {"musica_festa_flores": 108.0, "musica_festa_luau": 90.0, "musica_festa_colheita": 116.0, "musica_festa_junina": 102.0, "musica_feira": 94.0,
 	"musica_dia": 84.0, "musica_dia_primavera": 88.0, "musica_dia_verao": 102.0, "musica_dia_outono": 76.0, "musica_dia_inverno": 92.0} ## batidas por minuto (arte/sons)
 const PORTAO := Vector2(0, 11)
+const ESPERA := Vector2(-1.5, 8.2)              ## onde se espera: na beira da estrada, antes do arco, que mais para ca do que isso esconde a cabeca
+const DO_PORTAO := Vector2(-0.1, 9.9)           ## logo depois de passar por baixo do arco
 const LARGO := Vector2(0, 18)
 
 var vv: VilaViva
 var mundo: Mundo
 var _cenario: Cenario
 var _pontos := {}                               ## casas.json
+var _espera: Dictionary[String, Vector2] = {}   ## quem espera no portao, e onde
+var _mala := Vector2.INF                        ## a malinha de quem chega, quando esta no chao
+static var _em_volta_da_espera: Array[Vector2] = []
 var _balancam := {}                             ## enfeites.json
 var _assentos: Array[Dictionary] = []           ## {nome, p, alto, giro, tipo, q}
 var _ocupa: Dictionary[String, String] = {}     ## assento -> quem
@@ -50,9 +55,20 @@ func montar(de: VilaViva, cenario: Cenario) -> void:
 
 func mudou_obra() -> void:
 	_sujo = true
+	mudou_espera()
+
+
+## Cavaram ou construiram: talvez no lugar de quem espera, ou em cima da malinha.
+func mudou_espera() -> void:
+	_espera.clear()
+	var id := mundo.vila.esperando
+	if _mala != Vector2.INF and vv.gente.has(id) and not vv.caminhos.livre(_mala, 0.1):
+		_largar_mala(id)
 
 
 func esquecer() -> void:
+	_espera.clear()
+	_mala = Vector2.INF
 	_ocupa.clear()
 	_reserva.clear()
 	_tocos.clear()
@@ -196,10 +212,57 @@ func praca() -> Vector2:
 	return LARGO if mundo.pisa(Grade.quadrado(LARGO)) else PORTAO + Vector2(-0.5, -3.5)
 
 
-func portao() -> Vector2:
-	var p: Array = _pontos.portao.espera
-	var x := PORTAO + Vector2(p[0], p[2])
-	return x if vv.caminhos.livre(x) else vv.caminhos.perto_de(PORTAO + Vector2(0.5, -1.0))
+## Onde este espera. Com canteiro, obra ou outra pessoa ali, o lugar livre mais perto em que ele ainda aparece inteiro.
+func portao(id := "") -> Vector2:
+	var primeiro := mundo.vila.esperando
+	if id == "":
+		id = primeiro
+	if _espera.has(id):
+		return _espera[id]
+	if id != primeiro and primeiro != "":
+		portao(primeiro)                        # quem chega de mudanca escolhe antes
+	if _em_volta_da_espera.is_empty():
+		for y in range(-10, 11):
+			for x in range(-10, 11):
+				_em_volta_da_espera.append(Vector2(x, y) * 0.4)
+		_em_volta_da_espera.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
+	var melhor := Vector2.INF
+	for d in _em_volta_da_espera:
+		var p := ESPERA + d
+		if p.y > 8.5 or not vv.caminhos.livre(p) or _espera.values().any(func(q: Vector2) -> bool: return q.distance_to(p) < 1.15):
+			continue
+		if melhor == Vector2.INF:
+			melhor = p                          # se em nenhum ele aparece bem, este
+		if not vv.vista.tampado(p):
+			melhor = p
+			break
+	_espera[id] = melhor if melhor != Vector2.INF else vv.caminhos.perto_de(DO_PORTAO)
+	return _espera[id]
+
+
+## Na estrada, do lado de fora, onde a camera nao ve: e dali que se chega, e para la que vai quem nao tem casa.
+func _la_fora() -> Vector2:
+	var c := vv.ambiente.camera
+	var r := Vector2(0, 12.6)
+	for y: float in [12.6, 13.9, 15.2, 17.0, 19.0, 21.0, 23.3]:
+		var p := Vector2(0, y)
+		if mundo.pisa(Grade.quadrado(p)):       # o sul ja reviveu: pode ter obra na estrada
+			p = vv.caminhos.perto_de(p)
+			if p == Vector2.INF:
+				continue
+		r = p
+		if not c.is_position_in_frustum(Vector3(p.x, 0.0, p.y)) and not c.is_position_in_frustum(Vector3(p.x, 1.7, p.y)):
+			break
+	return r
+
+
+## Apareceu alguem querendo morar aqui, com o jogo andando: vem pela estrada, com a malinha na mao.
+func chegar(id: String) -> void:
+	guardar(id)
+	var o := agora(id)
+	vv.sei[id].chave = VilaViva._chave(o)
+	vv.sei[id].vez = 0
+	comecar(id, o)
 
 
 func _ver_assentos() -> void:
@@ -342,6 +405,11 @@ func embalar(id: String, n: int) -> void:
 
 
 # ------------------------------------------------------------------ pedacos de fila
+func _passou_o_portao() -> Vector2:
+	var p := vv.caminhos.perto_de(DO_PORTAO, 0.24)
+	return p if p != Vector2.INF else DO_PORTAO
+
+
 func _ir(id: String, p: Vector2) -> Array[Dictionary]:
 	var v := vv.gente[id]
 	var r: Array[Dictionary] = []
@@ -359,6 +427,10 @@ func _ir(id: String, p: Vector2) -> Array[Dictionary]:
 		var l := (de - da_casa(id, Vector2.ZERO)).rotated(frente_da_casa(id))
 		de = _calcada(id, l.x)
 		r.append({faz = &"ir", pontos = _saida(id, l.x, de)})
+	if de.y > PORTAO.y + 0.4 and not mundo.pisa(Grade.quadrado(de)):      # vem de fora, onde a terra ainda e seca: pela estrada
+		var c := _passou_o_portao()
+		r.append({faz = &"ir", pontos = PackedVector2Array([PORTAO + Vector2(0, 0.9), c])})
+		de = c
 	var anda := vv.caminhos.rota(de, p)
 	if anda.is_empty():                         # nao tem como chegar: some numa fumacinha e aparece la
 		r.append({faz = &"levar", p = p})
@@ -525,7 +597,7 @@ func adiantar(id: String) -> void:
 func _sair(id: String) -> void:
 	var v := vv.gente[id]
 	vv.sei[id].dentro = false
-	v.levar(porta(id) if tem_casa(id) else PORTAO + Vector2(0.4, 1.6), frente_da_casa(id) if tem_casa(id) else PI)
+	v.levar(porta(id) if tem_casa(id) else _la_fora(), frente_da_casa(id) if tem_casa(id) else PI)
 	v.show()
 
 
@@ -548,7 +620,12 @@ func _entrar(id: String) -> Array[Dictionary]:
 	if tem_casa(id):
 		r = _pelo_lote(id, _da_ficha(id, "porta").x, porta(id))
 	else:                                       # ainda nao tem casa: dorme do lado de fora do portao
-		r = _ir(id, vv.caminhos.perto_de(PORTAO + Vector2(0.4, 1.6)))
+		var fora := _la_fora()
+		if mundo.pisa(Grade.quadrado(fora)):
+			r = _ir(id, fora)
+		else:
+			r = _ir(id, _passou_o_portao())
+			r.append({faz = &"ir", pontos = PackedVector2Array([PORTAO + Vector2(0, 0.9), fora])})
 	r.append({faz = &"chamar", f = guardar.bind(id)})
 	r.append({faz = &"ficar", nome = &"parado", poses = 2})
 	return r
@@ -962,18 +1039,41 @@ func pegar(id: String, item: String) -> void:
 
 func _no_portao(id: String, o_que: StringName) -> Array[Dictionary]:
 	var v := vv.gente[id]
-	var p := portao()
+	var p := portao(id)
+	var muda := id == mundo.vila.esperando      # quer morar aqui, e trouxe a malinha
 	var r: Array[Dictionary] = []
-	if v.lugar().distance_to(p) > 0.4:
-		r = _ir(id, p)
+	var chega := v.lugar().distance_to(p) > 0.4
+	if chega:
+		if muda:
+			r.append({faz = &"chamar", f = _pegar_mala.bind(id)})
+		r.append_array(_ir(id, p))
 	_reserva[id] = p
 	r.append({faz = &"virar", giro = 0.0})
+	if muda:
+		r.append({faz = &"chamar", f = _largar_mala.bind(id)})
 	if o_que == &"visitar" and str(mundo.vila.visita.get("item", "")) != "":
 		r.append({faz = &"chamar", f = pegar.bind(id, mundo.vila.visita.item)})
-	elif vv.heroi != Vector2.INF and vv.heroi.distance_to(p) < 13.0:      # acena de longe
+	elif vv.heroi != Vector2.INF and (chega or vv.heroi.distance_to(p) < 13.0):      # acena de longe
 		r.append_array([{faz = &"virar", giro = clampf(atan2(vv.heroi.x - p.x, vv.heroi.y - p.y), -1.1, 1.1)}, _balao(id, &"exclama", 30), {faz = &"clipe", nome = &"acenar"}])
 	r.append({faz = &"ficar", nome = &"parado", poses = 70})
 	return r
+
+
+func _pegar_mala(id: String) -> void:
+	_mala = Vector2.INF
+	vv.gente[id].segurar(vv.malha("Malinha"), &"mala")
+	vv.mudou_peca()
+
+
+## Poe a malinha no chao, do lado em que couber.
+func _largar_mala(id: String, onde := Vector2.INF, lado := -1.0) -> void:
+	vv.gente[id].segurar(null)
+	if onde == Vector2.INF:
+		onde = vv.gente[id].lugar()
+	_mala = onde + Vector2(lado * 0.62, 0.12)
+	if not vv.caminhos.livre(_mala, 0.12) and vv.caminhos.livre(onde + Vector2(lado * -0.62, 0.12), 0.12):
+		_mala = onde + Vector2(lado * -0.62, 0.12)
+	vv.mudou_peca()
 
 
 ## Uma terra reviveu ali perto: para o que fazia, vira para ver e comemora.
@@ -1083,6 +1183,7 @@ func conversar(id: String, onde: Vector2) -> void:
 	var da_janela: bool = s.janela               # quem joga tamparia a janela: ele pula para fora e fica do lado
 	var fica: bool = v.sentado and not no_ar and cos(v.giro) > 0.25 and (absf(d.x) > 0.7 or d.y > 0.1)
 	var r: Array[Dictionary] = []
+	var com_mala := id == mundo.vila.esperando and v.segurando()
 	if v.carrega or v.segurando():
 		pegar(id, "")
 	if not fica:
@@ -1120,6 +1221,8 @@ func conversar(id: String, onde: Vector2) -> void:
 		r.append({faz = &"chamar", f = _acertar.bind(id)})     # por ultimo: ao virar, ele roda em cima de um pe
 	r.append({faz = &"ficar", nome = &"sentar" if fica and v.sentado else &"parado"})
 	s.fim = p
+	if com_mala:                                # abordada no caminho: a malinha espera no chao
+		_largar_mala(id, p, 1.0 if p.x > onde.x else -1.0)
 	s.gestos.clear()
 	v.pressa = true
 	v.mandar(r)
@@ -1324,8 +1427,7 @@ func desenhar(l: Lotes, n: int) -> void:
 	if id == "" or not vv.gente.has(id) or vv.sei[id].dentro or vv.gente[id].pressa:
 		return
 	var v := vv.gente[id]
-	if v.lugar().distance_to(portao()) < 0.6 or vv.sei[id].conversa:
-		var p := portao()
-		l.por("Malinha", Transform3D(Basis(Vector3.UP, -0.3), Vector3(p.x + 0.62, 0, p.y + 0.12)))
+	if _mala != Vector2.INF:
+		l.por("Malinha", Transform3D(Basis(Vector3.UP, -0.3), Vector3(_mala.x, 0, _mala.y)))
 	if vv.sei[id].balao == &"" and not vv.sei[id].conversa:
 		l.por("Seta", Transform3D(Basis.from_scale(Vector3.ONE * 0.62), v.topo() + Vector3(0, 0.34 + (0.08 if n / 4 % 2 == 0 else 0.0), 0)))

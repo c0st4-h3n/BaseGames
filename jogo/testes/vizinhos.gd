@@ -525,6 +525,107 @@ func teste_portao() -> void:
 	_fechar()
 
 
+## A primeira chegada e com o jogo andando: vem de fora do portao, a pe, ate onde a pessoa a ve.
+func teste_chega_andando() -> void:
+	await _abrir()
+	var vv: VilaViva = jogo.vila_viva
+	var m: Mundo = jogo.mundo
+	jogo.set_process(false)
+	m.relogio.passos = 900
+	jogo.heroi.levar(Vector2(-2, -2))
+	vv.heroi = Vector2(-2, -2)
+	jogo.ambiente.seguir(jogo.heroi.position, -1.0)
+	_batidas(20)
+	_certo(vv.gente.is_empty(), "ninguem ainda")
+	m.vila.esperando = "capivara"
+	var antes := Time.get_ticks_usec()
+	m.vila.fato.emit(&"no_portao", {morador = "capivara"})
+	print("     a primeira chegada nasce em %.1f ms" % ((Time.get_ticks_usec() - antes) / 1000.0))
+	var de := vv.onde("capivara")
+	_certo(de.is_finite() and de.y > 12.0, "a seta ja tem para onde apontar, do lado de fora: %s" % de)
+	var v := vv.gente["capivara"]
+	_certo(not jogo.ambiente.camera.is_position_in_frustum(v.position), "nasce onde ninguem ve")
+	var p := vv.roteiro.portao()
+	jogo.heroi.levar(Vector2(-1.5, 6.5))        # a pessoa vai esperar no portao
+	vv.heroi = Vector2(-1.5, 6.5)
+	jogo.ambiente.seguir(jogo.heroi.position, -1.0)
+	var viu := {}
+	var antes_em := de
+	var levou := 0
+	for n in 400:
+		_batidas(1)
+		var em := vv.onde("capivara")
+		_certo(em.is_finite() and em.distance_to(antes_em) < 0.45, "sumiu ou pulou: de %s para %s" % [antes_em, em])
+		_certo(em.y < 9.4 or absf(em.x) < 1.2 or em.y > 11.6, "passa por baixo do arco, e nao pelo poste: %s" % em)
+		antes_em = em
+		viu[_gesto(v)] = true
+		_certo(_gesto(v) != &"acenar" or em.y < 8.8, "acenou escondida pelo arco, em %s" % em)
+		if vv.sei["capivara"].balao == &"exclama":
+			viu[&"exclama"] = true
+		if v.andando() and em.y > 9.0:
+			_certo(v.segurando(), "traz a malinha na mao")
+		if em.distance_to(p) < 0.2 and levou == 0:
+			levou = n
+	print("     andou de fora ate a espera em %.1f s" % (levou / 12.0))
+	_certo(levou > 0 and levou < 200, "chegou em %d batidas" % levou)
+	_certo(viu.has(&"acenar") and viu.has(&"exclama") and viu.has(&"andar"), "anda, acena e chama: %s" % [viu.keys()])
+	_certo(vv.roteiro._mala.distance_to(v.lugar()) < 0.8 and not v.segurando(), "a malinha ficou no chao, do lado: %s, ela em %s, na mao %s, %s" % [vv.roteiro._mala, v.lugar(), v.segurando(), v.fila])
+	_fechar()
+
+
+## Foi ate ela no caminho: ela para e conversa, com a malinha no chao, e depois segue para o portao.
+func teste_conversa_no_caminho() -> void:
+	await _abrir()
+	var vv: VilaViva = jogo.vila_viva
+	jogo.set_process(false)
+	jogo.mundo.relogio.passos = 900
+	jogo.mundo.vila.esperando = "capivara"
+	jogo.mundo.vila.fato.emit(&"no_portao", {morador = "capivara"})
+	jogo.heroi.levar(Vector2(-0.2, 9.2))
+	vv.heroi = jogo.heroi.lugar()
+	jogo.ambiente.seguir(jogo.heroi.position, -1.0)
+	var v := vv.gente["capivara"]
+	for n in 200:
+		_batidas(1)
+		if v.lugar().y < 10.3:
+			break
+	_certo(v.lugar().y < 10.4 and v.lugar().y > 9.0, "esta passando no portao: %s" % v.lugar())
+	_igual(vv.perto(jogo.heroi.lugar(), (v.lugar() - jogo.heroi.lugar()).normalized()).get("id", ""), "capivara", "da para falar com ela ali mesmo")
+	vv.encarar("capivara", jogo.heroi.lugar())
+	_batidas(60)
+	_certo(v.lugar().distance_to(vv.sei["capivara"].fim) < 0.15 and not v.andando(), "parou para conversar: %s" % v.lugar())
+	_certo(vv.roteiro._mala.distance_to(v.lugar()) < 0.8 and not v.segurando(), "pos a malinha no chao")
+	vv.encarar("", Vector2.INF)
+	_batidas(160)
+	_certo(v.lugar().distance_to(vv.roteiro.portao()) < 0.45, "seguiu para a espera: %s" % v.lugar())
+	_certo(vv.roteiro._mala.distance_to(v.lugar()) < 0.8, "e levou a malinha: %s, na mao %s, %s" % [vv.roteiro._mala, v.segurando(), v.fila])
+	_fechar()
+
+
+## Canteiro, obra ou mais gente no lugar da espera: vai para o lado, dentro do portao e a vista.
+func teste_espera_ocupada() -> void:
+	var vv := await _vila(["capivara", "tatu"], 0.3, 22)
+	var m: Mundo = jogo.mundo
+	m.vila.esperando = "angola"
+	_na_hora(0.3)
+	var v := vv.gente["angola"]
+	var p := vv.roteiro.portao()
+	_certo(p.distance_to(VizinhoRoteiro.ESPERA) < 1.3 and v.lugar().distance_to(p) < 0.4, "espera em %s, esta em %s" % [p, v.lugar()])
+	var q := Grade.quadrado(p)
+	m.obras.por("lampiao", q, Vector2i.ONE)
+	m.mudou_obra.emit(q)
+	_batidas(200)
+	var novo := vv.roteiro.portao()
+	_certo(Grade.quadrado(novo) != q and vv.caminhos.livre(novo) and novo.y < 8.6 and novo.distance_to(p) < 2.5, "obra no lugar: foi para %s" % novo)
+	_certo(v.lugar().distance_to(novo) < 0.45, "e esta la: %s" % v.lugar())
+	m.obras.tirar(m.obras.todas("casa_capivara")[0].q)             # guardaram a casa da capivara
+	m.mudou_obra.emit(Grade.NADA)
+	_na_hora(0.3)
+	var dela := vv.gente["capivara"].lugar()
+	_certo(dela.distance_to(vv.roteiro.portao("capivara")) < 0.45 and dela.distance_to(v.lugar()) > 0.9 and dela.y < 8.7, "quem ficou sem casa espera ao lado: %s e %s" % [dela, v.lugar()])
+	_fechar()
+
+
 ## A tarde do ataque alguem reforca a cerca; a noite estao todos dentro, espiando; de manha quem ajuda bate martelo ao lado da obra.
 func teste_ataque() -> void:
 	var vv := await _vila(TODOS, 0.5, 22, false)

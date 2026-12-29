@@ -59,6 +59,7 @@ func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos
 	vista.montar(de, cenario)
 	mundo.mudou_obra.connect(_mudou_obra)
 	mundo.mudou_canteiro.connect(caminhos.sujar)
+	mundo.mudou_canteiro.connect(func(_q: Vector2i) -> void: roteiro.mudou_espera())
 	mundo.fato.connect(_fato)
 	mundo.vila.fato.connect(_fato)
 	cenario.comecou_festa.connect(_ver_a_terra)
@@ -162,6 +163,8 @@ func _levar_camera(onde: Vector2, largura: float, incl: float) -> void:
 
 ## Onde a camera e as setas acham o vizinho. `Vector2.INF` se nao esta na rua.
 func onde(id: String) -> Vector2:
+	if not gente.has(id) and id != "" and id == mundo.vila.esperando:
+		return roteiro.portao(id)
 	if not gente.has(id) or sei[id].dentro or not gente[id].visible:
 		return Vector2.INF
 	return sei[id].fim + EM_CIMA_DO_BALAO if sei[id].conversa else gente[id].lugar()
@@ -176,7 +179,7 @@ func refazer() -> void:
 	caminhos.sujar()
 	caminhos.atualizar()                        # ja: agora a tela esta escura ou abrindo
 	vista.preparar()
-	_chamar_gente()
+	_chamar_gente(false)
 	roteiro.esquecer()
 	var cedo := mundo.relogio.passos < 40
 	var k := 0
@@ -201,6 +204,11 @@ func refazer() -> void:
 			roteiro.adiantar(id)
 		_ver(id)
 		gente[id].passo(true)
+	for m in mundo.ajustes.moradores:           # o proximo a chegar ja fica pronto: ele aparece com o jogo andando
+		if not mundo.vila.estado.has(m.id) and m.id != mundo.vila.esperando:
+			for nome: StringName in [&"andar", &"parado", &"acenar", &"conversar"]:
+				Vizinho.clipe(Vizinho.molde(m.id), m.id, nome)
+			break
 	_mudou_peca = true
 
 
@@ -230,7 +238,7 @@ static func _novo() -> Dictionary:
 		acenou = false, parado_em = -999, gestos = [], pendente = &"", subiu = false, balao = &"", balao_ate = 0, balao_em = 0, espia_em = 0, assento = "", com = "", travado = 0, festa = false, banca = -1}
 
 
-func _chamar_gente() -> void:
+func _chamar_gente(chegando := true) -> void:
 	var quem := mundo.vila.presentes()
 	if mundo.vila.esperando != "" and not quem.has(mundo.vila.esperando):
 		quem.append(mundo.vila.esperando)
@@ -248,6 +256,12 @@ func _chamar_gente() -> void:
 			v.sombra(false)                     # a de todos sai num desenho so
 			gente[id] = v
 			sei[id] = _novo()
+			if not chegando:
+				continue
+			if id == mundo.vila.esperando and not _recolhidos:
+				roteiro.chegar(id)
+			else:
+				roteiro.guardar(id)
 
 
 func _bateu(n: int) -> void:
@@ -356,6 +370,13 @@ func _notar(id: String, v: Vizinho, s: Dictionary) -> void:
 			roteiro.olhar_a_toa(id, _n)
 		return
 	v.olhar(heroi, 1.1)
+	if id == mundo.vila.esperando and v.segurando():      # vem chegando, com a mala: o arco esconderia o aceno, ela acena quando parar
+		if d < 1.0 and v.andando():             # da passagem, mas nao para sempre
+			if s.parado_em < 0:
+				s.parado_em = _n
+			if _n - s.parado_em < 36:
+				v.espera = 3
+		return
 	if not s.acenou and not s.longe and absf(angle_difference(v.giro, atan2(heroi.x - v.lugar().x, heroi.y - v.lugar().y))) < 1.9 and not v.em_gesto():
 		s.acenou = true
 		s.parado_em = _n
@@ -446,6 +467,8 @@ func _fato(nome: StringName, d: Dictionary) -> void:
 		&"subiu":
 			if sei.has(d.morador):
 				sei[d.morador].subiu = true
+		&"no_portao":                           # ja, e nao na proxima batida: a seta da dica pergunta onde
+			_chamar_gente()
 		&"chegou":
 			if sei.has(d.morador) and not sei[d.morador].dentro:
 				roteiro.correr_para_casa(d.morador)

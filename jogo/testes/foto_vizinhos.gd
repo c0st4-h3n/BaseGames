@@ -81,6 +81,7 @@ static func camera(jogo: Node3D, onde: Vector2, largura := 15.8, graus := 43.0) 
 static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 	match nome:
 		"poses": _poses(jogo, a)
+		"chegada": await _chegada(jogo, a)      # partida nova: ela vem de fora do portao, e a espera vista de varios lados
 		"hora":                                 # hora=0.35 olha=x,y largura=15.8 espera=200 dia=20
 			var quem: Array = Array((a.quem as String).split(",")) if a.has("quem") else TODOS.duplicate()
 			quem.erase(a.get("porta", ""))
@@ -196,6 +197,43 @@ static func _conversas(jogo: Node3D, a: Dictionary) -> void:
 
 
 ## Um vizinho seguido de perto, a cada `passo` batidas.
+static func _chegada(jogo: Node3D, a: Dictionary) -> void:
+	var m: Mundo = jogo.mundo
+	m.relogio.passos = 900
+	if a.has("recorte"):
+		(load("res://testes/vila_estados.gd") as GDScript).recorte(jogo, int(a.recorte))
+	if a.has("canteiro"):                       # cavaram bem onde ela esperaria
+		m.obras.por("lampiao", Grade.quadrado(VizinhoRoteiro.ESPERA), Vector2i.ONE)
+		m.mudou_obra.emit(Grade.quadrado(VizinhoRoteiro.ESPERA))
+	m.vila.esperando = "capivara"
+	m.vila.fato.emit(&"no_portao", {morador = "capivara"})
+	var p: Vector2 = jogo.vila_viva.roteiro.portao()
+	print("     espera em ", p)
+	var fotos := []
+	for k: int in [30, 22, 18, 16]:             # batidas entre uma foto e outra, com a pessoa parada perto
+		fotos.append([Vector2(0.6, 7.0), k])
+	for d: Vector2 in [Vector2(0.5, -1.2), Vector2(1.3, 0.1), Vector2(0.2, -2.3), Vector2(1.0, -3.6)]:
+		fotos.append([p + d, 60])
+	var alto := int(800.0 * jogo.get_viewport().get_texture().get_height() / jogo.get_viewport().get_texture().get_width())
+	var folha := Image.create_empty(1600, (alto + 4) * 4, false, Image.FORMAT_RGB8)
+	for i in fotos.size():
+		jogo.heroi.levar(fotos[i][0])
+		jogo.vila_viva.heroi = fotos[i][0]
+		jogo.ambiente.seguir(jogo.heroi.position, -1.0)
+		batidas(fotos[i][1])
+		for k in 4:
+			await jogo.get_tree().process_frame
+		jogo.ambiente.seguir(jogo.heroi.position, -1.0)
+		await RenderingServer.frame_post_draw
+		var f := jogo.get_viewport().get_texture().get_image()
+		f.convert(Image.FORMAT_RGB8)
+		if i == 4:
+			f.save_png((a.saida as String).replace(".png", "_espera.png"))
+		f.resize(798, alto)
+		folha.blit_rect(f, Rect2i(0, 0, 798, alto), Vector2i(i % 2 * 802, i / 2 * (alto + 4)))
+	folha.save_png((a.saida as String).replace(".png", "_chegada.png"))
+
+
 static func _filme(jogo: Node3D, a: Dictionary) -> void:
 	var n := int(a.get("tira", "12"))
 	var folha := Image.create_empty(1600, 400 * ceili(n / 4.0), false, Image.FORMAT_RGB8)
