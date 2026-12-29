@@ -15,6 +15,7 @@ extends Node3D
 
 const SEM_COR := Color(0, 0, 0, 0)
 const ERRO_DA_SOMBRA := 0.6                     ## ate onde a malha da sombra pode ser simplificada
+const SOMBRA_GRANDE := 300                      ## casa e mesa podem ir alem do erro, se ainda sobrar isto de triangulos
 
 var malhas: Dictionary[String, Mesh] = {}
 var sombra := true
@@ -23,6 +24,7 @@ var material: Material = Materiais.fresca()
 var vivo := 0.0                                 ## quanto a massa se mexe de uma pose para outra
 var pedaco := 0.0
 var juntar_sombra := false
+var enxuto := 0.0                               ## ate este erro, em metros, a versao mais simples da malha ja serve na distancia do jogo
 var refeitas := 0                               ## quantas sombras juntas ja foram feitas, para medir
 var _sombras: Dictionary[Vector2i, MeshInstance3D] = {}
 var _mudou: Dictionary[Vector2i, int] = {}      ## pedaco que mudou -> poses ate refazer a sombra dele
@@ -155,6 +157,42 @@ func _fazer_sombra(c: Vector2i) -> void:
 	_sombras[c].mesh = m
 
 
+## Tira a sombra do lote e poe outro no igual so para ela, com a malha bem mais simples: na sombra ninguem conta triangulos.
+## As copias sao as mesmas (o MultiMesh e um so) e o numero de desenhos nao muda.
+static func sombrear(no: MultiMeshInstance3D) -> void:
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var s := MultiMeshInstance3D.new()
+	s.name = "Sombra"
+	s.multimesh = no.multimesh
+	s.material_override = no.material_override
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	s.lod_bias = folga(0.35)
+	no.add_child(s)
+
+
+## O `lod_bias` que faz a versao com este erro entrar na distancia do jogo (14 m, com o limite que o Ambiente acerta pela tela).
+## Bem de perto, na visita e na foto, a malha inteira volta sozinha.
+static func folga(erro: float) -> float:
+	return 1.0 if erro <= 0.0 else minf(1.0, 0.01 / erro)
+
+
+## As versoes mais simples que a importacao deixou prontas, da melhor para a pior: erro em metros -> triangulos.
+static func simples(malha: Mesh) -> Dictionary:
+	var r := {}
+	var s := RenderingServer.mesh_get_surface(malha.get_rid(), 0)
+	for x: Dictionary in s.get("lods", []):
+		var bytes: PackedByteArray = x.index_data
+		var ordem := PackedInt32Array()
+		if int(s.vertex_count) > 65536:
+			ordem = bytes.to_int32_array()
+		else:
+			ordem.resize(bytes.size() / 2)
+			for k in ordem.size():
+				ordem[k] = bytes.decode_u16(k * 2)
+		r[float(x.edge_length)] = ordem
+	return r
+
+
 ## A malha da peca so com os pontos, na versao mais simples que ainda tem a mesma silhueta (a importacao ja a deixou pronta).
 ## Ler da placa de video custa: uma vez por peca, e fica guardado.
 static func _contorno(peca: String, malha: Mesh) -> Array:
@@ -163,17 +201,10 @@ static func _contorno(peca: String, malha: Mesh) -> Array:
 	var partes := malha.surface_get_arrays(0)
 	var todos: PackedVector3Array = partes[Mesh.ARRAY_VERTEX]
 	var ordem: PackedInt32Array = partes[Mesh.ARRAY_INDEX]
-	var s := RenderingServer.mesh_get_surface(malha.get_rid(), 0)
-	for x: Dictionary in s.get("lods", []):
-		if float(x.edge_length) > ERRO_DA_SOMBRA:
-			break
-		var bytes: PackedByteArray = x.index_data
-		if todos.size() > 65536:
-			ordem = bytes.to_int32_array()
-		else:
-			ordem.resize(bytes.size() / 2)
-			for k in ordem.size():
-				ordem[k] = bytes.decode_u16(k * 2)
+	var versoes := simples(malha)
+	for erro: float in versoes:
+		if erro <= ERRO_DA_SOMBRA or versoes[erro].size() >= SOMBRA_GRANDE * 3:
+			ordem = versoes[erro]
 	# so os pontos que sobraram
 	var novo := {}
 	var pontos := PackedVector3Array()
@@ -230,9 +261,12 @@ func _fazer(peca: String, c: Vector2i) -> Lote:
 	l.no.multimesh = l.mm
 	l.no.material_override = material
 	l.no.visible = false
+	l.no.lod_bias = folga(enxuto)
 	if vivo > 0.0:
 		l.no.set_instance_shader_parameter(&"vivo", vivo)
 	if not sombra or juntar_sombra or sem_sombra.has(peca):
 		l.no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		sombrear(l.no)
 	add_child(l.no)
 	return l

@@ -58,7 +58,7 @@ static func vila(m: Mundo, quantas := 200) -> int:
 
 
 ## Quem esta na vista da camera, com quantos triangulos. Conta do jeito que o motor desenha: um lote aparece inteiro.
-static func pesar(raiz: Node, camera: Camera3D) -> Array:
+static func pesar(raiz: Node, camera: Camera3D, folga := 0.0) -> Array:
 	var planos := camera.get_frustum()
 	var lista := []
 	for no: GeometryInstance3D in raiz.find_children("*", "GeometryInstance3D", true, false):
@@ -74,14 +74,47 @@ static func pesar(raiz: Node, camera: Camera3D) -> Array:
 		if malha == null or n == 0:
 			continue
 		var caixa := no.global_transform * no.get_aabb()
-		if planos.any(func(p: Plane) -> bool: return p.distance_to(caixa.get_support(-p.normal)) > 0.0):
+		if planos.any(func(p: Plane) -> bool: return p.distance_to(caixa.get_support(-p.normal)) > folga):
 			continue
-		var t := 0
-		for s in malha.get_surface_count():
-			t += (malha.surface_get_array_index_len(s) if malha is ArrayMesh else malha.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size()) / 3
-		lista.append([t * n, n, t, str(no.get_parent().name) + "/" + str(no.name), no.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
+		var t := triangulos(malha, no, caixa, camera)
+		lista.append([t * n, n, t, str(no.get_parent().name) + "/" + str(no.name), no.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, no.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY])
 	lista.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	return lista
+
+
+## Quantos triangulos a malha tem na versao que a Godot escolhe a esta distancia.
+static func triangulos(malha: Mesh, no: GeometryInstance3D, caixa: AABB, camera: Camera3D) -> int:
+	var t := 0
+	for s in malha.get_surface_count():
+		t += (malha.surface_get_array_index_len(s) if malha is ArrayMesh else malha.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size()) / 3
+	var chave := malha.get_rid()
+	if not _versoes.has(chave):
+		_versoes[chave] = Lotes.simples(malha) if malha is ArrayMesh and malha.get_surface_count() == 1 else {}
+	var frente := -camera.global_basis.z
+	var d := maxf(0.05, frente.dot(caixa.get_support(-frente) - camera.global_position))
+	var vp := camera.get_viewport()
+	var tela := vp.get_visible_rect().size
+	var largo := 2.0 * tan(deg_to_rad(camera.fov) * 0.5) * (tela.x / tela.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else 1.0)
+	var limite := vp.mesh_lod_threshold / camera.get_window().size.x
+	for erro: float in _versoes[chave]:
+		if erro * no.lod_bias / (d * largo) <= limite:
+			t = _versoes[chave][erro].size() / 3
+	return t
+
+
+## O contador da Godot esquece de multiplicar pelas copias quando a malha tem versao simplificada: um lote de 30 arbustos conta como um.
+## Aqui a conta e feita de novo. A da sombra e aproximada (as malhas ate 3 m fora da vista).
+static func de_verdade(jogo: Node) -> int:
+	var cam: Camera3D = jogo.ambiente.camera
+	var soma := 0
+	for x: Array in pesar(jogo, cam):
+		soma += x[0] if not x[5] else 0
+	for x: Array in pesar(jogo, cam, 1.0):
+		soma += x[0] if x[4] else 0
+	return soma
+
+
+static var _versoes := {}
 
 
 static func contar(vp: Viewport) -> String:
@@ -215,5 +248,5 @@ static func tabela(jogo: Node, onde: Array) -> void:
 			for i in 2:
 				await jogo.get_tree().process_frame
 			await RenderingServer.frame_post_draw
-			print("GPU %-9s %-10s desenhos %3d  triangulos %6d | %s" % [x[0], p, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			print("GPU %-9s %-10s desenhos %3d  de verdade %6d  triangulos %6d | %s" % [x[0], p, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), de_verdade(jogo),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), contar(jogo.get_viewport())])

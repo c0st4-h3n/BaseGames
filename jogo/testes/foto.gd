@@ -166,7 +166,7 @@ func _ready() -> void:
 	print("GPU %s | %s | desenhos %d | triangulos %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	if a.has("lugar_peso"):
-		print("GPU " + Lugar.contar(get_viewport()))
+		print("GPU %s | de verdade %d" % [Lugar.contar(get_viewport()), Lugar.de_verdade(jogo)])
 		if a.lugar_peso != "1":
 			for x: Array in Lugar.pesar(jogo, jogo.ambiente.camera).slice(0, int(a.lugar_peso)):
 				print("GPU   %6d = %3d x %5d  %s%s" % [x[0], x[1], x[2], x[3], "  sombra" if x[4] else ""])
@@ -207,6 +207,8 @@ func _lugar(jogo: Node, a: Dictionary) -> void:
 		jogo.roca.chegou(jogo.heroi.lugar())
 		jogo.ambiente.limite = Rect2(-40, -40, 80, 80)
 		jogo.ambiente.seguir(Vector3(olha.x, 0, olha.y), -1.0)
+	if a.has("lugar_lod"):
+		get_viewport().mesh_lod_threshold = float(a.lugar_lod)
 	if a.has("lugar_largura"):
 		jogo.ambiente.visitar(jogo.ambiente.alvo(), float(a.lugar_largura))
 	if a.has("lugar_roca"):

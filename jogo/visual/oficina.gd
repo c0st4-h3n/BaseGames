@@ -6,7 +6,8 @@ extends Node3D
 ## partes(o, mundo)    as pecas de uma obra. Sem mundo e para a previa: vem junto a parte que mexe, parada
 ## cor_de(o)           a cor da peca: a que a pessoa escolheu (`obra.cor`), ou a de fabrica (casas.json e enfeites.json)
 ## mudaram_luzes       [lugar, alcance] de tudo que ilumina. Sao mais que 8: o Ambiente acende as mais perto da camera
-## em_casa(q)          tem gente nesta casa agora? A janela acende e a chamine solta fumaca
+## em_casa(q)          tem gente nesta casa agora? A janela acende e a chamine solta fumaca. Quem sabe e `quem_esta`, se alguem der
+##                     (VilaViva.em_casa, que ve o vizinho entrar pela porta); sem ele, vale a rotina de `mundo.vila.onde`
 ##
 ## O que esta parado vai em lotes por pedaco do mapa e so e refeito quando alguem constroi. O que se mexe e refeito a cada pose,
 ## mas so o que a camera ve. Os bichos ficam com `CriacaoViva`; mesa, banca, festa e portao com `Praca`.
@@ -24,6 +25,7 @@ signal mudaram_luzes(onde: Array)               ## [lugar, alcance] de cada forn
 
 var mundo: Mundo
 var pontos: Dictionary                          ## arte/maquinas.json, criacao.json e defesas.json: onde encaixam pas, topo e fumaca
+var quem_esta := Callable()                     ## func(id do morador) -> bool
 var praca := Praca.new()
 var criacao := CriacaoViva.new()
 var _cenario: Cenario
@@ -64,11 +66,13 @@ func montar(de: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 		if x.tipo == "chao" or x.id in ["amarelinha", "laguinho"]:
 			_paradas.sem_sombra[x.peca] = true
 	for peca in m:                              # do que mexe, so o que e grande faz sombra que se nota
-		if not (peca.begins_with("Moinho") or peca.begins_with("Catavento") or peca.begins_with("Besta") or peca in ["Balanco_assento", "Cadeira_balanco", "Rede_pano"]):
+		if not (peca.begins_with("Moinho") or peca.begins_with("Catavento") or peca.begins_with("Besta") or peca in ["Balanco_assento", "Cadeira_balanco", "Rede_pano", "Isca"]):
 			_vivas.sem_sombra[peca] = true
 	_paradas.pedaco = PEDACO
 	_paradas.juntar_sombra = true
 	_fervendo.vivo = 1.0
+	_maquinas.enxuto = 0.16
+	_fervendo.enxuto = 0.16
 	_itens.sombra = false
 	for l: Lotes in [_paradas, _maquinas, _fervendo, _vivas, _itens]:
 		add_child(l)
@@ -299,7 +303,7 @@ func _desenhar_paradas() -> void:
 		for x: Array in partes(o, mundo):
 			onde.por(x[0], _por(o, sobe * x[1], pulo), cor)
 		_juntar_luz(o, luz)
-		if o.id in ["besta", "irrigador", "catavento", "esteira"] or mundo.producao.e_maquina(o) or tabela("enfeites").get(Acervo.peca_de(o.id), {}).has("mexe"):
+		if o.id in ["besta", "irrigador", "catavento", "esteira", "isca", "esguicho"] or mundo.producao.e_maquina(o) or tabela("enfeites").get(Acervo.peca_de(o.id), {}).has("mexe"):
 			_mexem.append(o)
 	_paradas.terminar()
 	_maquinas.terminar()
@@ -325,7 +329,7 @@ func _trabalha(o: Dictionary) -> bool:
 
 func _por(o: Dictionary, t: Transform3D, pulo := 1.0) -> Transform3D:
 	var c := Obras.meio(o)
-	if o.get("caida", false) and o.id != "cerca": # enfeite tombado de lado; a cerca tem a peca quebrada
+	if o.get("caida", false) and o.id not in ["cerca", "isca"]: # enfeite tombado de lado; estes dois tem a peca quebrada
 		t = Transform3D(Basis(Vector3(0.4, 0, 1).normalized(), 1.4), Vector3(0.3, 0.16, 0)) * t
 	return Transform3D(Basis.from_scale(Vector3(1.0, pulo, 1.0)), Vector3(c.x, 0, c.y)) * t
 
@@ -341,6 +345,10 @@ static func partes(o: Dictionary, no_mundo: Mundo = null) -> Array:
 	match o.id:
 		"irrigador": return [["Irrigador", Transform3D.IDENTITY]]
 		"besta": return [["Besta_base", Transform3D.IDENTITY]]
+		"isca":                                 # a inteira balanca, e vai com o que se mexe
+			if o.get("caida", false):
+				return [["Isca_comida", Transform3D.IDENTITY]]
+			return [] if no_mundo else [["Isca", Transform3D.IDENTITY]]
 		"esteira":
 			var de: int = no_mundo.producao.vem_de(o) if no_mundo else int(o.giro)
 			if de == o.giro:
@@ -443,7 +451,7 @@ func _ver_casas() -> void:
 		if not _e_casa(id) or _andaimes.has(q):
 			continue
 		id = id.trim_prefix("casa_")
-		if id in gente and mundo.vila.onde(id).get("lugar", &"") in [&"dentro", &"casa"]:
+		if id in gente and (quem_esta.call(id) if quem_esta.is_valid() else mundo.vila.onde(id).get("lugar", &"") in [&"dentro", &"casa"]):
 			agora[q] = true
 	if agora != _acesas:
 		_acesas = agora
@@ -490,6 +498,13 @@ func _desenhar_vivas(olho: Rect2) -> void:
 			"besta":
 				var nome := "Besta_topo_%s%d" % ["pedra_" if forte else "", 1 if _disparo.has(q) else 0]
 				_vivas.por(nome, _por(o, Transform3D(Basis(Vector3.UP, _mira.get(q, 0.0)), ponto("Besta", "topo")), pulo))
+			"isca":                             # um repolho todo prosa: fica se mostrando
+				if not o.get("caida", false):
+					var k := (_n / 2 + absi(hash(q))) % 14
+					_vivas.por("Isca", _por(o, Transform3D(Basis(Vector3.BACK, [0.0, 0.07, 0.11, 0.07, 0.0, -0.07, -0.11, -0.07][k] if k < 8 else 0.0), Vector3.ZERO), pulo * (1.05 if k == 9 else 1.0)))
+			"esguicho":                         # de dia so pinga; a noite quem gira e molha e a Invasao
+				if (_n + absi(hash(q))) % 34 == 0 and not _de_ataque():
+					_efeitos.soltar("Gota", _por(o, Transform3D.IDENTITY) * (ponto("Esguicho", "topo") + ponto("Esguicho_topo", "bico") * Vector3(1, 0.4, 0.8)), 2, 0.35)
 			"esteira":
 				var itens := mundo.ajustes.itens()
 				for x: Array in o.itens:
@@ -505,6 +520,10 @@ func _desenhar_vivas(olho: Rect2) -> void:
 				_pedir(o)
 	_vivas.terminar()
 	_itens.terminar()
+
+
+func _de_ataque() -> bool:
+	return mundo.ataque != null
 
 
 ## Enfeite que balanca, treme ou gira com o vento, cada um no seu ritmo.

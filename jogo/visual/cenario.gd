@@ -22,8 +22,15 @@ const SECO := Color("d9c6ac")
 const SECO_ESCURO := Color("c0a98a")
 const DESBOTADO := Color(0.82, 1.05, 1.6)       ## madeira que ficou na terra seca: tira o laranja (e um fator, passa de 1)
 const ESTACOES: Array[String] = ["primavera", "verao", "outono", "inverno"]
+const FLOR := "Flor_leve_"
+const CORES_DE_FLOR: Array[String] = ["branca", "rosa", "amarela"]
+const LISO := 0.05                             ## diferenca de cor que ninguem ve: ate ai o chao vira um quadrado maior
+const ENXUTO: Dictionary[String, float] = {     ## peca grande -> erro que ja da para aceitar na distancia do jogo (Lotes.folga)
+	Arvore = 0.11, Mangueira = 0.11, Ipe = 0.12, Casa = 0.14, Laboratorio = 0.14, Caixote = 0.2, Cerca = 0.1, Barranco = 0.6, Barranco_capa = 0.33,
+}
 const SAZONAIS: Array[String] = ["Arvore", "Mangueira", "Ipe", "Arbusto", "Tufo"]
 const COM_FLOR: Array[float] = [1.0, 0.75, 0.35, 0.12]      ## quanta flor do chao aparece em cada estacao
+const COM_CAPIM: Array[float] = [1.0, 1.0, 0.85, 0.55]      ## e quanto capim
 const DAS_TERRAS: Array[String] = ["estacoes", "terra_seca", "praca"]
 const MEIO := Vector2(32, 24)                   ## metade do mapa inteiro
 signal comecou_festa(id: String, area: Rect2)   ## a camera ja pode ir; a onda sai uns instantes depois
@@ -51,6 +58,7 @@ var vivas: Dictionary[String, bool] = {}        ## id da terra -> true. Vazio qu
 var _casas: Dictionary[Vector2i, Array] = {}    ## barreiras por pedaco de 2 m, para nao conferir o mapa inteiro a cada passo
 var _mato: Dictionary[Vector2i, Array] = {}     ## quadrado -> [[lote, indice]], para tirar o mato onde abre canteiro
 var _malha: Dictionary[String, Mesh] = {}
+var _cor_da_flor: Dictionary[String, Color] = {} ## peca -> cor da petala, em luz linear
 var _das_terras: Dictionary[String, Array] = {} ## "sul:viva" e "sul:seca" -> instancias
 var _nos: Dictionary[String, Node3D] = {}       ## as mesmas chaves -> o que esta em cena
 var _areas: Dictionary[String, Rect2] = {}      ## em metros
@@ -92,10 +100,38 @@ func montar(mapa := "cenario", arquivos: Array[String] = ["cenario"]) -> void:
 
 # ---------------------------------------------------------------- terras
 
+## As florzinhas do chao sao a mesma malha em tres cores. Com a cor em cada copia, um lote por pedaco serve para as tres.
+func _juntar_flores() -> void:
+	if not CORES_DE_FLOR.all(func(c: String) -> bool: return _malha.has(FLOR + c)):
+		return
+	var partes := _malha[FLOR + "branca"].surface_get_arrays(0)
+	var branca: PackedColorArray = partes[Mesh.ARRAY_COLOR]
+	var rosa: PackedColorArray = _malha[FLOR + "rosa"].surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	if branca.size() != rosa.size():
+		return
+	var petala := PackedVector2Array()
+	petala.resize(branca.size())
+	for c in CORES_DE_FLOR:
+		_cor_da_flor[FLOR + c] = Color(0, 0, 0, 1)
+	for k in branca.size():
+		if branca[k].is_equal_approx(rosa[k]):
+			continue                            # cabo e miolo
+		petala[k] = Vector2(1, 0)
+		for c in CORES_DE_FLOR:                 # a petala mais clara e a cor pura: o resto e sombra pintada
+			var cor: Color = (_malha[FLOR + c].surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray)[k]
+			if cor.get_luminance() > _cor_da_flor[FLOR + c].get_luminance():
+				_cor_da_flor[FLOR + c] = cor
+	partes[Mesh.ARRAY_TEX_UV2] = petala
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, partes, [], Lotes.simples(_malha[FLOR + "branca"]))
+	_malha["Flor_leve"] = m
+
+
 ## Separa as instancias por terra e poe em cena a fazenda viva, com tudo seco em volta.
 func _montar_terras() -> void:
 	for a in DAS_TERRAS:
 		_malha.merge(Materiais.malhas("res://arte/%s.glb" % a))
+	_juntar_flores()
 	var t := Terras.new()
 	for id: String in [Terras.FAZENDA] + t.todas():
 		var r := t.area(id)
@@ -543,6 +579,8 @@ func grama(cor: Color) -> void:
 func _vestir(mm: MultiMesh, peca: String) -> void:
 	if peca in SAZONAIS:
 		mm.mesh = _malha.get("%s_%s" % [peca, ESTACOES[_estacao]], _malha.get(peca))
+		if peca == "Tufo":
+			mm.visible_instance_count = ceili(mm.instance_count * COM_CAPIM[_estacao])
 	elif peca.begins_with("Flor_leve"):
 		mm.visible_instance_count = ceili(mm.instance_count * COM_FLOR[_estacao])
 	elif peca == "Barranco_capa":
@@ -682,20 +720,26 @@ func _lotes(instancias: Array, pedaco: Vector2, seca: bool, pai: Node3D) -> void
 	for i: Dictionary in instancias:
 		var t := Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z))
 		# capim tem em toda parte: em pedaco menor, menos capim fora da tela e desenhado junto
-		var chave := [i.peca, Vector2i((Vector2(i.x, i.z) / (pedaco if i.peca != "Tufo" else PEDACO_CAPIM)).floor())]
+		var peca: String = i.peca
+		var cor: Color = Color.WHITE if seca else _cor_da_flor.get(peca, Color.WHITE)
+		if not seca and _cor_da_flor.has(peca):
+			peca = "Flor_leve"
+		var chave := [peca, Vector2i((Vector2(i.x, i.z) / (pedaco if peca != "Tufo" else PEDACO_CAPIM)).floor())]
 		if not lotes.has(chave):
 			lotes[chave] = []
-		lotes[chave].append(t)
+		lotes[chave].append([t, cor])
 	for chave: Array in lotes:
 		_lote(chave[0], lotes[chave], seca, pai)
 		await _folga()
 
 
+## `lista` tem [lugar, cor] de cada copia. So a florzinha usa a cor.
 func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
 	var de_epoca := not seca and not _areas.is_empty() and (peca in SAZONAIS or peca.begins_with("Flor_leve") or peca == "Barranco_capa")
-	if de_epoca and peca.begins_with("Flor_leve"):
+	if de_epoca and (peca.begins_with("Flor_leve") or peca == "Tufo"):
 		# embaralha sempre do mesmo jeito: quando a estacao tira flor, some um pouco de cada canto
-		lista.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return fposmod(a.origin.x * 7.31 + a.origin.z * 3.77, 1.0) < fposmod(b.origin.x * 7.31 + b.origin.z * 3.77, 1.0))
+		var acaso := func(x: Array) -> float: return fposmod((x[0] as Transform3D).origin.x * 7.31 + (x[0] as Transform3D).origin.z * 3.77, 1.0)
+		lista.sort_custom(func(a: Array, b: Array) -> bool: return acaso.call(a) < acaso.call(b))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var tinta := Color.WHITE
@@ -704,15 +748,19 @@ func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
 	elif seca and not peca.begins_with("Seco_") and peca != "Largo":
 		tinta = DESBOTADO if peca != "Barranco" else Color(1.0, 1.12, 1.3)
 	mm.use_colors = tinta != Color.WHITE
+	mm.use_custom_data = peca == "Flor_leve"
 	mm.mesh = _malha[peca] if _malha.has(peca) else _malha[peca + "_primavera"]
 	mm.instance_count = lista.size()
 	for k in lista.size():
-		mm.set_instance_transform(k, lista[k])
+		mm.set_instance_transform(k, lista[k][0])
+		if mm.use_custom_data:
+			mm.set_instance_custom_data(k, lista[k][1])
 		if mm.use_colors:
 			mm.set_instance_color(k, tinta)
 	var no := MultiMeshInstance3D.new()
 	no.name = peca
 	no.multimesh = mm
+	no.lod_bias = Lotes.folga(ENXUTO.get(peca, 0.0))
 	no.material_override = Materiais.seca() if seca and peca != "Largo" else Materiais.fresca()      # a estrada e terra batida: continua lisa
 	var mato := peca.begins_with("Tufo") or peca.begins_with("Flor")
 	if mato or peca in RASTEIRAS:
@@ -720,7 +768,7 @@ func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
 	if mato and not seca:
 		_por_rasteiro(no)
 		for k in lista.size():
-			var o: Vector3 = lista[k].origin
+			var o: Vector3 = (lista[k][0] as Transform3D).origin
 			_mato.get_or_add(Grade.quadrado(Vector2(o.x, o.z)), []).append([mm, k])
 	if de_epoca:
 		_troca.append([mm, peca, no])
@@ -822,12 +870,52 @@ func _pedaco_de_chao(r: Rect2, x0: int, z0: int, x1: int, z1: int, nx: int, p: f
 			lugar.append(Vector3(v.x, FUNDO_SECO if seca else 0.0, v.y))
 			uv.append(v * (0.42 if seca else 0.6))
 			cor.append(_cor_do_chao(v, seca, escuro[zi * nx + xi]))
+	# na festa o chao vira onda e precisa de todos os pontos; o seco tambem, que um dia vai ondular
+	return _por_chao(lugar, cor, uv, _tecer(cor, larg, z1 - z0 + 1, seca or not _festa.is_empty()), seca, pai)
+
+
+## Os triangulos do chao, de meio em meio metro onde a cor e lisa e de quarto em quarto onde nao e: some metade da malha e nada muda na tela.
+static func _tecer(cor: PackedColorArray, larg: int, alt: int, tudo: bool) -> PackedInt32Array:
 	var ordem := PackedInt32Array()
-	for z in z1 - z0:
-		for x in x1 - x0:
-			var a := z * larg + x
-			ordem.append_array([a, a + 1, a + larg, a + 1, a + larg + 1, a + larg])
-	return _por_chao(lugar, cor, uv, ordem, seca, pai)
+	var bx := (larg - 1) / 2 if not tudo else 0
+	var bz := (alt - 1) / 2 if not tudo else 0
+	var liso := PackedByteArray()
+	liso.resize(bx * bz)
+	for z in bz:
+		for x in bx:
+			var a := 2 * (z * larg + x)
+			var b := a + 2 * larg
+			var m := (cor[a].r + cor[a + 2].r + cor[b].r + cor[b + 2].r) * 0.25
+			liso[z * bx + x] = int(absf(cor[a + larg + 1].r - m) < LISO and absf(cor[a + 1].r - (cor[a].r + cor[a + 2].r) * 0.5) < LISO and absf(cor[a + larg].r - (cor[a].r + cor[b].r) * 0.5) < LISO
+				and absf(cor[b + 1].r - (cor[b].r + cor[b + 2].r) * 0.5) < LISO and absf(cor[a + larg + 2].r - (cor[a + 2].r + cor[b + 2].r) * 0.5) < LISO)
+	for z in ceili((alt - 1) / 2.0):
+		for x in ceili((larg - 1) / 2.0):
+			var a := 2 * (z * larg + x)
+			if x >= bx or z >= bz or liso[z * bx + x] == 0:
+				for zi in mini(2, alt - 1 - z * 2):
+					for xi in mini(2, larg - 1 - x * 2):
+						var k := a + zi * larg + xi
+						ordem.append_array([k, k + 1, k + larg, k + 1, k + larg + 1, k + larg])
+				continue
+			# o lado que encosta em quadradinho leva o ponto do meio dele, senao a emenda pisca
+			var volta := PackedInt32Array([a])
+			if z == 0 or liso[(z - 1) * bx + x] == 0:
+				volta.append(a + 1)
+			volta.append(a + 2)
+			if x == bx - 1 or liso[z * bx + x + 1] == 0:
+				volta.append(a + larg + 2)
+			volta.append(a + 2 * larg + 2)
+			if z == bz - 1 or liso[(z + 1) * bx + x] == 0:
+				volta.append(a + 2 * larg + 1)
+			volta.append(a + 2 * larg)
+			if x == 0 or liso[z * bx + x - 1] == 0:
+				volta.append(a + larg)
+			if volta.size() == 4:
+				ordem.append_array([a, a + 2, a + 2 * larg, a + 2, a + 2 * larg + 2, a + 2 * larg])
+				continue
+			for k in volta.size():
+				ordem.append_array([volta[k], volta[(k + 1) % volta.size()], a + larg + 1])
+	return ordem
 
 
 ## No chao vivo a cor e so claro e escuro, que a grama entra no material.

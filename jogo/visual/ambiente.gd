@@ -43,6 +43,8 @@ var _perto := [Vector2.ZERO, 6.0]
 
 
 func montar(lampioes: PackedVector3Array) -> void:
+	get_viewport().size_changed.connect(_medir_tela)
+	_medir_tela()
 	_mundo.background_mode = Environment.BG_COLOR
 	_mundo.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_mundo.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -88,6 +90,12 @@ func montar(lampioes: PackedVector3Array) -> void:
 	add_child(camera)
 	desfoque(true)
 	noite = 0.0
+
+
+## A malha mais simples entra pelo tamanho da peca na tela, e nao pelo numero de pontos dela: o celular de 2400 pontos desenha as mesmas malhas que o de 1600.
+func _medir_tela() -> void:
+	if is_inside_tree():
+		get_viewport().mesh_lod_threshold = get_window().size.x / 1600.0
 
 
 func ligar(cenario: Cenario, mundo: Mundo) -> void:

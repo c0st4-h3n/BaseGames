@@ -51,6 +51,8 @@ func montar(de: Mundo, no: Cenario) -> void:
 		inst.material_override = Materiais.fresca()
 		if n.begins_with("Terra") or n == "Gota":
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			Lotes.sombrear(inst)
 		add_child(inst)
 		_lotes[n] = mm
 	Compasso.bateu.connect(_bateu)
