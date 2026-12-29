@@ -86,7 +86,7 @@ func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null) -
 		var h := f.get_child(0)
 		var rostos := h.get_child(0)
 		var livre := (LARGURA - 12.0 * (_gente.get_child_count() - 1)) / _gente.get_child_count() - 44.0
-		(h.get_child(1).get_child(1) as Label).custom_minimum_size.x = livre - 78.0 - 56.0 * (rostos.get_child_count() - 1)
+		(h.get_child(1).get_child(1) as Label).custom_minimum_size.x = livre - 78.0 - 56.0 * maxi(rostos.get_child_count() - 1, 0)
 	_roca.text = roca
 	_roca.visible = roca != ""
 	_ver.text = "Ver o replay" if perdeu > 0 else "Rever a noite"
@@ -154,7 +154,8 @@ func _vizinhos(ajustes: Ajustes, mundo: Mundo) -> void:
 		frase = "%s e %s vieram ajudar." % [", ".join(nomes.slice(0, -1)), nomes[-1]]
 	else:
 		frase = "%s, %s e mais %d vieram ajudar." % [nomes[0], nomes[1], quem.size() - 2]
-	_faixa(quem.slice(0, 3), "A vila veio junto", _maiuscula(frase), AREIA)
+	var rostos := quem.filter(func(id: String) -> bool: return ResourceLoader.exists("res://interface/fotos/%s.png" % id)) # sem retrato, so a frase
+	_faixa(rostos.slice(0, 3), "A vila veio junto", _maiuscula(frase), AREIA)
 
 
 static func _maiuscula(t: String) -> String:
