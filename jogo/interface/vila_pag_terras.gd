@@ -126,11 +126,12 @@ func _reviver(id: String) -> void:
 	var f := Estilo.icone("vila_terras", 270)
 	f.size = Vector2(270, 270)
 	_momento = VilaMomento.new()
-	_momento.montar(f, "%s voltou a viver!" % mundo.terras.dados(id).nome, [VilaPecas.ao_meio(VilaPecas.texto(frase, 31, Estilo.CLARO, 700))] if frase != "" else [], "Que bonito!")
+	_momento.montar(f, "%s voltou a viver!" % mundo.terras.dados(id).nome, [VilaPecas.ao_meio(VilaPecas.texto(frase, 31, Estilo.CLARO, 700))] if frase != "" else [], "Quero ver!")
 	var fim := func() -> void:
 		if _momento != null and _momento.da_para_fechar():
 			_momento = null
 			VilaPecas.esvaziar(caderno.voo)
+			caderno.fechou.emit()                   # la fora, a camera vai ver a terra reviver
 	_momento.pronto.connect(fim)
 	caderno.por_cima(_momento, fim)
 	VilaChuva.soltar(caderno.voo, ["vila_coracao", "muda", "estrela"], caderno.size * Vector2(0.5, 0.42), 24, 1.3, 58)

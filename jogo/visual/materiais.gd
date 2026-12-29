@@ -1,6 +1,6 @@
 class_name Materiais
 extends RefCounted
-## Dois materiais para o jogo inteiro: massa fresca e massa seca.
+## Os materiais do jogo inteiro: massa fresca, massa seca, e o chao vivo e o seco, que sabem fazer a onda da terra que revive.
 
 static var _guardados := {}
 
@@ -10,19 +10,28 @@ static func fresca() -> ShaderMaterial:
 
 
 static func seca() -> ShaderMaterial:
-	var m := _pegar("seca", "res://arte/massa_seca_normal.png", 1.0, 1.0, 2.4)
-	m.set_shader_parameter(&"fendas", load("res://arte/massa_seca_mascara.png"))
-	return m
+	return _pegar("seca", "res://arte/massa_seca_normal.png", 1.0, 1.0, 2.4)
 
 
-static func _pegar(nome: String, relevo: String, seco: float, forca: float, brilho: float) -> ShaderMaterial:
+static func chao_vivo() -> ShaderMaterial:
+	return _pegar("chao_vivo", "res://arte/massa_normal.png", 0.0, 0.8, 1.0, "chao")
+
+
+static func chao_seco() -> ShaderMaterial:
+	return _pegar("chao_seco", "res://arte/massa_seca_normal.png", 1.0, 1.0, 1.0, "chao")
+
+
+static func _pegar(nome: String, relevo: String, seco: float, forca: float, brilho: float, feitio := "massa") -> ShaderMaterial:
 	if not _guardados.has(nome):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://visual/massa.gdshader")
+		m.shader = load("res://visual/%s.gdshader" % feitio)
 		m.set_shader_parameter(&"relevo", load(relevo))
 		m.set_shader_parameter(&"seca", seco)
 		m.set_shader_parameter(&"forca_relevo", forca)
-		m.set_shader_parameter(&"brilho", brilho)
+		if feitio == "massa":
+			m.set_shader_parameter(&"brilho", brilho)
+		if seco > 0.0:
+			m.set_shader_parameter(&"fendas", load("res://arte/massa_seca_mascara.png"))
 		_guardados[nome] = m
 	return _guardados[nome]
 

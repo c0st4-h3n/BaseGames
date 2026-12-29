@@ -395,7 +395,7 @@ func teste_grandao_das_quatro_estacoes() -> void:
 			if i == 500:
 				a._velocidade = 4
 		_certo(range(8).all(func(k: int) -> bool: return poses.has("andar_%d" % k)), "%s anda em todas as poses: %s" % [e, poses.keys()])
-		_igual(r._chapeus._lotes["Grandao_chapeu_" + e].visible_instance_count, 1, "com o chapeu de %s" % e)
+		_igual(r._chapeus.quantas("Grandao_chapeu_" + e), 1, "com o chapeu de %s" % e)
 		m.ataque.vida[g] = 1
 		m.ataque.casca[g] = 0
 		m.ataque.flechas.append({de = m.ataque.pos[g], q = Grade.NADA, quem = g, sai = m.ataque.passos, chega = m.ataque.passos + 1})
@@ -404,7 +404,7 @@ func teste_grandao_das_quatro_estacoes() -> void:
 		_igual(m.ataque.estado[g] == Ataque.Estado.CAINDO and m.estrago.venceu, true, "%s caiu" % e)
 		await _quadros(120)
 		_igual(r.vivos[g].pose, "cair_7", "virou um monte")
-		_igual(r._chapeus._lotes["Grandao_chapeu_" + e].visible_instance_count, 1, "com o chapeu em cima")
+		_igual(r._chapeus.quantas("Grandao_chapeu_" + e), 1, "com o chapeu em cima")
 		if e == "primavera":
 			_igual(m.ataque.tipo.count(Ataque.Tipo.FARELO), 6, "e soltou tres filhotes")
 		_fechar()
@@ -441,7 +441,7 @@ func teste_vinte_inimigos_nao_pesam() -> void:
 	_certo(soma / 240.0 < 3.0, "media de %.2f ms" % (soma / 240.0))
 	var lotes := 0
 	for l: Lotes in [a.invasao._coisas, a.invasao._brilho, a.invasao._chao, a.invasao.ressecados._chapeus] + a.invasao.ressecados._lotes.values():
-		lotes += l._listas.values().filter(func(x: Array) -> bool: return not x.is_empty()).size()
+		lotes += l.acesos()
 	_certo(lotes < 45, "chamadas de desenho da noite: %d" % lotes)
 	_fechar()
 
