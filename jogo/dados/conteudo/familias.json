@@ -1,11 +1,11 @@
 [
-{"id":"galinha","trabalho":"granja","faz":"ovo","cada":[3,6],
+{"id":"galinha","trabalho":"granja","faz":"ovo","cada":[2,3],
  "parentes":[{"nome":"Neném","altura":1.02,"cor":"#5B7FBF"},{"nome":"Pipoca","altura":0.86,"cor":"#E9C34A"},{"nome":"Treze","altura":0.68,"cor":"#8E5FA8"}],
- "casa":[{"moedas":250,"custa":{"madeira":15,"pedra":4},"nivel":1},{"moedas":700,"custa":{"madeira":30,"pedra":8,"tijolo":4},"nivel":2},{"moedas":1600,"custa":{"madeira":60,"pedra":12,"tijolo":8},"nivel":3}]},
-{"id":"vaca","trabalho":"leiteria","faz":"leite","cada":[2,4],
+ "casa":[{"moedas":350,"custa":{"madeira":15,"pedra":4},"nivel":1},{"moedas":1500,"custa":{"madeira":40,"pedra":8,"tijolo":4},"nivel":2},{"moedas":4500,"custa":{"madeira":90,"pedra":12,"tijolo":8},"nivel":3}]},
+{"id":"vaca","trabalho":"leiteria","faz":"leite","cada":[1,2],
  "parentes":[{"nome":"Canjica","altura":1.33,"cor":"#E0A63C"},{"nome":"Sossego","altura":1.16,"cor":"#3F9C8F"},{"nome":"Pingo","altura":0.93,"cor":"#E4724E"}],
- "casa":[{"moedas":400,"custa":{"madeira":20,"pedra":5},"nivel":1},{"moedas":1000,"custa":{"madeira":40,"pedra":8,"tijolo":5},"nivel":2},{"moedas":2200,"custa":{"madeira":70,"pedra":14,"tijolo":9},"nivel":3}]},
-{"id":"ovelha","trabalho":"fiacao","faz":"la","cada":[2,3],
+ "casa":[{"moedas":550,"custa":{"madeira":20,"pedra":5},"nivel":1},{"moedas":2200,"custa":{"madeira":50,"pedra":8,"tijolo":5},"nivel":2},{"moedas":6500,"custa":{"madeira":100,"pedra":14,"tijolo":9},"nivel":3}]},
+{"id":"ovelha","trabalho":"fiacao","faz":"la","cada":[1,2],
  "parentes":[{"nome":"Cochicho","altura":1.08,"cor":"#C94F5D"},{"nome":"Retalho","altura":0.91,"cor":"#6FA05A"},{"nome":"Fiapo","altura":0.74,"cor":"#3E8FC4"}],
- "casa":[{"moedas":500,"custa":{"madeira":20,"pedra":5},"nivel":1},{"moedas":1200,"custa":{"madeira":40,"pedra":8,"tijolo":5},"nivel":2},{"moedas":2600,"custa":{"madeira":70,"pedra":14,"tijolo":10},"nivel":3}]}
+ "casa":[{"moedas":650,"custa":{"madeira":20,"pedra":5},"nivel":1},{"moedas":2600,"custa":{"madeira":50,"pedra":8,"tijolo":5},"nivel":2},{"moedas":8000,"custa":{"madeira":100,"pedra":14,"tijolo":10},"nivel":3}]}
 ]

@@ -4,8 +4,8 @@
 {"id":"irrigador","nome":"Irrigador","texto":"Libera o irrigador: 24 canteiros regados sem você.","custo":{"doce":1},"outras":[{},{"melancia":2},{"uva":2},{"morango":2}],"icone":"irrigador"},
 {"id":"virote","nome":"Virote de pedra","texto":"Todas as bestas passam a bater em dobro.","custo":{"raspa":3},"icone":"virote"},
 {"id":"tacho","nome":"Tacho","texto":"Libera o tacho: doce, suco, molho e geleia.","custo":{"doce":2,"ferragem":2},"outras":[{},{"abacaxi":3,"ferragem":2},{"uva":3,"ferragem":2},{"morango":3,"ferragem":2}],"antes":"irrigador","icone":"tacho"},
-{"id":"queijeira","nome":"Queijeira","texto":"Libera a queijeira: 2 leites viram queijo.","custo":{"ovo":6,"ferragem":3},"antes":"esteira","icone":"queijeira"},
-{"id":"tear","nome":"Tear","texto":"Libera o tear: 2 lãs viram tecido.","custo":{"queijo":2,"ferragem":3},"antes":"queijeira","icone":"tear"},
+{"id":"queijeira","nome":"Queijeira","texto":"Libera a queijeira: 3 leites viram queijo.","custo":{"ovo":6,"ferragem":3},"antes":"esteira","icone":"queijeira"},
+{"id":"tear","nome":"Tear","texto":"Libera o tear: 4 lãs viram tecido.","custo":{"queijo":1,"ferragem":3},"antes":"queijeira","icone":"tear"},
 {"id":"isca","nome":"Repolho de mentira","texto":"Libera a isca: os Farelos caem nela.","custo":{"raspa":8,"repolho":6},"outras":[{},{"raspa":8,"tomate":4},{"raspa":8,"girassol":6},{"raspa":8,"trigo":6}],"antes":"virote","icone":"isca"},
 {"id":"esguicho","nome":"Esguicho","texto":"Libera o esguicho: água amolece massa seca.","custo":{"raspa":12,"ferragem":3},"antes":"irrigador","icone":"esguicho"}
 ]
