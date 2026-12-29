@@ -111,7 +111,7 @@ func _aperto(mundo: Mundo) -> Dictionary:
 		return _fala("")
 	for o in mundo.producao.maquinas():
 		if not o.saida.is_empty():
-			return _fala("Sem moeda? Tem coisa pronta: %s. Pegue e venda." % mundo.ajustes.construcao(o.id).nome.to_lower(), StringName(o.id))
+			return _fala("Sem moeda? Tem coisa pronta: %s. Pegue e venda." % _minusculo(mundo.ajustes.construcao(o.id).nome), StringName(o.id))
 	if mundo.economia.valor() > 0:
 		return _fala("Sem moeda para semente? Venda um pouco do que você guardou no caixote.", &"caixote")
 	return _fala("")
@@ -203,6 +203,8 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 		return _dica(&"dica_banca", "Ponha a banca: ali os vizinhos deixam o que fazem.", &"", "construir")
 	if not mundo.vila.banca.is_empty() and not mundo.obras.todas("banca").is_empty() and not feitos.has(&"pegou_da_banca") and not _cansou(&"dica_pegar"):
 		return _dica(&"dica_pegar", "Tem coisa nova na banca. É presente dos vizinhos: pegue!", &"banca")
+	if mundo.vila.estado.has(Empreitada.QUEM) and not mundo.vila.estado[Empreitada.QUEM].conheceu and not feitos.has(&"chamou") and not _cansou(&"dica_joao"):
+		return _dica(&"dica_joao", "O Mestre João já tem casa. Converse com ele: é quem abre terra nova.", &"casa_joao")
 	if not feitos.has(&"pedido_feito") and not _cansou(&"dica_pedido"):
 		for p in mundo.vila.pedidos:
 			if mundo.economia.total(p.item) >= p.n:
@@ -246,7 +248,7 @@ func _terra(mundo: Mundo, ja: bool) -> Dictionary:
 			continue
 		var falta := mundo.por_que_nao_chamar(id)
 		if falta == "":
-			return _dica(qual, "O Mestre João abre terra nova. %s: abra o caderno, em Terras." % mundo.terras.dados(id).nome, &"", "caderno")
+			return _dica(qual, "Chame o Mestre João para a %s. É no caderno, em Terras." % _minusculo(mundo.terras.dados(id).nome), &"", "caderno")
 		if not ja:
 			return _dica(qual, "O Mestre João abre terra nova. %s: %s" % [mundo.terras.dados(id).nome, falta.left(1).to_lower() + falta.substr(1)])
 	return _fala("")
