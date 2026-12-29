@@ -38,3 +38,20 @@ func teste_toque_depois_da_tela() -> void:
 		jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 		await _quadros(20)
 	await _terminar()
+
+
+## O botao de encher a roca diz o que faz, e cobra o que diz: com um canteiro vazio so, com nenhum, e com semente sobrando.
+func teste_encher_a_roca_diz_o_que_cobra() -> void:
+	await _comecar(11)
+	await _escolher("repolho")
+	await _cuidar()                             # colhe os seis e replanta com as seis sementes do comeco
+	await _abrir_caixote("Sementes")
+	_certo("Nenhum canteiro vazio" in _escrito(), "roça toda plantada: não há o que encher")
+	await _encher_de("milho")
+	await _fechar_tela()
+	await _cavar([_grama()])
+	_igual(await _encher_de("milho"), 1, "com um canteiro vazio, vem uma semente")
+	_certo("Já tem para a roça toda" in _escrito(), "e aí já tem para a roça toda")
+	await _encher_de("abobora")
+	await _fechar_tela()
+	await _terminar()

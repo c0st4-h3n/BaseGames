@@ -19,10 +19,12 @@ var ligado := true                              ## o conferidor da tela
 var tolerar: Array[String] = []                 ## pedacos de frase de defeito ja relatado, de arquivo de outra frente
 var conhecidos: Dictionary[String, int] = {}    ## os tolerados que apareceram: vao para o registro, sem falhar
 var marcos: Dictionary[String, Array] = {}      ## fato -> [segundos, dia, toques] da primeira vez
+var caderneta := 0                              ## a conta de quem joga: moedas do comeco, mais e menos os precos lidos na tela
 var sem_ordem := 0                              ## vezes em que a dica nao disse o que fazer
 var parte := ""                                 ## so esta parte da jornada longa
 
 var _escuta := Escuta.new()
+var _preco_lido := 0
 var _antes := {}                                ## o que havia na tela na olhada passada: so confere o que parou de mexer
 var _olhadas: Dictionary[int, bool] = {}
 var _andando := false
@@ -65,6 +67,7 @@ func _comecar(semente := 0) -> void:
 	await _abrir()
 	if semente != 0:
 		jogo.mundo.semente = semente
+	caderneta = jogo.mundo.economia.moedas
 	await _quadros(5)
 
 
@@ -748,52 +751,95 @@ func _abrir_caixote(aba := "") -> bool:
 	return await _aperte(aba, jogo.caixote) if aba != "" else true
 
 
+## O numero que um pedaco de texto mostra: "Vender a sobra + 1 240" da 1240, "+6 por 20" da 20. Pega o ultimo.
+static func _ultimo_numero(t: String) -> int:
+	var r := RegEx.create_from_string("[0-9][0-9 .]*")
+	var achados := r.search_all(t)
+	return int(achados[-1].get_string().replace(".", "").replace(" ", "")) if not achados.is_empty() else 0
+
+
+## Confere a compra ou a venda: entrou (ou saiu) o que o botao prometia. E anota na caderneta.
+func _pagou(antes: int, prometido: int, o_que: String) -> int:
+	var foi: int = jogo.mundo.economia.moedas - antes
+	_certo(foi == prometido, "%s: a tela dizia %+d moedas e foram %+d [%s]" % [o_que, prometido, foi, _onde_estou()])
+	caderneta += prometido
+	return foi
+
+
 ## Vende o que a tela chama de sobra. Devolve quantas moedas entraram.
 func _vender_sobra() -> int:
-	var antes: int = jogo.mundo.economia.moedas
 	await _abrir_caixote("Vender")
-	if _tem_botao("Vender a sobra"):
-		await _aperte("Vender a sobra")
+	var b := _achar("Vender a sobra", jogo.caixote)
+	if b.is_empty():
+		return 0
+	var antes: int = jogo.mundo.economia.moedas
+	await _aperte_este(b.c)
 	await _quadros(20)
-	return jogo.mundo.economia.moedas - antes
+	return _pagou(antes, _ultimo_numero(" ".join(b.textos)), "vender a sobra")
 
 
 ## Vende `n` disto tocando no cartao, um toque para cada. O que alguem pediu ou ama pede um toque a mais.
 func _vender(id: String, n: int) -> int:
 	await _abrir_caixote("Vender")
 	var m: Mundo = jogo.mundo
-	var antes := m.economia.total(id)
+	var tinha := m.economia.total(id)
 	for i in n + 3:
-		if antes - m.economia.total(id) >= n or not jogo.caixote._vender.has(id):
+		if tinha - m.economia.total(id) >= n or not jogo.caixote._vender.has(id):
 			break
-		await _aperte_este(jogo.caixote._vender[id].botao)
-	return antes - m.economia.total(id)
+		var cartao: Button = jogo.caixote._vender[id].botao
+		await _trazer(cartao)
+		var preco := _ultimo_numero(" ".join(_textos_de(cartao)))
+		var antes := m.economia.moedas
+		var havia := m.economia.total(id)
+		await _aperte_este(cartao)
+		_pagou(antes, preco * (havia - m.economia.total(id)), "vender %s" % id)
+	return tinha - m.economia.total(id)
+
+
+func _textos_de(c: Control) -> Array:
+	for b: Dictionary in _olhar().botoes:
+		if b.c == c:
+			return b.textos
+	return []
 
 
 func _comprar_semente(id: String, n: int) -> int:
 	await _abrir_caixote("Sementes")
 	var m: Mundo = jogo.mundo
-	var antes: int = m.economia.sementes[id]
+	var tinha: int = m.economia.sementes[id]
 	for i in n:
-		if m.economia.moedas < m.ajustes.cultivo(id).semente:
+		if m.economia.moedas < m.ajustes.cultivo(id).semente or desistiu:
 			break
-		await _aperte_este(jogo.caixote._comprar[id].botao)
-	return m.economia.sementes[id] - antes
+		var cartao: Button = jogo.caixote._comprar[id].botao
+		var preco := _ultimo_numero(" ".join(_textos_de(cartao)))       # "1 por 4"
+		var antes := m.economia.moedas
+		await _aperte_este(cartao)
+		_pagou(antes, -preco, "comprar semente de %s" % id)
+	return m.economia.sementes[id] - tinha
 
 
 ## Compra de uma vez o que falta para todos os canteiros vazios.
 func _encher_de(id: String) -> int:
 	await _abrir_caixote("Sementes")
-	var antes: int = jogo.mundo.economia.sementes[id]
-	await _aperte_este(jogo.caixote._comprar[id].encher)
-	return jogo.mundo.economia.sementes[id] - antes
+	var m: Mundo = jogo.mundo
+	var tinha: int = m.economia.sementes[id]
+	var b: Button = jogo.caixote._comprar[id].encher
+	var t := " ".join(_textos_de(b))
+	var antes := m.economia.moedas
+	await _aperte_este(b)
+	_pagou(antes, -_ultimo_numero(t) if "Encher" in t else 0, "encher a roça de %s" % id)
+	return m.economia.sementes[id] - tinha
 
 
 func _comprar_terra() -> bool:
 	await _abrir_caixote("Terra")
-	var antes: int = jogo.mundo.economia.terra
+	var tinha: int = jogo.mundo.economia.terra
+	var antes: int = jogo.mundo.economia.moedas
+	var t := " ".join(_textos_de(jogo.caixote._terra))
+	var da: bool = jogo.mundo.pode_comprar_terra()
 	await _aperte_este(jogo.caixote._terra)
-	return jogo.mundo.economia.terra > antes
+	_pagou(antes, -_ultimo_numero(t) if da else 0, "comprar terra")
+	return jogo.mundo.economia.terra > tinha
 
 
 ## Onde este quadrado esta na tela.
@@ -847,6 +893,11 @@ func _pegar_peca(id: String) -> bool:
 		await _ate(func() -> bool: return p._casas.has(id), 90)
 	if not p._casas.has(id):
 		return _falhou("não achei %s em nenhuma aba do construir" % id)
+	await _trazer(p._casas[id].botao)
+	_preco_lido = 0
+	for l: Dictionary in _olhar().textos:       # o preco embaixo da foto
+		if l.botao != null and l.botao.c == p._casas[id].botao and l.texto.is_valid_int():
+			_preco_lido = int(l.texto)
 	await _aperte_este(p._casas[id].botao)
 	return jogo.construir.id == id or _falhou("toquei em %s e não veio para a mão: %s" % [id, p._dita])
 
@@ -867,7 +918,10 @@ func _construir(id: String, q: Vector2i, giro := 0) -> bool:
 		return _falhou("toquei no chão em %s e a peça foi para %s" % [q, c._q])
 	while c._giro != giro:
 		await _aperte_este(c.painel._botoes.girar)
+	var compra := "Construir" in _textos_de(c.painel._botoes.confirmar)
+	var antes: int = jogo.mundo.economia.moedas
 	await _aperte_este(c.painel._botoes.confirmar)
+	_pagou(antes, -_preco_lido if compra else 0, "construir %s" % id)
 	return jogo.mundo.obras.id_em(q) == id or _falhou("não deu para pôr %s em %s: %s" % [id, q, c.painel._dita])
 
 
