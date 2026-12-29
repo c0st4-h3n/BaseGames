@@ -16,7 +16,7 @@ import base as B, cena as C, pecas as P, gerar, animacao as An, gerar_telas as T
 
 R = math.radians
 FOSCA, POLIDA, BRILHA = 1.0, .5, 0.0
-EXTRA = dict(miolo_seco='#8E7763', abobora_nova='#D9A83A', tinge='#FFFFFF')      # 'tinge': a parte que toma a cor escolhida no jogo (vira UV2.x = 1)
+EXTRA = dict(miolo_seco='#8E7763', abobora_nova='#D9A83A', tinge='#FFFFFF', tinge2='#DADADA', tinge3='#B4B4B4', tinge4='#8E8E8E')      # 'tinge': a parte que toma a cor escolhida no jogo (vira UV2.x = 1); 2, 3 e 4 sao a mesma cor, cada vez mais escura
 SUPERFICIE = dict(olho=POLIDA, branco=POLIDA, metal=POLIDA, ouro=POLIDA, agua=POLIDA, boca=POLIDA,
                   brasa=BRILHA, luz_quente=BRILHA, vidro=BRILHA)
 
@@ -45,7 +45,7 @@ class Prim:
         a, b, c = np.moveaxis(s.v[s.t] - s.v.mean(0), 1, 0)
         if cn is None and np.einsum('ij,ij->i', a, np.cross(b, c)).sum() < 0: s.t = s.t[:, ::-1]      # sempre para fora
         m = len(s.t)
-        s.nome, s.i, s.suave, s.junta, s.tinge = nome, i, suave, None, float(isinstance(cor, str) and cor == 'tinge')
+        s.nome, s.i, s.suave, s.junta, s.tinge = nome, i, suave, None, float(isinstance(cor, str) and cor.startswith('tinge'))
         if isinstance(cor, str):
             s.nomecor = cor; a = SUPERFICIE.get(cor, FOSCA) if alfa is None else alfa
             cor = B.rgb(B.E.cores[cor])[:3]
@@ -381,14 +381,15 @@ def _direcoes(n, cima):
     a = math.pi * (1 + 5 ** .5) * i; r = np.sqrt(np.maximum(0, 1 - z * z)); return np.stack([r * np.cos(a), r * np.sin(a), z], 1)
 
 
-def cortar_escondidos(ps, quais=None, oclusores=None, n=56, ceu=True):
-    """Tira triangulo que nenhuma direcao do ceu alcanca (dentro de outra peca, colado no chao)."""
+def cortar_escondidos(ps, quais=None, oclusores=None, n=56, ceu=True, fino=False):
+    """Tira triangulo que nenhuma direcao do ceu alcanca (dentro de outra peca, colado no chao). `fino` olha mais pontos por triangulo."""
     v, t = juntar(oclusores or ps); bvh = BVHTree.FromPolygons(v.tolist(), t.tolist())
     D = _direcoes(n if ceu else 2 * n, ceu); D = D[np.argsort(-np.abs(D[:, 2] - .55) * -1)]; Dv = [V(d) for d in D]; saida = []
     for p in ps:
         if quais and p not in quais: saida.append(p); continue
         a = p.v[p.t]; fn = uni(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]) + 1e-12); c = a.mean(1)
         am = np.concatenate([c[:, None], a * .86 + c[:, None] * .14, (a[:, [0, 1, 2]] + a[:, [1, 2, 0]]) * .47 + c[:, None] * .06], 1)
+        if fino: am = np.concatenate([am, a * .55 + c[:, None] * .45, (a[:, [0, 1, 2]] * 2 + a[:, [1, 2, 0]]) * .32 + c[:, None] * .04, (a[:, [0, 1, 2]] + a[:, [1, 2, 0]] * 2) * .32 + c[:, None] * .04], 1)
         dot = fn @ D.T; ok = np.zeros(len(p.t), bool)
         for i in range(len(p.t)):
             o = [V(x + fn[i] * 6e-4) for x in am[i]]
@@ -435,7 +436,7 @@ def fechar(ps, alcance=.5, chao=True, oclusores=None, ganho=1.35, corte=.08):
     oc = .6 * oc + .4 * viz / np.maximum(q, 1)
     k = 1 - FORCA_AO * np.clip((oc - corte) * ganho, 0, 1)[inv]; k[alfa < .01] = 1
     rgba = np.concatenate([np.clip(cor * k[:, None], 0, 1), alfa[:, None]], 1)
-    junta = np.concatenate([np.full(len(p.t) * 3, p.junta if isinstance(p.junta, int) else 0) for p in ps])
+    junta = np.concatenate([p.junta[p.t].reshape(-1) if isinstance(p.junta, np.ndarray) else np.full(len(p.t) * 3, p.junta if isinstance(p.junta, int) else 0) for p in ps])      # um osso por pedaco, ou um por vertice (barra de saia)
     tinge = np.concatenate([np.full(len(p.t) * 3, p.tinge) for p in ps])
     tudo = np.concatenate([pos, nor, tg, uv, rgba, junta[:, None], tinge[:, None]], 1)
     _, um, inv = np.unique(np.round(tudo, 5), axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1)
