@@ -1,5 +1,6 @@
 extends Node
 ## Testes sem tela. Uso: godot --headless --fixed-fps 60 --path jogo res://testes/rodar.tscn [-- so=salvar]
+## O que demora fica fora da lista e so roda quando pedido, uma parte por vez: so=jornada_longa:estacao
 
 const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "dez_dias", "revisao", "folego", "da_prova", "textos", "pecas_da_roca", "vila", "casa_e_roupa", "falas", "ajuda", "sons", "mapa", "pecas_da_criacao", "pecas_de_enfeite", "estacoes", "criacao", "terras", "guia", "caos", "equilibrio", "noite", "telas_vila", "telas_fazenda", "moradores"]
 
@@ -11,17 +12,19 @@ func _ready() -> void:
 		if x.begins_with("so="):
 			so = x.trim_prefix("so=")
 	# nunca encostar na partida de quem esta desenvolvendo
-	Salvamento.pasta = "user://teste%s/" % so       # cada parte na sua pasta, para rodar juntas
+	Salvamento.pasta = "user://teste%s/" % so.replace(":", "_")     # cada parte na sua pasta, para rodar juntas
 	DirAccess.make_dir_recursive_absolute(Salvamento.pasta)
 	var falhas := 0
 	var feitos := 0
-	for arquivo: String in ARQUIVOS:
+	var parte := so.get_slice(":", 1) if ":" in so else ""
+	so = so.get_slice(":", 0)
+	for arquivo: String in ARQUIVOS + ([so] if so != "" and so not in ARQUIVOS else []):
 		if so != "" and so != arquivo:
 			continue
 		var t: Node = (load("res://testes/%s.gd" % arquivo) as GDScript).new()
 		add_child(t)
 		for m in t.get_script().get_script_method_list():
-			if not (m.name as String).begins_with("teste_"):
+			if not (m.name as String).begins_with("teste_") or (parte != "" and m.name != "teste_" + parte):
 				continue
 			var antes: int = t.falhas
 			var hora := Time.get_ticks_msec()
