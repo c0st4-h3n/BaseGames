@@ -86,7 +86,7 @@ func abrir(d := {}) -> void:
 		(sei if mundo.producao.sabe(r) else falta).append(r)
 	falta.sort_custom(func(a: Receita, b: Receita) -> bool: return a.nivel < b.nivel)
 	_falta = sei + falta
-	_montar(6)
+	_montar(4)
 	_atualizar()
 
 
