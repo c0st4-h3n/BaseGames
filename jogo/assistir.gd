@@ -9,7 +9,9 @@ signal quer_reforcar(onde: Vector2)
 signal quadro(delta: float)                     ## um quadro do ataque ao vivo, para o relatorio
 
 const VELOCIDADES := [1, 2, 4]
-const ESTRAGOS := [&"comeu", &"rachou", &"quebrou", &"roubou"]
+const ESTRAGOS := [&"comeu", &"rachou", &"quebrou", &"roubou", &"levou"]
+const QUEM := ["Um Farelo", "Um Torrão", "Uma Casca", "Uma Poeira", "O Grandão"] ## por Ataque.Tipo
+const DE_ONDE := {"caixote": "do caixote", "mesa": "da mesa", "banca": "da banca"}
 
 var painel := PainelAssistir.new()
 var invasao := Invasao.new()
@@ -77,7 +79,8 @@ func ao_vivo() -> void:
 	mundo = _de_verdade
 	_comecar("Noite %d" % mundo.relogio.dia)
 	var o := mundo.ataque.onda
-	painel.falar("Os Ressecados estão vindo %s!" % " e ".join((o.lados as Array).map(func(l: int) -> String: return Mapa.NOMES[l])), 4.0)
+	var de_onde := " e ".join((o.lados as Array).map(func(l: int) -> String: return Mapa.NOMES[l]))
+	painel.falar(("O Grandão está vindo %s!" if o.get("grandao", "") != "" else "Os Ressecados estão vindo %s!") % de_onde, 4.0)
 	Som.tocar("aviso")
 
 
@@ -214,9 +217,17 @@ func _enquadrar(delta: float) -> void:
 			caixa = caixa.expand(a.pos[i]) if tem else Rect2(a.pos[i], Vector2.ZERO)
 			tem = true
 		if tem:
-			_camera = caixa.get_center().clamp(Vector2(-9, -7), Vector2(9, 7))
+			var ate := _ate_onde(7.0)
+			_camera = caixa.get_center().clamp(ate.position, ate.end)
 			_largura = clampf(maxf(caixa.size.x + 7.0, (caixa.size.y + 5.0) * 2.0), 16.0, 28.0)
 	_ambiente.assistir(_camera, _largura, delta, 1.6 if _segue else 12.0)
+
+
+## Ate onde a camera vai: a fazenda viva inteira, menos a margem. Com a fazenda do comeco da o mesmo de antes.
+func _ate_onde(margem: float) -> Rect2:
+	var c := mundo.terras.contorno()
+	var de := Grade.centro(c.position) - Vector2(0.5, 0.5)
+	return Rect2(de, Vector2(c.size)).grow_individual(-margem, -margem + 2.0, -margem, -margem + 2.0)
 
 
 func _ha_quem_ameace() -> bool:
@@ -231,22 +242,33 @@ func _arrastar(de: Vector2, para: Vector2) -> void:
 		_segue = false
 		_camera = _ambiente.alvo()
 		painel.solta(true)
-	_camera = (_camera + _ambiente.no_chao(de) - _ambiente.no_chao(para)).clamp(Vector2(-13, -10), Vector2(13, 10))
+	var ate := _ate_onde(3.0)
+	_camera = (_camera + _ambiente.no_chao(de) - _ambiente.no_chao(para)).clamp(ate.position, ate.end)
 
 
 func _narrar(f: Dictionary) -> void:
 	match f.nome:
 		&"comeu":
-			painel.falar("Um Farelo comeu um pé de %s." % mundo.ajustes.cultivo(f.cultivo).nome.to_lower())
+			painel.falar(QUEM[mundo.ataque.tipo[f.quem]] + " comeu um pé de %s." % mundo.ajustes.cultivo(f.cultivo).nome.to_lower())
 		&"rachou":
-			painel.falar("Um Torrão rachou o %s." % mundo.ajustes.construcao(mundo.obras.em(f.q).id).nome.to_lower())
+			painel.falar(QUEM[mundo.ataque.tipo[f.quem]] + " rachou o %s." % mundo.ajustes.construcao(mundo.obras.em(f.q).id).nome.to_lower())
 		&"quebrou":
 			var o := mundo.obras.em(f.q)
-			painel.falar("Derrubaram uma cerca." if o.id == "cerca" else "Derrubaram: %s." % mundo.ajustes.construcao(o.id).nome.to_lower())
+			painel.falar("Comeram a isca inteira." if o.id == "isca" else "Derrubaram uma cerca." if o.id == "cerca" else "Derrubaram: %s." % mundo.ajustes.construcao(o.id).nome.to_lower())
 		&"roubou":
 			if f.has("item"):
 				painel.falar("Um Farelo levou %s do caixote." % mundo.ajustes.itens()[f.item].nome.to_lower())
-		&"caiu":
+		&"levou":
+			if f.has("item"):
+				painel.falar("Uma Poeira levou %s %s." % [mundo.ajustes.itens()[f.item].nome.to_lower(), DE_ONDE.get(f.de, "")])
+		&"soltou":
+			if f.has("item"):
+				painel.falar("A Poeira largou %s!" % mundo.ajustes.itens()[f.item].nome.to_lower())
+		&"congelou":
+			painel.falar("O Grandão congelou uma besta!")
+		&"filhote", &"caiu":
+			if mundo.ataque.tipo[f.quem] == Ataque.Tipo.GRANDAO:
+				painel.falar("O Grandão caiu!", 4.0)
 			painel.contar(mundo.estrago.cairam, mundo.estrago.vieram)
 		&"acabou":
 			var e := mundo.estrago

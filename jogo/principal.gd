@@ -643,8 +643,10 @@ func _virou_dia(r: Dictionary) -> void:
 	if r.presente > 0:
 		partes.append("deixaram %d sementes de repolho na sua porta" % r.presente)
 	var frase := "Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
-	if mundo.sinal().get("quando") == "amanha":
-		frase += "\nApareceram pegadas secas %s da fazenda…" % ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][mundo.sinal().lados[0]]
+	var sinal := mundo.sinal()
+	if sinal.get("quando") in ["amanha", "depois"]:
+		var lado: String = ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][sinal.lados[0]]
+		frase += "\nApareceram pegadas secas %s da fazenda…" % lado if sinal.quando == "amanha" else "\nA Iara viu poeira %s. Eles chegam depois de amanhã." % lado
 	_resumo = [frase, r.ataque]
 	if (r.ataque as Dictionary).is_empty():
 		hud.recado(frase, 5.0)

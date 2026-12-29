@@ -180,9 +180,7 @@ func teste_no_jogo() -> void:
 
 func teste_ataque_segue_liso() -> void:
 	await _abrir()
-	for d in range(1, 11):
-		if Ataque.do_dia(jogo.mundo.semente, d).get("qual", 0) == 1:
-			jogo.mundo.relogio.dia = d
+	jogo.mundo.relogio.dia = Ataque.dia_do(jogo.mundo.semente, 1)
 	jogo.mundo.relogio.passos = jogo.mundo.relogio.duracao_dia - 5
 	await _quadros(420)
 	_certo(jogo.assistir.aberto, "o ataque comecou")

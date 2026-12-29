@@ -78,9 +78,7 @@ func _ready() -> void:
 	if a.has("noite"):                          # noite=2 (qual ataque), semente=7, passo=250; replay=1 mostra como replay; manha=1, o resumo
 		var m: Mundo = jogo.mundo
 		m.semente = int(a.get("semente", "7"))
-		for d in range(1, 11):
-			if Ataque.do_dia(m.semente, d).get("qual", 0) == int(a.noite):
-				m.relogio.dia = d
+		m.relogio.dia = Ataque.dia_do(m.semente, int(a.noite))
 		if a.has("aviso") or a.has("vespera"):
 			m.relogio.dia -= 1 if a.has("vespera") else 0
 			jogo._avisar_ataque()

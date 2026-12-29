@@ -4,6 +4,11 @@ extends Node3D
 
 const POSES := ["farelo", "torrao"]
 const CAIR := 4
+# por Ataque.Tipo: FARELO, TORRAO, CASCA, POEIRA, GRANDAO. Enquanto casca, poeira e grandao.glb nao entram, os dois antigos fazem de duble
+const DUBLE := [0, 1, 0, 0, 1]
+const TAMANHO := [1.0, 1.0, 1.2, 0.75, 1.9]
+const PEGADA := [0.75, 1.35, 0.9, 0.5, 2.2]
+const VOA := 1.1                                ## altura da Poeira
 
 var mundo: Mundo
 var _oficina: Oficina
@@ -64,7 +69,9 @@ func desenhar(f: float) -> void:
 		# tamanho um pouquinho diferente, para nao parecer copia
 		var e := 0.93 + 0.14 * fposmod(i * 0.618, 1.0)
 		var t := a.tipo[i]
-		_bichos[t].por(_pose(a, i), Transform3D(Basis(Vector3.UP, a.giro[i]).scaled(Vector3(e, e, e)), Vector3(p.x, 0, p.y)))
+		e *= TAMANHO[t]
+		var alto_dele := VOA if t == Ataque.Tipo.POEIRA and a.estado[i] != Ataque.Estado.CAINDO else 0.0
+		_bichos[DUBLE[t]].por(_pose(a, i), Transform3D(Basis(Vector3.UP, a.giro[i]).scaled(Vector3(e, e, e)), Vector3(p.x, alto_dele, p.y)))
 	var pedra: bool = mundo.economia.pecas.get("virote", 0) > 0
 	var alto := _oficina.ponto("Besta", "topo").y + 0.12
 	for x in a.flechas:
@@ -81,13 +88,13 @@ func desenhar(f: float) -> void:
 		for k in _pegadas:
 			var r := a.rastros[k]
 			var lado := Vector2(cos(r[1]), -sin(r[1])) * (0.1 if k % 2 == 0 else -0.1)
-			var e: float = [0.75, 1.35][r[2]]
+			var e: float = PEGADA[r[2]]
 			_chao.por("Pegada", Transform3D(Basis(Vector3.UP, r[1]).scaled(Vector3(e, 1, e)), Vector3(r[0].x + lado.x, 0.03, r[0].y + lado.y)))
 		_chao.terminar()
 
 
 func _pose(a: Ataque, i: int) -> String:
-	var t := a.tipo[i]
+	var t: int = DUBLE[a.tipo[i]]
 	var n := _n + i * 5                         # cada um comeca o passo num momento
 	match a.estado[i]:
 		Ataque.Estado.COMENDO:
@@ -114,13 +121,13 @@ func _fato(f: Dictionary) -> void:
 			Som.tocar("besta_acerto", -3.0)
 		&"caiu":
 			_efeitos.soltar("Lasca", p, 7)
-			Som.tocar("farelo_cai" if f.tipo == 0 else "torrao_cai")
+			Som.tocar("farelo_cai" if DUBLE[f.tipo] == 0 else "torrao_cai")
 		&"comeu":
 			_efeitos.soltar("Bolinha", p, 6)
 			Som.tocar("farelo_come")
 		&"bateu":
 			_efeitos.soltar("Bolinha", p + Vector3(0, 0.3, 0), 2, 0.8)
-			Som.tocar("cerca_bate" if f.tipo == 0 else "torrao_bate", -5.0)
+			Som.tocar("cerca_bate" if DUBLE[f.tipo] == 0 else "torrao_bate", -5.0)
 		&"rachou":
 			_efeitos.soltar("Bolinha", p + Vector3(0.5, 0.8, 0.5), 10, 1.3)
 			for i in 3:
@@ -129,5 +136,16 @@ func _fato(f: Dictionary) -> void:
 		&"quebrou":
 			_efeitos.soltar("Bolinha", p, 8)
 			Som.tocar("cerca_quebra")
-		&"roubou", &"desistiu":
+		&"descascou":
+			_efeitos.soltar("Lasca", p + Vector3(0, 0.3, 0), 9, 1.2)
+			Som.tocar("racha", -6.0)
+		&"soltou", &"assustou", &"filhote":
+			_efeitos.soltar("Bolinha", p, 4)
+		&"mordeu":
+			_efeitos.soltar("Bolinha", p, 1, 0.6)
+		&"congelou":
+			_efeitos.soltar("Lasca", p + Vector3(0, 0.6, 0), 8)
+		&"recarregou":
+			_oficina.disparar(f.q)
+		&"roubou", &"desistiu", &"pegou", &"levou", &"riu":
 			Som.tocar("farelo_ri", -4.0)

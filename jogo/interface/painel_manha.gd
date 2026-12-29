@@ -48,13 +48,13 @@ func abrir(e: Dictionary, ajustes: Ajustes, roca: String) -> void:
 		f.queue_free()
 	var perdeu: int = e.plantas + e.maquinas + e.itens
 	_titulo.text = "Os Ressecados passaram por aqui" if perdeu > 0 else ("Você segurou todos!" if e.cairam == e.vieram else "Ninguém estragou nada!")
-	_linha("farelo", "%d de %d caíram" % [e.cairam, e.vieram], "+%d raspa%s" % [e.cairam, "s" if e.cairam > 1 else ""] if e.cairam > 0 else "")
+	_linha("farelo", "%d de %d caíram" % [e.cairam, e.vieram], "+%d raspa%s" % [e.get("raspas", e.cairam), "s" if e.get("raspas", e.cairam) > 1 else ""] if e.cairam > 0 else "")
 	if e.plantas > 0:
 		_linha("planta_perdida", "Comeram %s" % _quantas(e.plantas, "planta", "plantas"), "os canteiros continuam seus")
 	if e.maquinas > 0:
 		_linha("maquina_rachada", "Racharam %s" % _quantas(e.maquinas, "máquina", "máquinas"), ("%d raspas ou %d moedas" if e.maquinas == 1 else "%d raspas ou %d moedas cada") % [ajustes.conserto.raspa, ajustes.conserto.moedas])
 	if e.itens > 0:
-		_linha("caixote", "Levaram %s do caixote" % _quantas(e.itens, "item", "itens"), "")
+		_linha("caixote", "Levaram %s" % _quantas(e.itens, "item", "itens"), "")
 	var caidos: Array[String] = []
 	if e.cercas > 0:
 		caidos.append(_quantas(e.cercas, "cerca", "cercas"))

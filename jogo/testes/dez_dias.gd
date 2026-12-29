@@ -50,7 +50,7 @@ func teste_dez_dias() -> void:
 		jogo.gravar()
 		pior = maxi(pior, Time.get_ticks_usec() - hora)
 		nos.append(get_tree().get_node_count())
-	_igual(ataques, 3, "tres ataques")
+	_igual(ataques, range(1, 11).filter(func(d: int) -> bool: return not Ataque.do_dia(m.semente, d).is_empty()).size(), "um ataque por semana")
 	_certo(await _ate(_livre), "e o mundo continua aberto depois do dia dez")
 	# cresce enquanto aparecem pecas novas (um lote por tipo) e depois para
 	_certo(nos[-1] < nos[-3] + 20, "nao junta sujeira na cena: %s" % [nos])

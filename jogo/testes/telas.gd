@@ -153,9 +153,7 @@ func teste_maquina_e_laboratorio() -> void:
 func _ate_anoitecer(qual: int) -> void:
 	var m: Mundo = jogo.mundo
 	m.semente = 7
-	for d in range(1, 11):
-		if Ataque.do_dia(7, d).get("qual", 0) == qual:
-			m.relogio.dia = d
+	m.relogio.dia = Ataque.dia_do(7, qual)
 	m.relogio.passos = m.relogio.duracao_dia - 3
 
 
@@ -186,14 +184,14 @@ func teste_noite_de_ataque() -> void:
 		await _quadros(1)
 	_certo(jogo.manha.visible, "de manha, o resumo")
 	var e := m.estrago.duplicate()
-	_igual(e.vieram, 10, "vieram 10")
+	_certo(e.vieram >= 7, "vieram os da segunda semana: %d" % e.vieram)
 	_igual([m.relogio.dia > e.dia, jogo.heroi.visible, m.ataque == null], [true, true, true], "o dia virou")
 	var roca := JSON.stringify(m.para_dados())
 	# replay
 	await _quadros(3)
 	await _apertar(jogo.manha._ver)
 	_certo(a.aberto and a.replay and a.mundo != m, "abriu o replay")
-	_certo(a.painel.linha.marcas.size() == e.plantas + e.maquinas + e.cercas, "um sinal por estrago")
+	_certo(a.painel.linha.marcas.size() == e.plantas + e.maquinas + e.cercas + e.enfeites + e.iscas + e.itens, "um sinal por estrago")
 	_igual(jogo.roca.mundo, a.mundo, "a roca mostrada e a daquela noite")
 	await _quadros(60)
 	var r := a.painel.linha.get_global_rect()
@@ -237,7 +235,7 @@ func teste_fechar_o_jogo_no_meio_da_noite() -> void:
 		if jogo.manha.visible:
 			break
 	_certo(jogo.manha.visible, "Dormir pula para o resumo")
-	_igual(jogo.mundo.relogio.dia, 4, "dia 4")
+	_igual(jogo.mundo.relogio.dia, Ataque.dia_do(7, 1) + 1, "o dia seguinte")
 	_fechar()
 
 
