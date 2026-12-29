@@ -960,6 +960,7 @@ func teste_celular_no_caderno() -> void:
 
 func _celular_em(nomes: Array) -> void:
 	var telas := _telas_de_hoje()
+	var janela := get_window().size
 	for nome: String in nomes:
 		if desistiu:
 			break
@@ -973,7 +974,7 @@ func _celular_em(nomes: Array) -> void:
 		await _ligacao()
 		_certo(_com_tela(), "%s: segue aberta depois da ligação" % nome)
 		_igual(_escrito().size(), escrito.size(), "%s: e com as mesmas coisas escritas" % nome)
-		for t: Vector2i in [Vector2i(2400, 1080), Vector2i(1920, 1080), Vector2i(2340, 1080), Vector2i(1600, 720)]:
+		for t: Vector2i in [Vector2i(2400, 1080), Vector2i(1920, 1080), Vector2i(2340, 1080), Vector2i(1600, 720), janela]:
 			await _girar(t)
 			_certo(_com_tela(), "%s: segue aberta em %s" % [nome, t])
 			if t == Vector2i(1920, 1080):
