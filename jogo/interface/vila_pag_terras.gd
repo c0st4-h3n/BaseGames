@@ -24,7 +24,7 @@ func limpar() -> void:
 
 func encher() -> void:
 	var t := mundo.terras
-	titulo("Terras", "%d de %d já voltaram a viver" % [t.vivas.size(), t.todas().size() + 1])
+	titulo("Terras", "%d de %d já %s a viver" % [t.vivas.size(), t.todas().size() + 1, "voltaram" if t.vivas.size() > 1 else "voltou"])
 	var l := VilaPecas.linha(26)
 	add_child(VilaPecas.cheio(l))
 	# a moldura do mapa: 64 x 48 quadrados

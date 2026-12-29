@@ -42,7 +42,7 @@ func limpar() -> void:
 
 func _todos() -> void:
 	var vila := mundo.vila
-	titulo("Vizinhos", "%d de %d já moram aqui" % [vila.presentes().size(), mundo.ajustes.moradores.size()])
+	titulo("Vizinhos", "%d de %d já %s aqui" % [vila.presentes().size(), mundo.ajustes.moradores.size(), "mora" if vila.presentes().size() == 1 else "moram"])
 	var g := VilaPecas.grade(6, 12)
 	add_child(VilaPecas.cheio(g))
 	var proximo := true

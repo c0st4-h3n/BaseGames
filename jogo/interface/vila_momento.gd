@@ -105,7 +105,7 @@ static func amizade(mundo: Mundo, id: String, nivel: int) -> VilaMomento:
 	if l.get_child_count() == 0:                # todo nivel traz ao menos uma carta
 		l.add_child(novidade({tipo = "carta", id = "vila_carta", nome = "Vem carta aí"}))
 	var v := VilaMomento.new()
-	v.montar(f, "%s gosta mais de você!" % m.chama, [l])
+	v.montar(f, ("%s gosta mais de você!" if nivel < 5 else "%s: amizade para a vida toda!") % m.chama, [l])
 	return v
 
 
