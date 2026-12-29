@@ -454,12 +454,12 @@ func _o_que_pede(t: Dictionary) -> String:
 
 
 func _levar_na_festa(id: String, n: int) -> void:
-	var ganha: bool = not mundo.vila.festa.is_empty() and not mundo.vila.festa.venceu
+	var falta: bool = not mundo.vila.festa.is_empty() and not mundo.vila.festa.venceu
 	var de := na_festa.casas[id].get_global_rect().get_center() if na_festa.casas.has(id) else Vector2.ZERO
 	var tinha := mundo.economia.total(id) if id != "" else 0
 	if id == "" or not mundo.vila.entregar_na_festa(id, n):
 		VilaPecas.negar(na_festa.botoes[&"um"])
-		pediu.emit(&"recado", {frase = "Você não tem nada que sirva nesta festa." if ganha else "A mesa já está cheia. Agora é dançar!"})
+		pediu.emit(&"recado", {frase = "Você não tem nada que sirva nesta festa." if falta else "A mesa já está cheia. Agora é dançar!"})
 		return
 	var foi := tinha - mundo.economia.total(id)
 	_mostrar_festa()
@@ -476,7 +476,7 @@ func _festejar() -> void:
 	var l := VilaPecas.linha(12, BoxContainer.ALIGNMENT_CENTER)
 	l.add_child(VilaMomento.novidade({tipo = "premio", id = c.id, nome = c.nome}))
 	for i: String in t.premio.item:
-		l.add_child(VilaPecas.item(i, 130, "× %d" % int(t.premio.item[i])))
+		l.add_child(VilaMomento.ganho(i, int(t.premio.item[i]), mundo.ajustes.itens()[i].nome))
 	_momento = VilaMomento.new()
 	_momento.montar(f, "A mesa encheu! A vila inteira ficou mais amiga.", [l], "Dançar!")
 	var fim := func() -> void:

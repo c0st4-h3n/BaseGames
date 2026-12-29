@@ -184,10 +184,9 @@ static func cena(jogo: Node, nome: String) -> void:
 				for id: String in ["pao_de_queijo", "pizza", "torta", "milho"]:
 					mesa._por(id, 2)
 			if p.size() > 1 and p[1] == "ganha":
-				mesa._levar_na_festa("melancia", 99)
-				mesa._levar_na_festa("suco_melancia", 99)
-				mesa._levar_na_festa("compota", 99)
-				mesa._levar_na_festa("abacaxi", 99)
+				for id: String in ["melancia", "suco_melancia", "compota", "abacaxi"]:
+					if not m.vila.festa.venceu:
+						mesa._levar_na_festa(id, 99)
 			if p.size() > 1 and p[1] == "serve":
 				mesa._para_que(p[2])
 		"caderno":                               # caderno-<aba>[-inicio|-<id>]

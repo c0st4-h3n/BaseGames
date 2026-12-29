@@ -89,14 +89,7 @@ static func amizade(mundo: Mundo, id: String, nivel: int) -> VilaMomento:
 	# o que muda na banca: e a razao de ser amigo
 	var agora := Vila.rende(nivel, false)
 	if agora > Vila.rende(nivel - 1, false):
-		var b := VilaPecas.mancha(VilaPecas.MEL, 24, 10)
-		var c2 := VilaPecas.coluna(0, BoxContainer.ALIGNMENT_CENTER)
-		b.add_child(c2)
-		var i := VilaPecas.item(m.produz, 86, "× %d" % agora)
-		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		c2.add_child(i)
-		c2.add_child(VilaPecas.ao_meio(VilaPecas.texto("Na banca, quando janta", 22, Estilo.TINTA, 150)))
-		l.add_child(b)
+		l.add_child(ganho(m.produz, agora, "Na banca, quando janta"))
 	var novas := mundo.vila.libera(id, nivel)
 	for x in novas.slice(0, CABEM):
 		l.add_child(novidade(x))
@@ -107,6 +100,18 @@ static func amizade(mundo: Mundo, id: String, nivel: int) -> VilaMomento:
 	var v := VilaMomento.new()
 	v.montar(f, ("%s gosta mais de você!" if nivel < 5 else "%s: amizade para a vida toda!") % m.chama, [l])
 	return v
+
+
+## Cartaozinho de uma coisa que vem em quantidade.
+static func ganho(item: String, n: int, legenda: String) -> Control:
+	var b := VilaPecas.mancha(VilaPecas.MEL, 24, 10)
+	var c := VilaPecas.coluna(0, BoxContainer.ALIGNMENT_CENTER)
+	b.add_child(c)
+	var i := VilaPecas.item(item, 86, "× %d" % n)
+	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	c.add_child(i)
+	c.add_child(VilaPecas.ao_meio(VilaPecas.texto(legenda, 22, Estilo.TINTA, 150)))
+	return b
 
 
 ## Cartaozinho do que se ganhou o direito de fazer: {tipo, id, nome}.
