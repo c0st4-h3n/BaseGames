@@ -759,7 +759,7 @@ func _escutar() -> void:
 	elif por_dentro.aberto:
 		Som.musica("dentro")
 	elif not Calendario.festa(dia).is_empty():
-		Som.musica("festa_" + str(Calendario.festa(dia).id))
+		Som.musica("festa_%s" % Calendario.festa(dia).id)
 	else:
 		Som.musica("noite" if noite else ("feira" if Calendario.feira(dia) else "dia_" + estacao))
 	var onde := ambiente.alvo()
