@@ -325,7 +325,7 @@ static func usos(ajustes: Ajustes, item_id: String, maximo := 5) -> Array[Dictio
 		"historia": r.append({id = "vila_album", nome = "Álbum"})
 		"apito": r.append({id = "farelo", nome = "Ataque"})
 		"cancao":
-			for x: String in ["galinheiro", "curral", "ovelheiro"]:
+			for x: String in ["granja", "leiteria", "fiacao"]:
 				r.append({id = x, nome = ajustes.construcao(x).nome})
 		"tinta": r.append({id = "casa_capivara", nome = "Casas"})
 	for c in ajustes.construcoes:

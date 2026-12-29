@@ -11,9 +11,12 @@ const PRECISA := {
 	"capivara": ["linha", "palha", "cancao", "tijolo"], # avental, cesto de pao, sovar cantando, forno novo
 	"tatu": ["palha", "tinta", "apito", "tijolo"], # o fogo da forja, a marca da peca, o fim do expediente, a boca da fornalha
 	"joao": ["ferragem", "palha", "pao"],       # colher de pedreiro, liga do barro, a merenda da obra
+	"galinha": ["palha", "cupom", "historia"],  # ninho, oferta de duzia, fazer dormir
 	"angola": ["linha", "mapinha", "tinta"],    # amarrar pacote, achar endereco, carimbo
+	"vaca": ["cancao", "selo", "muda"],         # tirar leite cantando, carta que ela demora a responder, sombra no patio
 	"tamandua": ["ferragem", "historia", "palha"], # tesoura de poda, caso para contar as flores, cobrir o canteiro
 	"quati": ["tinta", "apito", "selo"],        # placa, chamar freguesia, mandar panfleto
+	"ovelha": ["linha", "tinta", "historia"],   # emendar o fio, tingir a la, companhia no frio
 	"arara": ["palha", "tinta", "cupom"],       # chapeu, tingir, oferta de botao
 	"tucano": ["linha", "muda", "historia"],    # esticar tela, flor para pintar, tema
 	"sapo": ["ferragem", "linha", "historia"],  # corda da viola, estandarte, letra
@@ -33,6 +36,7 @@ const PESO := {&"ama": 5.0, &"gosta": 3.0, &"normal": 1.0, &"nao_curte": 0.0}
 var _ajustes: Ajustes
 var _economia: Economia
 var _obras: Obras
+var familias := Callable()                      ## especie -> quanto faz por dia. Quem responde e a vila
 var _fazem: Dictionary[String, Array] = {}      ## item -> receitas de que ele sai
 
 
@@ -176,6 +180,10 @@ func _custo(item: String, n: int, estacao: int, niveis: Dictionary[String, int],
 	if i.grupo == "vila":                       # o vizinho faz todo dia, se jantar
 		var por_dia := Vila.rende(niveis.get(i.de, 0), false)
 		return Vector3i(0, ceili(float(n) / por_dia) + 1, 0) if por_dia > 0 else NAO_DA
+	for e: String in Ajustes.familias():        # ovo, leite e la: a familia faz todo dia, jantando ou nao
+		if Ajustes.familias()[e].faz == item:
+			var faz: int = familias.call(e) if familias.is_valid() and maquinas.has(Ajustes.familias()[e].trabalho) else 0
+			return Vector3i(0, ceili(float(n) / faz) + 1, 0) if faz > 0 else NAO_DA
 	if fundo > 6:
 		return NAO_DA
 	var melhor := NAO_DA

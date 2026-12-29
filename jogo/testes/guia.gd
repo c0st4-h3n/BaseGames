@@ -201,23 +201,13 @@ func teste_processar_e_criar() -> void:
 	m.economia.moedas = 9999
 	_igual(g.dizer(m, "").barra, "construir", "e manda construir")
 	m.comprar_peca("irrigador"); m.construir("irrigador", _lugar(m, "irrigador"))
-	for id: String in ["forno", "esteira", "criacao"]:
+	for id: String in ["forno", "esteira"]:
 		m.economia.sabe[id] = true
-	_certo("galinheiro" in g.dizer(m, "").frase, "a criacao: %s" % g.dizer(m, "").frase)
-	m.comprar_peca("galinheiro")
-	var q := _lugar(m, "galinheiro")
-	m.construir("galinheiro", q)
-	_certo("galinheiro usa milho." in g.dizer(m, "").frase, "o que ele come: %s" % g.dizer(m, "").frase)
-	m.economia.mochila.milho = 4
-	_igual(g.dizer(m, "").alvo, &"galinheiro", "leve o milho")
-	m.abastecer(q)
-	_certo("carinho" in g.dizer(m, "").frase, "e um carinho")
-	m.carinho(q)
 	_certo("Tacho" in g.dizer(m, "").frase or "tacho" in g.dizer(m, "").frase, "depois o tacho: %s" % g.dizer(m, "").frase)
 	for p in ajustes.pesquisas:
 		m.economia.sabe[p.id] = true
 	m.economia.mochila.ferragem = 20
-	for id: String in ["tacho", "curral", "queijeira", "ovelheiro", "tear"]:
+	for id: String in ["tacho", "queijeira", "tear"]:
 		m.economia.moedas = 9999
 		m.comprar_peca(id); m.construir(id, _lugar(m, id))
 	for id: String in ajustes.itens():          # com tudo de pe, explicar qualquer item acaba (nenhuma receita da volta)

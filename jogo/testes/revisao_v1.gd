@@ -80,23 +80,23 @@ func teste_jantar_nao_depende_da_ordem() -> void:
 	_igual(ruins, [], "jantares em que a ordem decide")
 
 
-## Um carinho por dia: guardar a criacao e por de novo nao da outro, nem fechando o jogo no meio.
-func teste_um_carinho_por_dia() -> void:
-	var m := _novo()
-	var q := Vizinhanca.new(m).lote(ajustes.construcao("galinheiro").lado)
-	m.economia.pecas.galinheiro = 2
-	_certo(m.construir("galinheiro", q) and m.carinho(q), "o primeiro vale")
-	m.retirar(q)
-	for n: Mundo in [m, _copia(m)]:
-		_certo(n.construir("galinheiro", q) and not n.pode_carinho(q), "a mesma criacao ja ganhou o de hoje")
-		var outro := Vizinhanca.new(n).lote(ajustes.construcao("galinheiro").lado)
-		_certo(n.construir("galinheiro", outro) and n.pode_carinho(outro), "a segunda ainda nao")
-		n.dormir()
-		_certo(n.pode_carinho(q), "e amanha todas podem")
-	m.carinho(q)                                # guardada de um dia para o outro: o carinho de ontem nao conta
-	m.retirar(q)
+## O que a familia faz num dia e um so: mudar a granja de lugar, avisar a vila ou fechar o jogo no meio nao rende de novo.
+func teste_uma_producao_por_dia() -> void:
+	var m := _novo({"galinha": 1})
+	var viz := Vizinhanca.new(m)
+	var q := viz.lote(ajustes.construcao("granja").lado)
+	m.economia.pecas.granja = 1
+	_certo(m.construir("granja", q), "a granja")
+	var n := m.vila.por_dia("galinha")
+	for vez in 4:
+		m.adiantar(500)
+		var para := viz.lote(ajustes.construcao("granja").lado)
+		_certo(m.mover(q, para) and not m.retirar(para), "muda, mas nao guarda")
+		q = para
+		m = _copia(m)
+		viz = Vizinhanca.new(m)
 	m.dormir()
-	_certo(m.construir("galinheiro", q) and m.pode_carinho(q), "guardada ontem, hoje ela pode de novo")
+	_igual(Economia.soma(m.obras.em(q).saida), n, "um dia, uma producao")
 
 
 ## O que a tela diz que cada item faz tem de ser verdade: quem le "conserta" e tem ferragem na mao espera consertar.

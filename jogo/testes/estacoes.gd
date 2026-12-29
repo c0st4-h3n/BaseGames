@@ -39,8 +39,6 @@ func teste_cada_estacao_tem_o_que_plantar() -> void:
 		var nomes := m.da_estacao().map(func(c: Cultivo) -> String: return c.id)
 		_igual(nomes.size(), 3, "tres plantas na estacao %d" % e)
 		_certo(m.da_estacao().any(func(c: Cultivo) -> bool: return c.semente <= 5), "uma delas e barata: %s" % [nomes])
-		for casa: String in ["galinheiro", "curral", "ovelheiro"]:
-			_certo(nomes.any(func(id: String) -> bool: return m.producao.usa(casa, id)), "%s tem o que comer na estacao %d" % [casa, e])
 		for c in ajustes.cultivos:
 			_igual(m.na_estacao(c.id), c.id in nomes, "%s na estacao %d" % [c.id, e])
 
@@ -136,7 +134,7 @@ func teste_socorro_em_toda_estacao() -> void:
 func teste_pesquisa_em_toda_estacao() -> void:
 	for e in 4:
 		var sabe := {"": true}
-		var tem := {raspa = true, ferragem = true}
+		var tem := {raspa = true, ferragem = true, ovo = true, leite = true, la = true} # as familias fazem em toda estacao
 		for c in _mundo(1 + e * Calendario.ESTACAO).da_estacao():
 			tem[c.id] = true
 		for vez in 20:

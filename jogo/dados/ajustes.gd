@@ -109,6 +109,23 @@ static func objetos() -> Dictionary:
 	return _tabelas["objetos:pela_peca"]
 
 
+## familias.json pela especie: {id, trabalho: a obra, faz: o item, cada: [sem jantar, com jantar], parentes, casa: [{moedas, custa, nivel}]}
+static func familias() -> Dictionary:
+	if not _tabelas.has("familias:pela_especie"):
+		var r := {}
+		for d: Dictionary in tabela("familias"):
+			var f := d.duplicate(true)
+			f.cada = d.cada.map(func(x: float) -> int: return int(x))
+			for c: Dictionary in f.casa:
+				c.moedas = int(c.moedas)
+				c.nivel = int(c.nivel)
+				for id: String in c.custa:
+					c.custa[id] = int(c.custa[id])
+			r[d.id] = f
+		_tabelas["familias:pela_especie"] = r
+	return _tabelas["familias:pela_especie"]
+
+
 func _ler() -> void:
 	if not _cultivos.is_empty():
 		return

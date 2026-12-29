@@ -93,7 +93,7 @@ func teste_o_que_falta() -> void:
 	_igual(m.falta_para("moinho"), "", "da")
 	_igual(m.falta_para("nada_disso"), "Isso não existe.", "nome inventado")
 	_igual(m.falta_para("forno"), "Descubra no laboratório: forno.", "pesquisa")
-	m.economia.sabe.curral = true
+	m.economia.sabe.queijeira = true
 	_igual(m.falta_para("queijeira"), "Faltam 2 ferragens.", "material")
 	_certo(not m.comprar_peca("queijeira") and m.economia.moedas == 9999, "sem material nao cobra")
 	m.economia.mochila.ferragem = 1; m.economia.caixote.ferragem = 1
@@ -190,16 +190,19 @@ func teste_ida_e_volta() -> void:
 		AMIGOS.abrir_terra(m, id)
 	while m.pode_comprar_terra():
 		m.comprar_terra()
-	for id: String in ["galinheiro", "forno", "caminho_terra", "esteira"]:
+	for id: String in ["forno", "caminho_terra", "esteira"]:
 		m.economia.pecas[id] = 9
-	var g := _lugar(m, "galinheiro", m.terras.area("sul"))
-	m.construir("galinheiro", g, 1)
+	m.economia.pecas.granja = 1
+	AMIGOS.ensinar(m, "galinha", 2)
+	m.vila.crescer("galinha")
+	var g := _lugar(m, "granja", m.terras.area("sul"))
+	m.construir("granja", g, 1)
 	var f := _lugar(m, "forno", m.terras.area("sudeste"))
 	m.construir("forno", f)
 	m.escolher(f, "farinha+leite+ovo")
 	m.economia.mochila.milho = 9; m.economia.mochila.farinha = 3; m.economia.mochila.ovo = 3; m.economia.mochila.leite = 3
-	m.abastecer(g); m.abastecer(f); m.carinho(g)
-	m.adiantar(77)
+	m.abastecer(f)
+	m.adiantar(777)
 	var c := _lugar(m, "caminho_terra", m.terras.area("leste"))
 	m.construir("caminho_terra", c)
 	var texto := JSON.stringify(m.para_dados())
@@ -207,7 +210,8 @@ func teste_ida_e_volta() -> void:
 	n.com_ataques = false
 	_certo(n.de_dados(JSON.parse_string(texto)), "abre")
 	_igual(JSON.stringify(n.para_dados()), texto, "igual byte a byte")
-	_igual([n.terras.vivas.size(), n.maximo(), n.obras.em(f).so, n.pode_carinho(g), n.obras.em(g).dobro], [4, m.maximo(), "farinha+leite+ovo", false, true], "terras, escolha e carinho")
+	_igual([n.terras.vivas.size(), n.maximo(), n.obras.em(f).so, n.vila.familia("galinha"), n.obras.em(g).cota], [4, m.maximo(), "farinha+leite+ovo", 2, m.obras.em(g).cota], "terras, escolha e familia")
+	_certo(m.obras.em(g).cota in range(1, m.obras.em(g).hoje), "a granja no meio do dia: %s" % m.obras.em(g))
 	for i in 3:
 		m.dormir(); n.dormir()
 	_igual(JSON.stringify(n.para_dados()), JSON.stringify(m.para_dados()), "e tres dias depois continuam iguais")
@@ -254,17 +258,16 @@ func teste_partidas_antigas() -> void:
 func teste_desconfia_de_tudo() -> void:
 	var lixo: Array = [null, true, -5, 1e300, NAN, INF, "x", "", [], [1], [[1, 2]], {}, {milho = -4, x = 9}, {milho = "a"}, [null, {id = "forno"}, {id = "forno", q = "a"}, {id = "forno", q = [1e300, NAN]}, {id = "nada", q = [1, 1]}, {id = "cama", q = [18, 13]}]]
 	var m := _fazenda()
-	m.economia.pecas.forno = 1; m.economia.pecas.galinheiro = 1; m.economia.pecas.esteira = 9
-	m.construir("forno", Vector2i(17, 13)); m.construir("galinheiro", Vector2i(20, 13)); m.construir("esteira", Vector2i(19, 13))
-	m.economia.mochila.milho = 5
-	m.abastecer(Vector2i(20, 13)); m.abrir(Vector2i(17, 16)); m.carinho(Vector2i(20, 13))
+	m.economia.pecas.forno = 1; m.economia.pecas.granja = 1; AMIGOS.ensinar(m, "galinha", 1); m.economia.pecas.esteira = 9
+	m.construir("forno", Vector2i(17, 13)); m.construir("granja", Vector2i(20, 13)); m.construir("esteira", Vector2i(19, 13))
+	m.abrir(Vector2i(17, 16))
 	m.adiantar(50)
 	var bom: Dictionary = JSON.parse_string(JSON.stringify(m.para_dados()))
 	var campos := []
 	for k: String in bom:
 		campos.append([k])
 	for i in bom.obras.size():
-		for k: String in ["id", "q", "giro", "cor", "rachada", "entrada", "saida", "itens", "receita", "falta", "ultima", "so", "carinho", "dobro", "vez"]:
+		for k: String in ["id", "q", "giro", "cor", "rachada", "entrada", "saida", "itens", "receita", "falta", "ultima", "so", "hoje", "cota", "vez"]:
 			campos.append(["obras", i, k])
 	for i in 5:
 		campos.append(["canteiros", 0, i])

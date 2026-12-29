@@ -8,6 +8,7 @@ extends Resource
 @export var de := "do"                          ## "do Tatu", "da Capivara"
 @export var oficio := ""
 @export var produz := ""                        ## o item que deixa na banca
+@export var especie := ""                       ## vaca, galinha ou ovelha: tem familia, e a producao soma por especie. Vazio nos outros
 @export var chega: Dictionary[String, int] = {} ## dia, e soma dos niveis de amizade da vila
 @export var ama: Array = []
 @export var gosta: Array = []

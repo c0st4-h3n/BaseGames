@@ -36,9 +36,10 @@ func _assumir(n: Mundo) -> void:
 
 
 func _terminou(o: Dictionary, id: String, quantos: int) -> void:
-	var r: Receita = m.producao.receitas_de(o.id)[o.ultima]
-	for x in r.entra:
-		livro.itens[x] -= r.entra[x]
+	if m.producao.trabalho(o) == "":            # o que as familias fazem nao gasta nada
+		var r: Receita = m.producao.receitas_de(o.id)[o.ultima]
+		for x in r.entra:
+			livro.itens[x] -= r.entra[x]
 	livro.itens[id] += quantos
 
 
@@ -76,6 +77,11 @@ func _fato(nome: StringName, d: Dictionary) -> void:
 			livro.moedas -= int(m.terras.dados(d.terra).preco)
 			for x: String in m.terras.dados(d.terra).get("custa", {}):
 				livro.itens[x] -= int(m.terras.dados(d.terra).custa[x])
+		&"aumentou":
+			var obra := m.vila.proxima_obra(d.morador)
+			livro.moedas -= int(obra.moedas)
+			for x: String in obra.custa:
+				livro.itens[x] -= int(obra.custa[x])
 
 
 ## O que a noite traz so pode ser o que o resumo da manha conta.
@@ -92,8 +98,8 @@ func _noite(r: Dictionary) -> void:
 		for c in m.da_estacao():
 			barata = c if c.semente < barata.semente else barata
 		livro.sementes[barata.id] += r.presente
-	for c in ajustes.construcoes:               # casa, mesa e banca de quem mora aqui e perdeu a sua
-		if c.tipo == "vila" and livro.pecas[c.id] == 0 and m.obras.todas(c.id).is_empty() and (c.mora == "" or m.vila.estado.has(c.mora)):
+	for c in ajustes.construcoes:               # casa, mesa, banca e lugar de trabalho de quem mora aqui e perdeu o seu
+		if c.tipo == "vila" and livro.pecas[c.id] == 0 and m.obras.todas(c.id).is_empty() and (c.mora == "" or m.vila.estado.has(c.mora)) and (c.trabalho == "" or m.vila.tem_da_especie(c.trabalho)):
 			livro.pecas[c.id] = m.economia.pecas[c.id]
 
 
@@ -161,12 +167,15 @@ func _maquina() -> Vector2i:
 	return _obra(func(o: Dictionary) -> bool: return m.producao.e_maquina(o))
 
 
-## Um comeco com alguma coisa andando: caixote, forno, moinho e de volta, e os tres bichos.
-func _comeco() -> void:
-	for x: Array in [["forno", 16, 7], ["moinho", 19, 7], ["galinheiro", 9, 5], ["curral", 9, 10], ["ovelheiro", 18, 12], ["tacho", 11, 5], ["queijeira", 21, 5], ["tear", 21, 10],
+## Um comeco com alguma coisa andando: caixote, forno, moinho e de volta, e as tres familias, com as casas longe da confusao.
+func _comeco(com_familias := true) -> void:
+	for x: Array in [["forno", 16, 7], ["moinho", 19, 7], ["granja", 9, 5], ["leiteria", 9, 10], ["fiacao", 18, 12], ["tacho", 11, 5], ["queijeira", 21, 5], ["tear", 21, 10],
 			["esteira", 15, 8, 0], ["esteira", 18, 8, 0], ["esteira", 20, 9, 1], ["esteira", 20, 10, 2]] + range(14, 20).map(func(i: int) -> Array: return ["esteira", i, 10, 2]) + [["esteira", 13, 10, 3], ["esteira", 13, 9, 3]]:
 		m.economia.pecas[x[0]] += 1
 		_certo(m.construir(x[0], Vector2i(x[1], x[2]), x[3] if x.size() > 3 else 0), "comeco: %s" % [x])
+	for i in (3 if com_familias else 0):
+		AMIGOS.ensinar(m, ["galinha", "vaca", "ovelha"][i], 1)
+		m.obras.por("casa_" + ["galinha", "vaca", "ovelha"][i], Vector2i(9 + i * 4, 18), Vector2i(3, 3))
 
 
 ## Um comando qualquer. Devolve o nome e se deu certo.
@@ -204,7 +213,13 @@ func _comando() -> Array:
 		23: return ["pegar", m.pegar(_maquina()) > 0]
 		24: return ["abastecer", m.abastecer(_maquina()) > 0]
 		25: return ["escolher", m.escolher(_maquina(), "" if sorte.randi() % 2 == 0 else Producao.chave(_um(ajustes.receitas)))]
-		26: return ["carinho", m.carinho(_obra(func(o: Dictionary) -> bool: return m.producao.bicho(o) != ""))]
+		26:
+			var quem: String = _um(["galinha", "vaca", "ovelha", "tatu"])
+			for id: String in ["madeira", "pedra", "tijolo"]: # a obra pede muito de tres coisas: ao acaso, nunca daria
+				if sorte.randi() % 2 == 0:
+					m.economia.mochila[id] += 30
+					livro.itens[id] += 30
+			return ["aumentar", m.aumentar(quem)]
 		27:
 			var p: Pesquisa = _um(ajustes.pesquisas)
 			var custo := m.custo(p.id)
@@ -325,7 +340,7 @@ func teste_caos_com_vizinhos() -> void:
 		m.com_ataques = false
 		m.semente = semente
 		livro = {moedas = 0, itens = _itens(), sementes = {}, pecas = m.economia.pecas.duplicate()}
-		_comeco()
+		_comeco(false)
 		var viz := Vizinhanca.new(m)
 		viz.cofre = 100
 		viz.centro = Vector2i(6, 20)
@@ -375,10 +390,11 @@ func teste_caos_com_ataque() -> void:
 				antes += _itens()[id]
 			var produziu := [0]
 			var conta := func(o: Dictionary, _id: String, quantos: int) -> void:
-				var r: Receita = m.producao.receitas_de(o.id)[o.ultima]
 				produziu[0] += quantos
-				for x in r.entra:
-					produziu[0] -= r.entra[x]
+				if m.producao.trabalho(o) == "":
+					var r: Receita = m.producao.receitas_de(o.id)[o.ultima]
+					for x in r.entra:
+						produziu[0] -= r.entra[x]
 			m.producao.terminou.connect(conta)
 			m.adiantar(m.relogio.duracao_dia - 1 - m.relogio.passos)
 			while m.relogio.passos < m.relogio.duracao_dia + 100: # ate dez segundos dentro da noite
@@ -414,9 +430,9 @@ func teste_comandos_tortos() -> void:
 	var deu := []
 	for q: Vector2i in [Vector2i(-99, 4), Vector2i(500, 500), Grade.NADA, Vector2i(13, 8)]:
 		deu += [not m.golpear(q).is_empty(), m.marcar(q), m.abrir(q), m.fechar(q), m.plantar(q, "repolho"), m.regar(q), m.colher(q), m.construir("vaso", q), m.retirar(q), m.mover(q, Vector2i(14, 13)), m.girar(q),
-			m.pintar(q, 1), m.pegar(q) > 0, m.abastecer(q) > 0, m.escolher(q, "milho"), m.carinho(q), m.consertar(q)]
+			m.pintar(q, 1), m.pegar(q) > 0, m.abastecer(q) > 0, m.escolher(q, "milho"), m.consertar(q)]
 	for id: String in ["", "nada", "Milho"]:
-		deu += [m.vender(id, 1), m.comprar_sementes(id, 1), m.comprar_peca(id), m.construir(id, Vector2i(14, 13)), m.plantar(Vector2i(14, 13), id), m.chamar(id), m.pesquisar(id), m.falta_para(id) == "",
+		deu += [m.vender(id, 1), m.comprar_sementes(id, 1), m.comprar_peca(id), m.construir(id, Vector2i(14, 13)), m.plantar(Vector2i(14, 13), id), m.chamar(id), m.pesquisar(id), m.aumentar(id), m.falta_para(id) == "",
 			m.escolher(Vector2i(16, 7), id if id != "" else "nada")]
 	deu += [m.vender("milho", -3), m.vender("milho", 0), m.comprar_sementes("milho", 0), m.comprar_sementes("milho", -9), m.mover(Vector2i(16, 7), Vector2i(-50, 0)), m.vender("raspa", 1)]
 	_igual(deu.filter(func(x: bool) -> bool: return x), [], "tudo recusado")

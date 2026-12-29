@@ -20,7 +20,7 @@ const NOITINHA: Array[StringName] = [&"jantar", &"descansar", &"janela"]
 const PASSEIO: Array[Array] = [[&"flores", &"andar", &"flores", &"olhar_agua"], [&"olhar_agua", &"andar", &"olhar_agua", &"sentar"],
 	[&"andar", &"flores", &"sentar", &"olhar_agua"], [&"andar", &"sentar", &"andar", &"flores"]]
 ## O jeito de cada um: na praca e no passeio, metade das vezes faz isto
-const MANIA := {"capivara": &"olhar_agua", "tatu": &"andar", "joao": &"andar", "angola": &"conversar", "tamandua": &"flores", "quati": &"conversar", "arara": &"andar",
+const MANIA := {"capivara": &"olhar_agua", "tatu": &"andar", "joao": &"andar", "galinha": &"conversar", "angola": &"conversar", "vaca": &"sentar", "tamandua": &"flores", "quati": &"conversar", "ovelha": &"cochilar", "arara": &"andar",
 	"tucano": &"olhar_agua", "sapo": &"tocar", "preguica": &"cochilar", "onca": &"vigiar", "jabuti": &"sentar", "lobo": &"andar"}
 
 

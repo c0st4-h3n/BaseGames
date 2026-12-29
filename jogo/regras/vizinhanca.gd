@@ -31,6 +31,8 @@ func dia() -> void:
 	_por("banca")
 	if v.esperando != "":
 		_por("casa_" + v.esperando)
+	for e: String in Ajustes.familias():
+		_por(Ajustes.familias()[e].trabalho)
 	for i in v.cartas.size():
 		if not v.cartas[i].lida:
 			v.abrir_carta(i)

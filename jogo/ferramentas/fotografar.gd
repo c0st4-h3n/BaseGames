@@ -101,7 +101,7 @@ func _tudo() -> void:
 					duas.append([p[0], (p[1] as Transform3D).translated(Vector3(x, 0, 0))])
 			await _foto(c.id, duas, cor, Materiais.fresca(), rad_to_deg(CAMERA), DE_COMPRAR)
 			continue
-		await _foto(c.id, PecaInteira.partes(c.id, 0, c.lado) + PecaInteira.bicho(c), cor, Materiais.fresca(), rad_to_deg(CAMERA), DE_COMPRAR)
+		await _foto(c.id, PecaInteira.partes(c.id, 0, c.lado), cor, Materiais.fresca(), rad_to_deg(CAMERA), DE_COMPRAR)
 	for x: Array in [["caixote", "Caixote"], ["laboratorio", "Laboratorio"],
 			["galinha", "Galinha_0"], ["vaca", "Vaquinha_0"], ["ovelha", "Ovelha_0"]]:
 		await _foto(x[0], [[x[1], Transform3D.IDENTITY]])

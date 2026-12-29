@@ -1,7 +1,7 @@
 class_name Jogador
 extends RefCounted
 ## Um jogador automatico que vive na fazenda so com os comandos do jogo, gastando o tempo que uma pessoa gastaria:
-## planta o que rende na estacao, processa, cria bicho, compra, enfeita e revive terra.
+## planta o que rende na estacao, processa, aumenta as familias, compra, enfeita, chama o Joao e limpa o que e pequeno.
 ## Serve para conferir as metas da economia e do combate. Nao entra na partida de ninguem.
 
 const ACAO := 1.0                               ## segundos por canteiro, contando a caminhada
@@ -11,9 +11,10 @@ const LUGAR := {moinho = Vector2i(16, 9), forno = Vector2i(20, 9)}
 const LINHA: Array[Array] = [[15, 8, 1], [15, 9, 0], [18, 9, 0], [19, 9, 0], [20, 11, 2], [19, 11, 2], [18, 11, 2], [17, 11, 2], [16, 11, 2], [15, 11, 2], [14, 11, 3], [14, 10, 3], [14, 9, 3]]
 const CHEIA := 5.0                              ## segundos por dia: com menos que isto, a maquina nao aguenta mais nada
 const OBRA := 12.0                              ## segundos de tela para cada construcao
-const PATIO := Rect2i(23, 9, 8, 9)              ## onde ficam as outras maquinas e a criacao
+const GOLPE := 0.8                              ## segundos por golpe, contando a caminhada
+const PATIO := Rect2i(23, 9, 8, 9)              ## onde ficam as outras maquinas
 const CEDO: Array[String] = ["moinho", "forno", "esteira", "irrigador", "virote"] ## os dez primeiros dias
-const DEPOIS: Array[String] = ["galinheiro", "tacho", "curral", "queijeira", "ovelheiro", "tear"]
+const DEPOIS: Array[String] = ["tacho", "queijeira", "tear"]
 
 var m: Mundo
 var foco := 0.45                                ## parte do dia que vira trabalho
@@ -84,6 +85,7 @@ func viver_o_dia() -> void:
 	_progredir()
 	_plantar()
 	_regar()
+	_limpar()
 	while _tempo > 40.0 and _cuidar_das_maquinas():
 		_progredir()
 	livre.append(_tempo)
@@ -106,6 +108,8 @@ func _conviver() -> void:
 		if not m.terras.vivas.has(id) and m.terras.alcanca(id):
 			_guardar_para(m.terras.dados(id).get("custa", {}))
 			break
+	for id in m.vila.presentes():
+		_guardar_para(m.vila.proxima_obra(id).get("custa", {}))
 	viz.dia()
 	_gastar(minf(viz.segundos, _tempo))
 
@@ -250,7 +254,7 @@ func _tempo_das_maquinas() -> Dictionary:
 	var r := {}
 	for q in m.obras.feitas:
 		var o := m.obras.feitas[q]
-		if m.producao.e_maquina(o):
+		if not m.producao.receitas_de(o.id).is_empty():
 			r[o.id] = r.get(o.id, 0.0) + m.ajustes.dia + m.ajustes.noite
 	return r
 
@@ -317,10 +321,8 @@ func _alcanca(r: Receita, tempo: Dictionary, fundo := 0) -> bool:
 ## Falso quando nao havia nada para levar nem buscar: espera um pouco.
 func _cuidar_das_maquinas() -> bool:
 	var fez := false
-	for id: String in ["galinheiro", "ovelheiro", "curral", "moinho", "tacho", "queijeira", "tear", "forno"]:
+	for id: String in ["granja", "leiteria", "fiacao", "moinho", "tacho", "queijeira", "tear", "forno"]:
 		for o in m.obras.todas(id):
-			if m.pode_carinho(o.q) and _gastar(PARADA * 0.5):
-				m.carinho(o.q)
 			if m.acao_na_obra(o) in [&"pegar", &"abastecer"] and _vale_a_ida(o) and _gastar(PARADA):
 				m.pegar(o.q)
 				_pesquisar()                    # antes de a proxima maquina comer o queijo que a pesquisa pede
@@ -333,6 +335,8 @@ func _cuidar_das_maquinas() -> bool:
 
 ## Maquina que ja tem servico e pouca coisa pronta pode esperar.
 func _vale_a_ida(o: Dictionary) -> bool:
+	if m.producao.trabalho(o) != "":
+		return Economia.soma(o.saida) >= 4 or o.cota == 0
 	return m.relogio.dia <= 10 or o.receita < 0 or Economia.soma(o.saida) >= 4
 
 
@@ -340,6 +344,46 @@ func _consertar() -> void:
 	for q in m.obras.feitas:
 		if m.obras.feitas[q].rachada and _gastar(PARADA):
 			m.consertar(q)
+
+
+# ------------------------------------------------------------------ o que sai do chao
+## Na terra em obra, tudo que ja da para tirar. Fora dela, so quando falta madeira ou pedra para o proximo passo.
+func _limpar() -> void:
+	for terra: String in m.terras.em_obra.keys():
+		if not _bater_em(m.objetos.em(terra)):
+			return
+	var pede := {}
+	for id in m.vila.presentes():
+		_maior(pede, m.vila.proxima_obra(id).get("custa", {}))
+	for id in m.terras.todas():
+		if not m.terras.vivas.has(id) and not m.terras.em_obra.has(id) and m.terras.alcanca(id):
+			_maior(pede, m.terras.dados(id).get("custa", {}))
+			break
+	for item: String in ["pedra", "madeira"]:
+		if m.vila.estado.has(Empreitada.QUEM) and m.economia.total(item) < pede.get(item, 0):
+			for terra: String in m.terras.vivas.keys():
+				var servem := m.objetos.em(terra).filter(func(k: Vector2i) -> bool: return m.objetos.lista[k].da.has(item))
+				_bater_em(servem, int(pede[item]), item)
+				for k: Vector2i in servem:      # o que e grande, com o Joao: tres por dia
+					if m.objetos.marcados.size() < Empreitada.FITAS and not m.pode_golpear(k) and m.pode_marcar(k) and not m.objetos.marcados.has(k):
+						m.marcar(k)
+
+
+static func _maior(soma: Dictionary, custa: Dictionary) -> void:
+	for id: String in custa:
+		soma[id] = maxi(soma.get(id, 0), int(custa[id]))
+
+
+## Falso quando o dia de trabalho acabou. Com `ate`, para quando tiver tantos deste item.
+func _bater_em(chaves: Array, ate := 0, item := "") -> bool:
+	for k: Vector2i in chaves:
+		if item != "" and m.economia.total(item) >= ate:
+			break
+		while m.pode_golpear(k):
+			if not _gastar(GOLPE):
+				return false
+			m.golpear(k)
+	return true
 
 
 # ------------------------------------------------------------------ o que comprar
@@ -365,6 +409,9 @@ func _progredir() -> void:
 			if m.por_que_nao_chamar(id) == "" and m.economia.moedas > int(m.terras.dados(id).preco) + 100 + 6 * m.economia.terra:
 				m.chamar(id)
 				break
+	for id in m.vila.presentes():
+		if m.por_que_nao_aumentar(id) == "" and m.economia.moedas > int(m.vila.proxima_obra(id).moedas) + 60 + 4 * m.economia.terra:
+			m.aumentar(id)
 	if enfeita:
 		_enfeitar()
 

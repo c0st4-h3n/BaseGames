@@ -45,7 +45,6 @@ var _sinal := [[], {}]
 var _caidos: Array = []                         ## o que as Poeiras largaram no chao esta noite: [de onde, item]
 var _cargas := {}                               ## o que cada Poeira leva agora: quem -> [de onde, item]
 var restos: Dictionary[Vector2i, bool] = {}     ## canteiros onde comeram a planta e ninguem mexeu ainda
-var _mimadas: Dictionary[String, int] = {}      ## criacoes guardadas hoje depois do carinho: por de novo nao da outro
 
 
 func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> void:
@@ -56,6 +55,7 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	cultivos = Cultivos.new(ajustes)
 	economia = Economia.new(ajustes)
 	producao = Producao.new(ajustes, obras, economia)
+	producao.relogio = relogio
 	# metodos e nao funcoes soltas: uma funcao solta seguraria este mundo na memoria para sempre
 	producao.entregou.connect(_entregou)
 	producao.terminou.connect(_terminou)
@@ -68,6 +68,7 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	vila.fato.connect(_fato_da_vila)
 	empreitada = Empreitada.new(relogio, vila, obras, objetos)
 	empreitada.derrubou.connect(_joao_derrubou)
+	empreitada.aumentou.connect(_casa_pronta)
 	vila.servico = empreitada.alvo
 	fato.connect(vila.ouvir)                    # o album dela: o que ja se colheu e fez, e a casa que puseram
 	mudou_bolsa.connect(vila.reparar)           # e a roupa e o enfeite que a pessoa ja teve
@@ -112,13 +113,15 @@ func aprendeu(r: Receita) -> bool:
 	return r.morador == "" or vila.nivel(r.morador) >= r.nivel
 
 
-## Passa para as maquinas o que os vizinhos ja ensinaram, e se hoje tem cancao. Devolve as receitas novas.
+## Passa para as maquinas o que os vizinhos ja ensinaram, e para os lugares de trabalho quanto cada familia faz hoje. Devolve as receitas novas.
 func _aprender() -> Array[Receita]:
 	var novas: Array[Receita] = []
 	for r in ajustes.receitas:
 		if producao.aprender(r, aprendeu(r)):
 			novas.append(r)
-	producao.cancao = dia_de_cancao()
+	for especie: String in Ajustes.familias():
+		producao.por_dia[especie] = vila.por_dia(especie)
+	producao.repartir()
 	if not novas.is_empty():
 		producao.ligar()
 	return novas
@@ -191,8 +194,10 @@ func adiantar(passos: int) -> void:
 	while passos > 0:
 		var n := mini(passos, empreitada.espera())
 		producao.correr(n)
-		empreitada.correr(n)
-		relogio.passos += n
+		empreitada.correr(n - 1)
+		relogio.passos += n - 1
+		empreitada.passo()                      # o que acontece neste ve a mesma hora que veria passo a passo
+		relogio.passos += 1
 		passos -= n
 
 
@@ -219,9 +224,9 @@ func _virar(na_cama: bool) -> void:
 	_irrigar()
 	var resumo := cultivos.virar()
 	_irrigar()
+	producao.virar()
 	relogio.virar()
 	empreitada.amanhecer()
-	_mimadas.clear()
 	resumo.ataque = _amanhecer()
 	resumo.dia = relogio.dia
 	resumo.nova_estacao = Calendario.dia_da_estacao(relogio.dia) == 1
@@ -654,6 +659,49 @@ func comprar_terra() -> bool:
 	return true
 
 
+# ------------------------------------------------------------------ a casa das familias
+## Por que o Joao ainda nao pode aumentar a casa deste vizinho. Vazio quando pode.
+func por_que_nao_aumentar(id: String) -> String:
+	var m := ajustes.morador(id)
+	if m == null or m.especie == "":
+		return "Essa casa já é do tamanho certo."
+	var nome := quem(id)
+	if not vila.chegou(id):
+		return "%s ainda não mora aqui." % (nome.left(1).to_upper() + nome.substr(1))
+	if not vila.pode_crescer(id):
+		return "A família %s %s já está completa." % [m.de, m.chama]
+	if empreitada.tem(&"casa", id):
+		return "O Mestre João já vai aumentar essa casa."
+	var joao := _falta_o_joao()
+	if joao != "":
+		return joao
+	var obra := vila.proxima_obra(id)
+	if vila.nivel(id) < obra.nivel:
+		return "Precisa de amizade %d com %s." % [obra.nivel, nome]
+	if vila.casa_de(id) == Grade.NADA:
+		return "Ponha a casa %s %s no chão primeiro." % [m.de, m.chama]
+	if not livre():
+		return "Agora não: tem Ressecado na fazenda."
+	return _falta_pagar(obra.moedas, obra.custa)
+
+
+## Paga e chama o Joao: num dia de servico a casa cresce e chega mais um da familia.
+func aumentar(id: String) -> bool:
+	if por_que_nao_aumentar(id) != "":
+		return false
+	var obra := vila.proxima_obra(id)
+	economia.pagar(obra.moedas)
+	economia.gastar_itens(obra.custa)
+	empreitada.por(&"casa", id)
+	mudou_bolsa.emit()
+	fato.emit(&"aumentou", {morador = id})
+	return true
+
+
+func _casa_pronta(id: String) -> void:
+	vila.crescer(id)
+
+
 # ------------------------------------------------------------------ terra nova e o que sai do chao
 ## Por que o Joao ainda nao pode abrir esta terra. Vazio quando pode.
 func por_que_nao_chamar(id: String) -> String:
@@ -886,6 +934,8 @@ func falta_para(id: String) -> String:
 	if c.tipo == "vila":
 		if c.mora != "":
 			return "" if vila.esperando == c.mora else "Ninguém está esperando por esta casa."
+		if c.trabalho != "":
+			return "" if vila.tem_da_especie(c.trabalho) else "Vem com %s." % quem(vila.da_especie(c.trabalho))
 		return "" if _tem_vizinho() else "Vem com o primeiro vizinho."
 	var p := ajustes.pesquisa(economia.falta_saber(c))
 	if p != null:
@@ -894,6 +944,12 @@ func falta_para(id: String) -> String:
 		var m := ajustes.morador(c.morador)
 		return "Precisa de amizade %d com %s %s." % [c.nivel, m.de.right(1), m.nome]
 	return _falta_pagar(c.preco, c.custa)
+
+
+## "o Mestre João", "a Mimosa"
+func quem(id: String) -> String:
+	var m := ajustes.morador(id)
+	return "%s %s" % [m.de.right(1), m.chama] if m != null else ""
 
 
 ## Alguem ja mora aqui ou esta no portao?
@@ -957,10 +1013,7 @@ func construir(id: String, q: Vector2i, giro := 0) -> bool:
 		economia.pecas[id] -= 1
 	elif c.tipo != "vila" or falta_para(id) != "":
 		return false
-	var o := obras.por(id, q, Vector2i.ONE * c.lado, posmod(giro, 4))
-	if _mimadas.get(id, 0) > 0:
-		_mimadas[id] -= 1
-		o.carinho = relogio.dia
+	obras.por(id, q, Vector2i.ONE * c.lado, posmod(giro, 4))
 	mudou_bolsa.emit()
 	return _obrou(q, &"construiu", {peca = id})
 
@@ -976,6 +1029,8 @@ func por_que_nao_retirar(q: Vector2i) -> String:
 		return "Conserte antes de guardar."
 	var c := ajustes.construcao(o.id)
 	if c.tipo == "vila":
+		if c.trabalho != "":
+			return "É aqui que %s trabalha. Dá para mudar de lugar." % quem(vila.da_especie(c.trabalho)) if vila.tem_da_especie(c.trabalho) else ""
 		if c.mora == "" and _tem_vizinho():
 			return "A vila usa todo dia. Dá para mudar de lugar."
 		if c.mora != "" and vila.chegou(c.mora):
@@ -990,8 +1045,6 @@ func retirar(q: Vector2i) -> bool:
 	var o := obras.em(q)
 	obras.tirar(o.q)
 	economia.pecas[o.id] += 1
-	if o.get("carinho", 0) == relogio.dia:
-		_mimadas[o.id] = _mimadas.get(o.id, 0) + 1
 	_esvaziar(o)
 	mudou_bolsa.emit()
 	return _obrou(o.q, &"retirou", {peca = o.id})
@@ -1157,23 +1210,6 @@ func escolher(q: Vector2i, qual: String) -> bool:
 	return _obrou(o.q, &"escolheu", {maquina = o.id, receita = qual})
 
 
-func pode_carinho(q: Vector2i) -> bool:
-	var o := obras.em(q)
-	return livre() and producao.bicho(o) != "" and o.get("carinho", 0) != relogio.dia
-
-
-## Um carinho por dia em cada criacao: o que ela fizer em seguida sai em dobro.
-func carinho(q: Vector2i) -> bool:
-	if not pode_carinho(q):
-		return false
-	var o := obras.em(q)
-	o.carinho = relogio.dia
-	o.dobro = true
-	mudou_obra.emit(o.q)
-	fato.emit(&"carinho", {bicho = producao.bicho(o)})
-	return true
-
-
 ## Paga com raspas; quem nao tem paga com moedas.
 func consertar(q: Vector2i) -> bool:
 	var o := obras.em(q)
@@ -1235,9 +1271,6 @@ func para_dados(completo := true) -> Dictionary:
 		caixote = economia.caixote.duplicate(), pecas = economia.pecas.duplicate(), sabe = economia.sabe.keys(), obras = _obras_para_dados(),
 		restos = restos.keys().map(func(q: Vector2i) -> Array: return [q.x, q.y]),
 		terras = terras.vivas.keys(), em_obra = terras.em_obra.keys(), objetos = objetos.para_dados(), empreitada = empreitada.para_dados(), vila = vila.para_dados(), casa = casa.para_dados(), aparencia = aparencia.para_dados()}
-	for id in _mimadas:
-		if _mimadas[id] > 0:
-			r.get_or_add("mimadas", {})[id] = _mimadas[id]
 	if completo and not foto.is_empty():
 		r.foto = foto
 		r.estrago = estrago
@@ -1267,9 +1300,12 @@ func _obras_para_dados() -> Array:
 				x.falta = o.falta
 			if o.get("ultima", -1) >= 0:
 				x.ultima = Producao.chave(lista[o.ultima])
-			for k: String in ["so", "carinho", "dobro"]:
-				if o.has(k):
-					x[k] = o[k]
+			if o.has("so"):
+				x.so = o.so
+			if o.get("hoje", 0) > 0:
+				x.hoje = o.hoje
+				x.cota = o.cota
+				x.falta = o.falta
 		if o.get("vez", 0) != 0:
 			x.vez = o.vez
 		r.append(x)
@@ -1316,9 +1352,6 @@ func de_dados(d: Dictionary) -> bool:
 		for x: Variant in d.sabe:
 			if ajustes.pesquisa(str(x)) != null:
 				economia.sabe[str(x)] = true
-	for c in ajustes.construcoes:
-		if c.criacao != "" and _contar(d.get("mimadas"), c.id) > 0:
-			_mimadas[c.id] = _contar(d.mimadas, c.id)
 	aparencia.de_dados(d.get("aparencia"))
 	casa.de_dados(d.get("casa"))
 	vila.de_dados(d.get("vila"))
@@ -1431,11 +1464,10 @@ func _obra_de_dados(d: Dictionary) -> void:
 			o.ultima = ultima
 		if d.get("so") is String and producao.achar(c.id, d.so) >= 0:
 			o.so = d.so
-		if c.criacao != "":
-			if numero(d.get("carinho")) > 0:
-				o.carinho = mini(numero(d.carinho), relogio.dia)
-			if d.get("dobro") is bool and d.dobro:
-				o.dobro = true
+		if c.trabalho != "":
+			o.hoje = clampi(numero(d.get("hoje")), 0, 999)
+			o.cota = clampi(numero(d.get("cota")), 0, o.hoje)
+			o.falta = clampi(numero(d.get("falta")), 0, relogio.duracao_dia)
 	if numero(d.get("vez")) > 0:
 		o.vez = numero(d.vez)
 	if c.id == "esteira" and d.get("itens") is Array:

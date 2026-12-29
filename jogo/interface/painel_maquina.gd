@@ -321,7 +321,8 @@ func _mostrar_agora(o: Dictionary) -> void:
 	var f := Estilo.icone(sai if sai != "" else o.id, 100)
 	f.modulate.a = 1.0 if sai != "" else 0.45
 	_agora.add_child(VilaPecas.cheio(f, Vector4.ONE * 24))
-	var dobra: bool = mundo.producao.bicho(o) != "" and (o.get("dobro", false) or mundo.producao.cancao)
+	var especie := mundo.producao.trabalho(o)
+	var dobra := especie != "" and mundo.dia_de_cancao()
 	if dobra:
 		_agora.add_child(VilaPecas.ficha("×2", 32, Color.WHITE, Estilo.CORAL))
 	if o.rachada:
@@ -330,8 +331,8 @@ func _mostrar_agora(o: Dictionary) -> void:
 		_estado.text = "%s, faltam %d s" % [mundo.ajustes.itens()[r.sai].nome, ceili(float(o.falta) / Relogio.PASSOS_POR_SEGUNDO)]
 	elif sai != "":
 		_estado.text = "Pronto!"
-	elif mundo.producao.bicho(o) != "":
-		_estado.text = "Com fome"
+	elif especie != "":
+		_estado.text = "Hoje ainda saem %d" % o.cota if mundo.vila.por_dia(especie) > 0 else "Esperando %s" % mundo.quem(mundo.vila.da_especie(especie))
 	else:
 		_estado.text = "Esperando ingrediente"
 	for id: String in o.entrada:

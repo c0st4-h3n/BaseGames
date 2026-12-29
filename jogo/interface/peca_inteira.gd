@@ -41,14 +41,6 @@ static func partes(id: String, giro := 0, lado := 1) -> Array:
 	return r
 
 
-## O bicho mora junto da casa dele, na foto e no palco: e o que diferencia o curral do cercado da ovelha de longe.
-static func bicho(c: Construcao) -> Array:
-	var qual: String = {"galinha": "Galinha_0", "vaca": "Vaquinha_0", "ovelha": "Ovelha_0"}.get(c.criacao, "")
-	if qual == "":
-		return []
-	return [[qual, Transform3D(Basis(Vector3.UP, 0.5), _v((pontos().get(c.peca, {}) as Dictionary).get("anda")))]]
-
-
 ## A cor de fabrica da parte que se pinta. Branco quando nao tem.
 static func cor(id: String) -> Color:
 	return Color((pontos().get(Acervo.peca_de(id), {}) as Dictionary).get("cor", "#FFFFFF"))

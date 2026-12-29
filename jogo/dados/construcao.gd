@@ -22,6 +22,6 @@ extends Resource
 @export var parede := false                     ## so na parede do fundo, dentro de casa
 @export var unica := false                      ## so existe uma
 @export var mora := ""                          ## casa de quem
-@export var criacao := ""                       ## bicho que vive dentro: galinha, vaca ou ovelha
+@export var trabalho := ""                      ## a especie que trabalha aqui: galinha, vaca ou ovelha (familias.json)
 @export var estacao := -1                       ## so se compra nesta estacao (0 primavera, 1 verao, 2 outono, 3 inverno). -1 = o ano todo
 @export var festa := ""                         ## premio de qual festa: nao se compra
