@@ -18,6 +18,7 @@ const CABEM := 4                                ## sementes a mostra; mais que i
 const SEGUNDA := 118.0
 const LARGO := 620.0                            ## o texto mais largo de dica e recado
 const DA_ESTACAO := ["da Primavera", "do Verão", "do Outono", "do Inverno"]
+const CHEGOU := ["Chegou a primavera!", "Chegou o verão!", "Chegou o outono!", "Chegou o inverno!"]
 const TOPO := 104.0                             ## embaixo dos botoes de cima: aqui comeca aviso e dica
 
 var mundo: Mundo
@@ -49,6 +50,9 @@ var _moedas: Label
 var _mochila: Label
 var _rumo := Rumo.new()
 var _rumo_barra := Rumo.new()                   ## aponta o que tocar na barra
+var _chegou: PanelContainer                     ## a estacao virou hoje: o nome dela e as sementes novas
+var _avisos: VBoxContainer                      ## aviso e dica
+var _virou := false                             ## ainda falta mostrar
 var _dica: PanelContainer
 var _dica_texto: Label
 var _recado: PanelContainer
@@ -93,7 +97,11 @@ func montar(de: Mundo) -> void:
 		return
 	mundo = de
 	mundo.mudou_bolsa.connect(_ver_novidades)
-	mundo.virou_dia.connect(func(_r: Dictionary) -> void: _ver_novidades())
+	mundo.virou_dia.connect(func(r: Dictionary) -> void:
+		_ver_novidades()
+		_virou = r.get("nova_estacao", false)
+		if _virou and _area.visible:
+			_mostrar_estacao.call_deferred())
 	_numero = -1
 	_encher_barra()
 	_ver_novidades()
@@ -280,6 +288,40 @@ func mostrar_controles(sim: bool) -> void:
 	_por_recado()
 	if sim:
 		_ver_novidades()
+		if _virou:
+			_mostrar_estacao()
+
+
+## A estacao nova: um cartao com o nome e as plantas que passam a dar. Some sozinho, e nao pega toque.
+func _mostrar_estacao() -> void:
+	if not _virou or mundo == null:
+		return
+	_virou = false
+	var e := Calendario.estacao(mundo.relogio.dia)
+	var cor := Color(Calendario.da_estacao(mundo.relogio.dia).copa)
+	VilaPecas.esvaziar(_chegou)
+	VilaPecas.pintar_painel(_chegou, cor.lerp(Color.WHITE, 0.72), 36, 8, 14)
+	var v := VilaPecas.coluna(0)
+	_chegou.add_child(v)
+	v.add_child(VilaPecas.ao_meio(Estilo.rotulo(CHEGOU[e], 38)))
+	var l := VilaPecas.linha(16, BoxContainer.ALIGNMENT_CENTER)
+	v.add_child(l)
+	for c in mundo.da_estacao():
+		var x := VilaPecas.coluna(-8)
+		var foto := Estilo.icone(c.id, 92)
+		foto.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		x.add_child(foto)
+		x.add_child(VilaPecas.ao_meio(Estilo.rotulo(c.nome, 25)))
+		l.add_child(x)
+	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("sementes novas no caixote", 23, Estilo.CLARO)))
+	_chegou.reset_size()
+	_avisos.modulate.a = 0.0                    # um de cada vez no mesmo lugar
+	VilaPecas.entrar(_chegou, 0.6, 0.7)
+	var some := _chegou.create_tween()
+	some.tween_interval(5.0)
+	some.tween_property(_chegou, "modulate:a", 0.0, 0.3)
+	some.tween_callback(_chegou.hide)
+	some.tween_property(_avisos, "modulate:a", 1.0, 0.2)
 
 
 ## Jogando, em cima da barra; com uma tela aberta, no alto, onde as telas nao tem botao.
@@ -487,6 +529,15 @@ func _fazer_avisos() -> void:
 	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	v.offset_top = TOPO
 	_area.add_child(v)
+	_chegou = VilaPecas.painel(Estilo.CREME, 14, 36, 8)
+	_chegou.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_chegou.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_chegou.offset_left = 117                   # o meio do que sobra entre as fichas e os botoes
+	_chegou.offset_right = 117
+	_chegou.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chegou.hide()
+	_area.add_child(_chegou)
+	_avisos = v
 	_aviso_texto = Estilo.rotulo("", 27, Color.WHITE)
 	_aviso = _ficha([Estilo.icone("farelo", 54), _aviso_texto])
 	_aviso.add_theme_stylebox_override(&"panel", Estilo.caixa(Estilo.CORAL, 34, 6, 16))

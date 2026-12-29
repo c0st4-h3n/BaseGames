@@ -1,6 +1,6 @@
 class_name PainelPausa
 extends PanelContainer
-## Pausa: continuar, ajustes, relatorio, teste de velocidade e recomecar.
+## Pausa: continuar, ajustes, rever o ataque, relatorio, teste de velocidade e fazenda nova.
 
 signal fechou
 signal mudou(chave: StringName, valor: Variant)
@@ -9,68 +9,113 @@ signal pediu_teste
 signal pediu_replay
 signal pediu_recomeco
 
+const LARGURA := 1190.0
+const FIGURAS := {&"som": "som", &"musica": "musica", &"grafico": "estrela", &"passos": "mover", &"poses": "relogio"}
+
 var _grupos: Dictionary[StringName, Array] = {}
 var _copiar: Button
 var _apagar: Button
 var _replay: Button
+var _continuar: Button
 
 
 func montar(opcoes: Opcoes) -> void:
-	add_theme_stylebox_override(&"panel", Estilo.caixa(Estilo.CREME, 34, 8, 32))
+	add_theme_stylebox_override(&"panel", VilaPecas.caixa(Estilo.CREME, 40, 10, 26))
+	material = VilaPecas.massa()
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	hide()
-	var c := VBoxContainer.new()
-	c.add_theme_constant_override(&"separation", 12)
+	var c := VilaPecas.coluna(14)
+	c.custom_minimum_size.x = LARGURA
 	add_child(c)
-	var topo := HBoxContainer.new()
+	var topo := VilaPecas.linha(14)
 	c.add_child(topo)
-	var t := Estilo.rotulo("Pausa", 42)
+	topo.add_child(Estilo.icone("pausa", 66))
+	var t := Estilo.rotulo("Pausa", 44)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topo.add_child(t)
-	_replay = Estilo.botao("Rever o último ataque", Estilo.CREME, 330)
-	_replay.pressed.connect(pediu_replay.emit)
-	topo.add_child(_replay)
-	var volta := Estilo.botao("Continuar", Estilo.VERDE, 240)
-	volta.pressed.connect(fechou.emit)
-	topo.add_child(volta)
+	_continuar = VilaPecas.botao("Continuar", "tocar", Estilo.VERDE, 300, 36)
+	_continuar.pressed.connect(_sair)
+	topo.add_child(_continuar)
+	var papel := VilaPecas.mancha(VilaPecas.TRIGO, 34, 14)
+	c.add_child(papel)
+	var v := VilaPecas.coluna(8)
+	papel.add_child(v)
 	var filas: Array[HBoxContainer] = []
 	for o: Array in Opcoes.LISTA:
 		while filas.size() <= o[5]:
-			filas.append(HBoxContainer.new())
-			filas[-1].add_theme_constant_override(&"separation", 10)
-			c.add_child(filas[-1])
-		var l := filas[o[5]]
-		var r := Estilo.rotulo(("     " if l.get_child_count() > 0 else "") + o[1], 28)
-		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.add_child(r)
-		var botoes: Array[Button] = []
-		for i in o[2].size():
-			var b := Estilo.botao(o[2][i], Estilo.CREME, 96 if o[2][i].length() < 3 else 150)
-			b.pressed.connect(func() -> void: _marcar(o[0], i); mudou.emit(o[0], o[3][i]))
-			l.add_child(b)
-			botoes.append(b)
-		_grupos[o[0]] = botoes
-		_marcar(o[0], (o[3] as Array).find(opcoes.valores[o[0]]))
-	var fim := HBoxContainer.new()
-	fim.add_theme_constant_override(&"separation", 12)
+			filas.append(VilaPecas.linha(8))
+			v.add_child(filas[-1])
+		_opcao(filas[o[5]], o, opcoes.valores[o[0]])
+	var fim := VilaPecas.linha(12)
 	c.add_child(fim)
-	_copiar = Estilo.botao("", Estilo.AZUL, 270)
-	_copiar.pressed.connect(func() -> void: pediu_relatorio.emit(); _copiar.text = "Copiado! É só colar")
-	fim.add_child(_copiar)
-	var medir := Estilo.botao("Teste de velocidade", Estilo.CREME, 270)
-	medir.pressed.connect(pediu_teste.emit)
-	fim.add_child(medir)
-	_apagar = Estilo.botao("Recomeçar a fazenda", Estilo.CREME, 330)
+	_replay = _tarefa(fim, "replay", "Rever o ataque")
+	_replay.pressed.connect(pediu_replay.emit)
+	_copiar = _tarefa(fim, "livro", "Copiar relatório")
+	_copiar.pressed.connect(func() -> void: pediu_relatorio.emit(); _dizer(_copiar, "Copiado! É só colar"))
+	_tarefa(fim, "rapido", "Teste de velocidade").pressed.connect(pediu_teste.emit)
+	_apagar = _tarefa(fim, "nova", "Fazenda nova")
 	_apagar.pressed.connect(pediu_recomeco.emit)
-	fim.add_child(_apagar)
+
+
+## Um ajuste: a figura, o nome e as escolhas, uma do lado da outra.
+func _opcao(l: HBoxContainer, o: Array, valor: Variant) -> void:
+	if l.get_child_count() > 0:
+		var folga := Control.new()
+		folga.custom_minimum_size.x = 22
+		l.add_child(folga)
+	l.add_child(Estilo.icone(FIGURAS.get(o[0], "estrela"), 46))
+	var r := Estilo.rotulo(o[1], 27)
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_child(r)
+	var botoes: Array[Button] = []
+	for i in o[2].size():
+		var b := VilaPecas.cartao(Vector2(96 if o[2][i].length() < 3 else 146, 96), VilaPecas.PAPEL, 30)
+		b.mouse_filter = Control.MOUSE_FILTER_STOP
+		var nome := VilaPecas.ao_meio(Estilo.rotulo(o[2][i], 27))
+		nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		b.add_child(VilaPecas.cheio(nome, Vector4(0, 0, 0, 6)))
+		b.pressed.connect(func() -> void:
+			_marcar(o[0], i)
+			VilaPecas.pular(b, 1.06)
+			mudou.emit(o[0], o[3][i]))
+		l.add_child(b)
+		botoes.append(b)
+	_grupos[o[0]] = botoes
+	_marcar(o[0], (o[3] as Array).find(valor))
+
+
+func _tarefa(pai: Control, figura: String, nome: String) -> Button:
+	var b := VilaPecas.cartao(Vector2(0, 112), VilaPecas.PAPEL, 30)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	var l := VilaPecas.linha(10, BoxContainer.ALIGNMENT_CENTER)
+	b.add_child(VilaPecas.cheio(l, Vector4(14, 2, 14, 10)))
+	l.add_child(Estilo.icone(figura, 62))
+	var t := VilaPecas.texto(nome, 26, Estilo.TINTA, 120)
+	t.name = "T"
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.add_child(t)
+	pai.add_child(b)
+	return b
+
+
+static func _dizer(b: Button, texto: String) -> void:
+	(b.get_child(0).get_node(^"T") as Label).text = texto
 
 
 func abrir(tem_replay := false) -> void:
 	_replay.visible = tem_replay
-	_copiar.text = "Copiar relatório"
-	show()
+	_dizer(_copiar, "Copiar relatório")
+	reset_size()
+	VilaPecas.entrar(self)
+
+
+func _sair() -> void:
+	VilaPecas.sair(self, func() -> void:
+		show()
+		fechou.emit())
 
 
 func marcar(chave: StringName, valor: Variant) -> void:
@@ -81,4 +126,4 @@ func marcar(chave: StringName, valor: Variant) -> void:
 
 func _marcar(chave: StringName, qual: int) -> void:
 	for i in _grupos[chave].size():
-		Estilo.pintar(_grupos[chave][i], Estilo.AZUL if i == qual else Estilo.CREME)
+		VilaPecas.pintar_cartao(_grupos[chave][i], VilaPecas.MEL if i == qual else VilaPecas.PAPEL, 30, Estilo.CORAL if i == qual else Color.TRANSPARENT)

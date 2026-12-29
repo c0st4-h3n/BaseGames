@@ -15,38 +15,37 @@ var _abriu := 0
 
 
 func montar() -> void:
-	add_theme_stylebox_override(&"panel", Estilo.caixa(Estilo.CREME, 34, 8, 36))
+	add_theme_stylebox_override(&"panel", VilaPecas.caixa(Estilo.CREME, 44, 10, 38))
+	material = VilaPecas.massa()
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	hide()
-	var c := VBoxContainer.new()
-	c.add_theme_constant_override(&"separation", 20)
+	var c := VilaPecas.coluna(24)
 	add_child(c)
-	_texto = Estilo.rotulo("", 34)
-	_texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_texto = VilaPecas.ao_meio(Estilo.rotulo("", 36))
 	c.add_child(_texto)
-	var l := HBoxContainer.new()
-	l.add_theme_constant_override(&"separation", 18)
-	l.alignment = BoxContainer.ALIGNMENT_CENTER
+	var l := VilaPecas.linha(18, BoxContainer.ALIGNMENT_CENTER)
 	c.add_child(l)
-	_nao = Estilo.botao("", Estilo.VERDE, 280)
+	_nao = VilaPecas.botao(" ", "", Estilo.VERDE, 320, 33)
+	_nao.custom_minimum_size.y = 104
 	_nao.pressed.connect(responder.bind(false))
 	l.add_child(_nao)
-	_sim = Estilo.botao("", Estilo.CREME, 280)
+	_sim = VilaPecas.botao(" ", "", VilaPecas.TRIGO, 320, 33)
+	_sim.custom_minimum_size.y = 104
 	_sim.pressed.connect(responder.bind(true))
 	l.add_child(_sim)
 
 
 func abrir(texto: String, nao: String, sim: String, se_sim := Callable(), se_nao := Callable()) -> void:
 	_texto.text = texto
-	_nao.text = nao
-	_sim.text = sim
+	VilaPecas.dizer(_nao, nao)
+	VilaPecas.dizer(_sim, sim)
 	_se_sim = se_sim
 	_se_nao = se_nao
 	_abriu = Time.get_ticks_msec()
 	reset_size()
-	show()
+	VilaPecas.entrar(self)
 
 
 func responder(sim: bool) -> void:
