@@ -772,7 +772,7 @@ func _falta_pagar(preco: int, custa: Dictionary) -> String:
 	var n := preco - economia.moedas
 	var total := maxi(n, 0)
 	if n > 0:
-		partes.append("%d %s" % [n, "moeda" if n == 1 else "moedas"])
+		partes.append("%s %s" % [Economia.milhar(n), "moeda" if n == 1 else "moedas"])
 	for id: String in custa:
 		n = int(custa[id]) - economia.total(id)
 		if n > 0:

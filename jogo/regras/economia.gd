@@ -86,3 +86,11 @@ static func soma(lista: Dictionary) -> int:
 	for id in lista:
 		n += lista[id]
 	return n
+
+
+## 7650 -> "7.650"
+static func milhar(n: int) -> String:
+	var t := str(absi(n))
+	for i in range(t.length() - 3, 0, -3):
+		t = t.insert(i, ".")
+	return ("-" if n < 0 else "") + t

@@ -157,7 +157,8 @@ func _encher_ficha() -> void:
 	_encher_faz(c)
 	VilaPecas.esvaziar(_preco)
 	_encher_sinais(c)
-	var paga := not presa and (tenho == 0 or not _no_chao(c)) and not (c.lado == 0 and tenho > 0) and not (c.unica and falta != "")
+	# premio e casa de vizinho nao tem preco; o resto mostra, mesmo preso: da para ir juntando
+	var paga := not (presa and (c.festa != "" or c.tipo == "vila")) and (tenho == 0 or not _no_chao(c)) and not (c.lado == 0 and tenho > 0) and not (c.unica and falta != "")
 	if paga and (c.preco > 0 or not c.custa.is_empty()):
 		if c.lote > 1:
 			_preco.add_child(Estilo.rotulo("%d por" % c.lote, 30, Estilo.CLARO))
@@ -172,6 +173,7 @@ func _encher_ficha() -> void:
 		_preco.add_child(Estilo.rotulo("de graça", 32, Estilo.VERDE.darkened(0.25)))
 	elif tenho > 0 and c.lado > 0 and not presa:
 		_preco.add_child(Estilo.rotulo("você tem %d" % tenho, 30, Estilo.VERDE.darkened(0.25)))
+	_preco.visible = _preco.get_child_count() > 0
 	# o botao grande, ou por que ainda nao
 	_dita = falta if tenho == 0 or not _no_chao(c) else ""
 	_porque.visible = _dita != ""
@@ -344,17 +346,17 @@ func _cartao(id: String) -> void:
 	var nome := VilaPecas.ao_meio(Estilo.rotulo(c.nome, 27))
 	b.add_child(nome)
 	nome.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	nome.offset_top = -82
-	nome.offset_bottom = -46
+	nome.offset_top = -86
+	nome.offset_bottom = -50
 	if _duas_linhas(nome, _largo - 16.0):       # a foto cede o lugar da outra linha
 		foto.custom_minimum_size = Vector2.ONE * (lado - 28.0)
 		_no_topo(foto, 5.0, lado - 28.0)
-		nome.offset_top = -108
-		nome.offset_bottom = -48
+		nome.offset_top = -112
+		nome.offset_bottom = -52
 	var linha := VilaPecas.linha(6, BoxContainer.ALIGNMENT_CENTER)
 	b.add_child(linha)
 	linha.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	linha.offset_top = -52
+	linha.offset_top = -50
 	linha.offset_bottom = -10
 	var tem := VilaPecas.ficha("", 28, Estilo.VERDE.darkened(0.3))
 	b.add_child(tem)
@@ -459,7 +461,9 @@ func _por_que_presa(l: HBoxContainer, c: Construcao) -> void:
 		l.add_child(Estilo.icone("pesquisa", 38))
 		l.add_child(Estilo.rotulo("pesquise", 25, Estilo.CLARO))
 	else:
-		l.add_child(VilaPecas.retrato(mundo.ajustes.morador(c.morador), 40))
+		var quem := VilaPecas.retrato(mundo.ajustes.morador(c.morador), 38)
+		quem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		l.add_child(quem)
 		l.add_child(Estilo.icone("amado", 34))
 		l.add_child(Estilo.rotulo(str(c.nivel), 28, Estilo.CLARO))
 

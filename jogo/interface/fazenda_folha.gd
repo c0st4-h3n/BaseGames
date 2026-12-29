@@ -123,10 +123,7 @@ func _escrever_moedas() -> void:
 
 ## 12480 -> 12.480
 static func milhar(n: int) -> String:
-	var t := str(absi(n))
-	for i in range(t.length() - 3, 0, -3):
-		t = t.insert(i, ".")
-	return ("-" if n < 0 else "") + t
+	return Economia.milhar(n)
 
 
 func _aba(x: Array) -> Button:
