@@ -495,6 +495,8 @@ func _enquadrar(delta: float) -> void:
 			if a.estado[i] in [Ataque.Estado.ESPERANDO, Ataque.Estado.FORA] or (a.estado[i] == Ataque.Estado.FUGINDO and _ha_quem_ameace()):
 				continue
 			caixa = caixa.expand(a.pos[i]) if tem else Rect2(a.pos[i], Vector2.ZERO)
+			if a.tipo[i] == Ataque.Tipo.GRANDAO: # a cabeca dele fica 3 m acima, e em cima estao as fichas
+				caixa = caixa.expand(a.pos[i] + Vector2(0, -4.5))
 			tem = true
 		if tem:
 			if replay and ajudando.fora and caixa.get_center().distance_to(_heroi.lugar()) < 14.0:

@@ -132,7 +132,7 @@ func _ajudou(e: Dictionary, mundo: Mundo) -> void:
 		fez.append("salvou %s" % _quantas(e.devolveu, "item", "itens"))
 	var recarregou: int = 0 if mundo == null else (mundo.foto.get("ajudas", []) as Array).filter(func(x: Array) -> bool: return str(x[1]) == "recarregar").size()
 	if recarregou > 0 and fez.size() < 3:
-		fez.append("recarregou %s" % ("uma besta" if recarregou == 1 else "bestas %d vezes" % recarregou))
+		fez.append("recarregou uma besta" if recarregou == 1 else "fez %d\u00a0recargas" % recarregou)
 	if e.get("ajudas", 0) <= 0 or fez.is_empty():
 		return
 	var ultimo: String = fez.pop_back()

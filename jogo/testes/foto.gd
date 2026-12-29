@@ -230,6 +230,12 @@ func _noite_de(jogo: Node, a: Dictionary) -> void:
 		m.passo()
 	var t := m.ataque
 	if a.has("noite_junto"):
+		for b in t.bestas:
+			if a.noite_junto == "besta":
+				jogo.heroi.levar(b.p + Vector2(-0.6, 1.0).normalized() * float(a.get("noite_dist", "1.3")))
+		for c: Vector2i in t.caidas:
+			if a.noite_junto == "caida":
+				jogo.heroi.levar(Grade.centro(c) + Vector2(-0.8, 0.6).normalized() * float(a.get("noite_dist", "1.3")))
 		for i in t.pos.size():
 			if Assistir.ROSTO[t.tipo[i]] == a.noite_junto and t.na_fazenda(i):
 				jogo.heroi.levar(t.pos[i] + Vector2(-1, 0.5).normalized() * float(a.get("noite_dist", "1.3")))
@@ -257,6 +263,8 @@ func _noite_de(jogo: Node, a: Dictionary) -> void:
 		jogo.assistir.parar()
 		m.rapido = false
 		m.estrago.venceu = m.estrago.venceu or a.get("noite_manha", "") == "venceu"
+		if a.get("noite_manha", "") == "cheia": # tudo de uma vez, com os numeros mais compridos
+			m.estrago.merge({lados = [0, 1], vieram = 21, cairam = 17, plantas = 12, maquinas = 2, itens = 5, cercas = 6, enfeites = 3, iscas = 1, raspas = 22, grandao = "inverno", venceu = true, levantou = 13, espantou = 27, devolveu = 12}, true)
 		for id: String in ["tatu", "capivara"].slice(0, int(a.get("noite_vila", "0"))):
 			m.vila.tarefas[id] = Grade.NADA if id == "capivara" else Vector2i(5, 5)
 		m.relogio.dia += 1

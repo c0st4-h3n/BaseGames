@@ -46,7 +46,7 @@ func montar(oficina: Oficina, efeitos: Efeitos) -> void:
 	_brilho.malhas["Gelo"] = _gelo()
 	_brilho.malhas["Estrela_tonta"] = _estrela()
 	_brilho.malhas["Clarao"] = _anel(0.045, LUZ, 0.0)
-	_brilho.malhas["Som_do_apito"] = _anel(0.02, Color("fff4e2"), 0.5)
+	_brilho.malhas["Som_do_apito"] = _anel(0.009, Color(0.3, 0.42, 0.5), 0.0)
 	_agua = m.has("Esguicho_topo") and m.has("Jato") and m.has("Esguicho_base")
 	_defesa = Ressecados._ler("defesas")
 	Compasso.bateu.connect(func(n: int) -> void: _n = n)
@@ -330,19 +330,19 @@ static func _gelo() -> ArrayMesh:
 	return s.commit()
 
 
-## Estrela gordinha de cinco pontas, com 40 cm.
+## Estrela gordinha de cinco pontas, com 60 cm.
 static func _estrela() -> ArrayMesh:
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var borda: Array[Vector3] = []
 	for k in 10:
 		var a := PI / 2 + TAU * k / 10.0
-		borda.append(Vector3(cos(a), sin(a), 0) * (0.21 if k % 2 == 0 else 0.1))
+		borda.append(Vector3(cos(a), sin(a), 0) * (0.3 if k % 2 == 0 else 0.15))
 	for k in 10:
 		for lado: float in [1.0, -1.0]:
 			var x := borda[k]
 			var y := borda[(k + 1) % 10]
-			for v: Vector3 in ([y, x, Vector3(0, 0, 0.09)] if lado > 0.0 else [x, y, Vector3(0, 0, -0.09)]):
+			for v: Vector3 in ([y, x, Vector3(0, 0, 0.12)] if lado > 0.0 else [x, y, Vector3(0, 0, -0.12)]):
 				s.set_color(Color(OURO, 0.0))
 				s.set_uv(Vector2(v.x, v.y) * 2.0)
 				s.add_vertex(v)
@@ -361,7 +361,7 @@ static func _anel(grosso: float, cor: Color, tipo: float) -> ArrayMesh:
 		var b := TAU * (k + 1) / LADOS
 		var da := Vector3(cos(a), 0, sin(a))
 		var db := Vector3(cos(b), 0, sin(b))
-		var alto := Vector3(0, 0.12, 0)
+		var alto := Vector3(0, minf(grosso * 1.5, 0.06), 0)
 		var dentro := [da * (1.0 - grosso * 2.0), db * (1.0 - grosso * 2.0)]
 		var meio := [da * (1.0 - grosso) + alto, db * (1.0 - grosso) + alto]
 		var fora := [da, db]
