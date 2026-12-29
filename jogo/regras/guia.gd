@@ -139,7 +139,7 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 	var pecas := mundo.economia.pecas
 	for m in mundo.ajustes.moradores:
 		var casa := "casa_" + m.id
-		if pecas.get(casa, 0) > 0 and mundo.obras.todas(casa).is_empty() and mundo.falta_para(casa) == "":
+		if pecas.get(casa, 0) > 0 and mundo.obras.todas(casa).is_empty():
 			return _fala("Tem gente no portão! Toque no martelo e escolha o lugar da casa %s %s." % [m.de, m.nome], &"", "construir")
 	if pecas.get("mesa", 0) > 0 and mundo.obras.todas("mesa").is_empty() and not _cansou(&"dica_mesa"):
 		return _dica(&"dica_mesa", "Falta a mesa da vila, onde todos jantam. Ela está no martelo.", &"", "construir")
@@ -177,7 +177,7 @@ func _desejos(mundo: Mundo) -> Dictionary:
 			continue
 		var c := mundo.ajustes.construcao(maquina)
 		var f := _pesquisa(mundo, ideia) if not mundo.economia.sabe.get(ideia, false) \
-			else _obra(mundo, maquina, c.texto, "Toque no martelo e construa: %s." % c.nome.to_lower())
+			else _obra(mundo, maquina, "%s: %s" % [c.nome, c.texto.left(1).to_lower() + c.texto.substr(1)], "Toque no martelo e construa: %s." % c.nome.to_lower())
 		_dizendo = qual
 		return f
 	if not feitos.has(&"reviveu") and not _cansou(&"dica_terra"):
@@ -193,7 +193,7 @@ func _desejos(mundo: Mundo) -> Dictionary:
 func _bicho(mundo: Mundo, casa: String) -> Dictionary:
 	var fez := StringName("dica_come_" + casa)
 	for o in mundo.obras.todas(casa):
-		if o.receita < 0 and o.saida.is_empty() and not _cansou(fez):
+		if o.receita < 0 and o.saida.is_empty() and o.entrada.is_empty() and not _cansou(fez):
 			var f := _alimentar(mundo, casa)
 			if f.frase != "":
 				_dizendo = fez

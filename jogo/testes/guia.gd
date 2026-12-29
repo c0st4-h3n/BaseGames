@@ -1,0 +1,142 @@
+extends "res://testes/base.gd"
+## A dica depois do comeco: vizinhos, processar, bicho e terra. Curta, na hora certa, e nunca manda fazer o que nao da.
+
+const DUBLE := preload("res://testes/duble_vila.gd")
+var ajustes: Ajustes = load("res://dados/ajustes.tres")
+var mapa := Mapa.new()
+
+
+func _mundo() -> Mundo:
+	var m := mapa.mundo(ajustes)
+	m.com_ataques = false
+	DUBLE.por(m).set(&"produz", false)
+	return m
+
+
+func _sabido(m: Mundo, ate := Guia.BASICO) -> Guia:
+	var g := Guia.new()
+	for p: Array in Guia.PASSOS.slice(0, ate):
+		g.feitos[p[0]] = p[1]
+	m.fato.connect(g.ouvir)
+	return g
+
+
+func _lugar(m: Mundo, id: String) -> Vector2i:
+	for y in range(8, 24):
+		for x in 32:
+			if m.impede(id, Vector2i(x, y)) == "":
+				return Vector2i(x, y)
+	return Grade.NADA
+
+
+func teste_vizinhos() -> void:
+	var m := _mundo()
+	var g := _sabido(m)
+	_certo("moinho" in g.dizer(m, "repolho").frase, "sem vizinho, o moinho")
+	m.vila.esperando = "capivara"
+	m.economia.pecas.casa_capivara = 1; m.economia.pecas.mesa = 1; m.economia.pecas.banca = 1
+	var d := g.dizer(m, "repolho")
+	_certo("casa da Capivara" in d.frase and d.barra == "construir", "a primeira casa: %s" % d)
+	for i in 5:
+		m.dormir()
+	_certo("casa da Capivara" in g.dizer(m, "repolho").frase, "essa nao cansa: tem gente esperando")
+	m.construir("casa_capivara", _lugar(m, "casa_capivara"))
+	m.vila.estado["capivara"] = m.relogio.dia
+	m.vila.esperando = ""
+	_certo("mesa" in g.dizer(m, "repolho").frase, "depois a mesa")
+	m.construir("mesa", _lugar(m, "mesa"))
+	_certo("banca" in g.dizer(m, "repolho").frase, "a banca")
+	m.construir("banca", _lugar(m, "banca"))
+	_certo("moinho" in g.dizer(m, "repolho").frase, "sem comida na mao, nao manda servir")
+	m.economia.mochila.milho = 3
+	d = g.dizer(m, "repolho")
+	_certo("comida na mesa" in d.frase and d.alvo == &"mesa", "a comida: %s" % d)
+	m.fato.emit(&"pos_na_mesa", {item = "milho", n = 1})
+	m.vila.pedidos.append({de = "capivara", item = "milho", n = 3, ate = 99})
+	d = g.dizer(m, "repolho")
+	_certo("Dona Capitu" in d.frase and "3 milhos" in d.frase and d.alvo == &"casa_capivara", "o pedido que ja da para entregar: %s" % d)
+	m.economia.mochila.milho = 2
+	_certo("Capitu" not in g.dizer(m, "repolho").frase, "o que nao da ele nao cobra")
+	m.economia.mochila.milho = 3
+	for i in Guia.LER:
+		g.dizer(m, "repolho")
+		m.dormir()
+	_certo("Capitu" not in g.dizer(m, "repolho").frase, "tres dias dizendo a mesma coisa: ja leu")
+
+
+func teste_processar_e_criar() -> void:
+	var m := _mundo()
+	var g := _sabido(m, Guia.PASSOS.size())
+	_certo(g.acabou(), "sabe o comeco todo")
+	_certo("1 doce de abóbora" in g.dizer(m, "").frase and "irrigador" in g.dizer(m, "").frase, "o irrigador: %s" % g.dizer(m, "").frase)
+	m.economia.mochila.doce = 1
+	_igual(g.dizer(m, "").alvo, &"laboratorio", "ja da: aponta o laboratorio")
+	m.pesquisar("irrigador")
+	m.economia.moedas = 10
+	_certo("Faltam 50 moedas" in g.dizer(m, "").frase, "diz quanto falta: %s" % g.dizer(m, "").frase)
+	m.economia.moedas = 9999
+	_igual(g.dizer(m, "").barra, "construir", "e manda construir")
+	m.comprar_peca("irrigador"); m.construir("irrigador", _lugar(m, "irrigador"))
+	for id: String in ["forno", "esteira", "criacao"]:
+		m.economia.sabe[id] = true
+	_certo("galinheiro" in g.dizer(m, "").frase, "a criacao: %s" % g.dizer(m, "").frase)
+	m.comprar_peca("galinheiro")
+	var q := _lugar(m, "galinheiro")
+	m.construir("galinheiro", q)
+	_certo("galinheiro usa milhos" in g.dizer(m, "").frase, "o que ele come: %s" % g.dizer(m, "").frase)
+	m.economia.mochila.milho = 4
+	_igual(g.dizer(m, "").alvo, &"galinheiro", "leve o milho")
+	m.abastecer(q)
+	_certo("carinho" in g.dizer(m, "").frase, "e um carinho")
+	m.carinho(q)
+	_certo("Tacho" in g.dizer(m, "").frase or "tacho" in g.dizer(m, "").frase, "depois o tacho: %s" % g.dizer(m, "").frase)
+	for p in ajustes.pesquisas:
+		m.economia.sabe[p.id] = true
+	m.economia.mochila.ferragem = 20
+	for id: String in ["tacho", "curral", "queijeira", "ovelheiro", "tear"]:
+		m.economia.moedas = 9999
+		m.comprar_peca(id); m.construir(id, _lugar(m, id))
+	for i in 20:
+		m.dormir()
+		g.dizer(m, "")
+	g.feitos.erase(&"dica_terra")
+	m.economia.moedas = 100
+	_certo("Terra de baixo: faltam 300 moedas." in g.dizer(m, "").frase, "por fim a terra: %s" % g.dizer(m, "").frase)
+	m.economia.moedas = 9999
+	m.reviver("sul")
+	_igual(g.dizer(m, "").frase, "", "e depois se cala")
+
+
+## Um ano ao lado do jogador automatico: toda dica cabe em duas linhas, aponta para o que existe e nao se repete por semanas.
+func teste_um_ano_de_dicas() -> void:
+	var m := mapa.mundo(ajustes)
+	DUBLE.por(m)
+	m.com_ataques = false
+	var g := Guia.new()
+	m.fato.connect(g.ouvir)
+	m.comecar([Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12)], "repolho")
+	var j := Jogador.new(m, 0.6)
+	var vezes := {}
+	for dia in Calendario.ANO:
+		j.viver_o_dia()
+		for mao: String in ["repolho", Mira.ENXADA, m.da_estacao()[0].id]:
+			var d := g.dizer(m, mao)
+			var ruim := ""
+			if d.frase.length() > 125:
+				ruim = "comprida"
+			elif d.alvo in [&"vazio", &"sede", &"pronto"] and Guia.mais_perto(m, d.alvo, Vector2.ZERO).is_empty() and not "Colha alguma" in d.frase:
+				ruim = "aponta planta que nao existe"
+			elif not d.alvo in [&"", &"porta", &"vazio", &"sede", &"pronto"] and m.obras.todas(d.alvo).is_empty():
+				ruim = "aponta obra que nao existe"
+			elif d.barra == "construir" and not "Toque no martelo" in d.frase and not "martelo" in d.frase and m.economia.pecas.values().max() == 0:
+				ruim = "manda construir sem peca"
+			if ruim != "":
+				_certo(false, "dia %d, %s: %s" % [m.relogio.dia, ruim, d])
+				return
+		var frase: String = g.dizer(m, "repolho").frase
+		if frase != "":
+			vezes[frase] = vezes.get(frase, 0) + 1
+		m.dormir()
+	_certo(vezes.is_empty() or vezes.values().max() <= 8, "a mais repetida: %s" % vezes.find_key(vezes.values().max()))
+	for f: String in vezes:
+		print("       %d x  %s" % [vezes[f], f])
