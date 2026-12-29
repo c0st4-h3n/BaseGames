@@ -2,6 +2,8 @@ extends "res://testes/robo_dedo.gd"
 ## A jornada curta, que roda junto com os outros testes: o jogo aberto pela primeira vez, so com o dedo e com as dicas da tela.
 ## E os defeitos que ela achou entre as partes, cada um no menor caso.
 
+const E := preload("res://testes/vila_estados.gd")   ## poe a fazenda num ponto que jogando levaria semanas: so nos casos reduzidos
+
 
 ## Quem nunca jogou, lendo cada frase e fazendo so o que ela pede, chega a vender o que a maquina fez.
 func teste_seguindo_a_dica() -> void:
@@ -89,3 +91,56 @@ func teste_martelo_depois_da_vila() -> void:
 		_certo("no lugar" in _textos_de(p._casas[id].botao), "%s já está na fazenda, e o cartão diz isso: %s" % [id, _textos_de(p._casas[id].botao)])
 	await _fechar_tela()
 	await _terminar()
+
+
+## Rolar a lista de vender (ou a da feira) com o dedo em cima de um cartao nao vende nada, e depois disso segurar vende muitos.
+func teste_rolar_nao_vende() -> void:
+	await _comecar(11)
+	var m: Mundo = jogo.mundo
+	E.morar(m, ["quati"], 1, 27)                # sabado, com o Quati na vila
+	var tem := {}
+	for id in m.ajustes.itens():
+		if m.ajustes.itens()[id].venda > 0:
+			tem[id] = 30
+	E.dar(m, tem)
+	await _abrir_caixote("Vender")
+	await _rolar_e_segurar(func(id: String) -> Button: return jogo.caixote._vender[id].botao, jogo.caixote._vender.keys(), "caixote")
+	await _fechar_tela()
+	jogo._abrir_tela(&"conversa", {id = "quati"})
+	await _ouvir_falas()
+	var c: PainelConversa = jogo.telas[&"conversa"]
+	await _aperte_este(c.botoes[&"feira"])
+	await _quadros(30)
+	var f: VilaFeira = c.bandejas[&"feira"]
+	await _rolar_e_segurar(func(id: String) -> Button: return f.casas[id].botao, f.casas.keys(), "feira")
+	await _terminar()
+
+
+func _rolar_e_segurar(botao: Callable, ids: Array, onde: String) -> void:
+	var m: Mundo = jogo.mundo
+	var id: String = ""
+	for x: String in ids:                       # um cartao da linha de baixo, inteiro na tela
+		if _visto(botao.call(x)).get_area() > botao.call(x).size.x * botao.call(x).size.y * 0.8:
+			id = x
+	var b: Button = botao.call(id)
+	var lista := _lista_de(b)
+	var antes := _soma()
+	var p := _visto(b).get_center()
+	var era := lista.scroll_vertical
+	await _riscar([p, p + Vector2(0, -160), p + Vector2(0, -160)], 12)
+	await _quadros(90)
+	_certo(lista.scroll_vertical > era + 40, "%s: a lista rolou com o dedo em cima de %s (%d para %d)" % [onde, id, era, lista.scroll_vertical])
+	_igual(_soma(), antes, "%s: rolar não vende nada" % onde)
+	await _trazer(b)
+	await _calma()
+	antes = m.economia.total(id)
+	await _toque(_ponto(b, b.get_global_rect()), 90)
+	await _quadros(5)
+	_certo(antes - m.economia.total(id) > 2, "%s: depois de rolar, segurar em %s vende vários (foram %d)" % [onde, id, antes - m.economia.total(id)])
+
+
+func _soma() -> int:
+	var n := 0
+	for id in jogo.mundo.economia.mochila:
+		n += jogo.mundo.economia.total(id)
+	return n
