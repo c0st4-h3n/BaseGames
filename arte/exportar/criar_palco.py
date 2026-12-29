@@ -1,6 +1,6 @@
 """A bancada onde se faz o personagem (criar_palco.glb): a mesa giratoria, o pe dela, o tampo da oficina e o que ficou por cima.
 
-Mesmo jeito e mesmos ajudantes de enfeites.py. Frente = -Y do Blender. A roda gira na origem; o tampo fica em z = 0.
+Mesmo jeito e mesmos ajudantes de enfeites.py. Frente = -Y do Blender. A roda gira na origem. O tampo tem o topo em z = .16 (o que fica abaixo do chao o exportador corta): o jogo desce ele.
 Uso: python criar_palco.py [--saida PASTA] [Nome Nome*]
 """
 from enfeites import *
@@ -31,9 +31,9 @@ def tampo(m):
     """Seis tabuas largas, uma mais clara, e a beirada da frente."""
     rn = random.Random(5); y = -2.1
     for i in range(6):
-        w = (.92, .78, .98, .84, .90, .80)[i]; c = ('madeira', 'madeira2', 'madeira')[i % 3]; m(c, .03, f'tabua{i}').caixa((9.6, w - .022, .16), (0, y + w / 2, -.08), (0, 0, rn.uniform(-.12, .12))); y += w
+        w = (.92, .78, .98, .84, .90, .80)[i]; c = ('madeira', 'madeira2', 'madeira')[i % 3]; m(c, .03, f'tabua{i}').caixa((9.6, w - .022, .16), (0, y + w / 2, .08), (0, 0, rn.uniform(-.12, .12))); y += w
     m.fim()
-    for x, y, a in ((-3.6, -.9, 12), (2.9, -1.3, -20), (3.4, .7, 40), (-1.9, 1.7, 0)): leque([(x + .075 * math.cos(w), y + .048 * math.sin(w), .004) for w in np.arange(9) * 2 * math.pi / 9], (x, y, .006), 'casca', 'no')
+    for x, y, a in ((-3.6, -.9, 12), (2.9, -1.3, -20), (3.4, .7, 40), (-1.9, 1.7, 0)): leque([(x + .075 * math.cos(w), y + .048 * math.sin(w), .164) for w in np.arange(9) * 2 * math.pi / 9], (x, y, .166), 'casca', 'no')
 
 
 def tralha(m):

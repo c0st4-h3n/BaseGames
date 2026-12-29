@@ -40,18 +40,18 @@ const NA_CASA := {&"dormir": ["cama", "Dormir"], &"vestir": ["guarda_roupa", "Ve
 var mundo: Mundo
 var ambiente: Ambiente
 var aberto := false
-var quarto := MovelQuarto.new()
-var pecas := MovelPecas.new()
-var chao := MovelChao.new()
+var quarto: MovelQuarto                         ## este e os de baixo nascem quando alguem entra pela primeira vez
+var pecas: MovelPecas
+var chao: MovelChao
 var previa: MovelPrevia                         ## os quadrados e a peca na mao, so ao arrumar
 var painel: MovelPainel                         ## a tela de arrumar. A principal guarda em `telas`
 var estacao := ESTACOES.size() - 1              ## do radio
 var _efeitos: Efeitos
 var _jogo: Node                                 ## a principal: de la vem o heroi, os controles e as telas
 var _heroi: Personagem
-var _cortina := MovelCortina.new()
-var _colchonete := MeshInstance3D.new()
-var _cabideiro := MeshInstance3D.new()
+var _cortina: MovelCortina
+var _colchonete: MeshInstance3D
+var _cabideiro: MeshInstance3D
 var _fora: Array[Node3D] = []                   ## o que escondi ao entrar
 var _surdos: Array[Callable] = []               ## quem ouvia o Compasso la fora
 var _parados: Array[Node] = []
@@ -71,7 +71,6 @@ func montar(de: Mundo, amb: Ambiente, efeitos: Efeitos, jogo: Node = null) -> vo
 	_efeitos = efeitos
 	_jogo = jogo
 	painel = MovelPainel.new()
-	pecas.montar(mundo)
 	mundo.casa.mudou.connect(func() -> void:
 		if visible:
 			_refazer()
@@ -95,8 +94,16 @@ func _guardar() -> void:
 
 ## O quarto so existe depois da primeira vez que alguem entra. A partir dai fica pronto, escondido.
 func _fazer_quarto() -> void:
-	if quarto.get_parent() != null:
+	if quarto != null:
 		return
+	quarto = MovelQuarto.new()
+	pecas = MovelPecas.new()
+	chao = MovelChao.new()
+	previa = MovelPrevia.new()
+	_cortina = MovelCortina.new()
+	_colchonete = MeshInstance3D.new()
+	_cabideiro = MeshInstance3D.new()
+	pecas.montar(mundo)
 	var porta: Vector2 = _jogo._lugar_porta if _jogo != null else _heroi.lugar()
 	position = Vector3(porta.x - MovelQuarto.PORTA.x, 0, porta.y - MovelQuarto.PORTA.y)
 	add_child(quarto)
@@ -109,7 +116,6 @@ func _fazer_quarto() -> void:
 		(x[0] as MeshInstance3D).mesh = MovelPecas.minha(x[1])
 		(x[0] as MeshInstance3D).material_override = Materiais.fresca()
 		add_child(x[0])
-	previa = MovelPrevia.new()
 	add_child(previa)
 	previa.montar()
 	add_child(_cortina)
@@ -150,7 +156,7 @@ func sair() -> void:
 
 
 func passando() -> bool:
-	return _cortina.visible
+	return _cortina != null and _cortina.visible
 
 
 func _pode() -> bool:
@@ -503,6 +509,14 @@ func _saudade(id: String) -> String:
 
 func musica() -> String:
 	return ESTACOES[estacao][0] if ESTACOES[estacao][0] != "" else "dentro"
+
+
+## Enquanto se arruma, a pessoa e as visitas saem da frente dos moveis.
+func recolher(sim: bool) -> void:
+	if _heroi != null:
+		_heroi.visible = not sim
+	for g in _gente:
+		g.visible = not sim
 
 
 func arrumar() -> void:

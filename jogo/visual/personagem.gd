@@ -17,9 +17,6 @@ var _pose := 0.0
 var _anda := false
 var _forca := 0.0
 var _piscar := 30
-var _player: AnimationPlayer:                   ## so para ajudando.gd, que pergunta por aqui se o gesto existe
-	get:
-		return _corpo._player
 var _corpo := Boneco.new()                      ## o corpo, a roupa e os gestos
 var _acao := &""                                ## o que esta fazendo: cavar, plantar, regar, colher ou comemorar
 var _ao_bater := Callable()

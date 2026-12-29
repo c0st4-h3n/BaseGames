@@ -11,6 +11,8 @@ func _ready() -> void:
 		a[kv[0]] = kv[1]
 	var jogo: Node3D = load("res://prova/cena.tscn" if a.has("prova") else "res://principal.tscn").instantiate()
 	add_child(jogo)
+	if not a.has("prova"):
+		jogo.mundo.aparencia.feito = true       # sem a tela de criar o personagem por cima; ela tem a chave `criar`
 	await get_tree().process_frame
 	if a.has("noite") and a.has("prova"):
 		jogo._relogio = 0.0
@@ -141,6 +143,10 @@ func _ready() -> void:
 		await _vila(jogo, (a.casa as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")), "res://testes/casa_estados.gd")
 		get_tree().quit()
 		return
+	if a.has("criar"):                           # criar=corpo,roupa-tronco,loja-sueter (cenas de criar_estados.gd), como em `casa`
+		await _vila(jogo, (a.criar as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")), "res://testes/criar_estados.gd")
+		get_tree().quit()
+		return
 	if a.has("vila"):                            # vila=mesa,conversa-capivara-longa (cenas de vila_estados.gd): uma foto por cena, num jogo novo cada; recorte=77
 		await _vila(jogo, (a.vila as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")))
 		get_tree().quit()
@@ -178,6 +184,7 @@ func _vila(jogo: Node, cenas: PackedStringArray, saida: String, recorte: int, qu
 			Salvamento.new().apagar()
 			jogo = load("res://principal.tscn").instantiate()
 			add_child(jogo)
+			jogo.mundo.aparencia.feito = true
 		RenderingServer.render_loop_enabled = false
 		await get_tree().process_frame
 		for f: Array in Guia.PASSOS:

@@ -20,7 +20,6 @@ var _painel: PanelContainer
 var _frase := VilaPecas.texto("", 27)
 var _balao: PanelContainer
 var _botoes := VilaPecas.linha(12, BoxContainer.ALIGNMENT_CENTER)
-var _cores: PanelContainer
 var _bolotas: Array[CriarBolota] = []
 var _tintas: Label
 var _desfazer: Button
@@ -60,25 +59,20 @@ func montar(de: Mundo) -> void:
 	_lista = VilaPecas.rolagem(_corpo)
 	v.add_child(_lista)
 
-	var alto := VilaPecas.linha(14)
-	alto.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	area.add_child(alto)
+	var baixo := VilaPecas.linha(12)
+	v.add_child(baixo)
+	_desfazer = VilaPecas.botao("Desfazer", "desfazer", Estilo.CREME, 0, 27)
+	_desfazer.pressed.connect(_voltar_um)
+	baixo.add_child(VilaPecas.esticar(_desfazer))
 	_pronto = VilaPecas.botao("Pronto", "confirmar", Estilo.VERDE)
 	_pronto.pressed.connect(sair)
-	alto.add_child(_pronto)
-	_desfazer = VilaPecas.botao("Desfazer", "desfazer")
-	_desfazer.pressed.connect(_voltar_um)
-	alto.add_child(_desfazer)
+	baixo.add_child(VilaPecas.esticar(_pronto))
 
 	var pe := VilaPecas.coluna(12, BoxContainer.ALIGNMENT_END)
 	pe.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	pe.offset_right = -LARGO - 20.0
 	pe.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	area.add_child(pe)
-	_cores = VilaPecas.painel(VilaPecas.PAPEL, 14, 34)
-	_cores.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	pe.add_child(_cores)
-	_fazer_cores()
 	_balao = VilaPecas.painel(VilaPecas.PAPEL, 24, 28, 6)
 	_balao.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_balao.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -105,6 +99,7 @@ func abrir(dados := {}) -> void:
 	largar()
 	Som.tocar("abrir", -4.0)
 	casa.previa.show()
+	casa.recolher(true)
 	_ver(&"moveis")
 	VilaPecas.entrar(_painel)
 	_dizer("Toque num móvel daqui, ou arraste os do quarto.")
@@ -115,6 +110,7 @@ func limpar() -> void:
 	largar()
 	if casa != null and casa.previa != null:
 		casa.previa.hide()
+		casa.recolher(false)
 
 
 func voltar() -> bool:
@@ -127,7 +123,8 @@ func voltar() -> bool:
 # ------------------------------------------------------------------ a lista
 func _ver(qual: StringName) -> void:
 	aba = qual
-	largar()
+	if qual != &"cor":
+		largar()
 	for k in _abas:
 		VilaPecas.acender(_abas[k], true, VilaPecas.MEL if k == qual else Estilo.CREME)
 	VilaPecas.esvaziar(_corpo)
@@ -137,6 +134,7 @@ func _ver(qual: StringName) -> void:
 		&"moveis": _corpo.add_child(_moveis())
 		&"parede": _corpo.add_child(_estampas(&"papel", MovelQuarto.PAPEIS))
 		&"piso": _corpo.add_child(_estampas(&"piso", MovelQuarto.PISOS))
+		&"cor": _corpo.add_child(_fazer_cores())
 	_atualizar()
 
 
@@ -230,6 +228,8 @@ func _atualizar() -> void:
 				pe.add_child(Estilo.rotulo(str(c.preco), 25, Estilo.TINTA if mundo.economia.moedas >= c.preco else Estilo.CORAL.darkened(0.12)))
 			var mao: bool = na_mao.get("id", "") == id and (na_mao.de as Dictionary).is_empty()
 			VilaPecas.pintar_cartao(b, VilaPecas.MEL if mao or n > 0 else VilaPecas.TRIGO, 24, Estilo.CORAL if mao else Color.TRANSPARENT)
+	elif aba == &"cor":
+		_mostrar_cores()
 	else:
 		var papel := casa.escolhido(&"papel", 0)
 		var piso := casa.escolhido(&"piso", 0)
@@ -296,8 +296,9 @@ func largar() -> void:
 	if casa != null and casa.previa != null:
 		_mostrar_mao()
 		casa.previa.marcar({})
-	if _cores != null:
-		_cores.hide()
+	if aba == &"cor":
+		_ver(&"moveis")
+	elif not _acoes.is_empty():
 		_mostrar_acoes()
 
 
@@ -311,7 +312,6 @@ func _escolher(m: Dictionary) -> void:
 	escolhido = m
 	var c := mundo.ajustes.construcao(m.id)
 	casa.previa.marcar(m, c.parede)
-	_cores.hide()
 	_dizer("%s. %s" % [c.nome, c.texto])
 	_mostrar_acoes()
 
@@ -350,10 +350,9 @@ func _apertou(o_que: StringName) -> void:
 				casa.pecas.pular(escolhido)
 				_atualizar()
 		&"cor":
-			_cores.visible = not _cores.visible
-			if _cores.visible:
-				_mostrar_cores()
-				VilaPecas.entrar(_cores)
+			var este := escolhido
+			_ver(&"cor" if aba != &"cor" else &"moveis")
+			_escolher(este)
 		&"guardar":
 			var id: String = escolhido.id
 			var q: Vector2i = escolhido.q
@@ -405,24 +404,30 @@ func _voltar_um() -> void:
 
 
 # ------------------------------------------------------------------ cor
-func _fazer_cores() -> void:
-	var l := VilaPecas.linha(4)
-	_cores.add_child(l)
-	var conta := VilaPecas.coluna(-6, BoxContainer.ALIGNMENT_CENTER)
-	conta.add_child(Estilo.icone("tinta", 56))
-	_tintas = VilaPecas.ao_meio(Estilo.rotulo("0", 28))
+func _fazer_cores() -> Control:
+	var v := VilaPecas.coluna(8)
+	var conta := VilaPecas.linha(10, BoxContainer.ALIGNMENT_CENTER)
+	conta.add_child(Estilo.icone("tinta", 64))
+	_tintas = Estilo.rotulo("", 28)
 	conta.add_child(_tintas)
-	l.add_child(conta)
+	v.add_child(conta)
+	var g := VilaPecas.grade(3, 12)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(g)
+	_bolotas.clear()
 	for i in range(-1, Ajustes.aparencias().cores.size()):
-		var b := CriarBolota.new(Color.WHITE if i < 0 else Color(Ajustes.aparencias().cores[i]), i, 84)
-		b.custom_minimum_size.y = 96
+		var b := CriarBolota.new(Color.WHITE if i < 0 else Color(Ajustes.aparencias().cores[i]), i, 124)
 		b.pressed.connect(_tingir.bind(b))
-		l.add_child(b)
+		g.add_child(b)
 		_bolotas.append(b)
+	return v
 
 
 func _mostrar_cores() -> void:
-	_tintas.text = str(mundo.economia.total("tinta"))
+	var n := mundo.economia.total("tinta")
+	_tintas.text = "Cada cor gasta 1. Tenho %d." % n if n > 0 else "Acabou a tinta."
+	if escolhido.is_empty():
+		return
 	_bolotas[0].pintar(MovelPecas.cor_de(escolhido.id, -1))
 	for b in _bolotas:
 		b.escolher(b.indice == int(escolhido.cor))
@@ -432,13 +437,12 @@ func _tingir(b: CriarBolota) -> void:
 	if escolhido.is_empty() or b.indice == int(escolhido.cor):
 		return
 	if not arrumar_casa.pintar(escolhido.q, b.indice):
-		VilaPecas.negar(_cores)
+		VilaPecas.negar(b)
 		_dizer("Precisa de 1 tinta. O Tucano faz.")
 		return
 	Som.tocar("tingir")
 	escolhido = mundo.casa.em(escolhido.q)
 	casa.pecas.pular(escolhido)
-	_mostrar_cores()
 	_atualizar()
 
 
@@ -466,7 +470,7 @@ func _ponto(tela: Vector2, id: String) -> Vector2:
 
 
 func _desceu(p: Vector2) -> void:
-	if aba != &"moveis":
+	if aba not in [&"moveis", &"cor"]:
 		return
 	if not na_mao.is_empty():
 		var c := MovelPecas.meio(na_mao.q)
@@ -493,7 +497,6 @@ func _comecou_a_levar() -> void:
 		_pega = Vector2(c.x - d.x, 0.0) if mundo.ajustes.construcao(escolhido.id).parede else c - d
 		_esconder(escolhido, true)
 		escolhido = {}
-		_cores.hide()
 		casa.previa.marcar({})
 		_mostrar_mao()
 		Som.tocar("levantar", -6.0)

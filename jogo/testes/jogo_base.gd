@@ -11,6 +11,7 @@ func _abrir(do_zero := true) -> void:
 	(load("res://principal.gd") as GDScript).set("_ja_abriu", false)
 	jogo = load("res://principal.tscn").instantiate()
 	add_child(jogo)
+	jogo.mundo.aparencia.feito = true           # a tela de criar o personagem tem o teste dela (criar.gd)
 	await _quadros(3)
 
 
