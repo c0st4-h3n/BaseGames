@@ -315,6 +315,11 @@ func _tem_botao(nome: String, so_em: Control = null) -> bool:
 	return not _achar(nome, so_em).is_empty()
 
 
+## Esta semente (ou a enxada) esta na barra de baixo, a vista?
+func _na_barra(id: String) -> bool:
+	return jogo.hud._casas.has(id) and _visto(jogo.hud._casas[id]).has_area()
+
+
 ## Aperta o botao que diz `nome`, esperando ele aparecer. Falha com foto se nao achar.
 func _aperte(nome: String, so_em: Control = null, limite := 90) -> bool:
 	var b := {}
@@ -393,7 +398,7 @@ func _trazer(c: Control) -> void:
 	for vez in 14:
 		var r := c.get_global_rect()
 		var lista := s.get_global_rect().intersection(_tela())
-		if lista.grow(-2.0).encloses(r) or (_visto(c).get_area() > r.get_area() * 0.72 and vez > 0):
+		if lista.has_area() and lista.grow(-2.0).abs().encloses(r) or (_visto(c).get_area() > r.get_area() * 0.72 and vez > 0):
 			return
 		var falta := r.get_center() - lista.get_center()
 		var antes := r.position
@@ -891,6 +896,8 @@ func _trazer_chao(q: Vector2i) -> bool:
 
 ## Abre o martelo e poe esta peca na mao, pela aba e pelo cartao.
 func _pegar_peca(id: String) -> bool:
+	if jogo.construir.aberto and jogo.construir.id == id:
+		return true                             # a conversa ja abriu com ela na mao
 	if not jogo.construir.aberto:
 		await _aperte_este(jogo.hud._construir)
 		if not await _ate(func() -> bool: return jogo.construir.aberto, 60):
@@ -907,7 +914,7 @@ func _pegar_peca(id: String) -> bool:
 	await _trazer(p._casas[id].botao)
 	_preco_lido = 0
 	for l: Dictionary in _olhar().textos:       # o preco embaixo da foto
-		if l.botao != null and l.botao.c == p._casas[id].botao and l.texto.is_valid_int():
+		if _preco_lido == 0 and l.botao != null and l.botao.c == p._casas[id].botao and l.texto.is_valid_int():
 			_preco_lido = int(l.texto)
 	await _aperte_este(p._casas[id].botao)
 	return jogo.construir.id == id or _falhou("toquei em %s e não veio para a mão: %s" % [id, p._dita])
@@ -1166,27 +1173,45 @@ func _semente_para(frase: String) -> String:
 
 ## Um dia comum: colhe, vende a sobra, enche os vazios, abastece o que da, rega e dorme.
 ## E o que resta fazer quando a dica nao manda nada.
-func _rotina(planta := "", dorme := true) -> void:
+func _rotina(planta := "", dorme := true, cresce := false) -> void:
+	await _colher_tudo()
+	await _girar_maquinas()
+	await _replantar(planta, cresce)
+	if dorme:
+		await _dormir_na_cama()
+
+
+## O comeco do dia: colhe, rega, e gasta a semente que sobrou.
+func _colher_tudo() -> void:
+	if _com_tela():                             # o resumo da manha, a estacao que virou
+		await _fechar_tela()
+	var sem := Guia.com_semente(jogo.mundo, jogo.na_mao)
+	if sem != "":
+		await _escolher(sem)
+	await _cuidar()
+
+
+## Vende a sobra, compra semente e planta em todo canteiro vazio. `cresce`: com dinheiro na mao, abre mais roca.
+func _replantar(planta := "", cresce := false) -> void:
 	var m: Mundo = jogo.mundo
 	if planta == "" or not m.na_estacao(planta):
 		planta = m.da_estacao()[0].id
-	var sem := Guia.com_semente(m, jogo.na_mao)
-	if sem != "":
-		await _escolher(sem)
-	await _cuidar()
-	await _girar_maquinas()
-	if m.economia.na_mochila() > 0:
+	if m.sobra() > 0:
 		await _vender_sobra()
+	if cresce and m.pode_comprar_terra() and m.economia.moedas > m.preco_da_terra() + 40:
+		await _comprar_terra()
+	await _fechar_tela()
+	while cresce and m.cultivos.canteiros.size() < m.economia.terra and _grama() != Grade.NADA and not desistiu:
+		if await _cavar([_grama()]) == 0:
+			break
 	if m.cultivos.canteiros.keys().any(m.cultivos.vazio):
 		await _abrir_caixote()
 		await _encher_de(planta)
-	await _fechar_tela()
-	sem = Guia.com_semente(m, planta)
+		await _fechar_tela()
+	var sem := Guia.com_semente(m, planta)
 	if sem != "":
 		await _escolher(sem)
 	await _cuidar()
-	if dorme:
-		await _dormir_na_cama()
 
 
 ## Passa em cada maquina que tem o que pegar ou que aceita o que ele carrega. Rachada, conserta antes.
@@ -1289,6 +1314,9 @@ func _por_na_mesa(porcoes: int) -> int:
 	await _ate(func() -> bool: return jogo.telas[&"mesa"].visible, 60)
 	await _quadros(25)
 	var t: PainelMesa = jogo.telas[&"mesa"]
+	if t.aba != &"mesa":                        # dia de festa: ela abre na aba da festa
+		await _aperte_este(t.abas[&"mesa"])
+		await _quadros(10)
 	var pos := 0
 	while pos < porcoes and not desistiu:
 		var qual := ""
@@ -1308,6 +1336,141 @@ func _por_na_mesa(porcoes: int) -> int:
 	await _quadros(30)
 	await _fechar_tela()
 	return pos
+
+
+# ------------------------------------------------------------------ os vizinhos
+## Ja tem gente andando na rua? Sem a frente dos vizinhos, `perto()` nunca acha ninguem e a conversa nao abre pelo botao.
+func _tem_rua() -> bool:
+	return jogo.vila_viva.get("gente") != null
+
+
+## Vai ate o vizinho, que tambem anda, e abre a conversa. `botao`: "Conversar" (o grande) ou "Presentear" (o pequeno).
+func _chamar(id: String, botao := "Conversar") -> bool:
+	var v: VilaViva = jogo.vila_viva
+	var c: PainelConversa = jogo.telas[&"conversa"]
+	var perto := func() -> bool: return jogo._mira.acao == &"conversar" and jogo._mira.get("id", "") == id
+	for vez in 8:
+		if desistiu or v.onde(id) == Vector2.INF:
+			break
+		if not perto.call():
+			await _ir_ate(v.onde(id), 0.3, perto, 400)
+		if not perto.call() and v.onde(id) != Vector2.INF:
+			await _virar(v.onde(id))
+		if perto.call():
+			await _aperte(botao)
+			if await _ate(func() -> bool: return c.visible, 40):
+				await _quadros(20)
+				return c.id == id or _falhou("fui falar com %s e abriu a conversa de %s" % [id, c.id])
+	return _falhou("não consegui falar com %s: está em %s, o botão diz \"%s\"" % [id, v.onde(id), _botao_grande()])
+
+
+## Le tudo que o vizinho fala, tocando no balao para passar, ate as escolhas aparecerem. Devolve as frases.
+func _ouvir_falas() -> Array[String]:
+	var c: PainelConversa = jogo.telas[&"conversa"]
+	var r: Array[String] = []
+	var fim := relogio + 3600
+	while c.visible and c.botoes.is_empty() and relogio < fim and not desistiu:
+		if c._festejando != null:                # a amizade subiu
+			await _quadros(50)
+			r.append_array(_escrito())
+			await _aperte("Que bom!")
+			await _quadros(10)
+			continue
+		if c._balao.is_visible_in_tree() and c._texto.text != "" and (r.is_empty() or r[-1] != c._texto.text):
+			r.append(c._texto.text)
+			await _ler(c._texto.text)
+		if c._balao.is_visible_in_tree() and c.botoes.is_empty():
+			await _toque(c._balao.get_global_rect().get_center())
+		await _quadros(6)
+	await _quadros(25)                          # as escolhas demoram um pouco para valer: ninguem escolhe sem querer
+	if relogio >= fim:
+		_falhou("a conversa com %s não acaba: %s" % [c.id, _escrito()])
+	return r
+
+
+## Da um presente para quem esta na conversa aberta. Devolve a reacao escrita na tela.
+func _dar(item: String) -> String:
+	var c: PainelConversa = jogo.telas[&"conversa"]
+	var b: VilaPresente = c.bandejas[&"presente"]
+	if not b.visible:
+		await _aperte_este(c.botoes[&"presentear"])
+		await _quadros(25)
+	if not b.casas.has(item):
+		_falhou("%s não está na bandeja de presentes: %s" % [item, b.casas.keys()])
+		return ""
+	var tinha: int = jogo.mundo.economia.total(item)
+	await _aperte_este(b.casas[item])
+	await _aperte_este(b.dar)
+	await _quadros(14)
+	var disse := ""
+	for x: Array in PainelConversa.REACAO.values():
+		if _le(x[0]):
+			disse = x[0]
+	_igual(jogo.mundo.economia.total(item), tinha - 1, "o presente (%s) sai da mochila uma vez só" % item)
+	return disse
+
+
+## Dia de festa: leva para a mesa tudo que serve. Verdade se a mesa encheu.
+func _encher_a_festa() -> bool:
+	var m: Mundo = jogo.mundo
+	if m.vila.festa.is_empty() or not await _na_obra(m.obras.todas("mesa")[0], "Mesa"):
+		return false
+	var t: PainelMesa = jogo.telas[&"mesa"]
+	await _ate(func() -> bool: return t.visible, 60)
+	await _quadros(25)
+	_certo(t.aba == &"festa", "no dia da festa a mesa abre na festa")
+	for vez in 12:
+		if m.vila.festa.venceu or t.na_festa.casas.is_empty() or desistiu:
+			break
+		var qual: String = t.na_festa.casas.keys()[0]
+		var falta: int = m.vila.festa.meta - m.vila.festa.porcoes
+		var tinha := m.economia.total(qual)
+		await _aperte_este(t.na_festa.casas[qual])
+		await _aperte_este(t.na_festa.botoes[&"tudo"])
+		await _quadros(20)
+		_certo(tinha - m.economia.total(qual) <= falta, "a festa leva só o que falta: tinha %d %s, faltavam %d porções, ficaram %d" % [tinha, qual, falta, m.economia.total(qual)])
+	if m.vila.festa.venceu:
+		_certo(_le("A mesa encheu!"), "a festa comemora")
+		await _foto("festa")
+		await _quadros(50)
+		await _aperte("Dançar!")
+		await _quadros(20)
+	await _fechar_tela()
+	return m.vila.festa.venceu
+
+
+## Abre o caderno e le as cartas novas. Devolve quantas.
+func _ler_cartas() -> int:
+	var c: PainelCaderno = jogo.telas[&"caderno"]
+	await _aperte_este(jogo.hud._caderno)
+	await _ate(func() -> bool: return c.visible, 60)
+	await _quadros(20)
+	await _aperte("Cartas", c)
+	await _quadros(15)
+	var n := 0
+	for i in range(jogo.mundo.vila.cartas.size() - 1, -1, -1):
+		if jogo.mundo.vila.cartas[i].lida or desistiu:
+			continue
+		var env: Dictionary = c.paginas[&"cartas"].envelopes
+		if not env.has(i):
+			_falhou("a carta %d não tem envelope na tela" % i)
+			break
+		await _aperte_este(env[i])
+		await _quadros(40)
+		_certo(jogo.mundo.vila.cartas[i].lida, "tocar no envelope abre a carta")
+		await _ler(" ".join(_escrito()).left(300))
+		await _fechar_leitura()
+		n += 1
+	await _fechar_tela()
+	return n
+
+
+func _fechar_leitura() -> void:
+	for nome: String in ["Guardar", "Pronto", "Que bom!", "Fechar"]:
+		if _tem_botao(nome):
+			await _aperte(nome)
+			await _quadros(30)
+			return
 
 
 func _pegar_da_banca() -> bool:
@@ -1645,13 +1808,19 @@ func _ouvir_marcos() -> void:
 
 func _tabela(quais: Array[String]) -> void:
 	for k in quais:
-		if marcos.has(k):
-			print("       %-26s %4.0f s  dia %-2d %4d toques" % [k, marcos[k][0], marcos[k][1], marcos[k][2]])
+		var qual := k                           # "presenteou" vale o primeiro presente, de qualquer coisa
+		for x: String in marcos:
+			if not marcos.has(qual) and x.begins_with(k + " "):
+				qual = x
+		if marcos.has(qual):
+			print("       %-26s %4.0f s  dia %-2d %4d toques" % [qual, marcos[qual][0], marcos[qual][1], marcos[qual][2]])
 		else:
 			print("       %-26s   nunca" % k)
 
 
 func _marco(nome: String) -> void:
+	if not marcos.has(nome):
+		marcos[nome] = [_agora(), _dia(), toques]
 	print("       %6.0f s  dia %d  %4d toques  %4d moedas   %s" % [_agora(), _dia(), toques, jogo.mundo.economia.moedas, nome])
 
 
