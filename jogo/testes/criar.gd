@@ -77,7 +77,7 @@ func teste_primeira_vez() -> void:
 	await _apertar(t._campos.nome)
 	_certo(t._campo == t._campos.nome, "o campo pegou o dedo")
 	await _escrever("Zé  da {Broa} de Milho")
-	_igual(a.nome, Aparencia.limpar("Zé  da Broa de Milho"), "o nome, limpo e curto")
+	_igual(a.nome, "Zé da Broa", "o nome, limpo e curto")
 	_igual(t._placa_nome.text, a.nome, "a placa acompanha")
 	t._largar_campo()
 	await _apertar((t._campos.nome.get_parent().find_child("Ideias", true, false) as Control).get_child(1))

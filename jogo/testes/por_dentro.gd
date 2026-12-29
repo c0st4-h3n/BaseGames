@@ -159,6 +159,16 @@ func _abrir_arrumar() -> MovelPainel:
 	return p
 
 
+## Espera o pulinho do botao acabar, como quem olha antes de tocar.
+func _tocar_em(c: Control) -> void:
+	await _quadros(16)
+	for s: Node in c.get_tree().root.find_children("*", "ScrollContainer", true, false):
+		if s.is_ancestor_of(c):                 # rola a lista ate ele aparecer
+			(s as ScrollContainer).ensure_control_visible(c)
+			await _quadros(2)
+	await _apertar(c)
+
+
 func _ponto(q: Vector2i, id: String) -> Vector2:
 	var c := MovelPecas.meio(q)
 	return _dentro().quarto.na_tela(Vector3(c.x, 1.28, -2.98) if jogo.mundo.ajustes.construcao(id).parede else Vector3(c.x, 0, c.y))
@@ -175,43 +185,45 @@ func teste_arrumar() -> void:
 	await _quadros(40)
 	_certo(not jogo.heroi.visible, "quem arruma sai da frente")
 	# a que ja e da pessoa: toca no cartao, escolhe o lugar no quarto, poe
-	await _apertar(p._cartoes["cadeira"])
+	await _tocar_em(p._cartoes["cadeira"])
 	_igual(p.na_mao.get("id"), "cadeira", "a cadeira veio para a mao")
 	_certo(m.casa.todos().is_empty(), "ainda nao pos nada")
+	await _quadros(8)
 	await _dedo([_ponto(Vector2i(2, 4), "cadeira")])
 	_igual(p.na_mao.q, Vector2i(2, 4), "a cadeira foi para onde o dedo tocou")
-	await _apertar(p._acoes[&"girar"])
-	await _apertar(p._acoes[&"por"])
+	await _tocar_em(p._acoes[&"girar"])
+	await _tocar_em(p._acoes[&"por"])
 	_igual([m.casa.moveis[Vector2i(2, 4)].id, m.casa.moveis[Vector2i(2, 4)].giro], ["cadeira", 1], "pos girada")
 	_igual(m.economia.pecas["cadeira"], 0, "saiu da mao")
 	# compra na hora
-	await _apertar(p._cartoes["luminaria"])
-	await _apertar(p._acoes[&"por"])
+	await _tocar_em(p._cartoes["luminaria"])
+	await _tocar_em(p._acoes[&"por"])
 	_igual(m.casa.moveis.size(), 2, "comprou e pos a luminaria")
 	_igual(m.economia.moedas, 200 - m.ajustes.construcao("luminaria").preco, "pagou")
 	# o que nao da para pagar explica e nao entra
-	await _apertar(p._cartoes["cama"])
-	await _apertar(p._acoes[&"por"])
+	await _tocar_em(p._cartoes["cama"])
+	await _tocar_em(p._acoes[&"por"])
 	_certo(m.casa.moveis.size() == 2 and "moeda" in p._frase.text, "sem moeda, explica: %s" % p._frase.text)
-	await _apertar(p._acoes[&"deixar"])
+	await _tocar_em(p._acoes[&"deixar"])
 	_certo(p.na_mao.is_empty(), "deixou para la")
 	# escolhe no quarto e pinta
+	await _quadros(8)
 	await _dedo([_ponto(Vector2i(2, 4), "cadeira") - Vector2(0, 30)])
 	_igual(p.escolhido.get("id"), "cadeira", "tocar no movel escolhe")
-	await _apertar(p._acoes[&"cor"])
+	await _tocar_em(p._acoes[&"cor"])
 	await _quadros(20)
-	await _apertar(p._bolotas[4])
+	await _tocar_em(p._bolotas[4])
 	_igual([m.casa.moveis[Vector2i(2, 4)].cor, m.economia.total("tinta")], [3, 1], "pintou com uma tinta")
-	await _apertar(p._bolotas[0])
+	await _tocar_em(p._bolotas[0])
 	_igual([m.casa.moveis[Vector2i(2, 4)].cor, m.economia.total("tinta")], [-1, 1], "a cor de fabrica volta de graca")
-	await _apertar(p._acoes[&"cor"])
+	await _tocar_em(p._acoes[&"cor"])
 	# guarda
-	await _apertar(p._acoes[&"guardar"])
+	await _tocar_em(p._acoes[&"guardar"])
 	_certo(not m.casa.moveis.has(Vector2i(2, 4)) and m.economia.pecas["cadeira"] == 1, "guardou, e voltou para a mao")
 	# porta e janela
 	_certo(p.arrumar_casa.impede("cama", Vector2i(6, 0)) != "", "nada tapa a porta")
 	_certo(p.arrumar_casa.impede("quadro_vaca", Vector2i(6, 0)) != "" and p.arrumar_casa.impede("quadro_vaca", Vector2i(1, 0)) != "", "quadro nao vai na porta nem na janela")
-	await _apertar(p._pronto)
+	await _tocar_em(p._pronto)
 	await _quadros(30)
 	_certo(not p.visible and jogo.heroi.visible and not _dentro().previa.visible, "fechou e voltou a brincar")
 	_fechar()
@@ -225,19 +237,22 @@ func teste_arrastar() -> void:
 	var p := await _abrir_arrumar()
 	await _quadros(60)
 	var de := Vector2i(5, 2)
+	await _quadros(8)
 	await _dedo([_ponto(de, "sofa") - Vector2(0, 20), _ponto(Vector2i(3, 2), "sofa") - Vector2(0, 20)], 14)
 	_certo(m.casa.moveis.has(Vector2i(3, 2)) and m.casa.moveis[Vector2i(3, 2)].id == "sofa" and not m.casa.moveis.has(de), "o sofa foi junto com o dedo")
 	# solta em cima de outro: volta
+	await _quadros(8)
 	await _dedo([_ponto(Vector2i(3, 2), "sofa") - Vector2(0, 20), _ponto(Vector2i(2, 4), "sofa") - Vector2(0, 20)], 14)
 	_certo(m.casa.moveis.has(Vector2i(3, 2)) and m.casa.moveis[Vector2i(2, 4)].id == "mesa_jantar", "em cima da mesa nao cabe: voltou")
 	_certo(_dentro().pecas.no_de(m.casa.moveis[Vector2i(3, 2)]).visible, "e continua aparecendo")
 	# quadro na parede
+	await _quadros(8)
 	await _dedo([_ponto(Vector2i(3, 0), "quadro_fazenda"), _ponto(Vector2i(4, 0), "quadro_fazenda")], 14)
 	_certo(m.casa.paredes.has(Vector2i(4, 0)) and m.casa.paredes[Vector2i(4, 0)].id == "quadro_fazenda", "o quadro andou na parede: %s" % p._frase.text)
 	_certo(m.casa.moveis[Vector2i(3, 0)].id == "guarda_roupa", "e o guarda-roupa na frente dele ficou")
 	# guardar o quadro atras da estante guarda o quadro, e nao a estante
 	p._escolher(p.arrumar_casa.em("quadro_fazenda", Vector2i(4, 0)))
-	await _apertar(p._acoes[&"guardar"])
+	await _tocar_em(p._acoes[&"guardar"])
 	_certo(not m.casa.paredes.has(Vector2i(4, 0)) and m.casa.moveis[Vector2i(4, 0)].id == "estante", "guardou o quadro, e nao a estante")
 	# o voltar do celular larga o que esta na mao antes de fechar
 	p._pegar("cadeira")

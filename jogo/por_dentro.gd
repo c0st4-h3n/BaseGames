@@ -171,10 +171,11 @@ func _abrir() -> void:
 	aberto = true
 	show()
 	_esconder_fora()
-	_era = {cenario = _heroi.cenario, altura = _heroi.altura}
+	_era = {cenario = _heroi.cenario, altura = _heroi.altura, mao = _heroi._segurando}
 	_heroi.cenario = chao
 	_heroi.altura = Callable()
 	_heroi.encolher(TAMANHO)
+	_heroi.segurar("")                          # a enxada fica na porta
 	_refazer(true)
 	quarto.sol.shadow_enabled = ambiente.sol.shadow_enabled
 	quarto.lentes.dof_blur_far_enabled = ambiente.lentes.dof_blur_far_enabled
@@ -195,6 +196,7 @@ func _fechar() -> void:
 	if _heroi != null and not _era.is_empty():
 		_heroi.cenario = _era.cenario
 		_heroi.altura = _era.altura
+		_heroi.segurar(_era.mao)
 		_heroi.levantar()
 	if _heroi != null:
 		_heroi.encolher(1.0)

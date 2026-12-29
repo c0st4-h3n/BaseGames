@@ -85,6 +85,7 @@ void fragment() {
 		// de cima, a parede e madeira crua: o papel so cobre a face
 		cor *= tinta;
 		aspero = 0.8;
+		luz = cor * vec3(0.24, 0.20, 0.12) * (1.0 - noite); // o claro da janela que volta do chao
 	} else if (COLOR.a < 0.25 && abs(lugar.x - janela.x) < 0.9 && lugar.z < -2.6) {
 		vec2 p = (lugar.xy - janela) / vec2(0.60, 0.37);
 		vec3 v = la_fora(p);

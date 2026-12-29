@@ -47,9 +47,15 @@ func montar(de: Mundo) -> void:
 	var topo := VilaPecas.linha(10)
 	v.add_child(topo)
 	for x: Array in [[&"moveis", "sofa", "Móveis"], [&"parede", "movel_papel", "Parede"], [&"piso", "movel_piso", "Piso"]]:
-		var b := VilaPecas.botao(x[2], x[1], Estilo.CREME, 0, 27)
-		VilaPecas.esticar(b)
-		b.size_flags_vertical = Control.SIZE_FILL
+		var b := VilaPecas.cartao(Vector2(140, 96), Estilo.CREME, 26)
+		var c := VilaPecas.coluna(-6, BoxContainer.ALIGNMENT_CENTER)
+		VilaPecas.cheio(c, Vector4(2, 4, 2, 8))
+		var i := Estilo.icone(x[1], 52)
+		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		c.add_child(i)
+		c.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[2], 23)))
+		b.add_child(c)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.visible = x[0] == &"moveis" or arrumar_casa.casa.get(&"papel") != null
 		b.pressed.connect(_ver.bind(x[0]))
 		topo.add_child(b)
@@ -103,7 +109,7 @@ func abrir(dados := {}) -> void:
 	casa.recolher(true)
 	_ver(&"moveis")
 	VilaPecas.entrar(_painel)
-	_dizer("Toque num móvel daqui, ou arraste os do quarto.")
+	_dizer("Toque num móvel da lista, ou arraste os do quarto.")
 
 
 func limpar() -> void:
@@ -124,10 +130,11 @@ func voltar() -> bool:
 # ------------------------------------------------------------------ a lista
 func _ver(qual: StringName) -> void:
 	aba = qual
+	_dizer("")
 	if qual != &"cor":
 		largar()
 	for k in _abas:
-		VilaPecas.acender(_abas[k], true, VilaPecas.MEL if k == qual else Estilo.CREME)
+		VilaPecas.pintar_cartao(_abas[k], VilaPecas.MEL if k == qual else Estilo.CREME, 26, Estilo.CORAL if k == qual else Color.TRANSPARENT)
 	VilaPecas.esvaziar(_corpo)
 	_cartoes.clear()
 	_lista.scroll_vertical = 0
