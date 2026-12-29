@@ -36,6 +36,7 @@ var _fervendo := Lotes.new()                    ## e trabalhando: a mesma peca, 
 var _vivas := Lotes.new()                       ## o que se mexe: pas, topo da besta, balanco
 var _itens := Lotes.new()
 var _pulando: Dictionary[Vector2i, int] = {}
+var _saltando: Array[Array] = []                ## [obra, quanto o chao sobe] das que estao no meio do pulo
 var _mira: Dictionary[Vector2i, float] = {}     ## para onde cada besta olha
 var _disparo: Dictionary[Vector2i, int] = {}    ## poses que faltam com a corda frouxa
 var _pas: Dictionary[Vector2i, float] = {}      ## quanto cada moinho ja rodou
@@ -205,8 +206,9 @@ func _tampo() -> float:
 # ---------------------------------------------------------------- cada pose
 
 func _process(_delta: float) -> void:
-	if _sujo:
+	if _sujo:                                   # no mesmo quadro do toque: quem comeca a pular sai de um lote e entra no outro
 		_desenhar_paradas()
+		_desenhar_vivas(a_vista(self))
 
 
 func _bateu(n: int) -> void:
@@ -217,7 +219,7 @@ func _bateu(n: int) -> void:
 		_pulando[q] += 1
 		if _pulando[q] >= PULO.size():
 			_pulando.erase(q)
-		_sujo = true
+			_sujo = true                        # assentou: volta para o lote dos parados
 	for q: Vector2i in _andaimes.keys():
 		_levantar(q)
 	for q: Vector2i in _disparo.keys():
@@ -283,32 +285,40 @@ func _desenhar_paradas() -> void:
 	_mexem.clear()
 	_casas.clear()
 	_andando.clear()
+	_saltando.clear()
 	for q in mundo.obras.feitas:
 		var o := mundo.obras.feitas[q]
 		if Obras.fixa(o):
 			continue
-		var pulo: float = PULO[_pulando[q]] if _pulando.has(q) else 1.0
 		var cor := cor_de(o)
 		if _e_casa(o.id):
 			_casas.append(o)
 			if not _acesas.has(q):
 				cor.a = 2.0                     # ninguem em casa: janela apagada
 			if _andaimes.has(q):
-				_paradas.por("Casa_andaime", _por(o, Transform3D.IDENTITY, pulo), cor)
+				_paradas.por("Casa_andaime", _por(o, Transform3D.IDENTITY), cor)
 				continue
 		var trabalha := _trabalha(o)
 		_andando[q] = trabalha
 		var sobe := Transform3D(Basis.IDENTITY, Vector3(0, _piso(q), 0)) if _tipo(o.id) == "chao" else Transform3D.IDENTITY
+		if _pulando.has(q):                     # enquanto pula vai com o que se mexe: a vila inteira nao e dita de novo a cada pose
+			_saltando.append([o, sobe])
+			_registrar(o, luz)
+			continue
 		var onde := _fervendo if trabalha else (_maquinas if mundo.producao.e_maquina(o) else _paradas)
 		for x: Array in partes(o, mundo):
-			onde.por(x[0], _por(o, sobe * x[1], pulo), cor)
-		_juntar_luz(o, luz)
-		if o.id in ["besta", "irrigador", "catavento", "esteira", "isca", "esguicho"] or mundo.producao.e_maquina(o) or tabela("enfeites").get(Acervo.peca_de(o.id), {}).has("mexe"):
-			_mexem.append(o)
+			onde.por(x[0], _por(o, sobe * x[1]), cor)
+		_registrar(o, luz)
 	_paradas.terminar()
 	_maquinas.terminar()
 	_fervendo.terminar()
 	mudaram_luzes.emit(luz)
+
+
+func _registrar(o: Dictionary, luz: Array) -> void:
+	_juntar_luz(o, luz)
+	if o.id in ["besta", "irrigador", "catavento", "esteira", "isca", "esguicho"] or mundo.producao.e_maquina(o) or tabela("enfeites").get(Acervo.peca_de(o.id), {}).has("mexe"):
+		_mexem.append(o)
 
 
 ## Ladrilho em cima da estrada sobe a altura dela, senao os dois brigam pelo mesmo lugar.
@@ -463,6 +473,13 @@ func _ver_casas() -> void:
 func _desenhar_vivas(olho: Rect2) -> void:
 	_vivas.comecar()
 	_itens.comecar()
+	for x: Array in _saltando:
+		var o: Dictionary = x[0]
+		var cor := cor_de(o)
+		if _e_casa(o.id) and not _acesas.has(o.q):
+			cor.a = 2.0
+		for y: Array in partes(o, mundo):
+			_vivas.por(y[0], _por(o, x[1] * y[1], PULO[_pulando.get(o.q, PULO.size() - 1)]), cor)
 	var forte: bool = mundo.economia.pecas.get("virote", 0) > 0
 	for o in _mexem:
 		var c := Obras.meio(o)
@@ -612,7 +629,7 @@ func falta(o: Dictionary) -> Array[String]:
 	var melhor: Receita = null
 	var nota := -1.0
 	for r in mundo.ajustes.receitas:
-		if r.maquina != o.id or not _sabe(r) or (o.get("so", "") != "" and _chave(r) != o.so):
+		if r.maquina != o.id or not mundo.producao.sabe(r) or (o.get("so", "") != "" and Producao.chave(r) != o.so):
 			continue
 		var tem := 0.0
 		var pede := 0.0
@@ -628,16 +645,6 @@ func falta(o: Dictionary) -> Array[String]:
 			if o.entrada.get(id, 0) < melhor.entra[id] and saida.size() < 3:
 				saida.append(itens[id].peca)
 	return saida
-
-
-func _sabe(r: Receita) -> bool:
-	return r.morador == "" or (mundo.producao.has_method(&"sabe") and mundo.producao.call(&"sabe", r))
-
-
-static func _chave(r: Receita) -> String:
-	var ids := r.entra.keys()
-	ids.sort()
-	return "+".join(ids)
 
 
 ## Entra pela beirada de onde veio, passa pelo meio e sai pela frente.

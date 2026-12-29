@@ -69,6 +69,7 @@ var _grama := GRAMA
 var _chao_vivo: ShaderMaterial
 var _beira: Node3D
 var efeitos: Efeitos
+var _pisos: Array[Array] = []                   ## o que tem altura para se andar em cima: [lugar, ao contrario, caixa, triangulos, instancia]
 var _virada := {}                               ## {de, para, pose} enquanto a estacao vira
 var _festa := {}                                ## {id, area, novos, velhos, pose, passo, bordas} enquanto uma terra revive
 var _fatiado := false                           ## montando aos poucos
@@ -673,18 +674,20 @@ func limpar_mato(q: Vector2i) -> void:
 ## A altura da estrada ou do largo neste ponto: ladrilho posto ali tem que ficar por cima. Zero na grama.
 ## Caro: olha os triangulos da peca. Perguntar so quando alguem constroi.
 func piso(p: Vector2) -> float:
+	if _pisos.is_empty():                       # so estrada e largo tem altura: sao meia duzia, guardados prontos
+		for i: Dictionary in dados.instancias:
+			if i.peca in ["Caminho_fazenda", "Largo", "Pedras_fazenda"] and _malha.has(i.peca):
+				var t := Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z))
+				var caixa := _malha[i.peca].get_aabb().grow(0.1)
+				_pisos.append([t, t.affine_inverse(), Rect2(caixa.position.x, caixa.position.z, caixa.size.x, caixa.size.z), _malha[i.peca].generate_triangle_mesh(), i])
 	var alto := 0.0
-	for i: Dictionary in dados.instancias:
-		if i.peca not in ["Caminho_fazenda", "Largo", "Pedras_fazenda"] or (i.has("terra") and (i.quando == "seca") == vivas.has(i.terra)):
+	for x: Array in _pisos:
+		var de: Vector3 = x[1] * Vector3(p.x, 3.0, p.y)
+		if not (x[2] as Rect2).has_point(Vector2(de.x, de.z)) or (x[4].has("terra") and (x[4].quando == "seca") == vivas.has(x[4].terra)):
 			continue
-		var malha: Mesh = _malha.get(i.peca)
-		var t := Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z))
-		var de := t.affine_inverse() * Vector3(p.x, 3.0, p.y)
-		if malha == null or not malha.get_aabb().grow(0.1).has_point(Vector3(de.x, malha.get_aabb().get_center().y, de.z)):
-			continue
-		var onde := malha.generate_triangle_mesh().intersect_ray(de, Vector3.DOWN)
+		var onde := (x[3] as TriangleMesh).intersect_ray(de, Vector3.DOWN)
 		if not onde.is_empty():
-			alto = maxf(alto, (t * (onde.position as Vector3)).y)
+			alto = maxf(alto, ((x[0] as Transform3D) * (onde.position as Vector3)).y)
 	return alto
 
 

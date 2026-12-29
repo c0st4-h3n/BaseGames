@@ -16,6 +16,7 @@ const BALANCA := [0.0, 0.10, 0.16, 0.08, -0.05, -0.12, -0.08, 0.03] ## quanto in
 var mundo: Mundo
 var cenario: Cenario
 var _lotes: Dictionary[String, MultiMesh] = {}
+var _colhidas := Lotes.new()                    ## a planta que esta sendo puxada: ja saiu da terra, mas ainda se ve
 var _pulando: Dictionary[Vector2i, int] = {}    ## quadrado -> pose do pulo
 var _abertos: Dictionary[Vector2i, bool] = {}   ## canteiros ja desenhados: so a terra recem-aberta pula, a colhida nao
 var _novos: Dictionary[Vector2i, bool] = {}
@@ -55,6 +56,10 @@ func montar(de: Mundo, no: Cenario) -> void:
 			Lotes.sombrear(inst)
 		add_child(inst)
 		_lotes[n] = mm
+		_colhidas.malhas[n] = mm.mesh
+	_colhidas.name = "Colhidas"
+	_colhidas.vivo = 1.0
+	add_child(_colhidas)
 	Compasso.bateu.connect(_bateu)
 	ligar(mundo)
 
@@ -179,22 +184,34 @@ func _desenhar() -> void:
 			if mundo.cultivos.pronto(q):
 				_prontas[q] = [cv.pecas[i], torto * 2.6, tamanho]
 				if _animadas.has(q):            # cada uma no seu tempo: nao e um exercito
-					var k: int = (_n / 2 + acaso) % 23
-					inclina = BALANCA[k] if k < BALANCA.size() else 0.0
+					inclina = balanco(q, _n)
 					pulo *= 1.0 + absf(inclina) * 0.35
 			_por(cv.pecas[i], usados, onde, torto * 2.6, pulo * tamanho, CHAO, inclina)
+	_colhidas.comecar()
 	for q in _puxando:
 		var x := _puxando[q]
-		_por(x[0], usados, Grade.centro(q), x[1], x[2], CHAO + 0.12 * x[3], 0.0, PUXA[x[3]])
+		_colhidas.por(x[0], _torta(Grade.centro(q), x[1], x[2], CHAO + 0.12 * x[3], 0.0, PUXA[x[3]]))
+	_colhidas.terminar()
 	_ver_perto()
 	for n in _lotes:
 		_lotes[n].visible_instance_count = usados.get(n, 0)
 
 
-func _por(peca: String, usados: Dictionary[String, int], onde: Vector2, giro: float, tamanho: float, altura := 0.0, inclina := 0.0, estica := 1.0) -> void:
+func _por(peca: String, usados: Dictionary[String, int], onde: Vector2, giro: float, tamanho: float, altura := 0.0, inclina := 0.0) -> void:
 	var k: int = usados.get(peca, 0)
 	if k >= _lotes[peca].instance_count:
 		return
-	var largo := tamanho / sqrt(estica)
-	_lotes[peca].set_instance_transform(k, Transform3D(Basis(Vector3.BACK, inclina) * Basis(Vector3.UP, giro).scaled(Vector3(largo, tamanho * estica, largo)), Vector3(onde.x, altura, onde.y)))
+	_lotes[peca].set_instance_transform(k, _torta(onde, giro, tamanho, altura, inclina, 1.0))
 	usados[peca] = k + 1
+
+
+## Quanto a planta pronta deste quadrado se inclina nesta batida.
+static func balanco(q: Vector2i, n: int) -> float:
+	var k: int = (n / 2 + hash(q)) % 23
+	return BALANCA[k] if k < BALANCA.size() else 0.0
+
+
+## Esticar afina: a massa e sempre a mesma.
+static func _torta(onde: Vector2, giro: float, tamanho: float, altura: float, inclina: float, estica: float) -> Transform3D:
+	var largo := tamanho / sqrt(estica)
+	return Transform3D(Basis(Vector3.BACK, inclina) * Basis(Vector3.UP, giro).scaled(Vector3(largo, tamanho * estica, largo)), Vector3(onde.x, altura, onde.y))

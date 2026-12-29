@@ -33,6 +33,7 @@ func _ready() -> void:
 	_lotes.malhas = Efeitos.com_pedacinhos(Acervo.malhas())
 	_lotes.sombra = false
 	add_child(_lotes)
+	_lotes.preparar(CAI.map(func(c: Dictionary) -> String: return c.peca))
 	var pano := PlaneMesh.new()
 	pano.size = Vector2(44, 40)
 	_nevoa.mesh = pano

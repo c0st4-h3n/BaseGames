@@ -5,7 +5,9 @@ extends Node3D
 ## comecar()                    vai dizer tudo de novo
 ## por(peca, lugar, cor)        mais uma copia. `cor` pinta a parte marcada da malha (UV2.x = 1); sem ela a peca sai como veio
 ## terminar()                   pronto: o que ninguem disse some
+## preparar(pecas)              cria os lotes antes da hora, para quem sabe que vai usar (so sem `pedaco`)
 ## trocar(peca, malha)          as mesmas copias com outra malha: e assim que a esteira anda, em poses
+## quantas(peca), copias(peca), acesos()   o que esta na tela, para teste e medida
 ## pedaco                       metros de cada pedaco do mapa. 0 = um lote so por peca. Com pedacos, o que esta longe da camera nem e desenhado
 ## juntar_sombra                para o que quase nunca muda: a sombra de cada pedaco vira uma malha so, sem cor e com metade dos triangulos.
 ##                              Cinquenta enfeites diferentes na tela fazem sombra em um desenho, em vez de cinquenta. Pede `assentar()` a cada pose
@@ -102,6 +104,14 @@ func terminar() -> void:
 		_mudou.clear()
 
 
+## Deixa os lotes destas pecas prontos e vazios: as poses de um bicho, a fumaca, o confete. Assim nada nasce no meio do jogo.
+func preparar(pecas: Array) -> void:
+	var casa: Dictionary = _casas.get_or_add(Vector2i.ZERO, {})
+	for peca: String in pecas:
+		if malhas.has(peca) and not casa.has(peca):
+			casa[peca] = _fazer(peca, Vector2i.ZERO)
+
+
 func _marcar(c: Vector2i) -> void:
 	if juntar_sombra:
 		_mudou[c] = 2
@@ -170,7 +180,7 @@ static func sombrear(no: MultiMeshInstance3D) -> void:
 	no.add_child(s)
 
 
-## O `lod_bias` que faz a versao com este erro entrar na distancia do jogo (14 m, com o limite que o Ambiente acerta pela tela).
+## O `lod_bias` que faz a versao com este erro entrar quando a tela mostra uns 16 m de largura (Ambiente.LARGURA; ele acerta o limite pela tela).
 ## Bem de perto, na visita e na foto, a malha inteira volta sozinha.
 static func folga(erro: float) -> float:
 	return 1.0 if erro <= 0.0 else minf(1.0, 0.01 / erro)
@@ -233,6 +243,15 @@ func quantas(peca: String) -> int:
 	for c in _casas:
 		if _casas[c].has(peca):
 			r += (_casas[c][peca] as Lote).antes
+	return r
+
+
+## Quantos lotes tem alguma copia: no maximo um desenho para cada um.
+func acesos() -> int:
+	var r := 0
+	for c in _casas:
+		for peca: String in _casas[c]:
+			r += 1 if (_casas[c][peca] as Lote).antes > 0 else 0
 	return r
 
 

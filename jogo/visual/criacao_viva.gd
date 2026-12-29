@@ -1,6 +1,7 @@
 class_name CriacaoViva
 extends Node3D
 ## Os bichos dos cercados: passeiam, ciscam, comem quando tem comida, dormem a noite e pulam de alegria depois do carinho.
+## Enquanto a proxima producao vai sair em dobro (obra.dobro), eles andam saltitando de vez em quando e soltam mais coracoes.
 ## A pose e so uma conta com o numero da batida: nada fica guardado, entao o replay e a fazenda de verdade usam a mesma coisa.
 ##
 ## montar(efeitos), ligar(mundo)
@@ -18,11 +19,13 @@ const BICHOS := {
 }
 const CICLO := 132                              ## poses de uma volta: passear, ficar um pouco, ir comer
 const ALEGRIA := 40                             ## poses pulando depois do carinho
+const PROSA := [9, 58]                          ## rendendo em dobro: pula tantas poses a cada tantas
 const PULO := [0, 1, 1, 2, 2, 3, 0, 0]          ## as poses X_feliz_0 a 3
 
 var mundo: Mundo
 var _efeitos: Efeitos
 var _lotes := Lotes.new()
+var _prontos := {}
 var _alegres: Dictionary[Vector2i, int] = {}    ## cercado -> ate que pose dura a alegria
 var _carinhos: Dictionary[Vector2i, int] = {}   ## o ultimo carinho que ja foi visto
 
@@ -58,6 +61,9 @@ func desenhar(n: int, olho: Rect2) -> void:
 		var o := mundo.obras.feitas[q]
 		if not BICHOS.has(o.id):
 			continue
+		if not _prontos.has(o.id):              # primeiro cercado deste bicho: todas as poses dele de uma vez
+			_prontos[o.id] = true
+			_lotes.preparar(_lotes.malhas.keys().filter(func(x: String) -> bool: return x.begins_with(BICHOS[o.id].peca + "_")))
 		var afago: int = o.get("carinho", 0)
 		if afago != _carinhos.get(q, 0):
 			_carinhos[q] = afago
@@ -68,16 +74,22 @@ func desenhar(n: int, olho: Rect2) -> void:
 			continue                            # rachou: os bichos se esconderam la dentro
 		var feliz: bool = _alegres.get(q, -1) > n
 		var come: bool = o.receita >= 0
+		var dobro: bool = o.get("dobro", false) and not dorme
 		for k: int in BICHOS[o.id].quantos:
-			var x := pose(o, k, n, dorme, come, feliz)
+			var x := pose(o, k, n, dorme, come, feliz or (dobro and saltita(o, k, n)))
 			var t: Transform3D = x[1]
 			t.origin += Vector3(c.x, 0, c.y)
 			_lotes.por(x[0], t)
 			if feliz and (n + k * 5) % 9 == 0:
 				_efeitos.subir("Coracao", t.origin + Vector3(0, 0.95, 0.1), 1)
-			elif afago == mundo.relogio.dia and not dorme and (n + k * 61 + absi(hash(q))) % 170 == 0: # o resto do dia ainda lembra
+			elif (dobro or afago == mundo.relogio.dia) and not dorme and (n + k * 61 + absi(hash(q))) % (87 if dobro else 170) == 0: # o resto do dia ainda lembra
 				_efeitos.subir("Coracao", t.origin + Vector3(0, 0.95, 0.1), 1)
 	_lotes.terminar()
+
+
+## O bicho k esta no meio de um dos pulinhos de quem vai render em dobro?
+static func saltita(o: Dictionary, k: int, n: int) -> bool:
+	return (n + k * 31 + absi(hash(o.q))) % PROSA[1] < PROSA[0]
 
 
 ## Onde esta e o que faz o bicho k deste cercado na batida n.
