@@ -23,7 +23,6 @@ const FOTO := 128.0
 const NA_HORA := 8                              ## cartoes no primeiro quadro; os outros chegam um pouco por quadro
 const POR_QUADRO := 2
 const VISTOS := "vistos.cfg"
-const BICHO_DA := {"galinha": "ovo", "vaca": "leite", "ovelha": "la"}
 
 var mundo: Mundo
 var aba := "producao"
@@ -658,6 +657,7 @@ func _medir() -> void:
 	if largo != _largo or _area.size.y != _da_altura: # os nomes se quebram conforme a largura: refaz os cartoes
 		_largo = largo
 		_da_altura = _area.size.y
+		_casas.clear()                          # ninguem viu ainda: o selo "novo" continua
 		_trocar_aba(aba, escolhida)
 	var alto := _ficha.get_combined_minimum_size().y
 	_ficha.offset_top = -alto

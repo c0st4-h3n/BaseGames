@@ -94,7 +94,7 @@ Cada um cuida de uma parte do jogo. Conhecer o vizinho abre coisa nova para faze
 
 ## As fases
 
-> Depois do 0.3.1, a ordem das próximas versões (0.4, 0.5, 0.9 e 1.0) está na [lista completa](LISTA_COMPLETA.md#a-lógica-daqui-para-a-frente). A Fase 5 virou a 0.5 e a 0.9.
+> Depois do 0.3.2, a ordem das próximas versões (0.4, 0.5, 0.9 e 1.0) está na [lista completa](LISTA_COMPLETA.md#a-lógica-daqui-para-a-frente). A Fase 5 virou a 0.5 e a 0.9.
 
 Cada fase termina num **APK que você joga**. Só passa para a próxima quando a pergunta dela é respondida. **O mais arriscado vem primeiro.**
 

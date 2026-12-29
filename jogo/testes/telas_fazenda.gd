@@ -467,7 +467,9 @@ func teste_peca_presa_e_nova() -> void:
 	await _apertar(c.painel.loja._botoes.pronto)
 	await _quadros(3)
 	m.economia.sabe["forno"] = true
+	loja._largo = 0.0                           # como na primeira vez do dia: a tela so se mede depois de aparecer
 	c = await _construir("producao")
+	_certo(loja._largo >= ConstruirLoja.LARGO, "mediu de novo")
 	_certo(c.painel.loja._novos.has("forno"), "descobriu: o forno aparece como novo")
 	await _apertar(c.painel.loja._abas["defesa"])
 	await _apertar(c.painel.loja._abas["producao"])
