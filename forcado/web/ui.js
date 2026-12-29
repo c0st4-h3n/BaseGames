@@ -108,6 +108,8 @@ const UI = (() => {
     if (chefeE) { const k = Math.max(0, chefeE.vida / chefeE.vidaMax); chefeLenta = Math.max(k, chefeLenta - d * .22); muda('ch', k.toFixed(3), () => escala($('i', H.chefe), k)); muda('chl', chefeLenta.toFixed(3), () => escala($('u', H.chefe), chefeLenta)); }
     const solto = J.modo === 'jogo' && jaTravou && !J.I.toque && document.pointerLockElement !== J.cv; semTravaT = solto ? semTravaT + d : 0; vis(H.travar, semTravaT > .5);
   }
+  /* título grande de uma área. Só na primeira visita; depois basta uma nota */
+  let pisada = { id: null, t: -99 }; const tituloArea = id => { const z = HIST.zonas[id]; aviso(J.zonas[id]?.nome ?? z.nome, z.casa, 3.6, /Javali/.test(z.casa) ? 'javali' : null); };
   /* avisos curtos: até três ao mesmo tempo */
   function nota(t) { if (!t || !H.notas) return; const ja = $$('div', H.notas).find(e => e.textContent === t && !e.classList.contains('vai')); if (ja) { ja.t = 2.6; return; } const e = cria(`<div>${lim(t)}</div>`, H.notas); e.t = 2.2 + String(t).length * .028; while (H.notas.children.length > 3) H.notas.firstChild.remove(); }
   function aviso(a, b = '', s = 3.4, bras = null) { avisos.push([a, b, s, bras]); if (J.modo === 'carrega') avisoNaChegada = true; }
@@ -306,7 +308,7 @@ const UI = (() => {
   }
   const CHEGA = { canil: 'inicio', vila: 'de_canil', coutada: 'de_vila', pavilhao: 'de_coutada' };
   const sai = () => { naCapa = false; if (salva0) { J.salva = salva0; salva0 = null; } document.body.classList.remove('na-capa'); vis($('#capa'), false); zonaVista = null; };
-  async function continua() { const s = salvo(); if (!s || !naCapa) return; sai(); J.trava(); J.modo = 'carrega'; J.S = s; J.recalcula(true); J.muda('livre'); try { await BRACOS.troca(s.forma, true); } catch { } const a = s.altar; await J.vaiPara(s.zona, a?.zona === s.zona ? { x: a.x, z: a.z, yaw: a.yaw } : CHEGA[s.zona] ?? 'inicio'); if (J.modo === 'jogo') retoma(); }
+  async function continua() { const s = salvo(); if (!s || !naCapa) return; sai(); J.trava(); J.modo = 'carrega'; J.S = s; J.recalcula(true); J.muda('livre'); try { await BRACOS.troca(s.forma, true); } catch { } const a = s.pos && J.zonas[s.pos.zona] ? s.pos : s.altar; a ? await J.vaiPara(a.zona, { x: a.x, z: a.z, yaw: a.yaw }) : await J.vaiPara(s.zona, CHEGA[s.zona] ?? 'inicio'); if (J.modo === 'jogo') retoma(); }
   function novo() { if (!naCapa) return; sai(); J.trava(); J.S = J.novo(); J.recalcula(true); J.muda('livre'); BRACOS.troca('estabulo', true)?.catch?.(() => { }); HIST.abertura(async () => { capaCam = 'capa'; await J.vaiPara(J.zonas.canil?.arquivo || J.zonas.canil?.monta ? 'canil' : 'arena', J.zonas.canil ? 'inicio' : { x: 0, z: 6, yaw: 0 }); if (J.modo === 'jogo') retoma(); }); }
 
   /* ------------------------------------------------------------ morte */
@@ -345,7 +347,9 @@ const UI = (() => {
       $('#menu').addEventListener('pointerdown', e => { if (e.target.id === 'menu' && pilha.length) volta(); }); $('#pula').addEventListener('click', () => { if (cart) { cart.i = cart.l.length; fimCartoes(); } }); $('#pula').addEventListener('pointerdown', e => e.stopPropagation());
       $('#hud').addEventListener('pointerdown', e => { const b = e.target.closest('[data-f]'); if (b) J.trocaForma(+b.dataset.f); }); document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === J.cv) jaTravou = true; });
       J.on('ferido', i => dano(i)); J.on('bloqueou', i => dano(i, 'aparado')); J.on('ferido', () => { H.vida.classList.remove('bate'); void H.vida.offsetWidth; H.vida.classList.add('bate'); });
-      J.on('entra', id => { avisoNaChegada = avisoNaChegada && avisos.length > 0; if (id !== zonaVista && HIST.zonas[id] && !avisoNaChegada) { const z = HIST.zonas[id]; aviso(J.z.def.nome ?? z.nome, z.casa, 3.6, /Javali/.test(z.casa) ? 'javali' : null); } avisoNaChegada = false; zonaVista = id; });
+      /* no mundo aberto (J.z.aberto) 'entra' acontece longe, fora de vista: quem dá o nome do lugar é 'pisa', quando o jogador põe o pé dentro */
+      J.on('entra', id => { avisoNaChegada = avisoNaChegada && avisos.length > 0; if (!J.z.aberto && id !== zonaVista && HIST.zonas[id] && !avisoNaChegada) tituloArea(id); avisoNaChegada = false; zonaVista = id; });
+      J.on('pisa', id => { if (!HIST.zonas[id]) return; const a = S().achados ??= {}, novo = !a[id]; a[id] = 1; if (novo) tituloArea(id); else if (id !== pisada.id || J.t - pisada.t > 90) nota(J.zonas[id]?.nome ?? HIST.zonas[id].nome); pisada = { id, t: J.t }; });
       J.on('nivel', n => nota(`Nível ${n}`));
     },
     capa, jogando() { vis($('#hud'), true); }, carrega,

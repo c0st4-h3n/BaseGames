@@ -10,9 +10,9 @@ const NPCS = (() => {
   function prepara(n) {
     /* o motor só pendura o osso 0 na malha; bigorna e escudo encostado são raízes à parte e ficariam na origem do mundo */
     for (const b of n.c.list) if (!b.parent) n.c.mesh.add(b);
-    const c = n.c, d = c.d.anims; d.talk ??= d.fala; const v = n.v = { t: 0, clipe: c.cur, modo: 'calma', falas: lista(n, 'fala'), calmas: lista(n, n.calma ?? 'idle'), k: 0, prox: R(3, 7), pisca: R(1, 4), olha: 0, giro: 0, ate: 0 };
-    n.gestos ??= []; n.gesto = nome => { if (!c.tem(nome)) return false; v.modo = 'gesto'; toca(n, nome, { force: true, mix: .28 }); return true; };
-    n.diz = texto => { v.modo = 'fala'; v.ate = v.t + clamp(String(texto ?? '').length / 26, 1.1, 7); v.dito = true; if (!/^fala/.test(v.clipe) || R() < .75) fala(n); };
+    const c = n.c, d = c.d.anims; d.talk ??= d.fala; const v = n.v = { t: 0, clipe: c.cur, modo: 'calma', falas: lista(n, 'fala'), calmas: lista(n, n.calma ?? 'idle'), k: 0, prox: R(3, 7), olha: 0, giro: 0, ate: 0 };
+    n.c.rosto ?? ROSTO.liga(n.c, n.malha, n); n.gestos ??= []; n.gesto = nome => { if (!c.tem(nome)) return false; v.modo = 'gesto'; toca(n, nome, { force: true, mix: .28 }); return true; };
+    n.diz = texto => { v.modo = 'fala'; v.ate = v.t + (c.rosto ? .5 : clamp(String(texto ?? '').length / 26, 1.1, 7)); v.dito = true; if (!/^fala/.test(v.clipe) || R() < .75) fala(n); };
     n.postura = (calmaN, falaN, gestos) => { n.calma = calmaN; v.calmas = lista(n, calmaN); v.falas = lista(n, falaN); n.gestos = gestos ?? []; };      // troca o jeito de ficar parado e de falar (preso na gaiola, ajoelhado...)
     if (n.calma && n.calma !== 'idle' && c.cur === 'idle' && v.calmas.length) toca(n, v.calmas[0], { mix: 0, at: R(2) });
     return v;
@@ -22,8 +22,8 @@ const NPCS = (() => {
   function calma(n) { const v = n.v; v.modo = 'calma'; v.prox = v.t + R(...(n.pausa ?? [5, 11])); const l = v.calmas.length ? v.calmas : ['idle']; toca(n, l[R(l.length) | 0], { mix: .4 }); }
   /* olhar: gira o osso para o alvo por cima da animação, com limite e peso */
   function olhar(n, osso, alvo, peso, lim, vel, dt) {
-    const b = n.c.bones[osso]; if (!b) return; const s = n.c.add[osso] ??= Q(); b.updateWorldMatrix(true, false); b.getWorldQuaternion(qw); qw.multiply(qi.copy(s).invert()); va.setFromMatrixPosition(b.matrixWorld); va.y += (n.olhoY ?? .12) * n.c.root.scale.x; va.subVectors(alvo, va).normalize();
-    va.applyQuaternion(qi.copy(qw).invert()); const gy = clamp(Math.atan2(va.x, va.z), -lim * G, lim * G), gx = clamp(-Math.asin(clamp(va.y, -1, 1)), -lim * .55 * G, lim * .55 * G); eu.set(gx * peso, gy * peso, 0, 'YXZ'); qd.setFromEuler(eu); s.slerp(qd, 1 - Math.exp(-dt * vel));
+    const b = n.c.bones[osso]; if (!b) return; const t = n.c.add[osso] ??= Q(), s = (n.v.gira ??= {})[osso] ??= Q(); b.updateWorldMatrix(true, false); b.getWorldQuaternion(qw); qw.multiply(qi.copy(t).invert()); va.setFromMatrixPosition(b.matrixWorld); va.y += (n.olhoY ?? .12) * n.c.root.scale.x; va.subVectors(alvo, va).normalize();
+    va.applyQuaternion(qi.copy(qw).invert()); const gy = clamp(Math.atan2(va.x, va.z), -lim * G, lim * G), gx = clamp(-Math.asin(clamp(va.y, -1, 1)), -lim * .55 * G, lim * .55 * G); eu.set(gx * peso, gy * peso, 0, 'YXZ'); qd.setFromEuler(eu); s.slerp(qd, 1 - Math.exp(-dt * vel)); t.copy(s); if (osso === 'head') n.c.rosto?.cabeca(t);
   }
   const pesoOlhar = c => { const o = c.d.anims[c.cur]?.olha; if (o === undefined) return .9; if (!Array.isArray(o)) return o; const t = c.t; let a = o[0]; for (const q of o) { if (q[0] > t) { const k = sm(a[0], q[0], t); return a[1] + (q[1] - a[1]) * k; } a = q; } return a[1]; };
   function vive(n, dt) {
@@ -31,7 +31,7 @@ const NPCS = (() => {
     if (c.cur !== v.clipe) { if (an.loop || !c.done) { if (con) v.comecou = false; return resto(n, dt, con, d); } calma(n); }          // outro módulo tocou um clipe: respeita até acabar
     if (con) {
       if (v.comecou) { v.comecou = false; if (!v.dito) { v.modo = 'fala'; v.ate = v.t + R(2.2, 3.6); fala(n); } }
-      else if (v.modo === 'fala' && v.t > v.ate) { v.modo = 'ouve'; v.ate = v.t + R(1.2, 2.4); toca(n, v.calmas[0] ?? 'idle', { mix: .4 }); }
+      else if (v.modo === 'fala' && v.t > v.ate && !c.rosto?.falando) { v.modo = 'ouve'; v.ate = v.t + R(1.2, 2.4); toca(n, v.calmas[0] ?? 'idle', { mix: .4 }); }
       else if (v.modo === 'ouve' && v.t > v.ate && !v.dito) { v.modo = 'fala'; v.ate = v.t + R(2.4, 4); fala(n); }
       else if (v.modo === 'gesto' && c.done) { v.modo = 'ouve'; v.ate = v.t + .6; toca(n, v.calmas[0] ?? 'idle', { mix: .35 }); }
       else if (v.modo === 'fala' && !an.loop && c.done) fala(n);
@@ -47,7 +47,6 @@ const NPCS = (() => {
   function resto(n, dt, con, d) {
     const c = n.c, v = n.v, perto = con || d < (n.repara ?? 7), a = Math.abs(angd(Math.atan2(J.cam.position.x - n.x, J.cam.position.z - n.z), c.root.rotation.y)); v.olha += ((perto && a < 1.75 ? 1 : 0) - v.olha) * (1 - Math.exp(-dt * 3)); const p = v.olha * pesoOlhar(c);
     for (const [o, q] of Object.entries(n.olhos ?? { head: [1, 52, 6] })) olhar(n, o, J.cam.position, p * q[0], q[1], q[2], dt);
-    if (c.bones.palp) { v.pisca -= dt; if (v.pisca < -.16) v.pisca = R() < .18 ? .12 : R(1.6, 5); const k = v.pisca < 0 ? Math.sin(clamp(-v.pisca / .16, 0, 1) * PI) : 0; (c.add.palp ??= Q()).setFromEuler(eu.set(k * (n.fecha ?? 62) * G, 0, 0, 'XYZ')); }
     n.sempre?.(n, dt, con, d);
   }
   /* ------------------------------------------------------------ acontecimentos presos ao clipe: metadado ev = [[t, 'nome']] */

@@ -26,6 +26,30 @@ Há trinta anos, na Grande Fome, as casas nobres fizeram **a Jura**: juraram sob
 
 Coutada e montaria são palavras medievais reais: a primeira era a mata onde o povo não podia caçar, e a segunda, a caça ao javali. Varrasco é o porco macho.
 
+### O mapa
+
+O mundo é um terreno só, sem tela de carregamento e sem borda. A Vila de Poeira fica no meio porque ali se cruzam as **estradas da talha**: cada casa abriu uma para levar embora o que tirava do povo. Seguir uma estrada é seguir uma dívida. As coordenadas e os traçados estão em `web/mapa.js`.
+
+| Direção | Terra | Estrada | O que se vê no caminho | No fim |
+|---|---|---|---|---|
+| Leste | **O Domínio do Duque** | Subida do Canil; Estrada Branca | álamos mortos em fila, cascalho varrido, estátuas de cão sem rosto | o **Canil** (início) e o portão do **Solar do Escudo Raspado** (final) |
+| Centro | **Os Campos da Talha** | todas | trigo podre, espantalhos, cruzeiros, o moinho sem vento, o morro da forca | a **Vila de Poeira** |
+| Noroeste | **A Mata do Javali** | Estrada da Caça; Alameda das Presas | cerca de toras da Coutada, armadilhas, caçadores à solta | a **Coutada** e o **Pavilhão de Caça** (Barão) |
+| Nordeste | **A Serra da Vigília** | Subida da Vigília | pedra nua, menires, totens de coruja, sinos sem corda | a **Torre da Vigília** (Coruja) |
+| Sudoeste | **O Brejo da Sede** | Estrada da Sede; O Dique | poços lacrados, barcos presos na lama, luz verde | o **Casarão da Sede** (Sapo) |
+| Sul | **A Enchente** | Caminho dos Filhos | telhados fora d'água, jaulas de recruta | o **Castelo da Enchente** (Lampreia) |
+| Sudeste | **Terra Raspada** | Estrada Raspada | cinza, chaminés em pé, nenhuma placa | **Cardal**, a vila queimada |
+| Além | **Os Ermos** | nenhuma | paisagem sorteada, sempre a mesma no mesmo lugar | não acaba |
+
+**Como a história usa o mapa**
+
+1. Alarico dá a **Carta das Terras** ao fim do treino. Ela mostra as quatro casas e tem um pedaço **raspado a faca**, a sudeste. Ele diz que foi rato.
+2. O jogador desce a pé do Canil à Vila e vê as torres das outras casas no horizonte, sempre na direção certa. O caminho está aberto para qualquer lado desde o primeiro minuto.
+3. A ordem das casas é imposta pelas **portas**, não por paredes invisíveis. A porta de cada nobre só abre quando o guardião dele cai. As casas do Sapo, da Coruja e da Lampreia têm a porta à vista, com a cera do Javali já pedida no batente: é o gancho das próximas versões.
+4. **Cardal** pode ser achada desde o começo por quem sair da estrada. Lá está o garfo fincado com uma coleira da tela de título. A coleira tem o brasão raspado do duque. Ninguém comenta; só o Monge, se perguntado, baixa a chama.
+5. A estrada mais larga que sai de Cardal vai dar no Solar. Quem seguir a pé entende antes da virada.
+6. Os caçadores do Barão andam pela mata e pelos campos até ele cair. Quanto mais longe da vila, pior a companhia.
+
 ### A virada (só depois da segunda casa)
 
 O duque raspou o próprio escudo e diz que recusou a Jura. É mentira. O animal dele é o **cão**, e todo nobre tem um guardião. O dele é o jogador. Alarico queimou a vila do plebeu, levou a criança para o canil e a criou. Por isso chama o jogador de **Cria**.

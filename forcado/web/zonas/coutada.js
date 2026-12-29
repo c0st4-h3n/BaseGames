@@ -127,7 +127,7 @@ J.zona('coutada', {
     { id: 'pao', em: 'item_pao', paes: 1, texto: 'Pegar o pão' }, { id: 'valeta', em: 'item_valeta', cobres: 25, texto: 'Revistar a trouxa' }, { id: 'canil', em: 'item_canil', cobres: 30, texto: 'Pegar os cobres' }, { id: 'mirante', em: 'item_mirante', cobres: 45, texto: 'Revistar o caçador' }],
   saidas: [{ em: 'saida_vila', para: 'vila', chega: 'de_coutada', texto: 'Voltar à vila', r: 2.2 }, { em: 'saida_pavilhao', para: 'pavilhao', chega: 'de_coutada', texto: 'Seguir para o Pavilhão', r: 2.4, se: S => S.flags.montaria_morta }],
   gatilhos: [{ em: 'montaria', r: 10.6, repete: true, f: comecaLuta }],
-  entra() { recorta(); jirau(); armaLacos(); gaiola(); barricadas(); corrente(); portoes(); bilhete('batedores', 'papel_batedores', 'Ler o rol'); bilhete('monteiro', 'papel_monteiro', 'Ler o caderno'); bilhete('carta', 'papel_carta', 'Ler a carta'); M().som = 6; some(); },
+  entra() { if (!J.z.aberto) recorta(); jirau(); armaLacos(); gaiola(); barricadas(); corrente(); portoes(); bilhete('batedores', 'papel_batedores', 'Ler o rol'); bilhete('monteiro', 'papel_monteiro', 'Ler o caderno'); bilhete('carta', 'papel_carta', 'Ler a carta'); M().som = 6; some(); },
   quadro(dt) {
     if (dt <= 0) return; const q = M(), P = J.P; if ((q.tv = (q.tv ?? 0) - dt) <= 0) { q.tv = .2; some(); } luta(); if (J.modo === 'jogo') lacos(); if (F().chaleira_vencido) soltaCorrente();
     if ((q.som -= dt) <= 0) { q.som = R(7, 17); const a = R(2 * PI), d = R(8, 22); SOM.toca(['cou_coruja', 'cou_vara', 'cou_vara', 'cou_uivo'][R(4) | 0], P.x + Math.cos(a) * d, P.z + Math.sin(a) * d); }

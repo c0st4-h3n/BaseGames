@@ -162,3 +162,14 @@ Salve imagens de teste no seu diretório: `$FERR/<seu nome>/`. Olhe as folhas de
 - `robo.sh` dentro da meta. Comum, sozinho, nível 1: o jogador médio vence na primeira e perde de 10 a 40 de vida. Guardião (nível 3): mediana de 2 a 3 tentativas. Barão (nível 5): mediana de 2 a 4. Nenhum golpe responde por mais de metade do dano. O robô é aproximado: use bom senso.
 - Zero ERRO no console.
 - Relatório final curto: o que fez, o que mediu, o que ficou devendo, mudanças no núcleo.
+
+## Mundo aberto
+
+`web/mapa.js` (**MAPA**, dados e contas, sem Three.js, roda também no Node) e `web/mundo.js` (**MUNDO**, malhas, colisão, encontros).
+
+- **Mundo e área.** Coordenada do mundo = coordenada da área + `MAPA.SITIOS[id].{x,y,z}`. O jogo inteiro continua em **coordenadas da área ativa** (`J.z`): quem anda entre as áreas troca de área ativa sem perceber, e tudo que é móvel é deslocado de uma vez (`MUNDO.ativa`). Por isso as zonas, os chefes e as marcas não mudaram. Passar de um para o outro: `MUNDO.doMundo(x, z)` e `MUNDO.noMundo(x, z)`.
+- **Chão.** `MAPA.chao(x, z, o)` devolve altura, trilha, calçada, rocha, tinta e pesos das terras. Emenda sozinho: terreno gerado, chão das áreas do Blender (`chao_sitios.json`, feito por `ferramentas/chao_sitios.py`), estradas e lugares aplainados.
+- **Pedaços** de 24 m nascem à frente e somem atrás. Três níveis de malha. Plantas e pedras são instâncias.
+- **Lugares.** `MAPA.LUGARES` (com nome) e `MAPA.daQuadra` (sorteados, um por quadra de 92 m). O campo `peca` é o modelo.
+- **Peças.** `web/assets/mundo.json`: `{ pecas: { nome: { r, alto, col, seg, luz, g: { material: malha } } } }`. Origem no chão, frente para +Z do jogo. `col` [[x, z, raio]], `seg` [[x0, z0, x1, z1, meia largura]], `luz` igual à das zonas, `malha` igual à das zonas (`p` cm, `n` ×50, `uv` ×200, `c` sombra ×50, `i`), em listas ou em base64 como na Coutada. Lugares grandes ficam em arquivo próprio, `m_<peca>.json`, mesmo formato de uma peça, mais `marcas` e `pecas` móveis se precisar.
+- **Save.** Mortos e itens do mundo ficam em `S.mortos.mundo` e `S.pegos['mundo:...']`. Lugares achados em `S.achados`, terreno visto em `S.visto`.

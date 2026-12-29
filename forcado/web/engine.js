@@ -55,7 +55,11 @@ const ENG = (() => {
         #ifdef MIX
         vM=glow;
         #endif
-        vec4 w=modelMatrix*vec4(position,1.); w.x+=uSway*sin(uTime*1.3+w.x*.7+w.z*.5)*uv.y*.06; vW=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
+        mat4 mm=modelMatrix;
+        #ifdef USE_INSTANCING
+        mm=mm*instanceMatrix;
+        #endif
+        vec4 w=mm*vec4(position,1.); w.x+=uSway*sin(uTime*1.3+w.x*.7+w.z*.5)*uv.y*.06; vW=w.xyz; vN=mat3(mm)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform sampler2D map; uniform float uFogAmt,uCut,uEmit,uBias,uSwayF; uniform vec3 uTint; varying vec2 vUv; varying vec3 vN,vW,vC; ${LIGHT} ${CAP} ${FOG}
       
       #ifdef MIX
@@ -69,6 +73,32 @@ const ENG = (() => {
         vec3 l=mix(uGndC,uSkyC,n.y*.5+.5)*1.05 + uMoonC*max(0.,dot(n,uMoon))*.62 + vec3(.02,.12,.12)*max(0.,dot(n,normalize(vec3(-uMoon.x,.15,-uMoon.z)))) + pts(vW,n,.35);
         vec3 c=cap(t.rgb*uTint*l*vC*2.3,.29); c=mix(c,t.rgb*uTint*1.3*vC,uEmit); gl_FragColor=vec4(fog(c,vW,uFogAmt),1.); }`,
       side: o.side ?? THREE.FrontSide, alphaToCoverage: false
+    });
+  }
+  /* chão do mundo aberto: calçada, terra, trilha, mata e rocha num material só. mx = trilha, calçada, rocha, sombra. tin = tinta (128 = 1). A rocha é projetada também de lado, para a encosta não esticar */
+  function chaoMat(q) {
+    return new THREE.ShaderMaterial({
+      uniforms: { ...U, tC: { value: q.c }, tT: { value: q.t }, tR: { value: q.r }, tM: { value: q.m }, tP: { value: q.p } },
+      vertexShader: `attribute vec4 mx; attribute vec4 tin; varying vec2 vUv; varying vec3 vN,vW; varying vec4 vM; varying vec3 vT; varying float vH; void main(){ vUv=uv; vM=mx; vT=tin.rgb*1.9922; vH=position.y; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `uniform sampler2D tC,tT,tR,tM,tP; varying vec2 vUv; varying vec3 vN,vW; varying vec4 vM; varying vec3 vT; varying float vH; ${LIGHT} ${CAP} ${FOG}
+      void main(){ vec3 n=normalize(vN); float u=smoothstep(.12,.88,vM.y), b=mix(.3,2.1,u);
+        vec3 a=texture2D(tR,vUv,b).rgb*vec3(1.,.9,1.), g=texture2D(tM,vUv*1.3,b).rgb*vec3(1.,.9,1.);
+        if(u>.001){ a=mix(a,texture2D(tC,vUv,b).rgb*vec3(.68,.58,.70),u); g=mix(g,texture2D(tT,vUv*1.3,b).rgb*vec3(.68,.58,.70),u); }
+        vec3 t=mix(g,a,smoothstep(.36,.62,vM.x+(a.g-g.g)*.55));
+        if(vM.z>.01){ vec3 r=mix(texture2D(tP,vec2(abs(n.x)>abs(n.z)?vUv.y:vUv.x,vH*.24),.3).rgb,texture2D(tP,vUv*1.15,.3).rgb,smoothstep(.55,.85,n.y))*vec3(1.02,.98,1.12); t=mix(t,r,smoothstep(.30,.62,vM.z+(r.g-g.g)*.8)); }
+        vec3 l=mix(uGndC,uSkyC,n.y*.5+.5)*1.05 + uMoonC*max(0.,dot(n,uMoon))*.62 + vec3(.02,.12,.12)*max(0.,dot(n,normalize(vec3(-uMoon.x,.15,-uMoon.z)))) + pts(vW,n,.35);
+        t*=.42+.58*smoothstep(-1.15,-.45,vH); gl_FragColor=vec4(fog(cap(t*vT*l*vM.w*2.3,.29),vW,1.),1.); }`      // perto da água o chão é molhado e escuro
+    });
+  }
+  /* água parada: espelho escuro com nata por cima. uDesl põe a textura no lugar certo do mundo quando o plano acompanha o jogador */
+  function aguaMat(map) {
+    return new THREE.ShaderMaterial({
+      uniforms: { ...U, map: { value: map }, uTint: { value: new THREE.Color(.5, .8, .9) }, uDesl: { value: new THREE.Vector2() } }, transparent: true, depthWrite: false,
+      vertexShader: `uniform vec2 uDesl; varying vec3 vW; varying vec2 q; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; q=position.xz+uDesl; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `uniform sampler2D map; uniform vec3 uTint,uSkyT; uniform float uTime; varying vec3 vW; varying vec2 q; ${LIGHT} ${CAP} ${FOG}
+      void main(){ vec2 o=vec2(sin(uTime*.23+q.y*.35),cos(uTime*.19+q.x*.31))*.05; float a=texture2D(map,q*.11+o,.4).g, b=texture2D(map,q*.037-o*.7+.4,.8).g, k=a*b; vec3 v=normalize(cameraPosition-vW); float f=pow(1.-max(0.,v.y),3.);
+        vec3 n=normalize(vec3((a-.4)*.35,1.,(b-.4)*.35)), h=normalize(uMoon+v); float d=length(cameraPosition-vW); vec3 c=mix(vec3(.010,.026,.030),mix(uFogC,uFogC2,.7)*(1.05+.35*b),f*.9)+uTint*smoothstep(.12,.46,k)*(uSkyC*.8+uMoonC*.16)*.75*smoothstep(46.,8.,d); c+=uMoonC*pow(max(0.,dot(n,h)),42.)*.55; c+=pts(vW,n,.5)*.22;
+        gl_FragColor=vec4(fog(c,vW,1.),mix(.80,.97,f)); }`
     });
   }
   function skyMesh(tex) {
@@ -109,6 +139,7 @@ const ENG = (() => {
   }
   /* carregamento: texturas via fetch + ImageBitmap, malhas em JSON */
   let base = 'assets/', got = 0, onBytes = null; const seen = {};
+  const cedo = {}; const adianta = n => cedo[n] ??= get(n).catch(() => { delete cedo[n]; return null; });      // baixa antes da hora e guarda
   async function get(n) {
     const r = await fetch(base + n); if (!r.ok) throw new Error(n + ' ' + r.status); if (!r.body || !onBytes) return r.blob();
     const rd = r.body.getReader(), parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onBytes(got); } return new Blob(parts);
@@ -117,7 +148,7 @@ const ENG = (() => {
     const bmp = await createImageBitmap(await get(name), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const t = new THREE.Texture(bmp); t.flipY = false; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = o.nomip ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter; t.generateMipmaps = !o.nomip; t.anisotropy = o.aniso ?? 4; t.needsUpdate = true; return t;
   }
-  const json = async n => JSON.parse(await (await get(n)).text());
+  const json = async n => JSON.parse(await ((await cedo[n]) ?? await get(n)).text()), semEsse = new Set(), tenta = async n => { if (semEsse.has(n)) return null; try { return await json(n); } catch { semEsse.add(n); return null; } };      // tenta: arquivo que pode não existir
   function geom(d) {
     const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
     g.setAttribute('position', F(d.p, 3)); g.setAttribute('normal', F(d.n, 3)); g.setAttribute('uv', F(d.uv, 2)); if (d.g) g.setAttribute('glow', F(d.g, 1)); if (d.c) g.setAttribute('color', F(d.c, 3)); g.setIndex(d.i);
@@ -126,7 +157,7 @@ const ENG = (() => {
   }
   function geomW(d) {
     const g = new THREE.BufferGeometry(), F = (a, n, k) => { const f = new Float32Array(a.length); for (let i = 0; i < f.length; i++) f[i] = a[i] * k; return new THREE.BufferAttribute(f, n); };
-    g.setAttribute('position', F(d.p, 3, .01)); g.setAttribute('normal', F(d.n, 3, .02)); g.setAttribute('uv', F(d.uv, 2, .005)); g.setAttribute('ao', F(d.c, 1, .02)); if (d.g) g.setAttribute('glow', F(d.g, 1, .05)); g.setIndex(d.i); return g;
+    g.setAttribute('position', F(d.p, 3, .01)); g.setAttribute('normal', F(d.n, 3, .02)); g.setAttribute('uv', F(d.uv, 2, .005)); g.setAttribute('ao', F(d.c, 1, .02)); if (d.g) g.setAttribute('glow', F(d.g, 1, .05)); g.setIndex(ArrayBuffer.isView(d.i) ? new THREE.BufferAttribute(d.i, 1) : d.i); return g;
   }
   const temAsset = n => !!seen[n];
   async function loadChar(name) { return seen[name] ??= (async () => { const [d, t] = await Promise.all([json(name + '.json'), tex(name + '.jpg', { aniso: 8 })]); return { d, g: geom(d), t }; })(); }
@@ -153,8 +184,9 @@ const ENG = (() => {
     tranco(yaw, f = 1) { const a = yaw - this.root.rotation.y; this.tr.vx += Math.cos(a) * f * 7; this.tr.vz -= Math.sin(a) * f * 7; }
     ponto(n, o, alvo = new THREE.Vector3()) { const b = this.bones[n] ?? this.list[0]; b.updateWorldMatrix(true, false); return alvo.set(...(o ?? [0, 0, 0])).applyMatrix4(b.matrixWorld); }
     prende(malha, n) { (this.bones[n] ?? this.list[0]).add(malha); return malha; }
-    update(dt, fixo) {                      // fixo: tempo exato em s (golpes guiados pela lógica)
-      const a = this.d.anims[this.cur]; if (!a) return; if (fixo !== undefined) this.t = fixo; else this.t += dt * this.speed; this.mixT = Math.min(1, this.mixT + dt / (this.mixD || .001)); let p = this.t / a.d; if (a.loop) p = ((p % 1) + 1) % 1; else if (p >= 1) { p = 1; this.done = true; } this.p = p;
+    /* rosto: boca, olhos e caretas de web/rosto.js, postos antes do esqueleto. fixo: tempo exato em s (golpes guiados pela lógica) */
+    update(dt, fixo) {
+      const a = this.d.anims[this.cur]; if (!a) return; this.rosto?.quadro(dt); if (fixo !== undefined) this.t = fixo; else this.t += dt * this.speed; this.mixT = Math.min(1, this.mixT + dt / (this.mixD || .001)); let p = this.t / a.d; if (a.loop) p = ((p % 1) + 1) % 1; else if (p >= 1) { p = 1; this.done = true; } this.p = p;
       const f = p * a.n, i = Math.min(a.n - 1, Math.floor(f)), k = f - i, e = this.mixT * this.mixT * (3 - 2 * this.mixT), mis = this.mixT < 1 && this.prev, Q = a.s ?? 1;
       this.list.forEach((b, x) => { const q = a.q[x]; if (q) { qa.fromArray(q, i * 4).normalize(); qb.fromArray(q, i * 4 + 4).normalize(); qa.slerp(qb, k); } else qa.identity(); if (mis) qa.copy(qm.copy(this.prev[x]).slerp(qa, e)); (b.userData.q ??= new THREE.Quaternion()).copy(qa); b.quaternion.copy(qa); const s = this.add[b.name]; if (s) b.quaternion.multiply(s); });
       const r = a.r, L = (j) => (r[i * 3 + j] * (1 - k) + r[i * 3 + 3 + j] * k) * Q; va.set(this.base.x + L(0), this.base.y + L(1), this.base.z + L(2)); if (mis) va.lerpVectors(this.prevR, va, e); this.list[0].position.copy(va);
@@ -168,5 +200,5 @@ const ENG = (() => {
         qa.setFromUnitVectors(va.normalize(), vb.normalize()); if (an > mx) { qa.slerp(qb.identity(), 1 - mx / an); } if (m.f < 1) qa.slerp(qb.identity(), 1 - m.f); b.parent.getWorldQuaternion(qm); b.getWorldQuaternion(qn); b.quaternion.copy(qm.invert().multiply(qa.multiply(qn))); b.updateMatrixWorld(true); } }
   }
   function setPoints(list) { for (let i = 0; i < NP; i++) { const l = list[i]; if (l) { U.uPP.value[i].set(l.p.x, l.p.y, l.p.z, l.r); U.uPC.value[i].set(l.c[0] * l.k, l.c[1] * l.k, l.c[2] * l.k); } else { U.uPP.value[i].set(0, -99, 0, 1); U.uPC.value[i].set(0, 0, 0); } } }
-  return { U, NP, charMat, worldMat, skyMesh, addSprite, sombra, makePost, tex, json, geom, geomW, loadChar, temAsset, Char, setPoints, set base(b) { base = b; }, set onBytes(f) { onBytes = f; }, V3, C };
+  return { U, NP, charMat, worldMat, chaoMat, aguaMat, tenta, adianta, skyMesh, addSprite, sombra, makePost, tex, json, geom, geomW, loadChar, temAsset, Char, setPoints, set base(b) { base = b; }, set onBytes(f) { onBytes = f; }, V3, C };
 })();
