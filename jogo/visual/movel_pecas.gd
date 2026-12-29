@@ -102,6 +102,8 @@ func refazer(sem_pulo := false) -> void:
 func _por(chave: String, m: Dictionary, sem_pulo: bool) -> void:
 	var no := fazer(m.id, m.cor)
 	var c := meio(m.q)
+	if m.id == "bau" and m.q.y == 0:
+		c.y += 0.15                             # a tampa aberta nao entra na janela nem na cortina
 	no.position = Vector3(c.x, 0.018, c.y)
 	add_child(no)
 	_nos[chave] = {no = no, m = m, ficha = ficha(m.id), pulo = PULO.size() if sem_pulo else 0, usa = 0}

@@ -155,14 +155,14 @@ func seguir(quem: Vector2, delta: float) -> void:
 	_levar(Vector2(clampf(quem.x * 0.3, -0.7, 0.7), remap(clampf(quem.y, -2.4, 2.6), -2.4, 2.6, -1.85, 0.2)), LARGURA, deg_to_rad(37.0), delta, 3.0)
 
 
-## Arrumando: mais de cima, com o quarto inteiro ao lado do painel. `sobra` = pontos da tela cobertos na direita.
-func olhar(sobra: float, delta: float) -> void:
+## Arrumando: mais de cima, com o quarto inteiro ao lado do painel. `sobra` = pontos da tela cobertos na direita; `furo` = os que o recorte da camera come na esquerda.
+func olhar(sobra: float, delta: float, furo := 0.0) -> void:
 	var tela := get_viewport().get_visible_rect().size
 	var incl := deg_to_rad(56.0)
 	# o que precisa caber: a largura das paredes, e do chao da frente ao alto da parede do fundo
 	var alto := TAMANHO.y * sin(incl) + 2.2 * cos(incl) + 0.35
-	var largura := maxf(8.9 * tela.x / (tela.x - sobra), alto * tela.x / tela.y)
-	_levar(Vector2(sobra * 0.5 * largura / tela.x, -0.36), largura, incl, delta, 6.0)
+	var largura := maxf(8.9 * tela.x / (tela.x - sobra - furo), alto * tela.x / tela.y)
+	_levar(Vector2((sobra - furo) * 0.5 * largura / tela.x, -0.36), largura, incl, delta, 6.0)
 
 
 func _levar(onde: Vector2, largura: float, incl: float, delta: float, pressa: float) -> void:

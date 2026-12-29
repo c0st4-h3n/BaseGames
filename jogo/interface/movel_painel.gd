@@ -465,10 +465,15 @@ func _encostou(e: InputEvent) -> void:
 		elif not e.pressed and e.index == _dedo:
 			_dedo = -1
 			_soltou(e.position, e.canceled)
+			_botoes.modulate.a = 1.0
+			_balao.modulate.a = 1.0
 	elif e is InputEventScreenDrag and e.index == _dedo:
 		if not _arrastou and e.position.distance_to(_comeco) > TOQUE:
 			_arrastou = true
 			_comecou_a_levar()
+			if not na_mao.is_empty():           # botao e frase saem da frente do dedo
+				_botoes.modulate.a = 0.0
+				_balao.modulate.a = 0.0
 		if _arrastou:
 			_levou(e.position)
 

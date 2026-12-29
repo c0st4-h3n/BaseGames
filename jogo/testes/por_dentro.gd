@@ -445,3 +445,116 @@ func teste_estante() -> void:
 	var no := _dentro().pecas.no_de(jogo.mundo.casa.moveis[Vector2i(4, 0)])
 	_igual(no.find_children("Lembranca*", "MeshInstance3D", false, false).size(), mini(l.size(), 9), "estao na estante")
 	_fechar()
+
+
+## A jornada inteira, num jogo novo: faz o personagem, planta, entra em casa, arruma, veste, dorme, salva e volta.
+func teste_jornada() -> void:
+	Salvamento.new().apagar()
+	Compasso.por_segundo = 12.0
+	(load("res://principal.gd") as GDScript).set("_ja_abriu", false)
+	jogo = load("res://principal.tscn").instantiate()
+	add_child(jogo)
+	await _quadros(30)
+	var m: Mundo = jogo.mundo
+	var t: PainelCriar = jogo.telas[&"criar"]
+	_certo(t.visible and t.primeira, "comeca fazendo o personagem")
+	for i in 4:                                 # corpo, rosto, cabelo, roupa: a terceira opcao de cada
+		await _tocar_em(t._celas[mini(2, t._celas.size() - 1)])
+		await _tocar_em(t._pronto)
+	await _tocar_em(t._pronto)                  # nome: fica com um sugerido
+	for i in 240:
+		await get_tree().process_frame
+		if not t.visible:
+			break
+	await _quadros(4)
+	var cara := [m.aparencia.corpo, m.aparencia.olhos, m.aparencia.cabelo, m.aparencia.nome]
+	_certo(m.aparencia.feito and not t.visible and cara[3] != "", "personagem pronto: %s" % [cara])
+	# joga: segue a seta ate plantar
+	for i in 3600:
+		if jogo.guia.feitos.get(&"plantou", 0) > 0:
+			break
+		var a := Guia.mais_perto(m, jogo.guia.dizer(m, jogo.na_mao).alvo, jogo.heroi.lugar())
+		_empurrar((a.onde - jogo.heroi.lugar()).normalized() if not a.is_empty() and jogo.heroi.lugar().distance_to(a.onde) > 1.0 else Vector2.ZERO)
+		if not jogo._segurando and jogo._mira.acao != Mira.NADA:
+			jogo.hud.apertou.emit()
+		await get_tree().process_frame
+	_empurrar(Vector2.ZERO)
+	jogo.hud.soltou.emit()
+	_certo(jogo.guia.feitos.get(&"plantou", 0) > 0 and m.economia.mochila.get("repolho", 0) > 0, "colheu e plantou")
+	await _parado()
+	# entra e poe o primeiro movel
+	m.economia.moedas = 500
+	await _entrar()
+	var d := _dentro()
+	_certo(d._colchonete.visible, "casa nova: dorme no colchonete")
+	var p := await _abrir_arrumar()
+	await _quadros(30)
+	await _tocar_em(p._cartoes["cama"])
+	await _quadros(20)
+	await _tocar_em(p._acoes[&"por"])
+	await _quadros(4)
+	_certo(m.casa.todos().any(func(x: Dictionary) -> bool: return x.id == "cama") and m.economia.moedas < 500, "comprou e pos a cama: %s" % p._frase.text)
+	if not p.na_mao.is_empty():
+		await _tocar_em(p._acoes[&"deixar"])
+	await _tocar_em(p._pronto)
+	await _quadros(30)
+	_certo(not p.visible and not d._colchonete.visible, "a cama tomou o lugar do colchonete")
+	# veste
+	await _ir(d.chao.origem + MovelPecas.meio(Vector2i(7, 1)) + Vector2(0.1, -0.35))
+	_empurrar(Vector2(0, -0.5))
+	await _quadros(3)
+	_empurrar(Vector2.ZERO)
+	await _quadros(3)
+	_igual(jogo._mira.acao, &"vestir", "cabideiro")
+	await _apertar(jogo.hud._acao)
+	await _quadros(24)
+	_certo(t.visible and not t.primeira, "o guarda-roupa abriu")
+	var antes: Dictionary = m.aparencia.veste.duplicate()
+	for c: Button in t._celas:
+		await _tocar_em(c)
+		if m.aparencia.veste != antes:
+			break
+	_certo(m.aparencia.veste != antes, "trocou de roupa")
+	var veste: Dictionary = m.aparencia.veste.duplicate()
+	await _tocar_em(t._pronto)
+	await _quadros(30)
+	_igual(jogo.heroi._corpo.aparencia.veste, veste, "e o personagem dentro de casa ja esta com ela")
+	# dorme
+	var cama: Dictionary = m.casa.todos().filter(func(x: Dictionary) -> bool: return x.id == "cama")[0]
+	var c := d.chao.origem + MovelPecas.meio(cama.q)
+	await _ir(c + Vector2(0.0, 0.85), 0.2)
+	_empurrar(Vector2(0, -0.4))
+	await _quadros(3)
+	_empurrar(Vector2.ZERO)
+	await _quadros(3)
+	_igual(jogo._mira.acao, &"dormir", "do lado da cama nova")
+	var dia: int = m.relogio.dia
+	var chamou := [false]
+	jogo.hud.apertou.connect(func() -> void: chamou[0] = true)
+	await _apertar(jogo.hud._acao)
+	if not chamou[0]:                           # o botao escondido com o dedo em cima perde o primeiro toque (hud.gd, ver relatorio)
+		await _apertar(jogo.hud._acao)
+	await _quadros(12)
+	if jogo.pergunta.visible:
+		jogo.pergunta.hide()
+		jogo._fechar_paineis()
+		jogo._dormir(true)
+	for i in 1200:
+		await get_tree().process_frame
+		if not jogo._dormindo and m.relogio.dia > dia:
+			break
+	_igual(m.relogio.dia, dia + 1, "outro dia")
+	await _quadros(90)
+	var casa := JSON.stringify(m.casa.para_dados())
+	_fechar()
+	# volta: a mesma pessoa, a mesma casa, o mesmo dia
+	jogo = load("res://principal.tscn").instantiate()
+	add_child(jogo)
+	await _quadros(30)
+	m = jogo.mundo
+	_certo(not (jogo.telas[&"criar"] as PainelCriar).visible, "nao pergunta de novo")
+	_igual([m.aparencia.corpo, m.aparencia.olhos, m.aparencia.cabelo, m.aparencia.nome], cara, "a mesma pessoa")
+	_igual(m.aparencia.veste, veste, "a mesma roupa")
+	_igual(jogo.heroi._corpo.aparencia.veste, veste, "vestida nela")
+	_igual([JSON.stringify(m.casa.para_dados()), m.relogio.dia], [casa, dia + 1], "a mesma casa, no dia seguinte")
+	_fechar()

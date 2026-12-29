@@ -25,13 +25,53 @@ static func virar(a: Aparencia, quem: int) -> void:
 	a.mudou.emit()
 
 
-## criar=<cena>: corpo, rosto, cabelo, roupa-<vaga>, nome, nome-teclado · gente-<0..5> · guarda-<vaga>, guarda-prova, guarda-pinta, guarda-pobre · loja-<vaga>, loja-prova, loja-tranca, loja-pobre · fim
+## Uma folha com cada pose de cada acao da fazenda, vista da camera do jogo, com a pessoa `quem`.
+static func acoes(jogo: Node, quem: int) -> void:
+	virar(jogo.mundo.aparencia, quem)
+	var t := jogo.get_tree()
+	var folha := Image.create_empty(12 * 133, 5 * 144, false, Image.FORMAT_RGB8)
+	var h: Personagem = jogo.heroi
+	var linha := 0
+	jogo.hud._area.hide()
+	for x: Array in [[&"cavar", "Enxada"], [&"plantar", "Saquinho"], [&"regar", "Regador"], [&"colher", ""], [&"consertar", "Martelo"]] if not jogo.get_meta(&"mais", false) else \
+			[[&"comer", "Item_pao"], [&"entregar", "Item_queijo"], [&"carinho", ""], [&"lanterna", "Lanterna"], [&"comemorar", ""]]:
+		h.levar(jogo._lugar_porta + Vector2(3.0, 2.6))
+		await t.process_frame
+		h.agir(x[0], h.lugar() + Vector2(0.35, 0.8), x[1], Callable())
+		var coluna := 0
+		while h.ocupado() and coluna < 12:
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var foto := jogo.get_viewport().get_texture().get_image()
+			RenderingServer.render_loop_enabled = false
+			var c: Vector2 = jogo.ambiente.camera.unproject_position(h.position + Vector3(0, 0.75, 0))
+			var r := foto.get_region(Rect2i(Vector2i(c) - Vector2i(120, 135), Vector2i(240, 260)))
+			r.resize(133, 144, Image.INTERPOLATE_LANCZOS)
+			r.convert(Image.FORMAT_RGB8)
+			folha.blit_rect(r, Rect2i(0, 0, 133, 144), Vector2i(coluna * 133, linha * 144))
+			coluna += 1
+			var era := h._corpo.em_pose()
+			while h.ocupado() and h._corpo.em_pose() == era:
+				await t.process_frame
+		linha += 1
+	var f := TextureRect.new()
+	f.texture = ImageTexture.create_from_image(folha)
+	f.set_anchors_preset(Control.PRESET_FULL_RECT)
+	jogo.hud.raiz.add_child(f)
+
+
+## criar=<cena>: acoes-<0..5>: folha das acoes · corpo, rosto, cabelo, roupa-<vaga>, nome, nome-teclado · gente-<0..5> · guarda-<vaga>, guarda-prova, guarda-pinta, guarda-pobre · loja-<vaga>, loja-prova, loja-tranca, loja-pobre · fim
 static func cena(jogo: Node, nome: String) -> void:
 	var m: Mundo = jogo.mundo
 	var a := m.aparencia
 	var p := nome.split("-")
 	var q := p[1] if p.size() > 1 else ""
 	var t := jogo.get_tree()
+	if p[0] in ["acoes", "gestos"]:
+		jogo.set_meta(&"mais", p[0] == "gestos")
+		await acoes(jogo, int(q))
+		return
 	var tela: PainelCriar = jogo.telas[&"criar"]
 	var primeira := p[0] in ["corpo", "rosto", "cabelo", "roupa", "nome", "fim"]
 	if not primeira:

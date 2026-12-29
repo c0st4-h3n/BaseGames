@@ -36,21 +36,41 @@ static func entrar(jogo: Node) -> void:
 			return
 
 
-## casa=<cena>[,<cena>]: vazia, cheia, noite, tarde, outono, inverno, papel-1..5, sentado, deitado, visita, arrumar, arrumar-pegar, arrumar-cor, arrumar-parede, arrumar-piso
+## Quanto se desenha agora: fora, dentro, arrumando e criando o personagem.
+static func pesar(jogo: Node, onde: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	var t := jogo.get_tree()
+	for i in 12:
+		await t.process_frame
+	var chamadas := 0
+	var triangulos := 0
+	var cpu := 0.0
+	for i in 20:
+		await RenderingServer.frame_post_draw
+		chamadas = maxi(chamadas, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+		triangulos = maxi(triangulos, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+		cpu += Performance.get_monitor(Performance.TIME_PROCESS)
+	RenderingServer.render_loop_enabled = false
+	print("GPU peso %-10s %4d chamadas  %7d triangulos  %4d ouvintes do Compasso  %5d nos" % [onde, chamadas, triangulos, Compasso.bateu.get_connections().size(), t.get_node_count()])
+
+
+## casa=<cena>[,<cena>]: peso (mede e escreve), vazia, cheia, noite, tarde, outono, inverno, papel-1..5, sentado, deitado, visita, arrumar, arrumar-pegar, arrumar-cor, arrumar-parede, arrumar-piso
 static func cena(jogo: Node, nome: String) -> void:
 	var m: Mundo = jogo.mundo
 	var p := nome.split("-")
 	var d: PorDentro = jogo.por_dentro
 	var t := jogo.get_tree()
-	m.economia.moedas = 740
 	m.economia.mochila["tinta"] = 5
-	if p[0] in ["outono", "inverno", "verao"]:
-		m.relogio.dia = {"verao": 20, "outono": 33, "inverno": 48}[p[0]]
 	if p[0] != "vazia":
 		com_lembranca(m)
 		mobiliar(m)
+	m.economia.moedas = 740
+	if p[0] in ["primavera", "outono", "inverno"]:
+		m.relogio.dia = {"primavera": 6, "outono": 33, "inverno": 48}[p[0]]
 	m.relogio.passos = int(m.relogio.duracao_dia * {"noite": 0.97, "tarde": 0.72}.get(p[0], 0.3))
 	jogo._olhar_o_ceu()
+	if p[0] == "peso":
+		await pesar(jogo, "fora")
 	await entrar(jogo)
 	jogo.heroi.levar(d.chao.origem + Vector2(0.4, 0.6))
 	if "papel" in m.casa and p.size() > 1 and p[0] == "papel":
@@ -59,6 +79,13 @@ static func cena(jogo: Node, nome: String) -> void:
 		m.casa.cor = int(p[3])
 		m.casa.mudou.emit()
 	match p[0]:
+		"peso":
+			await pesar(jogo, "dentro")
+			d.arrumar()
+			await pesar(jogo, "arrumando")
+			jogo._fechar_paineis()
+			jogo._abrir_tela(&"criar", {primeira = false})
+			await pesar(jogo, "criando")
 		"sentado":
 			d.usar(m.casa.moveis[Vector2i(5, 2) if p.size() < 2 else Vector2i(3, 4)])
 		"deitado":

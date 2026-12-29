@@ -11,6 +11,7 @@ const INICIAL := {
 }
 const DO_CORPO: Array[String] = ["Corpo_cabeca", "Corpo_maos", "Corpo_bracos", "Corpo_tronco", "Corpo_quadril", "Corpo_pernas", "Corpo_pes"]
 const PARTES: Array[String] = ["cabeca", "tronco", "pernas", "pes", "extra"]
+const SOLTA := Vector3(0.0, 0.10, 0.08)         ## onde a peca do Acervo fica, a partir do osso da mao
 const FERRAMENTAS: Array[String] = ["Enxada", "Regador", "Saquinho", "Lanterna", "Martelo", "Cesta"]
 
 static var _pecas: Dictionary[String, Array] = {}       ## nome -> [malha, amarracao]
@@ -20,6 +21,7 @@ var aparencia := {}                             ## a ultima vestida, ja completa
 var _esqueleto: Skeleton3D
 var _player: AnimationPlayer
 var _vagas: Dictionary[String, MeshInstance3D] = {}     ## um no por lugar: trocar de roupa so troca a malha
+var _solta: MeshInstance3D                      ## peca do Acervo na mao; so nasce se alguem segurar uma
 var _escala: Dictionary[int, Vector3] = {}      ## osso -> quanto o tipo de corpo estica
 var _anim := &""
 var _pose := 0.0
@@ -196,9 +198,23 @@ func rosto(fechado := false, boca_aberta := false) -> void:
 	_malha("Boca", "Boca_aberta" if boca_aberta else "Boca_sorriso")
 
 
-## O que vai na mao: uma de FERRAMENTAS, ou "" para mao vazia.
+## O que vai na mao: uma de FERRAMENTAS, uma peca do Acervo (a comida, um presente) ou "" para mao vazia.
 func na_mao(malha := "") -> void:
 	_malha("Mao", malha)
+	var solta := malha != "" and not _vagas["Mao"].visible and Acervo.tem(malha)
+	if solta and _solta == null:
+		var a := BoneAttachment3D.new()
+		_esqueleto.add_child(a)
+		a.bone_name = "mao_E"
+		_solta = MeshInstance3D.new()
+		_solta.material_override = Materiais.fresca()
+		_solta.position = SOLTA
+		_solta.scale = Vector3.ONE * 0.8
+		a.add_child(_solta)
+	if _solta != null:
+		_solta.visible = solta
+		if solta:
+			_solta.mesh = Acervo.malha(malha)
 
 
 func _peca_da_roupa(id: String) -> String:

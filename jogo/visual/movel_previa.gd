@@ -45,7 +45,7 @@ func por(id: String, q: Vector2i, giro: int, cabe: bool) -> void:
 	if _mao == null:
 		return
 	var c := MovelPecas.meio(q)
-	_mao.position = Vector3(c.x, 0.06, c.y)
+	_mao.position = Vector3(c.x, 0.06 if cabe else 0.5, c.y) # onde nao cabe, ela fica no ar, por cima do que esta la
 	_mao.rotation.y = MovelPecas.girado(giro)
 	_tinta.set_shader_parameter(&"tinta", Color(Estilo.VERDE, 0.78) if cabe else Color(Estilo.CORAL, 0.78))
 

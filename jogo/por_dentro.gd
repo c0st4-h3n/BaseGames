@@ -23,8 +23,8 @@ const ESTACOES: Array[Array] = [["festa_luau", "Moda da beira do rio"], ["festa_
 const USOS := {
 	"cadeira": {nome = "Sentar", icone = "sentar"}, "sofa": {nome = "Sentar", icone = "sentar"},
 	"radio": {nome = "Música", icone = "musica", gesto = &"colher", som = "toque"},
-	"mesa_jantar": {nome = "Lanchar", icone = "broa", gesto = &"comer", som = "mesa", frases = ["Broa com café. Agora vai.", "Comer em casa tem outro gosto.", "Sobrou farelo. Do bom."]},
-	"geladeira": {nome = "Beliscar", icone = "queijo", gesto = &"comer", som = "abrir", frases = ["Só um pedacinho.", "A luz da geladeira continua acendendo.", "O pinguim viu tudo."]},
+	"mesa_jantar": {nome = "Lanchar", icone = "broa", gesto = &"comer", mao = "Item_pao", som = "mesa", frases = ["Broa com café. Agora vai.", "Comer em casa tem outro gosto.", "Sobrou farelo. Do bom."]},
+	"geladeira": {nome = "Beliscar", icone = "queijo", gesto = &"comer", mao = "Item_queijo", som = "abrir", frases = ["Só um pedacinho.", "A luz da geladeira continua acendendo.", "O pinguim viu tudo."]},
 	"fogao_lenha": {nome = "Passar café", icone = "fogao_lenha", gesto = &"conversar", som = "forno_laco", frases = ["Cheirinho de café pela casa inteira.", "O fogo está bom. Deixa quieto."]},
 	"relogio_cuco": {nome = "Ver a hora", icone = "relogio_cuco", gesto = &"acenar", som = "passarinho"},
 	"aquario": {nome = "Dar comida", icone = "aquario", gesto = &"plantar", som = "colher", frases = ["Ele veio até o vidro.", "Comeu tudo e fingiu que não.", "O peixe deu uma volta de alegria."]},
@@ -396,7 +396,8 @@ func _procurar(lugar: Vector2, frente: Vector2) -> Dictionary:
 		var p: Vector2 = x[2]
 		var d := l.distance_to(p)
 		var olha := frente.dot((p - l).normalized())
-		if d > PERTO + (0.25 if x[1] in ["cama", "sofa", ""] else 0.0) or (olha < 0.25 and d > 0.7):
+		var folga := 0.25 if x[1] in ["cama", "sofa", ""] else 0.0 # movel grande se alcanca de mais longe
+		if d > PERTO + folga or (olha < 0.25 and d > 0.7 + folga):
 			continue
 		var peso := d - olha * 0.35
 		if peso < menor:
@@ -567,7 +568,7 @@ func seguir(quem: Vector3, delta: float) -> void:
 		if _deitado:
 			_deitar()
 	if painel.visible:
-		quarto.olhar(painel.sobra(), delta)
+		quarto.olhar(painel.sobra(), delta, maxf(painel.area.global_position.x - 40.0, 0.0)) # a parede pode ficar embaixo do furo; o movel nao
 	else:
 		quarto.seguir(_no_quarto(quem), delta)
 	_ver_a_hora()
