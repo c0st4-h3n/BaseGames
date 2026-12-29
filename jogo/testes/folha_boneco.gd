@@ -2,7 +2,7 @@ extends Node3D
 ## Folha de bonecos lado a lado, com a luz do jogo, para conferir de olho. Precisa de tela (xvfb-run serve).
 ## Uso: godot --path jogo res://testes/folha_boneco.tscn -- saida=/tmp/a.png que=variados|roupas|cabelos|chapeus|rostos|corpos|pele|gesto
 ##      que=conjuntos conjuntos=avental+capa_chuva+bermuda,capa_guara+sueter gestos=parado:0:28,sentar:0:200 (gesto:pose:giro)
-##      gesto=cavar (com que=gesto)  giro=-28  incl=32  colunas=6  lado=260  veste=id,id  cabelo=2 ...  so=id,id
+##      gesto=cavar (com que=gesto)  giro=-28  incl=32  colunas=6  lado=260  veste=id,id  cabelo=2 ...  so=id,id  cores=id:3,id:0
 
 var a := {}
 var lista: Array[Array] = []                    ## [nome, aparencia, gesto, pose]
@@ -19,6 +19,8 @@ func _ready() -> void:
 			base[campo] = int(a[campo])
 	if a.has("veste"):
 		base.veste = _veste((a.veste as String).split(","))
+	for x: String in (a.get("cores", "") as String).split(",", false): # cores=gorro_novelo:3,boina:0
+		base.get_or_add("cores", {})[x.get_slice(":", 0)] = int(x.get_slice(":", 1))
 	match a.get("que", "variados"):
 		"variados":
 			_variados()

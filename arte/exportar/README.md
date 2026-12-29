@@ -35,7 +35,7 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 | `glb.py` | Escreve o `.glb` |
 | `texturas.py` | Massa com marca de dedo e massa seca rachada |
 | `inimigos.py`, `vaca.py` | Poses por troca de malha |
-| `personagem.py`, `cabelos.py`, `roupas.py` | O personagem em peças: esqueleto, gestos, o que vai na mão, 8 cabelos e 40 roupas; e `roupas.json` (o que cada uma esconde, e se é larga, passa por baixo ou se vê de costas). `conferir_personagem.py` confere |
+| `personagem.py`, `cabelos.py`, `roupas.py` | O personagem em peças: esqueleto, gestos, o que vai na mão, 8 cabelos e 44 roupas; e `roupas.json` (o que cada uma esconde, e se é larga, passa por baixo ou se vê de costas). `conferir_personagem.py` confere |
 | `cenario.py` | Peças do cenário e `cenario.json` (a prova de velocidade usa os dois: não mexer) |
 | `fazenda.py` (com `obras.py`) | Peças do Marco 1: terra, brotos, colheita, caixote, mira, seta, caminho, flor leve. Em `obras.py`, o cata-vento, o toco, as fitas e as pilhas; e `obras.json` com o pino do galo |
 | `maquinas.py` | Peças do Marco 2: máquinas, esteiras, defesa, itens, marcas do ataque, enfeites; e `maquinas.json` com os pontos de encaixe |
