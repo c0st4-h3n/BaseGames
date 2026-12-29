@@ -115,6 +115,7 @@ func _ready() -> void:
 			guia.feitos[x[0]] = x[1]
 		guia.feitos[&"construiu_besta"] = 1
 		guia.feitos[&"colheu_de_novo"] = 1
+		guia.feitos[&"pos_na_mesa"] = 1         # a mesa ja vem posta: a dica comeca pela banca cheia
 	elif guardado.get("mundo") is Dictionary and mundo.de_dados(guardado.mundo):
 		var l: Variant = guardado.get("lugar")
 		if l is Array and l.size() == 2 and l[0] is float and l[1] is float:

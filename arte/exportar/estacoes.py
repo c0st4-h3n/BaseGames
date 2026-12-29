@@ -15,7 +15,7 @@ from inimigos import fraturar
 from maquinas import caco_chato
 
 CORES = dict(CORES_CASAS, copa_primavera='#66B366', copa2_primavera='#3E9270', copa_verao='#3F9A4E', copa2_verao='#2F8259', copa_outono='#D98A3A', copa_outono2='#E8AE45', copa2_outono='#A9893C', copa2_outono2='#C67A35', copa_inverno='#8FB0A6', copa_inverno2='#A9C6C4', copa2_inverno='#5F8F86',
-             ipe_rosa='#E77FB0', ipe_rosa2='#F3A3C6', ipe_verao='#5DA552', ipe_outono='#A8783A', galho='#7B5236', galho_frio='#7C6257', tufo_verao='#8FD05A', tufo_outono='#D8B24E', tufo_inverno='#A8C4A4', cacho='#F3D9A8', acerola='#D6433B', manga='#F2A53C',
+             ipe_rosa='#E77FB0', ipe_rosa2='#F3A3C6', ipe_verao='#5DA552', ipe_outono='#A8783A', galho='#7B5236', galho_frio='#7C6257', tufo_verao='#8FD05A', tufo_outono='#D8B24E', tufo_inverno='#A8C4A4', cacho='#FFF0CF', acerola='#D6433B', manga='#F2A53C',
              capa='#FFFFFF', barro1='#A8714B', barro2='#8F5E42', barro3='#BE8658', limo='#7FA65A', rocha='#A3A5A8', rocha2='#8C9097', feno='#E0B95C', agua_luz='#9BE0EE', seco_claro='#E4D6BD', cogumelo='#D9483B', seco_pau='#CDB48F', seco_pau2='#A98D6C')
 E4 = ('primavera', 'verao', 'outono', 'inverno')
 C1 = [((0, 0, 2.05), .82), ((.62, -.12, 1.75), .56), ((-.62, .05, 1.7), .58), ((.15, -.55, 1.62), .52), ((-.1, .5, 1.75), .55), ((.1, .05, 2.55), .52)]
@@ -63,9 +63,15 @@ def arvore(e):
     else: tronco('galho_frio', True); copa('copa_inverno', [((.76, -.17, 2.08), .27), ((-.78, .10, 2.04), .28), ((.11, .02, 2.74), .30), ((-.36, .22, 2.36), .22), ((.17, -.48, 2.00), .22)], 330, (1.1, 1.1, .72), .07); copa('copa_inverno2', [((1.0, .06, 1.90), .20), ((-1.02, -.09, 1.86), .20), ((.30, -.02, 2.52), .17)], 150, (1.1, 1.1, .72), .07)
 
 
+def cacho(p, r, cor_, M, m):
+    """Cacho de flor em pe: bolinhas que diminuem ate a ponta. Com ponta fina parecia espinho."""
+    d = (m + V((0, -.30, .85))).normalized(); l = d.cross(V((0, 1, 0))).normalized(); f = d.cross(l)
+    bolinhas(cor_, [(p + d * .02 + l * .070, .080), (p + d * .02 - l * .070, .076), (p + d * .075 - f * .035, .078), (p + d * .165, .060)], 'cacho'); bolinhas('amarelo', [(p + d * .245, .040)], 'cacho')
+
+
 def mangueira(e):
-    if e == 'primavera':           # florada da mangueira: cachos claros em pe
-        tronco(); c = copa('copa2_primavera', C1, 950); enfeitar([c], 13, .13, ('cacho',), 8, faz=lambda p, r, c_, M, m: espigas(c_, [(p - m * .05 + V((d, 0, 0)), p + (m + V((d * 3, -.1, .75))).normalized() * .30) for d in (-.045, .045)], .062, 'cacho'))
+    if e == 'primavera':           # florada da mangueira: cachos de bolinha, claros, em pe
+        tronco(); c = copa('copa2_primavera', C1, 950); enfeitar([c], 10, .18, ('cacho',), 8, faz=cacho)
     elif e == 'verao': tronco(); copa('copa2_verao', [(p, r * 1.07) for p, r in C1], 1100); frutas('manga', MANGAS + ((-.62, -.72, 2.12), (.62, -.60, 2.28), (-.12, -.95, 2.0)), .135)
     elif e == 'outono': tronco(galhos=True); copa('copa2_outono', [((0, 0, 2.18), .62), ((.68, -.12, 1.84), .46), ((-.70, .06, 1.80), .48), ((-.1, .42, 1.95), .40)], 720); copa('copa2_outono2', [((.14, -.46, 1.80), .36), ((.20, .02, 2.62), .36), ((-.40, -.20, 2.40), .26)], 330, voxel=.08); no_chao(10, ('copa2_outono', 'copa2_outono2'), 6)
     else: tronco('galho_frio', True); copa('copa2_inverno', [((.02, 0, 2.18), .52), ((.70, -.12, 1.88), .38), ((-.72, .06, 1.84), .40), ((.10, .04, 2.66), .34)], 620); copa('copa_inverno', [((.14, -.46, 1.92), .27), ((-.36, .16, 2.40), .24), ((1.0, .04, 1.92), .18)], 190, (1.1, 1.1, .74), .07)
