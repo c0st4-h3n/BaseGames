@@ -14,6 +14,7 @@ const PASTA := "res://arte/moradores/%s.glb"
 const FICHA := "res://arte/moradores/moradores.json"
 const PARTES: Array[String] = ["Corpo", "Olhos_abertos", "Olhos_fechados", "Boca_sorriso", "Boca_aberta", "Oficio"]
 const DE_CIMA: Array[String] = ["cabeca", "chapeu", "orelha_E", "orelha_D", "braco_E", "antebraco_E", "mao_E", "braco_D", "antebraco_D", "mao_D"] ## o que troca quando o gesto e so da cintura para cima
+const INVENTADOS: Array[StringName] = [&"palma", &"rir", &"martelo", &"carrega"]
 const GIRA := 0.42                              ## quanto vira numa pose, andando
 const RODA := 0.62                              ## e parado no lugar
 const NO_CHAO := 0.02                           ## pe mais baixo que isto esta apoiado
@@ -31,6 +32,7 @@ var sentado := false
 var dorme := false                              ## olho fechado
 var fala := false                               ## a boca bate com a voz
 var carrega := false                            ## anda com as duas maos na frente, segurando o item
+var pressa := false                             ## corre: tres poses em cada duas batidas
 var desvio := Vector2.ZERO                      ## para que lado sair do caminho de outro vizinho
 var espera := 0                                 ## poses em que fica parado, dando passagem
 var _lugar := Vector2.ZERO
@@ -38,7 +40,7 @@ var _molde := {}
 var _esqueleto := Skeleton3D.new()
 var _corpo := MeshInstance3D.new()
 var _item: MeshInstance3D
-var _na_mao := ""                               ## "" = nas duas maos; "mao_D" = so na direita
+var _na_mao := &"maos"
 var _nome := &""                                ## o clipe de agora e a pose
 var _c := {}
 var _k := 0
@@ -49,6 +51,7 @@ var _batendo := false
 var _cima := &""                                ## o gesto da cintura para cima
 var _kc := 0
 var _cima_vezes := 0
+var _fase_cima := Callable()                    ## quem marca o tempo do gesto de cima: a musica da festa
 var _pe := -1                                   ## o pe que esta cravado: 0 esquerdo, 1 direito, 2 os dois
 var _cravo := Vector2.ZERO                      ## e onde
 var _solto := -1                                ## o pe que esta no ar por conta de virar
@@ -196,6 +199,9 @@ static func _indices(b: PackedByteArray, vertices: int) -> PackedInt32Array:
 static func clipe(m: Dictionary, quem: String, nome: StringName) -> Dictionary:
 	if m.clipes.has(nome):
 		return m.clipes[nome]
+	if nome in INVENTADOS:
+		m.clipes[nome] = _inventar(m, quem, nome)
+		return m.clipes[nome]
 	var a: Animation = m.anim[nome]
 	var n := maxi(roundi(a.length * 12.0), 1)
 	var ossos: int = m.n
@@ -237,6 +243,69 @@ static func clipe(m: Dictionary, quem: String, nome: StringName) -> Dictionary:
 	if nome == &"andar":
 		_medir_passo(c, float(ficha_de(quem).passada))
 	m.clipes[nome] = c
+	return c
+
+
+## Gestos da cintura para cima que o Blender nao fez, montados com poses que ele fez: palma, rir, martelo e carregar.
+static func _inventar(m: Dictionary, quem: String, nome: StringName) -> Dictionary:
+	var ossos: int = m.n
+	var pr := clipe(m, quem, &"presente")
+	var alto := clipe(m, quem, &"comemorar")
+	var solto := clipe(m, quem, &"parado")
+	var ix: Dictionary = m.indice
+	var junta := 0
+	var aberta := 0
+	var menor := INF
+	var maior := 0.0
+	for k: int in pr.n:                         # as maos mais juntas e as mais abertas, sempre na frente do corpo
+		var a: Vector3 = pr.p[k * ossos + int(ix.mao_E)]
+		var b: Vector3 = pr.p[k * ossos + int(ix.mao_D)]
+		if minf(a.z, b.z) < 0.2:
+			continue
+		var d := a.distance_to(b)
+		if d < menor:
+			menor = d
+			junta = k
+		if d > maior:
+			maior = d
+			aberta = k
+	var topo := 0
+	for k: int in alto.n:
+		if alto.p[k * ossos + int(ix.mao_D)].y > alto.p[topo * ossos + int(ix.mao_D)].y:
+			topo = k
+	var poses := []                             # [clipe, pose, clipe, pose, quanto do segundo]
+	match nome:
+		&"palma": poses = [[pr, junta, pr, aberta, 0.0], [pr, junta, pr, aberta, 0.12], [pr, junta, pr, aberta, 0.6], [pr, junta, pr, aberta, 1.0], [pr, junta, pr, aberta, 1.0], [pr, junta, pr, aberta, 0.5]]
+		&"martelo":
+			for x: float in [0.0, 0.0, 0.1, 0.6, 1.0, 1.0, 0.85, 0.35]:
+				poses.append([alto, topo, pr, junta, x])
+		&"rir":
+			for x: float in [0.0, 0.5, 1.0, 0.5]:
+				poses.append([solto, 0, pr, aberta, 0.25 + 0.2 * x])
+		_: poses = [[pr, junta, pr, junta, 0.0]]
+	var c := {nome = nome, n = poses.size(), p = PackedVector3Array(), r = [] as Array[Quaternion], e = PackedVector3Array(), olhos = PackedByteArray(), boca = PackedByteArray(), item = PackedFloat32Array()}
+	for k in poses.size():
+		var x: Array = poses[k]
+		for i in ossos:
+			var f: Dictionary = x[0]
+			var g: Dictionary = x[2]
+			var a: int = int(x[1]) * ossos + i
+			var b: int = int(x[3]) * ossos + i
+			var q: float = x[4]
+			if nome == &"martelo" and not (m.ossos[i] as String).ends_with("_D") or i == ix.cabeca or i == ix.chapeu:
+				f = solto
+				g = solto
+				a = i
+				b = i
+			c.p.append((f.p[a] as Vector3).lerp(g.p[b], q))
+			var giro := (f.r[a] as Quaternion).slerp(g.r[b], q)
+			if nome == &"rir" and i == ix.cabeca:
+				giro = giro * Quaternion(Vector3.RIGHT, -0.10 - 0.16 * (k % 2))
+			c.r.append(giro)
+			c.e.append((f.e[a] as Vector3).lerp(g.e[b], q))
+		c.olhos.append(1 if nome in [&"palma", &"rir"] else 0)
+		c.boca.append(1 if nome == &"palma" or (nome == &"rir" and k % 2 == 0) else 0)
+		c.item.append(lerpf(-0.45, 1.5, x[4]))
 	return c
 
 
@@ -354,8 +423,8 @@ func livre() -> bool:
 	return fila.is_empty()
 
 
-## O item que ele mostra: nas duas maos ou so na direita.
-func segurar(malha: Mesh, so_na_direita := false) -> void:
+## O que ele leva: &"maos" (as duas, na frente), &"martelo" ou &"mala" (na direita). `null` larga.
+func segurar(malha: Mesh, como := &"maos") -> void:
 	if malha == null:
 		if _item != null:
 			_item.hide()
@@ -366,7 +435,7 @@ func segurar(malha: Mesh, so_na_direita := false) -> void:
 		_item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_item)
 	_item.mesh = malha
-	_na_mao = "mao_D" if so_na_direita else ""
+	_na_mao = como
 	_item.show()
 
 
@@ -382,12 +451,15 @@ func passo(ve := true) -> void:
 	if _passagem > 0:
 		_passagem -= 1
 	_batendo = true
-	if fila.is_empty():
-		_seguir()
-	elif _agir(fila[0], ve):
-		fila.pop_front()
+	for vez in 2 if pressa and Compasso.n % 2 == 0 and andando() else 1:
+		if fila.is_empty():
+			_seguir()
+		else:
+			var a := fila[0]
+			if _agir(a, ve) and not fila.is_empty() and is_same(fila[0], a):   # quem chamou pode ter trocado a fila
+				fila.pop_front()
 	if _cima != &"":
-		_kc += 1
+		_kc = (_kc + 1) if not _fase_cima.is_valid() else int(_fase_cima.call() * int(clipe(_molde, id, _cima).n))
 		var n: int = clipe(_molde, id, _cima).n
 		if _kc >= n:
 			_kc = 0
@@ -440,9 +512,13 @@ func _agir(a: Dictionary, ve: bool) -> bool:
 			return a.t >= a.falta
 		&"ficar":                               # `poses` negativo: ate mandarem outra coisa
 			if a.t == 0:
-				if a.has("cima"):
-					_por_cima(a.cima, -1)
+				_por_cima(a.get("cima", &""), -1)
+				_fase_cima = a.get("fase_cima", Callable())
 				_por(a.nome, int(a.get("de", 0)))
+				sentado = _nome == &"sentar"
+			elif a.has("fase") and not _segura:     # danca no tempo da musica
+				_pe = -1
+				_k = int((a.fase as Callable).call() * int(_c.n)) % int(_c.n)
 			else:
 				_seguir()
 			dorme = a.get("dorme", false)
@@ -455,11 +531,8 @@ func _agir(a: Dictionary, ve: bool) -> bool:
 			(a.f as Callable).call()
 			_seguir()
 			return true
-		&"sumir":
-			hide()
-			return true
-		&"nascer":
-			show()
+		&"levar":
+			levar(a.p, giro)
 			return true
 	return true
 
@@ -571,7 +644,7 @@ func _pular(a: Dictionary) -> bool:
 		a.de_giro = giro
 		a.de_alto = chao
 		var longe: float = _lugar.distance_to(a.p)
-		a.ar = clampi(roundi(longe / 0.3), 2, 5)
+		a.ar = int(a.get("ar", clampi(roundi(longe / 0.3), 2, 5)))
 		a.pico = maxf(maxf(chao, a.alto) - chao, 0.0) + 0.16 + longe * 0.12 + float(a.get("por_cima", 0.0))
 		if _nome != &"sentar":
 			_por(&"parado")
@@ -581,7 +654,7 @@ func _pular(a: Dictionary) -> bool:
 	if a.t <= a.ar:
 		var f: float = float(a.t) / (a.ar + 1.0)
 		_lugar = (a.de as Vector2).lerp(a.p, f)
-		giro = lerp_angle(a.de_giro, a.giro, f)
+		giro = wrapf(lerp_angle(a.de_giro, a.giro, f) + float(a.get("volta", 0.0)) * f, -PI, PI)
 		chao = lerpf(a.de_alto, a.alto, f)
 		_salto = float(a.pico) * 4.0 * f * (1.0 - f)
 		_solto = 2
@@ -639,9 +712,37 @@ func _por(nome: StringName, de := 0) -> void:
 		sentado = false
 
 
-## Um gesto por cima do que estiver fazendo, uma vez. Sentado, so da cintura para cima.
-func gesto(nome: StringName, vezes := 1) -> void:
+## Ja sentado, ou em pe, sem passar pela pose do meio.
+func assentar(nome: StringName, cima := &"") -> void:
+	_nome = &""
+	_cima = &""
+	_por(nome)
+	_passagem = 0
+	_segura = false
+	sentado = nome == &"sentar"
+	if cima != &"":
+		_por_cima(cima, -1)
+
+
+## O maior dos gestos: pula, da a volta no ar e cai comemorando.
+func rodopiar() -> void:
 	if sentado:
+		_por_cima(&"comemorar", 3)
+		return
+	_cima = &""
+	var resto := fila.duplicate()
+	var r: Array[Dictionary] = []
+	for i in 2:
+		r.append({faz = &"pular", p = _lugar, giro = giro, alto = chao, volta = TAU, ar = 6, por_cima = 0.34, gesto = true})
+	r.append({faz = &"clipe", nome = &"comemorar", vezes = 3, gesto = true})
+	if not resto.is_empty() and resto[0].faz == &"ficar":
+		resto[0].t = -1
+	fila.assign(r + resto)
+
+
+## Um gesto por cima do que estiver fazendo, uma vez. Sentado ou na bancada, so da cintura para cima.
+func gesto(nome: StringName, vezes := 1) -> void:
+	if sentado or _nome == &"trabalhar" or nome in [&"palma", &"rir"]:
 		_por_cima(nome, vezes)
 		return
 	_cima = &""
@@ -667,7 +768,7 @@ func em_gesto() -> bool:
 
 
 func _por_cima(nome: StringName, vezes: int) -> void:
-	if nome == &"" or not _molde.anim.has(nome):
+	if nome == &"" or not (_molde.anim.has(nome) or nome in INVENTADOS):
 		_cima = &""
 		return
 	if nome == _cima and _cima_vezes < 0:
@@ -770,8 +871,8 @@ func _vestir_pose() -> void:
 	var olhos: int = _c.olhos[_k]
 	var boca: int = _c.boca[_k]
 	if _cima != &"" or carrega:
-		var c := clipe(m, id, _cima if _cima != &"" else &"presente")
-		var oc: int = (_kc if _cima != &"" else mini(9, int(c.n) - 1)) * ossos
+		var c := clipe(m, id, _cima if _cima != &"" else &"carrega")
+		var oc: int = (_kc if _cima != &"" else 0) * ossos
 		# o tronco desce ao sentar: os bracos descem junto
 		var desce := Vector3(0, p[o + int(ix.tronco)].y - (c.p as PackedVector3Array)[oc + int(ix.tronco)].y, 0)
 		for i: int in m.cima:
@@ -862,9 +963,15 @@ func _ligar(parte: String, sim: bool) -> void:
 
 func _levar_item(ix: Dictionary) -> void:
 	var c := Transform3D(Basis(_esqueleto.get_bone_pose_rotation(ix.corpo)).scaled_local(_esqueleto.get_bone_pose_scale(ix.corpo)), _esqueleto.get_bone_pose_position(ix.corpo))
-	if _na_mao != "":
-		var i: int = ix[_na_mao]
-		_item.transform = c * Transform3D(Basis(_esqueleto.get_bone_pose_rotation(i)), _esqueleto.get_bone_pose_position(i))
+	if _na_mao != &"maos":
+		var p := c * _esqueleto.get_bone_pose_position(ix.mao_D)
+		if _na_mao == &"mala":
+			_item.transform = Transform3D(Basis(Vector3.UP, PI / 2), p - Vector3(0, minf(0.37, p.y), 0))
+		else:
+			var tomba := 0.9
+			if _cima == &"martelo":
+				tomba = clipe(_molde, id, _cima).item[_kc]
+			_item.transform = Transform3D(Basis(Vector3.RIGHT, tomba), p + Vector3(0, 0.02, 0.05))
 	else:
 		var m := (_esqueleto.get_bone_pose_position(ix.mao_E) + _esqueleto.get_bone_pose_position(ix.mao_D)) * 0.5
 		_item.transform = Transform3D(Basis.IDENTITY, c * (m + Vector3(0, -0.02, 0.1)))

@@ -55,3 +55,37 @@ func teste_o_pe_nao_escorrega() -> void:
 		print("     %-9s %4d poses, %.2f m, pior %.1f cm, volta %.3f de %.3f" % [id, poses, andou, pior * 100, Vizinho.clipe(v._molde, id, &"andar").volta, passada * Vizinho.clipe(v._molde, id, &"andar").n / 12.0])
 		v.free()
 
+
+
+# ------------------------------------------------------------------ na vila
+var Fotos: GDScript = load("res://testes/foto_vizinhos.gd")
+
+
+## Uma vila com esta gente, na hora pedida do dia (0 a 1; mais que 1 e noite).
+func _vila(quem: Array, hora := 0.35, dia := 20) -> VilaViva:
+	await _abrir()
+	Fotos.povoar(jogo, quem, 2, dia)
+	return _na_hora(hora)
+
+
+func _na_hora(hora: float) -> VilaViva:
+	var m: Mundo = jogo.mundo
+	m.relogio.passos = int(hora * m.relogio.duracao_dia)
+	jogo.vila_viva.refazer()
+	return jogo.vila_viva
+
+
+func _batidas(n: int) -> void:
+	for i in n:
+		Compasso.n += 1
+		Compasso.bateu.emit(Compasso.n)
+
+
+func teste_abre_com_todos() -> void:
+	var vv := await _vila(TODOS)
+	_igual(vv.gente.size(), 12, "quantos na tela")
+	_batidas(400)
+	for id in vv.gente:
+		var o: Dictionary = jogo.mundo.vila.onde(id)
+		print("     ", id, " ", o, " ", vv.gente[id].lugar(), " ", vv.gente[id].fazendo(), " ", vv.sei[id].fim)
+	_fechar()

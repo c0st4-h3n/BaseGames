@@ -1,40 +1,427 @@
 class_name VilaViva
 extends Node3D
 ## Os vizinhos na tela: onde cada um esta, andando, trabalhando, conversando. Le `mundo.vila` e nunca muda nada nela.
-## BASE: o contrato esta em docs/V1_TELAS.md; o corpo e da frente dos vizinhos.
+##
+## `vila.onde(id)` diz o lugar e o que faz ("praca", "sentar"); aqui isso vira um ponto no mapa, um caminho e uma fila de poses
+## (`VizinhoRoteiro`), que o corpo (`Vizinho`) cumpre. Tudo na batida do Compasso: por quadro, nada.
+##
+## perto, reagir, encarar, onde, refazer, recolher: ver docs/V1_TELAS.md
+## em_casa(id)       esta dentro de casa agora? a janela acende
+## chovendo          quem cuida do ceu liga: quem passeia se abriga
+
+const ALCANCE := 1.35                           ## metros em que da para conversar
+const OI := 2.7                                 ## e em que ele percebe a pessoa
+const ESQUECE := 5.0                            ## afastou isto, o proximo encontro ganha outro aceno
+const PASSO_FIXO := 12.0
+const MAX_BALOES := 4
 
 var mundo: Mundo
+var chovendo := false: set = _por_chuva
+var caminhos := VizinhoCaminhos.new()
+var roteiro := VizinhoRoteiro.new()
+var gente: Dictionary[String, Vizinho] = {}
+var sei: Dictionary[String, Dictionary] = {}    ## o que a tela lembra de cada um: ver `_novo`
+var heroi := Vector2.INF                        ## a ultima vez que perguntaram quem esta perto
+var ambiente: Ambiente
+var _efeitos: Efeitos
+var _malhas: Dictionary[String, Mesh]
+var _pecas := Lotes.new()                       ## balao, seta, malinha e toquinho
+var _mudou_peca := true
+var _resto := 0.0
+var _vez := 0
+var _n := 0
+var _recolhidos := false
+var _conversa := ""
 
 
-func montar(de: Mundo, _cenario: Cenario, _ambiente: Ambiente, _efeitos: Efeitos) -> void:
+func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos) -> void:
 	mundo = de
+	ambiente = do_ambiente
+	_efeitos = efeitos
+	caminhos.montar(de, cenario)
+	_malhas = Materiais.malhas("res://arte/vizinhos.glb")
+	_malhas.merge(Acervo.malhas())
+	_pecas.malhas = _malhas
+	_pecas.sombra = false
+	add_child(_pecas)
+	roteiro.montar(self, cenario)
+	mundo.mudou_obra.connect(_mudou_obra)
+	mundo.mudou_canteiro.connect(caminhos.sujar)
+	mundo.fato.connect(_fato)
+	mundo.vila.fato.connect(_fato)
+	Compasso.bateu.connect(_bateu)
+	refazer()
 
 
+# ------------------------------------------------------------------ o que a principal pede
 ## Quem esta ao alcance da conversa: {id, onde: Vector2}. Vazio quando ninguem.
-func perto(_lugar: Vector2, _frente: Vector2) -> Dictionary:
-	return {}
+func perto(lugar: Vector2, frente: Vector2) -> Dictionary:
+	heroi = lugar
+	var melhor := {}
+	var menor := INF
+	for id in gente:
+		var v := gente[id]
+		if not v.visible or sei[id].dentro or sei[id].longe:
+			continue
+		var d := v.lugar() - lugar
+		var longe := d.length()
+		if longe < ALCANCE and longe < menor and (longe < 0.4 or frente.dot(d / longe) > 0.45):
+			menor = longe
+			melhor = {id = id, onde = v.lugar()}
+	return melhor
 
 
 ## Faz um gesto uma vez (acenar, presente, conversar, comer, dancar, assustar, comemorar), com o item na mao se tiver.
-func reagir(_id: String, _gesto: StringName, _item := "") -> void:
-	pass
+func reagir(id: String, gesto: StringName, item := "") -> void:
+	if not gente.has(id) or sei[id].dentro:
+		return
+	roteiro.reagir(id, gesto, item)
 
 
 ## Para o que esta fazendo e olha para `lugar`. `Vector2.INF` solta.
-func encarar(_id: String, _lugar: Vector2) -> void:
-	pass
+func encarar(id: String, lugar: Vector2) -> void:
+	if id == "" or lugar == Vector2.INF:
+		for x in gente:
+			if (id == "" or x == id) and sei[x].conversa:
+				_soltar(x)
+		return
+	if not gente.has(id):
+		return
+	if _conversa != "" and _conversa != id:
+		_soltar(_conversa)
+	_conversa = id
+	heroi = lugar
+	sei[id].conversa = true
+	roteiro.conversar(id, lugar)
+
+
+func _soltar(id: String) -> void:
+	sei[id].conversa = false
+	sei[id].chave = ""                          # volta para o que fazia
+	sei[id].parte_em = _n + 14
+	sei[id].acenou = true
+	sei[id].gestos.clear()
+	gente[id].fala = false
+	gente[id].segurar(null)
+	if _conversa == id:
+		_conversa = ""
 
 
 ## Onde a camera e as setas acham o vizinho. `Vector2.INF` se nao esta na rua.
-func onde(_id: String) -> Vector2:
-	return Vector2.INF
+func onde(id: String) -> Vector2:
+	if not gente.has(id) or sei[id].dentro or not gente[id].visible:
+		return Vector2.INF
+	return sei[id].fim if sei[id].conversa else gente[id].lugar()
 
 
 ## Poe todo mundo no lugar da hora, de uma vez: abriu o jogo, dormiu, voltou do replay.
 func refazer() -> void:
-	pass
+	if mundo == null:
+		return
+	_recolhidos = false
+	caminhos.sujar()
+	_chamar_gente()
+	roteiro.esquecer()
+	var cedo := mundo.relogio.passos < 40
+	var k := 0
+	for id in gente:
+		var s := _novo()
+		sei[id] = s
+		var o := roteiro.agora(id)
+		s.chave = _chave(o)
+		gente[id].segurar(null)
+		gente[id].fala = false
+		gente[id].carrega = false
+		if cedo and o.lugar != &"portao" and o.lugar != &"dentro" and roteiro.tem_casa(id):
+			roteiro.guardar(id)                 # amanhece com todos em casa, e saem um de cada vez
+			s.chave = ""
+			s.parte_em = _n + 10 + k * 9
+			k += 1
+		else:
+			roteiro.comecar(id, o)
+			roteiro.adiantar(id)
+		_ver(id)
+		gente[id].passo(true)
+	_mudou_peca = true
 
 
 ## Na noite de ataque, e no replay, todos entram em casa.
-func recolher(_sim: bool) -> void:
-	pass
+func recolher(sim: bool) -> void:
+	if not sim:
+		if _recolhidos:
+			refazer()
+		return
+	_recolhidos = true
+	for id in gente:
+		sei[id].conversa = false
+		sei[id].balao = &""
+		roteiro.guardar(id)
+	_conversa = ""
+	_mudou_peca = true
+
+
+## Esta dentro de casa agora? A janela acende.
+func em_casa(id: String) -> bool:
+	return gente.has(id) and (sei[id].dentro or sei[id].janela)
+
+
+# ------------------------------------------------------------------ a batida
+static func _novo() -> Dictionary:
+	return {chave = "", parte_em = 0, vez = 0, fim = Vector2.INF, dentro = false, janela = false, conversa = false, longe = false,
+		acenou = false, parado_em = -999, gestos = [], pendente = &"", subiu = false, balao = &"", balao_ate = 0, balao_em = 0, espia_em = 0, assento = "", com = "", travado = 0, festa = false}
+
+
+func _chamar_gente() -> void:
+	var quem := mundo.vila.presentes()
+	if mundo.vila.esperando != "" and not quem.has(mundo.vila.esperando):
+		quem.append(mundo.vila.esperando)
+	for id: String in gente.keys():
+		if not quem.has(id):
+			roteiro.soltar_lugar(id)
+			gente[id].queue_free()
+			gente.erase(id)
+			sei.erase(id)
+	for id: String in quem:
+		if not gente.has(id):
+			var v := Vizinho.new()
+			add_child(v)
+			v.montar(id)
+			gente[id] = v
+			sei[id] = _novo()
+
+
+func _bateu(n: int) -> void:
+	_n = n
+	_resto += PASSO_FIXO / Compasso.por_segundo
+	var passos := mini(int(_resto), 3)
+	_resto -= int(_resto)
+	if passos == 0 or mundo == null:
+		return
+	if gente.size() != mundo.vila.estado.size() + (1 if mundo.vila.esperando != "" else 0):
+		_chamar_gente()
+	if gente.is_empty():
+		_desenhar_pecas()
+		return
+	_pensar()
+	for id in gente:
+		var v := gente[id]
+		var s := sei[id]
+		if s.dentro:
+			if _recolhidos:
+				roteiro.espiar(id, n)
+			continue
+		if n % 3 == 0 or s.conversa:
+			_ver(id)
+		_notar(id, v, s)
+		v.fala = s.conversa and Som.falando()
+		if v.andando() and not s.longe:
+			_desviar(id, v)
+		for i in passos:
+			v.passo(not s.longe)
+	_desenhar_pecas()
+
+
+## Uma cabeca por batida: o que mudou na rotina, e o que fazer agora que acabou a fila.
+func _pensar() -> void:
+	var ids := gente.keys()
+	for i in ids.size():
+		_vez = (_vez + 1) % ids.size()
+		var id: String = ids[_vez]
+		var s := sei[id]
+		if s.conversa or _recolhidos or s.parte_em > _n:
+			continue
+		var o := roteiro.agora(id)
+		var chave := _chave(o)
+		if chave != s.chave:
+			if s.chave != "" and s.parte_em <= _n - 200 and not s.festa:
+				s.parte_em = _n + absi(hash([chave, id])) % 60  # ninguem sai todo mundo junto
+				if s.parte_em > _n:
+					continue
+			s.chave = chave
+			s.vez = 0
+			roteiro.comecar(id, o)
+			return
+		if gente[id].livre() and not s.dentro:
+			s.vez += 1
+			roteiro.comecar(id, o)
+			return
+
+
+static func _chave(o: Dictionary) -> String:
+	return "%s %s %s %s" % [o.lugar, o.fazendo, o.get("com", ""), o.get("alvo", "")]
+
+
+## Fora da vista ninguem posa nem faz sombra.
+func _ver(id: String) -> void:
+	var v := gente[id]
+	var c := ambiente.camera
+	var p := Vector3(v.lugar().x, 0.7, v.lugar().y)
+	var ve := c.is_position_in_frustum(p) or c.is_position_in_frustum(p + Vector3(1.4, 0, 0)) or c.is_position_in_frustum(p - Vector3(1.4, 0, 0)) \
+		or c.is_position_in_frustum(p + Vector3(0, 0.6, -1)) or c.is_position_in_frustum(p + Vector3(0, 0, 1.6))
+	if sei[id].longe == ve:
+		sei[id].longe = not ve
+		v.sombra(ve)
+
+
+## A pessoa chegou perto: olha, acena uma vez, e quem estava andando espera um pouco.
+func _notar(id: String, v: Vizinho, s: Dictionary) -> void:
+	if s.conversa:
+		roteiro.olhar_na_conversa(id, _n)
+		return
+	var d := v.lugar().distance_to(heroi) if heroi != Vector2.INF else INF
+	if d > ESQUECE:
+		s.acenou = false
+	if d > OI or v.dorme:
+		if (_n + v.get_index()) % 6 == 0:
+			roteiro.olhar_a_toa(id, _n)
+		return
+	v.olhar(heroi, 1.1)
+	if not s.acenou and not s.longe and absf(angle_difference(v.giro, atan2(heroi.x - v.lugar().x, heroi.y - v.lugar().y))) < 1.9 and not v.em_gesto():
+		s.acenou = true
+		s.parado_em = _n
+		if v.andando() or not v.fila.is_empty() and v.fila[0].faz == &"ir":
+			var g := atan2(heroi.x - v.lugar().x, heroi.y - v.lugar().y)
+			v.fila.insert(0, {faz = &"virar", giro = g})
+			v.fila.insert(1, {faz = &"clipe", nome = &"acenar"})
+			v.fila.insert(2, {faz = &"ficar", nome = &"parado", poses = 16})
+		elif v.fazendo() != &"assustar":
+			v.gesto(&"acenar")
+		balao(id, &"coracao" if mundo.vila.nivel(id) >= 3 else &"brilho", 20)
+		if v.altura() > 0.0 and d < OI:
+			Som.tocar("escolher", -16.0)
+	elif d < 1.0 and v.andando() and _n - s.parado_em < 60:
+		v.espera = 3                            # quase encostou: da passagem
+
+
+## Dois no mesmo caminho: cada um sai para a sua direita. Se nao couber, quem vem depois na lista espera.
+func _desviar(id: String, v: Vizinho) -> void:
+	v.desvio = Vector2.ZERO
+	var f := v.frente()
+	for outro in gente:
+		if outro == id or sei[outro].dentro:
+			continue
+		var w := gente[outro]
+		var d := w.lugar() - v.lugar()
+		var longe := d.length()
+		var junto := v.raio() + w.raio()
+		if longe > junto + 0.75 or longe < 0.01 or f.dot(d) < 0.0:
+			continue
+		var lado := Vector2(-f.y, f.x)          # a direita de quem anda
+		if d.dot(lado) > 0.12 and not w.andando():
+			lado = -lado
+		v.desvio += lado * 0.55 * clampf((junto + 0.75 - longe) / 0.6, 0.2, 1.0)
+		if longe < junto + 0.08 and w.andando() and id > outro and sei[id].travado < 24:
+			sei[id].travado += 2
+			v.espera = 2
+	if v.desvio == Vector2.ZERO:
+		sei[id].travado = maxi(sei[id].travado - 1, 0)
+	elif not caminhos.livre(v.lugar() + v.desvio, 0.2):
+		v.desvio = Vector2.ZERO
+
+
+# ------------------------------------------------------------------ o que acontece em volta
+func _mudou_obra(q: Vector2i) -> void:
+	caminhos.sujar(q)
+	roteiro.mudou_obra()
+	for id in gente:                            # construiram em cima dele: um pulo para o lado
+		var v := gente[id]
+		if sei[id].dentro or v.sentado or v.chao > 0.1 or sei[id].conversa or roteiro.no_oficio(id):
+			continue
+		var o := mundo.obras.em(Grade.quadrado(v.lugar()))
+		if o.is_empty() or mundo.pisavel(o) or o.id == "cerca":
+			continue
+		var p := caminhos.perto_de(v.lugar())
+		if p != Vector2.INF and p.distance_to(v.lugar()) < 5.0:
+			v.mandar([{faz = &"pular", p = p, giro = v.giro, alto = 0.0}])
+			balao(id, &"exclama", 16)
+			sei[id].chave = ""
+
+
+func _por_chuva(sim: bool) -> void:
+	if sim == chovendo:
+		return
+	chovendo = sim
+
+
+func _fato(nome: StringName, d: Dictionary) -> void:
+	match nome:
+		&"reviveu":
+			caminhos.sujar()
+			roteiro.mudou_obra()
+		&"presenteou":
+			if sei.has(d.morador):
+				sei[d.morador].pendente = d.reacao
+		&"pedido_feito":
+			if sei.has(d.morador):
+				sei[d.morador].pendente = &"pedido"
+		&"subiu":
+			if sei.has(d.morador):
+				sei[d.morador].subiu = true
+		&"chegou":
+			if sei.has(d.morador) and not sei[d.morador].dentro:
+				roteiro.correr_para_casa(d.morador)
+		&"festa_ganha":
+			for id in gente:
+				if not sei[id].dentro:
+					gente[id].gesto(&"comemorar", 2)
+					balao(id, &"coracao", 40)
+
+
+# ------------------------------------------------------------------ baloes e pecas soltas
+func balao(id: String, qual: StringName, poses := 30) -> void:
+	if not sei.has(id):
+		return
+	sei[id].balao = qual
+	sei[id].balao_em = _n
+	sei[id].balao_ate = _n + poses
+	_mudou_peca = true
+
+
+func batidas() -> int:
+	return _n
+
+
+func malha(nome: String) -> Mesh:
+	return _malhas.get(nome)
+
+
+func malha_do_item(id: String) -> Mesh:
+	var i: Dictionary = mundo.ajustes.itens().get(id, {})
+	return Acervo.malha(i.peca) if i.has("peca") else null
+
+
+func mudou_peca() -> void:
+	_mudou_peca = true
+
+
+func soltar(peca: String, id: String, quantos: int, forca := 1.0) -> void:
+	_efeitos.soltar(peca, gente[id].topo() + Vector3(0, -0.15, 0), quantos, forca)
+
+
+## So refaz a lista quando ha balao no ar ou alguma peca mudou de lugar.
+func _desenhar_pecas() -> void:
+	var tem := false
+	for id in gente:
+		if sei[id].balao != &"":
+			tem = true
+			if _n >= sei[id].balao_ate:
+				sei[id].balao = &""
+	if mundo.vila.esperando != "" and _n % 4 == 0:
+		_mudou_peca = true
+	if not tem and not _mudou_peca:
+		return
+	_mudou_peca = false
+	_pecas.comecar()
+	var quantos := 0
+	for id in gente:
+		var s := sei[id]
+		if s.balao == &"" or s.dentro and not s.janela or s.longe or quantos >= MAX_BALOES and not s.conversa:
+			continue
+		quantos += 1
+		var k: int = _n - s.balao_em
+		var falta: int = s.balao_ate - _n
+		var e := 0.55 if k == 0 or falta <= 1 else (1.18 if k == 1 else (0.94 if k == 2 else 1.0))
+		var torto := 0.06 if k / 4 % 2 == 0 else -0.05
+		_pecas.por("Balao_" + String(s.balao), Transform3D(Basis(Vector3.BACK, torto).scaled(Vector3.ONE * e * 0.92), gente[id].topo() + Vector3(0.12, 0.02, 0.0)))
+	roteiro.desenhar(_pecas, _n)
+	_pecas.terminar()

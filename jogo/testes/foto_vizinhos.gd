@@ -4,9 +4,95 @@ extends RefCounted
 const TODOS := ["capivara", "tatu", "angola", "tamandua", "quati", "arara", "tucano", "sapo", "preguica", "onca", "jabuti", "lobo"]
 
 
+## Onde cada um mora na vila das fotos e dos testes, em metros. A mesa fica no largo do sul.
+const CASAS := {"capivara": Vector2(-5, 14.5), "tatu": Vector2(5, 14), "angola": Vector2(-9, 14.5), "tamandua": Vector2(9, 14), "quati": Vector2(-5.5, 20), "arara": Vector2(5.5, 20),
+	"tucano": Vector2(9.5, 19.5), "sapo": Vector2(-9.5, 20), "preguica": Vector2(-13, 17), "onca": Vector2(13, 17), "jabuti": Vector2(0, 21.5), "lobo": Vector2(8, 3)}
+const COISAS := [["mesa", Vector2(0, 17)], ["banca", Vector2(3.5, 17.5)], ["banco", Vector2(-3, 17)], ["banco_tronco", Vector2(-3, 18.5)], ["cadeira_balanco", Vector2(-11.5, 17.8)], ["mesa_piquenique", Vector2(3, 19.7)],
+	["rede", Vector2(-13, 20)], ["balanco", Vector2(-2.6, 20)], ["canteiro_margarida", Vector2(2.5, 14.8)], ["roseira", Vector2(-2.5, 14.8)], ["lampiao", Vector2(2.5, 21)]]
+
+
+## Uma vila de verdade: o sul, o leste e o oeste vivos, e cada coisa onde a pessoa poderia ter posto.
+static func povoar(jogo: Node3D, quem: Array, nivel := 2, dia := 20, coisas := COISAS) -> void:
+	var m: Mundo = jogo.mundo
+	for t: String in ["sul", "leste", "oeste"]:
+		m.terras.vivas[t] = true
+	jogo.cenario.viver(m.terras.vivas.keys())
+	for x: Array in coisas:
+		por(m, x[0], x[1])
+	for x in 7:
+		por(m, "caminho_pedra", Vector2(-0.5, 12.5 + x * 0.0) + Vector2(x - 3, 3.0))
+	for id: String in quem:
+		por(m, "casa_" + id, CASAS[id])
+	(load("res://testes/vila_estados.gd") as GDScript).morar(m, quem, nivel, dia)
+	for f: Array in Guia.PASSOS:
+		jogo.guia.feitos[f[0]] = 9
+	jogo.oficina.refazer()
+	jogo.vila_viva.refazer()
+
+
+## Poe no lugar permitido mais perto do ponto.
+static func por(m: Mundo, id: String, onde: Vector2) -> void:
+	var lado := m.ajustes.construcao(id).lado
+	var melhor := Grade.NADA
+	var perto := INF
+	var q := Grade.quadrado(onde - Vector2.ONE * (lado - 1) * 0.5)
+	for y in range(-7, 8):
+		for x in range(-7, 8):
+			var p := q + Vector2i(x, y)
+			var d := Vector2(x, y).length()
+			if d < perto and m.impede(id, p) == "":
+				perto = d
+				melhor = p
+	if melhor != Grade.NADA:
+		m.obras.por(id, melhor, Vector2i(lado, lado))
+		m.mudou_obra.emit(melhor)
+
+
+static func hora(jogo: Node3D, h: float) -> void:
+	var m: Mundo = jogo.mundo
+	m.relogio.passos = int(h * m.relogio.duracao_dia)
+	jogo.ambiente.noite = m.relogio.escuro()
+	jogo.vila_viva.refazer()
+
+
+static func batidas(n: int) -> void:
+	for i in n:
+		Compasso.n += 1
+		Compasso.bateu.emit(Compasso.n)
+
+
+static func camera(jogo: Node3D, onde: Vector2, largura := 15.8, graus := 43.0) -> void:
+	jogo.set_process(false)
+	jogo.ambiente._levar(onde, largura, deg_to_rad(graus), -1.0, 1.0)
+
+
 static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 	match nome:
 		"poses": _poses(jogo, a)
+		"hora":                                 # hora=0.35 olha=x,y largura=15.8 espera=200 dia=20
+			povoar(jogo, (a.quem as String).split(",") if a.has("quem") else TODOS, int(a.get("nivel", "2")), int(a.get("dia", "20")))
+			_por_na_mesa(jogo.mundo)
+			hora(jogo, float(a.get("h", "0.35")))
+			var c := _ponto(a.get("em_vista", "0,17"))
+			if a.has("heroi"):
+				jogo.heroi.levar(_ponto(a.heroi))
+				jogo.vila_viva.heroi = _ponto(a.heroi)
+			else:
+				jogo.heroi.hide()
+			camera(jogo, c, float(a.get("largura", "15.8")), float(a.get("graus", "43")))
+			batidas(int(a.get("espera", "200")))
+			if a.has("limpa"):
+				jogo.hud.hide()
+
+
+static func _ponto(t: String) -> Vector2:
+	return Vector2(float(t.split(",")[0]), float(t.split(",")[1]))
+
+
+static func _por_na_mesa(m: Mundo) -> void:
+	for id: String in ["bolo", "pao", "suco_uva", "queijo", "pizza"]:
+		if m.ajustes.itens().has(id):
+			m.vila.mesa[id] = 3
 
 
 ## Um vizinho em varias poses lado a lado: vizinhos=poses quem=capivara clipe=andar
