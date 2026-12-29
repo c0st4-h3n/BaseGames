@@ -67,7 +67,7 @@ O garfo começa como **Forcado de Estábulo**: dois dentes, cabo de madeira, est
 | 2 | **Colheita**. Segurar mais tempo o pesado dá um giro completo que derruba os pequenos. Matar devolve fôlego. | **Sombra**. Agachado, é visto a um terço da distância. Golpe pelas costas em quem não viu mata inimigo comum. | **Clarão**. O pesado vira uma explosão em cone que cega o grupo. |
 | 3 | *trancado: selo do Sapo* | *trancado: selo da Coruja* | *trancado: selo da Lampreia* |
 
-Há cerca de 8 lascas nesta versão. Dá para completar um ramo (6) e provar outro.
+Há cerca de 12 lascas nesta versão. Os quatro nós de um ramo custam 1, 2, 2 e 3 (8 no total). Dá para completar um ramo e provar outro.
 
 ### O corpo
 
@@ -105,7 +105,7 @@ Meta: 30 a 45 minutos.
 
 1. **Canil do Duque** (tutorial): Alarico ensina andar, golpe leve, pesado, bloqueio e esquiva num espantalho. Depois solta um sabujo. Dá a primeira lasca.
 2. **Vila de Poeira** (centro): Dita, Ama Quitéria, Caranguejo-Torre, o altar do Monge.
-3. **A Coutada** (floresta): estrada com batedores; clareira dos laços, com armadilhas e um besteiro no jirau; canil de caça com sabujos e a gaiola de Jonas; ponte do Cavaleiro Chaleira (duelo opcional); acampamento do monteiro, com altar e atalho; círculo de pedra de **Montaria**.
+3. **A Coutada** (floresta): estrada com batedores; clareira dos laços, com armadilhas e um besteiro no jirau; canil de caça com sabujos e a gaiola de Jonas; encruzilhada com altar, antes da ponte; ponte do Cavaleiro Chaleira (duelo opcional); acampamento do monteiro, com altar e atalho; círculo de pedra de **Montaria**.
 4. **O Pavilhão de Caça**: pátio, salão de troféus, altar e a sala do **Barão**.
 5. **Volta ao Canil**: o duque pendura o selo na parede. Faltam três.
 
