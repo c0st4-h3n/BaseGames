@@ -101,6 +101,12 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 				jogo.hud.hide()
 			if a.has("sem"):                        # para contar os desenhos de cada coisa
 				jogo.vila_viva.hide()
+			if a.has("cochilam"):                   # cochilam=preguica,sapo: cada um no seu assento
+				for id: String in (a.cochilam as String).split(","):
+					jogo.vila_viva.sei[id].vez = 0
+					jogo.vila_viva.gente[id].mandar(jogo.vila_viva.roteiro._sentar(id, {lugar = &"casa", fazendo = &"cochilar"}, RandomNumberGenerator.new()))
+					jogo.vila_viva.sei[id].parte_em = Compasso.n + 9999
+				batidas(int(a.get("depois", "150")))
 			if a.has("janela"):                     # todos na janela de uma vez
 				for id: String in jogo.vila_viva.gente:
 					jogo.vila_viva.roteiro.por_na_janela(id)
@@ -109,6 +115,11 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 				batidas(3)
 			if a.has("cada"):
 				await _cada(jogo, float(a.cada), a.saida)
+			if a.has("corre"):                      # a casa ficou pronta: corre ate ela
+				jogo.vila_viva.roteiro.correr_para_casa(a.corre)
+				a.filme = a.corre
+			if a.has("filme"):
+				await _filme(jogo, a)
 			if a.has("quem_fala"):
 				if a.has("recorte"):
 					(load("res://testes/vila_estados.gd") as GDScript).recorte(jogo, int(a.recorte))
@@ -182,6 +193,27 @@ static func _conversas(jogo: Node3D, a: Dictionary) -> void:
 		print("     ", id, " em ", v.lugar(), " heroi ", jogo.heroi.lugar(), " giro ", snappedf(v.giro, 0.01), " faz ", v.fazendo(), " fim ", jogo.vila_viva.sei[id].fim, " fila ", v.fila)
 		jogo._fechar_paineis()
 	folha.save_png((a.saida as String).replace(".png", "_conversa.png"))
+
+
+## Um vizinho seguido de perto, a cada `passo` batidas.
+static func _filme(jogo: Node3D, a: Dictionary) -> void:
+	var n := int(a.get("tira", "12"))
+	var folha := Image.create_empty(1600, 400 * ceili(n / 4.0), false, Image.FORMAT_RGB8)
+	var v: Vizinho = jogo.vila_viva.gente[a.filme]
+	for i in n:
+		camera(jogo, v.lugar(), float(a.get("metros", "2.8")) * 2.2, 36.0)
+		batidas(int(a.get("passo", "4")))
+		camera(jogo, v.lugar(), float(a.get("metros", "2.8")) * 2.2, 36.0)
+		for k in 3:
+			await jogo.get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var f := jogo.get_viewport().get_texture().get_image()
+		f.convert(Image.FORMAT_RGB8)
+		var lado := f.get_height()
+		f = f.get_region(Rect2i((f.get_width() - lado) / 2, 0, lado, lado))
+		f.resize(396, 396)
+		folha.blit_rect(f, Rect2i(0, 0, 396, 396), Vector2i(i % 4 * 400 + 2, i / 4 * 400 + 2))
+	folha.save_png((a.saida as String).replace(".png", "_filme.png"))
 
 
 static func _tira(jogo: Node3D, a: Dictionary, id: String) -> void:
