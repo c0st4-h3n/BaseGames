@@ -33,6 +33,7 @@ var _carinhos: Dictionary[Vector2i, int] = {}   ## o ultimo carinho que ja foi v
 func montar(efeitos: Efeitos) -> void:
 	_efeitos = efeitos
 	_lotes.malhas = Acervo.malhas()
+	_lotes.material = Materiais.marcada()       # na frente de uma casa, o bicho passa por cima da silhueta
 	add_child(_lotes)
 
 

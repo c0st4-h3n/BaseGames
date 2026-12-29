@@ -19,6 +19,7 @@ static var _pecas: Dictionary[String, Array] = {}       ## nome -> [malha, amarr
 static var _dados: Dictionary = {}                      ## arte/roupas.json: o que cada roupa esconde, os corpos e os gestos
 
 var aparencia := {}                             ## a ultima vestida, ja completa
+var massa := Materiais.fresca()                 ## o material do corpo inteiro. Trocar antes de `montar` (Materiais.marcada)
 var _esqueleto: Skeleton3D
 var _player: AnimationPlayer
 var _vagas: Dictionary[String, MeshInstance3D] = {}     ## um no por lugar: trocar de roupa so troca a malha
@@ -63,7 +64,7 @@ func montar() -> void:
 	for n: String in DO_CORPO + ["Olhos", "Boca", "Marca", "Cabelo"] + PARTES + ["Mao"]:
 		var m := MeshInstance3D.new()
 		m.name = n
-		m.material_override = Materiais.fresca()
+		m.material_override = massa
 		m.set_instance_shader_parameter(&"vivo", 1.0)
 		m.visible = false
 		_esqueleto.add_child(m)
@@ -214,7 +215,8 @@ func na_mao(malha := "") -> void:
 		_esqueleto.add_child(a)
 		a.bone_name = "mao_E"
 		_solta = MeshInstance3D.new()
-		_solta.material_override = Materiais.fresca()
+		_solta.material_override = massa
+		_solta.material_overlay = _vagas["Mao"].material_overlay
 		_solta.position = SOLTA
 		_solta.scale = Vector3.ONE * 0.8
 		a.add_child(_solta)
@@ -222,6 +224,15 @@ func na_mao(malha := "") -> void:
 		_solta.visible = solta
 		if solta:
 			_solta.mesh = Acervo.malha(malha)
+
+
+## Desenha o corpo outra vez com este material, por cima (Silhueta). Olho, boca e marca ficam dentro da cabeca: nao precisam. `null` tira.
+func cobrir(material: Material) -> void:
+	for v in _vagas:
+		if v not in ["Olhos", "Boca", "Marca"]:
+			_vagas[v].material_overlay = material
+	if _solta != null:
+		_solta.material_overlay = material
 
 
 func _peca_da_roupa(id: String) -> String:

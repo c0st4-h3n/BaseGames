@@ -58,13 +58,14 @@ func montar(_quantos := 0, quais: Array = [0, 1]) -> void:
 			continue
 		var l := Lotes.new()
 		l.malhas = Materiais.malhas("res://arte/%s.glb" % NOMES[a])
-		l.material = Materiais.seca()
+		l.material = Materiais.seca_marcada()
 		l.vivo = 1.0
 		add_child(l)
 		_lotes[a] = l
 	if _lotes.has(Ataque.Tipo.GRANDAO):
 		_chapeus = Lotes.new()                  # pano e palha: a massa seca racharia
 		_chapeus.malhas = _lotes[Ataque.Tipo.GRANDAO].malhas
+		_chapeus.material = Materiais.marcada()
 		add_child(_chapeus)
 		_cabeca = _ler("grandao")
 	if _lotes.has(Ataque.Tipo.POEIRA):

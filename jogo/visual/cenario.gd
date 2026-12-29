@@ -32,6 +32,7 @@ const ENXUTO: Dictionary[String, float] = {     ## peca grande -> erro que ja da
 }
 const SAZONAIS: Array[String] = ["Arvore", "Mangueira", "Ipe", "Arbusto", "Tufo"]
 const ALTAS: Array[String] = ["Arvore", "Mangueira", "Ipe"] ## se abaixam na frente de quem joga
+const TAMPAM: Array[String] = ["Casa", "Laboratorio", "Caixote", "Torre", "Moinho", "Rochedo", "Nascente", "Fardo_redondo", "Barranco_capa"] ## escondem quem passa atras
 const COM_FLOR: Array[float] = [1.0, 0.75, 0.35, 0.12]      ## quanta flor do chao aparece em cada estacao
 const COM_CAPIM: Array[float] = [1.0, 1.0, 0.85, 0.55]      ## e quanto capim
 const DAS_TERRAS: Array[String] = ["estacoes", "terra_seca", "praca"]
@@ -74,6 +75,7 @@ var _grama := GRAMA
 var _chao_vivo: ShaderMaterial
 var _beira: Node3D
 var efeitos: Efeitos
+var escondido := Escondido.new()                ## quanto de uma pessoa as pecas grandes tampam. As obras quem poe e a oficina
 var _pisos: Array[Array] = []                   ## o que tem altura para se andar em cima: [lugar, ao contrario, caixa, triangulos, instancia]
 var _alturas: Dictionary[Vector2i, float] = {}  ## quadrado -> altura da estrada embaixo, para nao medir de novo
 var _virada := {}                               ## {de, para, pose} enquanto a estacao vira
@@ -739,6 +741,8 @@ func _registrar(i: Dictionary) -> void:
 		lampioes.append(Transform3D(Basis(Vector3.UP, i.giro), Vector3(i.x, i.y, i.z)) * Vector3(0.28, 1.1, 0.0))
 	for b in Mapa.barras_de(i):
 		barrar(peca, b.centro, b.meia, b.giro)
+	if peca in TAMPAM:
+		escondido.por(peca, _malha[peca], Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z)), true)
 
 
 # ---------------------------------------------------------------- lotes

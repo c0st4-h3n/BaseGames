@@ -1,0 +1,25 @@
+# Acabamento: silhueta atrás das casas, álbum e enfeite de estação
+
+## A silhueta (Godot 4.8, renderizador Mobile)
+- **Stencil no próprio shader `spatial`**: existe desde a 4.5 e ainda é "experimental". Quem só escreve continua na passada opaca, depois das outras peças opacas; quem lê vai para a transparente. A documentação do material pronto diz que quem escreve também vai para a transparente: no código da 4.8 (Mobile), shader próprio que só escreve não vai.
+  https://docs.godotengine.org/en/4.8/tutorials/shaders/shader_reference/spatial_shader.html
+  https://docs.godotengine.org/en/4.8/tutorials/3d/standard_material_3d.html
+  https://raw.githubusercontent.com/godotengine/godot/4.8-stable/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
+- **`depth_test_inverted`**: só pinta onde já há alguma coisa na frente. Com a marca do stencil diferente de 1, nunca pinta onde o corpo aparece.
+- **Quem pinta deixa a marca**: braço na frente do tronco não escurece duas vezes, e a beirada (o corpo engordado pela normal, desenhado depois) só sobra para fora.
+- **Quem decide é a conta, não a tela**: oito pontos do corpo, um risco de cada um até a câmera, contra a malha simples das peças grandes em volta. Acende com metade escondida, apaga com menos de um terço. Assim capim, planta, cerca e balão nunca acendem, e fora disso o custo é zero. 0,05 ms por pose com 218 obras.
+- **Não usei a textura de profundidade**: no Mobile ela parte a passada em duas e obriga a GPU em blocos a guardar e ler a tela de novo.
+- **Memória**: a profundidade do Mobile já vem com 8 bits de stencil (`D24S8` ou `D32S8`). Não ocupa nada a mais.
+- **Primeira vez**: programa de vídeo de material posto por cima não é compilado antes da hora. A silhueta é desenhada sem cor nas primeiras 24 poses, ao abrir o jogo.
+  https://docs.godotengine.org/en/4.8/tutorials/performance/pipeline_compilations.html
+- **O contador engana**: "desenhos" da Godot no Mobile conta objetos, não passadas; os triângulos do que vai por cima aparecem também na conta da sombra, onde não são desenhados. Medi contando os nós: 12 desenhos a mais, só enquanto está escondida.
+
+## Tropeços
+- Quina dura na malha abre fresta na beirada engordada (a sola do sapato). Engordar menos perto do chão resolve.
+- Branco sem luz sai cinza, porque a exposição (AgX) baixa tudo. As cores do dia passam de 1.
+- Peça desenhada pela primeira vez pode sair sem sol, como já estava em `casa_dentro.md`: o balão saiu cinza numa foto e certo nas seguintes.
+
+## Não confirmado
+- Se comparar a profundidade ao contrário desliga o descarte rápido do Adreno (LRZ) ou da Mali. Não achei fonte direta. Por isso ela só existe enquanto precisa, e numa área do tamanho da pessoa.
+  https://docs.mesa3d.org/drivers/freedreno/hw/lrz.html
+- Defeito de stencil no Android com a 4.8: procurei e não achei relato. Aqui só há Vulkan por software; falta ver num celular.

@@ -138,7 +138,7 @@ func _fazer_sombra(q: Vector2i) -> void:
 			if sem_sombra.has(peca):
 				continue
 			var l: Lote = _casas[c][peca]
-			var x := _contorno(peca, malhas[peca])
+			var x := contorno(peca, malhas[peca])
 			for k in l.n:
 				var de := pontos.size()
 				pontos.append_array(l.lugares[k] * (x[0] as PackedVector3Array))
@@ -207,7 +207,7 @@ static func simples(malha: Mesh) -> Dictionary:
 
 ## A malha da peca so com os pontos, na versao mais simples que ainda tem a mesma silhueta (a importacao ja a deixou pronta).
 ## Ler da placa de video custa: uma vez por peca, e fica guardado.
-static func _contorno(peca: String, malha: Mesh) -> Array:
+static func contorno(peca: String, malha: Mesh) -> Array:
 	if _contornos.has(peca):
 		return _contornos[peca]
 	var partes := malha.surface_get_arrays(0)

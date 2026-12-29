@@ -25,6 +25,7 @@ func montar(de: Mundo, cenario: Cenario) -> void:
 		_portao = Vector2(l.portao[0], l.portao[1])
 		for b in Mapa.barras_de({peca = "Portao", x = _portao.x, y = 0.0, z = _portao.y, giro = 0.0, escala = 1.0}):
 			cenario.barrar("Portao", b.centro, b.meia, b.giro)
+		cenario.escondido.por("Portao", _lotes.malhas["Portao"], Transform3D(Basis.IDENTITY, Vector3(_portao.x, 0, _portao.y)), true)
 
 
 func ligar(de: Mundo) -> void:

@@ -28,11 +28,12 @@ func montar() -> void:
 	_malhas = com_pedacinhos(Acervo.malhas())
 	_lotes.malhas = _malhas
 	_lotes.sombra = false
+	_lotes.material = Materiais.marcada()       # o que voa, a mira e a seta passam na frente da silhueta
 	add_child(_lotes)
 	_lotes.preparar(["Fumaca", "Gota", "Lasca", "Bolinha", "Coracao", "Confete", "Brilho", "Petala", "Folha_cai"])
 	for x: Array in [[_marca, "Mira"], [_seta, "Seta"], [_erguido, ""]]:
 		var no: MeshInstance3D = x[0]
-		no.material_override = Materiais.fresca()
+		no.material_override = Materiais.marcada()
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		no.mesh = _malhas.get(x[1])
 		no.visible = false

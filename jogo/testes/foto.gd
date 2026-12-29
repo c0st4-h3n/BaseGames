@@ -121,6 +121,8 @@ func _ready() -> void:
 		await _pesar(a.pesar)
 	if a.keys().any(func(k: String) -> bool: return k.begins_with("lugar_")):
 		await _lugar(jogo, a)
+	if a.keys().any(func(k: String) -> bool: return k.begins_with("acabamento_")):
+		(load("res://testes/foto_acabamento.gd") as GDScript).cena(jogo, a)
 	if a.has("foco"):                            # foco=qualidade,forma do desfoque
 		RenderingServer.camera_attributes_set_dof_blur_quality(int(a.foco.split(",")[0]), false)
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(int(a.foco.split(",")[1]))

@@ -74,6 +74,7 @@ func montar(de: Mundo, cenario: Cenario, efeitos: Efeitos) -> void:
 	_maquinas.enxuto = 0.16
 	_fervendo.enxuto = 0.16
 	_itens.sombra = false
+	_itens.material = Materiais.marcada()       # balao e colheita na esteira passam na frente da silhueta
 	for l: Lotes in [_paradas, _maquinas, _fervendo, _vivas, _itens]:
 		add_child(l)
 	add_child(praca)
@@ -168,11 +169,15 @@ static func _e_casa(id: String) -> bool:
 ## Maquina e enfeite barram o caminho. Esteira, caminho e cerca nao: passa por cima, para ninguem se prender.
 func _barrar_tudo() -> void:
 	_cenario.desbarrar_obras()
+	_cenario.escondido.limpar()
 	for q in mundo.obras.feitas:
 		var o := mundo.obras.feitas[q]
 		if o.id in ["esteira", "amarelinha"] or CERCAS.has(o.id) or Obras.fixa(o) or _tipo(o.id) == "chao":
 			continue
 		_cenario.barrar("obra", Obras.meio(o), Vector2(o.lado) * 0.5 - Vector2(0.14, 0.14), 0.0, q)
+		for x: Array in partes(o):
+			if _paradas.malhas.has(x[0]):
+				_cenario.escondido.por(x[0], _paradas.malhas[x[0]], _por(o, x[1]))
 
 
 func _tipo(id: String) -> String:

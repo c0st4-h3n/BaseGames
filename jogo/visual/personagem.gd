@@ -28,12 +28,15 @@ var _rumo := Vector2.INF                        ## andando sozinho ate aqui: a p
 var _chegou := Callable()
 var _pousado := false                           ## sentado ou parado num gesto, ate alguem empurrar o direcional
 var _volta := Vector2.ZERO                      ## onde estava em pe antes de sentar
+var _silhueta: Silhueta                         ## a parte dele que uma casa tampa
 
 
 func montar(onde: Vector2) -> void:
 	_lugar = onde
 	add_child(_corpo)
+	_corpo.massa = Materiais.marcada()
 	_corpo.montar()
+	_silhueta = Silhueta.new(_corpo.cobrir)
 	_mostrar_na_mao("Enxada")
 	_trocar_rosto(false)
 	Compasso.bateu.connect(_bateu)
@@ -234,7 +237,16 @@ func _passear(delta: float) -> void:
 		pronto.call()
 
 
+## Quanto do corpo uma casa, uma maquina ou o que for grande esconde da camera, de 0 a 1.
+func escondido() -> float:
+	var olho := get_viewport().get_camera_3d() if is_visible_in_tree() else null
+	if olho == null or cenario == null or not cenario.is_visible_in_tree():
+		return 0.0
+	return cenario.escondido.quanto(_corpo.global_position, olho.global_position, _corpo.scale.y)
+
+
 func _bateu(_n: int) -> void:
+	_silhueta.bateu(escondido())
 	var passo := POSES_POR_SEGUNDO / Compasso.por_segundo
 	if _pousado:
 		_pose += passo

@@ -12,7 +12,7 @@ func montar() -> void:
 	var m := Materiais.malhas("res://arte/vaca.glb")
 	for i in m.size():
 		_malhas.append(m["parada_%d" % i])
-	_no.material_override = Materiais.fresca()
+	_no.material_override = Materiais.marcada()
 	_no.set_instance_shader_parameter(&"vivo", 0.6)
 	add_child(_no)
 	_no.mesh = _malhas[0]
