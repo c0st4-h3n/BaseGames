@@ -48,7 +48,7 @@ func teste_metas_com_ataque() -> void:
 			soma[id] = soma.get(id, []) + [j.dias.get(id, 99)]
 		soma.virote = soma.get("virote", []) + [j.dias.get("sabe_virote", 99)]
 		reagiu += j.reforcou.size()
-		atacado += j.noites.size()
+		atacado += j.noites.filter(func(e: Dictionary) -> bool: return e.dia < 10).size() # a manha depois da ultima noite ninguem viveu
 		fim += j.m.economia.moedas
 		for i in j.noites.size():
 			var k := "noite_%d" % (i + 1)
@@ -60,5 +60,5 @@ func teste_metas_com_ataque() -> void:
 	for id: String in META:
 		var na_meta: int = (soma[id] as Array).filter(func(d: int) -> bool: return d <= META[id]).size()
 		_certo(na_meta >= N * 0.9, "%s na meta em %d de %d partidas" % [id, na_meta, N])
-	_certo((soma.virote as Array).filter(func(d: int) -> bool: return d <= 8).size() >= N * 0.8, "virote antes do ultimo ataque")
+	_certo((soma.virote as Array).filter(func(d: int) -> bool: return d <= 8).size() >= N * 0.8, "virote antes do segundo ataque")
 	_certo(reagiu >= atacado * 0.9, "deu para reforcar na manha seguinte")
