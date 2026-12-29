@@ -1122,19 +1122,23 @@ func olhar_a_toa(id: String, n: int) -> void:
 # ------------------------------------------------------------------ reacoes
 func reagir(id: String, gesto: StringName, item: String) -> void:
 	var s := vv.sei[id]
+	const REACAO: Array[StringName] = [&"presente", &"ama", &"gosta", &"normal", &"nao_curte", &"pedido", &"subiu"]
+	var reagindo: bool = s.gestos.any(func(g: Array) -> bool: return g[0] in REACAO)
+	if gesto == &"presente" and item == "" and (reagindo or vv.gente[id].segurando()):
+		return                                  # a frase dele tambem pede o gesto: ja esta com o presente na mao
 	if gesto == &"presente":
 		s.gestos.clear()
 		s.gestos.append([&"presente", item])
 		if s.pendente != &"":
 			s.gestos.append([s.pendente, ""])
 			s.pendente = &""
-	elif gesto in [&"ama", &"gosta", &"normal", &"nao_curte", &"pedido", &"subiu"]:
+	elif gesto in REACAO:
 		s.gestos.append([gesto, ""])
 	elif gesto == &"comemorar" and s.subiu:
 		s.subiu = false
 		s.gestos.clear()
 		s.gestos.append([&"subiu", ""])
-	elif s.gestos.any(func(g: Array) -> bool: return g[0] in [&"presente", &"ama", &"gosta", &"normal", &"nao_curte", &"pedido", &"subiu"]):
+	elif reagindo:
 		return                                  # a reacao ao presente ja diz tudo
 	elif vv.gente[id].em_gesto() and vv.gente[id].fazendo() == &"presente":
 		s.gestos.assign([[gesto, item]])

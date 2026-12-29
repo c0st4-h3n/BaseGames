@@ -44,7 +44,7 @@ var _lugar := Vector2.ZERO
 var _molde := {}
 var _esqueleto := Skeleton3D.new()
 var _corpo := MeshInstance3D.new()
-var _item: MeshInstance3D
+var _item := MeshInstance3D.new()               ## o que leva na mao: presente, martelo ou malinha
 var _chegou := 0.001
 var _na_mao := &"maos"
 var _nome := &""                                ## o clipe de agora e a pose
@@ -369,6 +369,10 @@ func montar(quem: String) -> void:
 	_corpo.set_instance_shader_parameter(&"vivo", 1.0)
 	_esqueleto.add_child(_corpo)
 	_corpo.skeleton = NodePath("..")
+	_item.material_override = Materiais.fresca()
+	_item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_item.hide()
+	add_child(_item)
 	_pisca = 10 + absi(hash(quem)) % 40
 	_por(&"parado", absi(hash(quem)) % 12)
 	_cara(0, 0)
@@ -435,14 +439,8 @@ func livre() -> bool:
 ## O que ele leva: &"maos" (as duas, na frente), &"martelo" ou &"mala" (na direita). `null` larga.
 func segurar(malha: Mesh, como := &"maos") -> void:
 	if malha == null:
-		if _item != null:
-			_item.hide()
+		_item.hide()
 		return
-	if _item == null:
-		_item = MeshInstance3D.new()
-		_item.material_override = Materiais.fresca()
-		_item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_item)
 	_item.mesh = malha
 	_chegou = 0.001
 	_na_mao = como
@@ -450,7 +448,7 @@ func segurar(malha: Mesh, como := &"maos") -> void:
 
 
 func segurando() -> bool:
-	return _item != null and _item.visible
+	return _item.visible
 
 
 # ------------------------------------------------------------------ uma pose

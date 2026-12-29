@@ -268,7 +268,8 @@ func teste_conversa() -> void:
 		_certo(v.lugar().distance_to(fim) < 0.45, "%s: a camera foi para %s e ele esta em %s, %s" % [id, fim, v.lugar(), v.fila])
 		_certo(absf(v.giro) < 0.75 or v.sentado, "%s: de lado para a camera, %.2f" % [id, v.giro])
 		_certo(v.lugar().distance_to(heroi) > 0.55, "%s: em cima da pessoa, %.2f" % [id, v.lugar().distance_to(heroi)])
-		_certo(absf(v.lugar().x - heroi.x) > 0.6 or v.lugar().y > heroi.y, "%s: atras da pessoa" % id)
+		_certo(absf(v.lugar().x - heroi.x) > 0.6 or v.lugar().y > heroi.y, "%s: atras da pessoa, em %s, ela em %s, %s, livres %s" % [id, v.lugar(), heroi, v.fazendo(),
+			VizinhoRoteiro.AO_LADO.map(func(x: Vector2) -> bool: return vv.caminhos.livre(heroi + x + Vector2(signf(x.x) * v.raio(), 0), 0.24))])
 		vv.encarar("", Vector2.INF)
 		_certo(not vv.sei[id].conversa, "soltou")
 		_batidas(20)
@@ -284,6 +285,57 @@ func teste_conversa() -> void:
 		_igual(_dentro_de_algo(vv, id), "", "%s: fora das paredes" % id)
 		vv.encarar("", Vector2.INF)
 	_certo(vv.vista._fora.is_empty() or vv.vista._volta, "a vista ficou aberta")
+	_fechar()
+
+
+## Do jeito que a pessoa faz: anda ate ele, aperta o botao grande, le, da um presente e diz tchau.
+func teste_conversa_com_o_dedo() -> void:
+	await _abrir()
+	Fotos.povoar(jogo, ["tatu", "capivara"], 1, 20)
+	var vv := _na_hora(0.35)
+	var m: Mundo = jogo.mundo
+	jogo._por_lugar(false)
+	var gosta: String = m.ajustes.morador("tatu").ama[0]
+	(load("res://testes/vila_estados.gd") as GDScript).dar(m, {gosta: 2})
+	await _quadros(90)
+	var v := vv.gente["tatu"]
+	jogo.heroi.levar(v.lugar() + Vector2(0.2, 2.4))
+	await _quadros(90)                          # a camera chega
+	await _ir(v.lugar() + Vector2(0.2, 1.1))
+	await _quadros(6)
+	await _dedo([jogo.hud._acao.get_global_rect().get_center()])
+	var c: PainelConversa = jogo.telas[&"conversa"]
+	_certo(c.visible and vv.sei["tatu"].conversa, "o botao grande abre a conversa, %s, ela em %s, ele em %s, %s" % [jogo.hud._acao_atual, jogo.heroi.lugar(), v.lugar(), v.fazendo()])
+	if not c.visible:
+		_fechar()
+		return
+	await _quadros(140)
+	var cam: Camera3D = jogo.ambiente.camera
+	var pe := cam.unproject_position(v.position)
+	var cabeca := cam.unproject_position(v.topo())
+	_certo(cabeca.y > 0.0 and pe.y < c._balao.get_global_rect().position.y + 12.0, "inteiro em cima do balao: da cabeca %s ao pe %s, balao em %s" % [cabeca, pe, c._balao.get_global_rect()])
+	_certo(absf(v.giro) < 0.75, "olha para a camera, %.2f, %s em %s, ela em %s" % [v.giro, v.fila, v.lugar(), jogo.heroi.lugar()])
+	for i in 30:
+		if not c.escrevendo() and not c._mais.visible and c.botoes.has(&"presentear"):
+			break
+		await _dedo([Vector2(500, 600)])
+	await _quadros(50)
+	await _apertar(c.botoes[&"presentear"])
+	await _quadros(20)
+	var b: VilaPresente = c.bandejas[&"presente"]
+	await _apertar(b.casas[gosta])
+	await _apertar(b.dar)
+	var fez := {}
+	for i in 420:
+		await _quadros(1)
+		if not fez.has(_gesto(v)):
+			fez[_gesto(v)] = i
+		if v.segurando():
+			fez[&"segurou"] = true
+	_certo(fez.has(&"presente") and fez.has(&"comemorar") and fez.has(&"segurou"), "pega o presente e comemora: %s" % fez)
+	jogo._fechar_paineis()
+	await _quadros(40)
+	_certo(not vv.sei["tatu"].conversa and vv.vista._fora.is_empty() or vv.vista._volta, "voltou para a rotina")
 	_fechar()
 
 
