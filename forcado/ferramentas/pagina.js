@@ -1,0 +1,12 @@
+// abre o jogo no Chromium sem tela. uso interno das outras ferramentas
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const RAIZ = path.join(process.env.WEB || path.join(__dirname, '..', 'web')), T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css' };
+exports.abre = async ({ w = 960, h = 540, busca = '', fontes = false, toque = false, sem3d = false, espera = 45000 } = {}) => {
+  const srv = http.createServer((q, s) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') u = '/index.html'; fs.readFile(path.join(RAIZ, u), (e, b) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'content-type': T[path.extname(u)] || 'x' }); s.end(b); }); }); await new Promise(r => srv.listen(0, r));
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), cx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: toque, isMobile: toque }), p = await cx.newPage(), vistos = new Set();
+  p.on('console', m => { const x = m.text(); if (/^(BOT|LOG)/.test(x)) return console.log(x); if ((m.type() === 'error' || m.type() === 'warning') && !/deprecated|GPU stall|ERR_FAILED|Automatic fallback/.test(x) && !vistos.has(x)) { vistos.add(x); console.log(m.type() === 'error' ? 'ERRO' : 'AVISO', x.slice(0, 700)); } }); p.on('pageerror', e => console.log('ERRO', (e.stack || e.message).slice(0, 1200)));
+  await p.route('**/three.min.js', r => r.fulfill({ path: process.env.THREE_JS, contentType: 'text/javascript' })); await p.route(/googleapis|gstatic/, r => fontes ? r.continue() : r.abort());
+  await p.goto(`http://127.0.0.1:${srv.address().port}/${busca ? '?' + busca : ''}`); await p.waitForFunction(() => window.PRONTO && (J.z || J.modo === 'capa'), { timeout: espera }).catch(async () => console.log('ERRO não ficou pronto: ' + await p.evaluate(() => document.querySelector('#carrega')?.textContent)));
+  await p.evaluate(() => { J.manual = true; window.n = (k, d = 1 / 30) => { const s = J.semDesenho; J.semDesenho = true; for (let i = 0; i < k; i++) J.passo(d); J.semDesenho = s; }; window.aperta = a => J.I.aperta(a); window.solta = a => J.I.solta(a); window.toca = a => { J.I.aperta(a); J.I.solta(a); }; });
+  return { p, fecha: async () => { await b.close(); srv.close(); } };
+};

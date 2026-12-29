@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Forcado</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;600&family=Grenze+Gotisch:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#0b0716;color:#e9dfc9;font:18px Grenze,Georgia,serif;user-select:none;touch-action:none}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}.some{opacity:0;visibility:hidden}
+#hud{position:fixed;inset:0;pointer-events:none;padding:14px}.barra{width:230px;height:12px;background:#000a;border:1px solid #cdbb9170;margin-bottom:5px}.barra i{display:block;height:100%;background:#c3264a;transform-origin:left}#folego i{background:#5dffb8}#chefe{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);text-align:center}#chefe .barra{width:min(560px,84vw)}#dica,#nota{position:absolute;left:50%;top:60%;transform:translateX(-50%);background:#000a;padding:8px 14px}#nota{top:24%}#carrega{position:fixed;inset:0;display:grid;place-items:center;background:#0b0716}
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<div id="hud" class="some"><div id="vida" class="barra"><i></i></div><div id="folego" class="barra"><i></i></div><div id="bolsa"></div><div id="dica" class="some"></div><div id="nota" class="some"></div><div id="chefe" class="some"><b></b><div class="barra"><i></i></div></div></div>
+<div id="carrega" class="some"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="engine.js"></script><script src="som.js"></script><script src="nucleo.js"></script><script src="jogador.js"></script><script src="inimigo.js"></script><script src="bracos.js"></script><script src="golpes.js"></script>
+<!-- módulos -->
+<script src="historia.js"></script>
+<script src="sons.js"></script>
+<script src="npcs.js"></script>
+<script src="inimigos/batedor.js"></script>
+<script src="inimigos/besteiro.js"></script>
+<script src="inimigos/sabujo.js"></script>
+<script src="inimigos/monteiro.js"></script>
+<script src="inimigos/montaria.js"></script>
+<script src="inimigos/barao.js"></script>
+<script src="inimigos/chaleira.js"></script>
+<script src="zonas/canil.js"></script>
+<script src="zonas/vila.js"></script>
+<script src="zonas/coutada.js"></script>
+<script src="zonas/pavilhao.js"></script>
+<script src="ui.js"></script>
+<script>J.inicia().catch(e => { console.error(e); const c = document.querySelector('#carrega'); c.classList.remove('some'); c.textContent = 'Não carregou: ' + e.message; });</script>
+</body>
+</html>
