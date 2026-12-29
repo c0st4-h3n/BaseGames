@@ -229,8 +229,8 @@ static func _bolsa(m: Mundo, estacao: int) -> void:
 			e.mochila[id] = 4
 	for x in m.ajustes.moradores:
 		e.mochila[x.produz] = 6
-	e.caixote.milho = 24
-	e.caixote.fuba = 6
+	for id: String in ["milho", "tomate"]:      # moinho e forno vivem do milho, o tacho do tomate: da para mais de tres dias de visita
+		e.caixote[id] = 300
 	for id: String in ["pao_de_queijo", "bolo", "torta", "pizza", "suco_melancia", "milho"]:
 		if e.mochila.has(id):
 			m.vila.mesa[id] = 3
