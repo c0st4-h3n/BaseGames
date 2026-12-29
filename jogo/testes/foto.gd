@@ -130,6 +130,10 @@ func _ready() -> void:
 		jogo.hud.apertou.emit()
 		if a.age == "1":
 			jogo.hud.soltou.emit()
+	if a.has("vila"):                            # vila=mesa,conversa-capivara-longa (cenas de vila_estados.gd): uma foto por cena, num jogo novo cada; recorte=77
+		await _vila(jogo, (a.vila as String).split(","), a.saida, int(a.get("recorte", "0")), int(a.get("quadros", "40")))
+		get_tree().quit()
+		return
 	var n := int(a.get("quadros", "20"))
 	var fotos := int(a.get("fotos", "1"))
 	if a.has("perto"):
@@ -150,6 +154,32 @@ func _ready() -> void:
 	print("GPU %s | %s | desenhos %d | triangulos %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	get_tree().quit()
+
+
+func _vila(jogo: Node, cenas: PackedStringArray, saida: String, recorte: int, quadros: int) -> void:
+	var estados: GDScript = load("res://testes/vila_estados.gd")
+	for nome in cenas:
+		if jogo == null:
+			Salvamento.new().apagar()
+			jogo = load("res://principal.tscn").instantiate()
+			add_child(jogo)
+		RenderingServer.render_loop_enabled = false
+		await get_tree().process_frame
+		for f: Array in Guia.PASSOS:
+			jogo.guia.feitos[f[0]] = 9
+		await estados.cena(jogo, nome)
+		if recorte > 0:
+			estados.recorte(jogo, recorte)
+		for i in quadros:
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(saida.replace(".png", "_%s.png" % nome))
+		print("GPU foto ", nome)
+		jogo.free()
+		jogo = null
 
 
 ## Uma linha inteira de producao e um pouco de cada coisa.

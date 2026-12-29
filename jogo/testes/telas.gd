@@ -2,38 +2,6 @@ extends "res://testes/jogo_base.gd"
 ## As telas de construir, do laboratorio e da noite, com toques de verdade na posicao em que a pessoa tocaria.
 
 
-## Encosta, arrasta e solta. Os pontos sao da tela de 1600 x 720.
-func _dedo(pontos: Array, quadros := 6, dedo := 0) -> void:
-	var escala := Vector2(DisplayServer.window_get_size()) / get_viewport().get_visible_rect().size
-	_encostar(pontos[0] * escala, true, dedo)
-	await _quadros(2)
-	for i in range(1, pontos.size()):
-		for k in quadros:
-			var p: Vector2 = pontos[i - 1].lerp(pontos[i], (k + 1.0) / quadros)
-			var e := InputEventScreenDrag.new()
-			e.index = dedo
-			e.position = p * escala
-			e.relative = (pontos[i] - pontos[i - 1]) / quadros * escala
-			Input.parse_input_event(e)
-			await _quadros(1)
-	_encostar(pontos[-1] * escala, false, dedo)
-	await _quadros(3)
-
-
-func _encostar(p: Vector2, desce: bool, dedo: int) -> void:
-	var e := InputEventScreenTouch.new()
-	e.index = dedo
-	e.position = p
-	e.pressed = desce
-	Input.parse_input_event(e)
-
-
-func _apertar(c: Control) -> void:
-	_certo(c.is_visible_in_tree() and Rect2(Vector2.ZERO, Vector2(1600, 720)).encloses(c.get_global_rect()), "%s tem que estar inteiro na tela: %s" % [c.get("text"), c.get_global_rect()])
-	_certo(not (c is Button and c.disabled), "%s tem que estar ligado" % c.get("text"))
-	await _dedo([c.get_global_rect().get_center()])
-
-
 func _na_tela(q: Vector2i) -> Vector2:
 	var c := Grade.centro(q)
 	return jogo.ambiente.camera.unproject_position(Vector3(c.x, 0, c.y))
