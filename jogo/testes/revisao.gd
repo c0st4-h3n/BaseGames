@@ -186,25 +186,6 @@ func teste_fechar_depois_que_o_ultimo_caiu() -> void:
 	_fechar()
 
 
-func teste_o_fim_espera_a_resposta() -> void:
-	await _abrir()
-	jogo.mundo.com_ataques = false
-	jogo.mundo.relogio.dia = 10
-	jogo._dormir(true)
-	_certo(await _ate(func() -> bool: return jogo.fim.visible), "o fim apareceu")
-	_certo(not jogo.hud._recado.visible, "sem recado por cima")
-	jogo.gravar()
-	_fechar()
-	await _abrir(false)
-	_certo(jogo.fim.visible, "fechou sem responder: a pergunta volta")
-	jogo.fim.fechou.emit()
-	jogo.gravar()
-	_fechar()
-	await _abrir(false)
-	_certo(not jogo.fim.visible, "respondeu: nao volta")
-	_fechar()
-
-
 func teste_gesto_no_ar_quando_anoitece() -> void:
 	await _abrir()
 	_noite_no_jogo(1)

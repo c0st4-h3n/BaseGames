@@ -121,10 +121,6 @@ func _ready() -> void:
 		jogo.oficina.refazer()
 	if a.has("grafico"):
 		jogo._por_grafico(int(a.grafico))
-	if a.has("fim"):
-		jogo.mundo.relogio.dia = 11
-		jogo.mundo.contas = {colheu = 143, ganhou = 2210, fez = 87, cairam = 24, perdeu = 9}
-		jogo._mostrar_fim()
 	if a.has("hora"):
 		jogo.mundo.relogio.passos = int(float(a.hora) * 3000)
 	if a.has("abre"):

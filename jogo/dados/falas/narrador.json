@@ -1,0 +1,204 @@
+{
+ "manha": [
+  "O dia começou sem fazer barulho. Já tem fumaça em alguma chaminé.",
+  "Orvalho em tudo. Até no chapéu que ficou para fora.",
+  "Um passarinho testou o telhado e aprovou.",
+  "A Mimosa acordou antes de todo mundo e não contou o motivo.",
+  "Manhã de céu limpo, com uma nuvem só, meio perdida.",
+  "A cama ficou desarrumada e o sol entrou assim mesmo.",
+  "Tem marca de dedo no horizonte. Alguém ajeitou o morro de noite.",
+  "O galo cantou, errou e começou de novo.",
+  "A terra molhada de ontem ainda tem o seu passo.",
+  "Cheira a café. De quem, não se sabe ainda.",
+  "Hoje a sombra da mangueira chegou cedo e pegou o melhor lugar.",
+  "Uma joaninha está atravessando o caixote. Vai levar a manhã toda.",
+  "O portão rangeu sozinho, só para avisar que está acordado.",
+  "A enxada está onde você deixou. O dia também.",
+  "Alguma coisa brotou durante a noite. Vale ir ver.",
+  "O sol subiu devagar atrás do moinho e parou um pouquinho em cima.",
+  "Uma folha entrou pela janela e se acomodou no travesseiro.",
+  "Amanheceu do jeito que amanhece quando não tem pressa.",
+  "A chaleira apitou no mesmo tom do sapo do lago.",
+  "Hoje o vento está do lado de quem vai a pé."
+ ],
+ "estacao": {
+  "primavera": [
+   "A primavera chegou e já derrubou pétala no café de alguém.",
+   "Os ipês combinaram e abriram todos na mesma madrugada.",
+   "Acabou o frio. A terra está com cheiro de começo."
+  ],
+  "verao": [
+   "É verão. A sombra ficou mais disputada que o bolo.",
+   "O lago amanheceu morno e a grama, muito verde.",
+   "O sol acordou mais cedo e avisou que fica até tarde."
+  ],
+  "outono": [
+   "O outono pintou tudo de noite e deixou o pincel no galho.",
+   "Caiu a primeira folha. As outras estão olhando.",
+   "A luz ficou da cor do mel e o ar pede um doce no tacho."
+  ],
+  "inverno": [
+   "O inverno veio de mansinho, com garoa e vontade de broa.",
+   "Hoje deu para ver a própria respiração. É pequena e redonda.",
+   "Frio! O gato imaginário da padaria já escolheu o canto do forno."
+  ]
+ },
+ "festa": {
+  "flores": [
+   "Hoje é a Festa das Flores. Tem pétala até dentro da bota.",
+   "A praça amanheceu enfeitada. Ninguém admite ter subido na escada."
+  ],
+  "luau": [
+   "Hoje tem luau. A lenha já está empilhada e a melancia, escondida.",
+   "A lua vem cedo hoje. Parece que também recebeu convite."
+  ],
+  "colheita": [
+   "Festa da Colheita! A mesa hoje vai precisar de uma emenda.",
+   "Tudo que o ano deu cabe numa mesa só. Quase cabe."
+  ],
+  "junina": [
+   "Festa Junina! As bandeirinhas passaram a noite cochichando.",
+   "Hoje a sanfona acorda antes do galo, e o galo já sabe."
+  ]
+ },
+ "festa_ganha": {
+  "flores": "A última margarida só parou de dançar quando varreram a praça.",
+  "luau": "Sobrou brasa, casca e um refrão que ninguém consegue tirar da cabeça.",
+  "colheita": "Os pratos voltaram todos vazios. Um deles voltou lambido.",
+  "junina": "A fogueira ficou acesa até tarde, com muita gente sem sono em volta."
+ },
+ "terra": {
+  "sul": [
+   "A terra de baixo respirou fundo. A grama desceu a ladeira correndo.",
+   "O chão de baixo amoleceu. Já tem um grilo reservando lugar."
+  ],
+  "leste": [
+   "A Beira do lago molhou os pés e ficou.",
+   "A água alcançou a margem de novo. Fez ploc, de contente."
+  ],
+  "oeste": [
+   "O campo do pasto está verde. A Mimosa ainda não acredita.",
+   "Capim novo até onde a vista alcança, balançando para um lado só."
+  ],
+  "norte": [
+   "A Mata de cima abriu os galhos e deixou a luz descer.",
+   "Uma árvore lá em cima estalou. Desta vez era folha nascendo."
+  ],
+  "sudeste": [
+   "A Baixada juntou as poças e agora tem cheiro de chuva guardada.",
+   "O eco da Baixada voltou, e voltou falador."
+  ],
+  "sudoeste": [
+   "O Barranco segurou a primeira raiz e não soltou mais.",
+   "Lá no Barranco a terra ficou firme, boa de sentar na beirada."
+  ],
+  "nordeste": [
+   "As pedras da Pedreira voltaram a ter cor por baixo do pó.",
+   "Bateu sol na Pedreira e ela brilhou, meio sem prática."
+  ],
+  "noroeste": [
+   "A Nascente abriu um olho. Depois o outro. Depois a torneira toda.",
+   "Um fio de água desceu da Nascente para ver quem estava chamando."
+  ]
+ },
+ "feira": [
+  "Sábado! Alguém já está gritando o preço de alguma coisa.",
+  "Dia de feira. Leve sacola, fome e uma boa conversa.",
+  "As barracas abriram. O primeiro cheiro é de queijo, o segundo também.",
+  "É sábado e a vila inteira precisa muito de uma coisa que não sabe qual é.",
+  "A feira já tem fila, e ninguém na fila sabe para quê.",
+  "Hoje vendem de tudo. Até o que não estava à venda ontem."
+ ],
+ "vespera": [
+  "Tem pegada seca na estrada. Fina, esfarelada, vindo para cá.",
+  "A Mimosa parou de mastigar e olhou para longe.",
+  "O vento trouxe um punhado de pó e deixou na soleira.",
+  "Os passarinhos foram dormir cedo hoje. Todos do mesmo lado."
+ ],
+ "depois_do_ataque": [
+  "Amanheceu. A vila está de pé e com fome.",
+  "Ficou um pouco de pó no caminho e muito assunto para o café.",
+  "Tem vizinho na sua porta com martelo, vassoura e pão.",
+  "O sol achou tudo no lugar, menos o sono do povo.",
+  "Uma raspa seca brilhou na grama. O resto foi embora de madrugada."
+ ],
+ "grandao": {
+  "primavera": "A pegada de hoje é enorme, e tem uma pétala dentro.",
+  "verao": "Alguém muito grande passou pela estrada. O chapéu fez sombra no morro.",
+  "outono": "Um passo pesado, um tropeço, outro passo. Vem vindo o Grandão.",
+  "inverno": "Tem um chapéu de lã aparecendo por trás do morro. O resto é maior."
+ },
+ "portao": {
+  "capivara": "Tem uma capivara no portão. Sentada, servindo café.",
+  "tatu": "Alguém está no portão, apertando as dobradiças sem pedir.",
+  "angola": "Uma galinha-d'angola já deu cinco voltas no portão. Seis.",
+  "tamandua": "Onze vasos amanheceram no portão. Atrás deles tem um tamanduá.",
+  "quati": "Uma carroça parou no portão. Está em promoção, ao que parece.",
+  "arara": "Chegaram nove baús ao portão. A dona está esperando os aplausos.",
+  "tucano": "Um tucano está parado no portão tentando lembrar por que veio.",
+  "sapo": "O portão está rangendo no tom. Tem um sapo ensinando.",
+  "preguica": "Tem alguém pendurado no portão. Parece que faz tempo.",
+  "onca": "Ninguém viu a onça chegar. Ela está no portão, anotando isso.",
+  "jabuti": "Um casco apareceu no portão. Bateu, sentou e começou a contar.",
+  "lobo": "Tem um lobo-guará no portão. Ele limpou os pés antes de parar."
+ },
+ "primeira_vez": {
+  "plantar": "A primeira semente. Agora é dar água e fingir que não tem pressa.",
+  "colheita": "A primeira colheita! Saiu da terra com um estalinho.",
+  "venda": "As primeiras moedas. Fazem um barulho diferente quando são suas.",
+  "dormir": "Primeira noite. O travesseiro ainda não conhece ninguém.",
+  "carinho": "O primeiro carinho. Alguém abanou o rabo e disfarçou.",
+  "conversa": "Primeira conversa na vila. Rendeu mais do que parecia.",
+  "presente": "O primeiro presente. Foi aberto com muito cuidado, para guardar o papel.",
+  "pedido": "Primeiro pedido entregue. Alguém vai jantar falando disso.",
+  "mesa": "A primeira comida na mesa. Já apareceu quem pergunte se pode sentar.",
+  "banca": "Primeira vez que a banca amanhece cheia. A vila anda trabalhando.",
+  "casa": "A primeira casa vizinha. De noite vai ter outra janela acesa.",
+  "carta": "A primeira carta. O envelope veio meio amassado de tanta estrada.",
+  "encomenda": "A primeira encomenda saiu para a cidade. A cidade nem imagina.",
+  "roupa": "Roupa nova! O espelho pediu para olhar outra vez.",
+  "movel": "O primeiro móvel. A casa parou de fazer eco.",
+  "enfeite": "O primeiro enfeite. Não serve para nada, e ficou tão bom.",
+  "pintura": "A primeira pincelada. Pegou na parede, na bota e no nariz.",
+  "festa": "A primeira festa. A praça não lembrava mais que sabia dançar.",
+  "terra": "A primeira terra que revive. O verde foi andando na frente.",
+  "historia": "A primeira história do álbum. Começa pelo fim, para variar.",
+  "segredo": "O primeiro segredo. Pesa pouco e ocupa a cabeça toda.",
+  "ajuda": "Primeira noite fora da cama. A lanterna tremeu, e valeu.",
+  "grandao": "Ele tropeçou. Era enorme, e tropeçou. Isso vai para a estante.",
+  "repolho": "Primeiro repolho. Redondo, sério, cheio de camadas.",
+  "milho": "Primeiro milho. Veio de cabelo penteado.",
+  "abobora": "Primeira abóbora. Precisou de dois abraços para levantar.",
+  "tomate": "Primeiro tomate. Ainda estava quente de sol.",
+  "abacaxi": "Primeiro abacaxi. Chegou de coroa e não quis tirar.",
+  "melancia": "Primeira melancia. Rolou um pouco antes de aceitar o colo.",
+  "girassol": "Primeiro girassol. Virou o rosto para ver quem era.",
+  "batata_doce": "Primeira batata-doce. Estava escondida e quase ganhou.",
+  "uva": "Primeiro cacho de uva. Faltam três. Ninguém sabe de nada.",
+  "trigo": "Primeiro trigo. O feixe fez cócega no braço inteiro.",
+  "cenoura": "Primeira cenoura. Saiu num puxão só, com cara de surpresa.",
+  "morango": "Primeiro morango. Quase não chegou ao cesto.",
+  "ovo": "O primeiro ovo. Morninho, com uma peninha grudada.",
+  "leite": "O primeiro leite. Espumou até a borda e parou bem ali.",
+  "la": "A primeira lã. A ovelha saiu mais leve e meio envergonhada.",
+  "fuba": "Primeiro fubá. O moinho espirrou amarelo.",
+  "farinha": "Primeira farinha. Tem um dedo desenhando na poeira branca.",
+  "oleo": "Primeiro óleo. Parece sol guardado em garrafa.",
+  "broa": "Primeira broa. Rachou em cima, que é como tem que ser.",
+  "doce": "Primeiro doce de abóbora. O cheiro chegou à estrada.",
+  "pao_de_queijo": "Primeira fornada de pão de queijo. Contaram duas vezes e deu menos.",
+  "bolo": "O primeiro bolo. Afundou um tiquinho no meio, de emoção.",
+  "bolo_cenoura": "Primeiro bolo de cenoura. Laranja por dentro, feito fim de tarde.",
+  "pizza": "A primeira pizza. O queijo esticou até a outra ponta da mesa.",
+  "torta": "A primeira torta. Alguém já passou o dedo na beirada.",
+  "queijo": "O primeiro queijo! Uma orelha pintada apareceu atrás do muro.",
+  "tecido": "O primeiro tecido. O tear cantou o tempo todo, um pouco desafinado.",
+  "molho": "Primeiro molho. Pingou na camisa, e agora é oficial.",
+  "geleia": "Primeira geleia. A tampa fez ploc e a cozinha ficou quieta.",
+  "suco": "Primeiro suco de uva. Bigode roxo em quem provou.",
+  "suco_melancia": "Primeiro suco de melancia. A semente fugiu pela mesa.",
+  "compota": "Primeira compota. Dá para ver a janela através do pote.",
+  "doce_batata": "Primeiro doce de batata-doce. A colher ficou em pé sozinha.",
+  "chips": "Primeiros chips. Dá para ouvir da casa do vizinho."
+ }
+}

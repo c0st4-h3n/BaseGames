@@ -204,6 +204,15 @@ func ajudar(_tipo: StringName, _onde: Vector2) -> bool:
 	return false
 
 
+## Afagar a criacao: a proxima producao sai em dobro. BASE: o corpo e da frente da fazenda.
+func pode_carinho(_q: Vector2i) -> bool:
+	return false
+
+
+func carinho(_q: Vector2i) -> bool:
+	return false
+
+
 ## Aplica na fazenda o que o ataque contou.
 func _estragar(f: Dictionary) -> void:
 	match f.nome:
