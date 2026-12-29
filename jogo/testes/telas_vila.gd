@@ -620,6 +620,17 @@ func teste_caderno_terras() -> void:
 	_fechar()
 
 
+func teste_para_que_serve() -> void:
+	var aj := Ajustes.new()
+	for m in aj.moradores:
+		var todos := VilaPecas.usos(aj, m.produz, 999)
+		var alguns := VilaPecas.usos(aj, m.produz)
+		_certo(not alguns.is_empty(), "%s nao serve para nada" % m.produz)
+		_igual(alguns.size(), mini(5, todos.size()), "usos de %s" % m.produz)
+		var so_terra := func(l: Array[Dictionary]) -> bool: return l.all(func(x: Dictionary) -> bool: return x.get("tipo", "") == "terra")
+		_certo(so_terra.call(todos) or not so_terra.call(alguns), "%s so mostra terra" % m.produz)
+
+
 func teste_pintar() -> void:
 	var m := await _vila(["tucano", "capivara"])
 	E.dar(m, {"tinta": 0})

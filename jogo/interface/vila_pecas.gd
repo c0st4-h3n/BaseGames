@@ -337,10 +337,11 @@ static func usos(ajustes: Ajustes, item_id: String, maximo := 5) -> Array[Dictio
 	for t: Dictionary in Ajustes.terras():
 		if (t.get("custa", {}) as Dictionary).has(item_id):
 			r.append({id = "vila_terras", nome = t.nome, tipo = "terra"})
-	# primeiro o que tem foto, e um pouco de cada tipo
-	var com := r.filter(func(x: Dictionary) -> bool: return tem_figura(x.id))
-	if com.is_empty():
-		com = r
+	# um pouco de cada tipo; em cada um, primeiro o que tem foto. As terras por ultimo
+	var fila := func(x: Dictionary) -> int: return 2 if x.get("tipo", "") == "terra" else (0 if tem_figura(x.id) else 1)
+	var com: Array[Dictionary] = []
+	for vez in 3:
+		com.append_array(r.filter(func(x: Dictionary) -> bool: return fila.call(x) == vez))
 	var saida: Array[Dictionary] = []
 	var tipos := {}
 	for volta in 3:
