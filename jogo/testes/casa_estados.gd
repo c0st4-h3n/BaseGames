@@ -54,7 +54,7 @@ static func pesar(jogo: Node, onde: String) -> void:
 	print("GPU peso %-10s %4d chamadas  %7d triangulos  %4d ouvintes do Compasso  %5d nos" % [onde, chamadas, triangulos, Compasso.bateu.get_connections().size(), t.get_node_count()])
 
 
-## casa=<cena>[,<cena>]: peso (mede e escreve), vazia, cheia, noite, tarde, outono, inverno, papel-1..5, sentado, deitado, visita, arrumar, arrumar-pegar, arrumar-cor, arrumar-parede, arrumar-piso
+## casa=<cena>[,<cena>]: peso (mede e escreve), vazia, cheia, noite, tarde, outono, inverno, papel-1..5, sentado, deitado, cortina-0..3, visita, arrumar, arrumar-pegar, arrumar-cor, arrumar-parede, arrumar-piso
 static func cena(jogo: Node, nome: String) -> void:
 	var m: Mundo = jogo.mundo
 	var p := nome.split("-")
@@ -95,6 +95,11 @@ static func cena(jogo: Node, nome: String) -> void:
 				if p[1] != "chao":
 					mobiliar(m, [["cama", 3, 2, int(p[1]), 3]])
 			d._deitar()
+		"cortina":                              # cortina-0..3: a pose em que o corte esta fechando
+			d._cortina.passar(func() -> Vector2: return PorDentro._na_tela(d.quarto.camera, jogo.heroi), Callable())
+			d._cortina._k = int(p[1])
+			d._cortina._por(MovelCortina.FECHA[int(p[1])])
+			Compasso.por_segundo = 0.01
 		"visita":
 			d.visitas(["capivara", "sapo", "onca"])
 		"radio":

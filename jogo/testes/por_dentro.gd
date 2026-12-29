@@ -333,7 +333,7 @@ func teste_dormir_dentro() -> void:
 		jogo._fechar_paineis()
 		jogo._dormir(true)
 	await _quadros(8)
-	_certo(jogo.heroi.pousado() and jogo.heroi._corpo.rotation.x < -1.0, "deitou na cama")
+	_certo(jogo.heroi.pousado() and is_equal_approx(jogo.heroi._corpo.rotation.x, -Personagem.DEITADO), "deitou na cama")
 	for i in 900:
 		await get_tree().process_frame
 		if not jogo._dormindo:
