@@ -348,11 +348,13 @@ func _mostrar_estacao() -> void:
 		x.add_child(VilaPecas.ao_meio(Estilo.rotulo(c.nome, 25)))
 		l.add_child(x)
 	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("sementes novas no caixote", 23, Estilo.CLARO)))
-	var enfeites := VilaPecas.linha(16, BoxContainer.ALIGNMENT_CENTER)
+	var enfeites := VilaPecas.linha(6, BoxContainer.ALIGNMENT_CENTER)
 	v.add_child(enfeites)
 	for c in mundo.enfeites_da_estacao(e):
-		enfeites.add_child(Estilo.icone(c.id, 72))
-	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("e enfeites novos para construir", 23, Estilo.CLARO)))
+		enfeites.add_child(Estilo.icone(c.id, 62))
+	var t := Estilo.rotulo("enfeites\nnovos", 23, Estilo.CLARO)
+	t.add_theme_constant_override(&"line_spacing", -10)
+	enfeites.add_child(t)
 	_chegou.reset_size()
 	_avisos.modulate.a = 0.0                    # um de cada vez no mesmo lugar
 	_aviso.modulate.a = 0.0
