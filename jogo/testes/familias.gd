@@ -254,6 +254,43 @@ func teste_aumentar() -> void:
 	_igual(m.vila.por_dia("galinha"), 2 * int(Ajustes.familias().galinha.cada[0]), "e rende por dois")
 
 
+## O que aconteceu vira assunto na primeira conversa de hoje ou de amanha, uma vez so.
+func teste_contam_na_conversa() -> void:
+	var m := _fazenda(["joao", "vaca"], 2)
+	for id: String in ["joao", "vaca"]:
+		m.vila.estado[id].conheceu = true
+	_casa(m, "vaca")
+	m.aumentar("vaca")
+	while m.vila.familia("vaca") == 1:
+		m.dormir()
+	var n := _copia(m)
+	for x: Mundo in [m, n]:
+		var fala := x.vila.conversar("vaca")
+		_certo(fala.evento == "cresceu" and "{" not in " ".join(fala.texto), "a Mimosa conta: %s" % fala)
+		_igual(x.vila.conversar("joao").evento, "aumentou", "e o Joao tambem")
+		_certo(x.vila.conversar("vaca").evento != "cresceu", "uma vez so")
+	m.dormir()
+	_certo(m.vila.conversar("vaca").evento != "cresceu", "nem amanha de novo")
+	_igual(m.vila._dizer("tatu", "cresceu", {parente = "Canjica"}).texto, ["Chegou Canjica! A casa ficou mais animada."], "a reserva, com o nome")
+	# a terra: enquanto abre, e quando fica pronta
+	m.chamar("sul")
+	var obra := false
+	while m.terras.em_obra.has("sul"):
+		obra = m.vila.conversar("joao").evento == "obra" or obra
+		m.dormir()
+	_certo(obra, "ele fala do servico")
+	_igual(m.vila.conversar("joao").evento, "obra_pronta", "e conta que acabou")
+	m.chamar("leste")
+	AMIGOS.limpar(m, "leste")
+	m.dormir(); m.dormir(); m.dormir()
+	_certo(m.vila.conversar("joao").evento != "obra_pronta" and not m.vila.estado.joao.has("nova"), "tres dias depois ja e assunto velho")
+	var d: Dictionary = JSON.parse_string(_texto(m))
+	for lixo: Variant in [null, 3, [], ["x", 1], ["cresceu", 1], ["obra_pronta", "a"], ["aumentou", 1e300]]:
+		d.vila.estado.joao.nova = lixo
+		var x := mapa.mundo(ajustes)
+		_certo(x.de_dados(d) and not x.vila.conversar("joao").is_empty(), "lixo %s" % [lixo])
+
+
 func teste_por_que_nao() -> void:
 	var m := _fazenda([])
 	var diz := func(id: String, parte: String, aviso: String) -> void:

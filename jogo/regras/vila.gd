@@ -28,12 +28,13 @@ const DA_CIDADE := "cidade"                      ## quem assina a carta de agrad
 const CIDADE: Array[int] = [1, 3, 6, 10]        ## em quais encomendas entregues ela vem
 const HISTORIAS := 12                           ## para completar o album
 const POR_SEGREDO := 3
+const NOVAS := ["obra_pronta", "aumentou", "cresceu"] ## o que se conta na primeira conversa depois de acontecer
 const CATA := {"pedra": [2, 24], "madeira": [4, 100]} ## o Joao sem obra cata tantos por dia do que a pessoa tem menos, ate ela ter tantos
 const SOBRA := 12                               ## o Quati so vende de quem tem mais que isto na mochila
 const CAMPOS := ["plantas", "receitas", "roupas", "enfeites", "vizinhos", "festas"] ## as paginas do album em que cada figurinha e um id
 
 ## id -> {chegou: dia, pontos, falou, deu, comeu, visto: [numero da fala], amou, jejum: dias sem jantar, vezes: conversas hoje,
-## familia: quantos na casa, se mais de 1, conheceu, disse: ultima fala, carta: nivel da ultima carta, provou: {item: true}, pediu: dia}
+## familia: quantos na casa, se mais de 1, nova: [evento, dia] do que ainda nao contou, conheceu, disse: ultima fala, carta: nivel da ultima carta, provou: {item: true}, pediu: dia}
 var estado: Dictionary[String, Dictionary] = {}
 var esperando := ""                             ## quem esta no portao querendo morar aqui
 var mesa: Dictionary[String, int] = {}          ## comida na mesa
@@ -345,6 +346,21 @@ func ouvir(nome: StringName, d: Dictionary) -> void:
 			_colecionar(str(d.get("item", "")))
 		&"construiu", &"moveu":
 			conferir()
+		&"reviveu":
+			_contar_depois("joao", "obra_pronta")
+		&"cresceu":
+			_contar_depois("joao", "aumentou")
+			_contar_depois(str(d.get("morador", "")), "cresceu")
+
+
+## Hoje ou amanha, na primeira conversa do dia, ele fala nisso.
+func _contar_depois(id: String, evento: String) -> void:
+	if estado.has(id):
+		estado[id].nova = [evento, dia()]
+
+
+func _abrindo_terra() -> bool:
+	return _terras.em_obra.has(_terras.de(obra_do_joao()))
 
 
 func _colecionar(item: String) -> void:
@@ -410,7 +426,9 @@ func conversar(id: String) -> Dictionary:
 			pedido.dito = true
 			r = _embrulhar(id, evento, Falas.linha(id, pedido.texto, evento), _trocas_do_pedido(pedido))
 		else:
-			r = _dizer(id, evento)
+			r = _dizer(id, evento, {parente = parentes(id)[-1].nome} if evento == "cresceu" else {})
+			if evento in NOVAS:                 # uma vez so
+				e.erase("nova")
 	e.vezes += 1
 	if not e.falou:
 		e.falou = true
@@ -432,6 +450,8 @@ func _assunto(id: String, e: Dictionary, pedido: Dictionary) -> String:
 			return "depois_do_ataque"
 		if not festa.is_empty():
 			return "festa"
+		if e.has("nova"):
+			return e.nova[0]
 	if not pedido.is_empty() and not pedido.dito:
 		return "pede"
 	if e.vezes > 0:
@@ -441,6 +461,8 @@ func _assunto(id: String, e: Dictionary, pedido: Dictionary) -> String:
 		return "vespera"
 	if Calendario.feira(dia()) and (id == "quati" or sorte.randf() < 0.4):
 		return "feira"
+	if id == "joao" and _abrindo_terra() and sorte.randf() < 0.6:
+		return "obra"
 	var x := sorte.randf()
 	if e.comeu and x < 0.2:
 		return "comeu"
@@ -899,6 +921,8 @@ func virar(semente_da_partida: int) -> Dictionary:
 		estado[id].falou = false
 		estado[id].deu = false
 		estado[id].vezes = 0
+		if dia() - int(estado[id].get("nova", ["", dia()])[1]) > 1:
+			estado[id].erase("nova")
 	for id in _economia.mochila:                # quem nao ligou o fato: vale o que esta guardado
 		if _economia.total(id) > 0:
 			_colecionar(id)
@@ -1379,6 +1403,9 @@ func _vizinho_de_dados(id: String, x: Dictionary) -> void:
 		e[k] = maxi(0, Mundo.numero(x.get(k)))
 	if _ajustes.morador(id).especie != "" and Mundo.numero(x.get("familia")) > 1:
 		e.familia = mini(Mundo.numero(x.familia), Ajustes.familias()[_ajustes.morador(id).especie].casa.size() + 1)
+	var nova: Variant = x.get("nova")
+	if nova is Array and nova.size() == 2 and nova[0] in NOVAS and (nova[0] != "cresceu" or e.has("familia")):
+		e.nova = [nova[0], clampi(Mundo.numero(nova[1]), dia() - 1, dia())]
 	e.disse = Mundo.numero(x.get("disse"), -1)
 	niveis[id] = _nivel_de(e.pontos)
 	e.carta = clampi(Mundo.numero(x.get("carta")), 0, niveis[id])
