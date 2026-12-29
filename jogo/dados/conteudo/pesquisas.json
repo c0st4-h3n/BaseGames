@@ -2,7 +2,7 @@
 {"id":"forno","nome":"Forno","texto":"Libera o forno: broa e doce valem muito mais.","custo":{"fuba":2},"outras":[{},{"tomate":4},{"oleo":2},{"farinha":2}],"icone":"forno"},
 {"id":"esteira","nome":"Esteira","texto":"Libera a esteira: as máquinas trabalham sozinhas.","custo":{"fuba":2},"outras":[{},{"tomate":4},{"oleo":2},{"farinha":2}],"antes":"forno","icone":"esteira"},
 {"id":"irrigador","nome":"Irrigador","texto":"Libera o irrigador: 24 canteiros regados sem você.","custo":{"doce":1},"outras":[{},{"melancia":2},{"uva":2},{"morango":2}],"icone":"irrigador"},
-{"id":"virote","nome":"Virote de pedra","texto":"Todas as bestas passam a bater em dobro.","custo":{"raspa":5},"icone":"virote"},
+{"id":"virote","nome":"Virote de pedra","texto":"Todas as bestas passam a bater em dobro.","custo":{"raspa":3},"icone":"virote"},
 {"id":"criacao","nome":"Criação","texto":"Libera o galinheiro: a roça vira ovo.","custo":{"broa":2,"milho":6},"outras":[{},{"tomate":10},{"girassol":14},{"trigo":14}],"antes":"esteira","icone":"galinheiro"},
 {"id":"tacho","nome":"Tacho","texto":"Libera o tacho: doce, suco, molho e geleia.","custo":{"doce":2,"ferragem":2},"outras":[{},{"abacaxi":3,"ferragem":2},{"uva":3,"ferragem":2},{"morango":3,"ferragem":2}],"antes":"irrigador","icone":"tacho"},
 {"id":"curral","nome":"Curral","texto":"Libera o curral e a queijeira: leite e queijo.","custo":{"ovo":6,"ferragem":3},"antes":"criacao","icone":"curral"},
