@@ -93,7 +93,7 @@ Use `blender/anima.py` (leia os comentários). O que cada clipe precisa ter:
 3. **Impacto rápido**: 2 a 4 quadros da preparação ao fim do arco. O golpe passa do ponto e volta.
 4. **Pés firmes**: `planta()` nos golpes, `anda()` nas passadas (pé não escorrega; `vel` do clipe vai nos metadados).
 5. **Atraso**: `arrasta()` em cabeça, mãos, antebraços; `molas` no JS para panos, correntes, orelhas.
-6. **Duas mãos na arma**: `segura()`.
+6. **Duas mãos na arma**: `segura()`, com `cabo=(p0, p1)` para a mão escorregar pelo cabo em vez de soltar.
 7. **Idle vivo e com personalidade**: respiração, peso trocando de lado, um tique próprio. 3 a 5 s de laço.
 8. **Silhuetas de preparação diferentes** entre os golpes do mesmo inimigo.
 9. Morte com peso, não só "deitar".

@@ -72,19 +72,31 @@ class Esq:
         return pose
 PERNAS = (('thigh.R', 'shin.R', 'foot.R', 0.), ('thigh.L', 'shin.L', 'foot.L', .5))
 def anda(esq, dur, vel, corpo=None, pernas=PERNAS, contato=.58, altura=.11, polo=(0, -1, 0), abre=0., ponta=26, desvio=0., centro=None):
-    """passada sem escorregar: o pé no chão recua na velocidade vel (m/s) e volta pelo ar.
+    """passada sem escorregar: o pé no chão recua na velocidade vel (m/s) e volta pelo ar; no fim do apoio o calcanhar sobe girando sobre a ponta.
     corpo(fase 0..1) -> (pose, raiz) do tronco. pernas = [(coxa, canela, pé, fase, polo opcional)]. desvio: graus (andar de lado: 90 = esquerda dele, -90 = direita).
-    centro = {pé: (dx, dy)} desloca o meio da passada. Devolve o clipe pronto, com vel nos metadados."""
+    centro = {pé: (dx, dy)} desloca o meio da passada. O quadril baixa sozinho o quanto a perna precisar para alcançar o chão; se a passada pedida for maior
+    que a perna (vel * dur * contato), o apoio encurta. Devolve o clipe pronto, com vel nos metadados."""
+    L = {l[0]: (np.linalg.norm(esq.b[l[1]][1] - esq.b[l[0]][1]) + np.linalg.norm(esq.b[l[2]][1] - esq.b[l[1]][1])) for l in pernas}; contato = min(contato, 1.0 * min(L.values()) / max(1e-6, vel * dur))
     P = vel * dur * contato; ca, sa = math.cos(rad(desvio)), math.sin(rad(desvio)); fr = V(sa, -ca, 0)
+    def pe(l, fz):
+        c = l[2]; g = (fz + l[3]) % 1; rp = esq.b[c][1]
+        if g < contato: x = g / contato; s = .46 - x; z = 0; tip = -ponta * .5 * (1 - min(1, x * 5)) + ponta * 1.25 * max(0, (x - .55) / .45) ** 1.5
+        else: x = (g - contato) / (1 - contato); e = x * x * (3 - 2 * x); s = -.54 + e; z = altura * math.sin(math.pi * x) ** .85; tip = ponta * 1.25 * (1 - x) ** 1.5 - ponta * .5 * x ** 3 + ponta * .5 * math.sin(math.pi * x)
+        R0 = eul(tip, 0, 0); d = esq.b[c][2] - rp; d = V(0, d[1], d[2]); rola = (d - R0 @ d) if tip > 0 else V(0, 0, 0); cx, cy = (centro or {}).get(c, (0, 0))
+        return rp + fr * (s * P) + rola + V(cx + abre * (1 if rp[0] > 0 else -1), cy, z), R0, g < contato
+    def base(fz): pose, raiz = corpo(fz) if corpo else ({}, (0, 0, 0)); return dict(pose), raiz
+    N = 48; baixa = np.zeros(N)
+    for i in range(N):
+        pose, raiz = base(i / N); H, _ = esq.fk(pose, raiz)
+        for l in pernas:
+            alvo, _, chao = pe(l, i / N); r = H[l[0]] - alvo; m = L[l[0]] * .985; falta = r[2] - math.sqrt(max(.0001, m * m - r[0] ** 2 - r[1] ** 2))
+            if chao: baixa[i] = max(baixa[i], falta)
+    w = 3; mx = np.max([np.roll(baixa, k) for k in range(-w, w + 1)], 0); baixa = np.mean([np.roll(mx, k) for k in range(-w, w + 1)], 0)
     def f(t):
-        fz = (t / dur) % 1; pose, raiz = corpo(fz) if corpo else ({}, (0, 0, 0)); pose = dict(pose)
-        for L in pernas:
-            a, b, c, fa = L[:4]; g = (fz + fa) % 1; rp = esq.b[c][1]
-            if g < contato: x = g / contato; s = .5 - x; z = 0; tip = -ponta * .5 * (1 - min(1, x * 5)) + ponta * max(0, x - .72) / .28; z = .05 * max(0, x - .72) / .28 * (ponta / 26)
-            else: x = (g - contato) / (1 - contato); e = x * x * (3 - 2 * x); s = -.5 + e; z = altura * math.sin(math.pi * x) ** .85 + .05 * (1 - x) ** 2 * (ponta / 26); tip = ponta * (1 - x) ** 1.5 - ponta * .5 * x ** 3 + ponta * .5 * math.sin(math.pi * x)
-            cx, cy = (centro or {}).get(c, (0, 0)); alvo = rp + fr * (s * P) + V(cx + abre * (1 if rp[0] > 0 else -1), cy, z); esq.ik(pose, raiz, a, b, c, alvo, L[4] if len(L) > 4 else polo, eul(tip, 0, 0))
+        fz = (t / dur) % 1; pose, raiz = base(fz); u = fz * N; i = int(u) % N; raiz = (raiz[0], raiz[1], raiz[2] - (baixa[i] + (baixa[(i + 1) % N] - baixa[i]) * (u % 1)))
+        for l in pernas: alvo, R0, _ = pe(l, fz); esq.ik(pose, raiz, l[0], l[1], l[2], alvo, l[4] if len(l) > 4 else polo, R0)
         return pose, raiz
-    return (dur, 1, f, dict(v=round(vel, 3)))
+    f.contato = contato; return (dur, 1, f, dict(v=round(vel, 3)))
 def planta(esq, f, pes=None, pernas=PERNAS, arco=.10, polo=(0, -1, 0)):
     """prende os pés no chão enquanto o corpo se mexe. pes = {'foot.R': [(t, (dx, dy), giro em graus, levanta?)]} com deslocamentos do repouso;
     entre duas chaves diferentes o pé dá um passo em arco. Pé sem chaves fica parado no repouso."""
@@ -96,14 +108,19 @@ def planta(esq, f, pes=None, pernas=PERNAS, arco=.10, polo=(0, -1, 0)):
             esq.ik(pose, raiz, a, b, c, esq.b[c][1] + V(d[0], d[1], z + dz), L[4] if len(L) > 4 else polo, eul(18 * math.sin(math.pi * w) * (mov > .02), 0, g))
         return pose, raiz
     return h
-def segura(esq, f, osso='hand.R', lado='L', ponto=None, polo=(.6, .5, -.6), solta=None):
+def segura(esq, f, osso='hand.R', lado='L', ponto=None, polo=(.6, .5, -.6), solta=None, cabo=None):
     """a outra mão acompanha a arma presa em `osso`. ponto: onde ela pega, na posição de repouso (padrão: a própria mão em repouso).
+    cabo=(p0, p1): dois pontos do cabo em repouso; se a pegada ficar longe demais, a mão escorrega pelo cabo até onde alcança (use sempre em lanças e forcados).
     solta(t) -> 0..1 larga a arma e deixa a animação original do braço."""
     a, b, c = f'arm.{lado}', f'fore.{lado}', f'hand.{lado}'; pt = V(*(ponto if ponto is not None else esq.b[c][1]))
     def h(t):
         pose, raiz = f(t); pose = dict(pose); w = solta(t) if solta else 0.
         if w > .99: return pose, raiz
-        o = {k: pose.get(k, (0, 0, 0)) for k in (a, b, c)}; P, Q = esq.fk(pose, raiz); esq.ik(pose, raiz, a, b, c, P[osso] + Q[osso] @ (pt - esq.b[osso][1]), polo, Q[osso], polo0=(0, 1, 0))
+        o = {k: pose.get(k, (0, 0, 0)) for k in (a, b, c)}; P, Q = esq.fk(pose, raiz); no = lambda p: P[osso] + Q[osso] @ (V(*p) - esq.b[osso][1]); alvo = no(pt)
+        if cabo:
+            L = (np.linalg.norm(esq.b[b][1] - esq.b[a][1]) + np.linalg.norm(esq.b[c][1] - esq.b[b][1])) * .97
+            if np.linalg.norm(alvo - P[a]) > L: c0, c1 = no(cabo[0]), no(cabo[1]); op = [c0 + (c1 - c0) * k / 40 for k in range(41)]; bons = [o_ for o_ in op if np.linalg.norm(o_ - P[a]) <= L]; alvo = min(bons, key=lambda o_: np.linalg.norm(o_ - alvo)) if bons else min(op, key=lambda o_: np.linalg.norm(o_ - P[a]))
+        esq.ik(pose, raiz, a, b, c, alvo, polo, Q[osso], polo0=(0, 1, 0))
         if w > .01:
             for k in o: q0 = Matrix(rot3(pose[k]).tolist()).to_quaternion(); q1 = Matrix(rot3(o[k]).tolist()).to_quaternion(); pose[k] = np.array(q0.slerp(q1, w).to_matrix())
         return pose, raiz
