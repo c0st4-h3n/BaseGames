@@ -4,6 +4,8 @@ extends RefCounted
 ## Muda todo dia; no sabado, feira, vem quase o dobro.
 
 const SEMENTES := 4                             ## por pacote
+const VALE := 15.0                              ## moedas que cada cupom tira do preco
+const METADE := 0.5                             ## ate quanto do preco sai em cupom
 
 
 ## [{tipo: "construcao" | "roupa" | "semente", id, moedas, cupons, resta}]
@@ -16,13 +18,13 @@ static func sortear(ajustes: Ajustes, armario: Dictionary, com_roupa: bool, nive
 		if c.tipo in ["enfeite", "chao", "movel"] and c.festa == "" and not c.unica:
 			(raras if niveis.get(c.morador, 0) < c.nivel else liberadas).append(c)
 	for c: Construcao in _tirar(liberadas, 3 if feira else 2, sorte):
-		r.append({tipo = "construcao", id = c.id, moedas = maxi(5, roundi(c.preco * 0.8)), cupons = ceili(_soma(c.custa) / 2.0), resta = 2})
+		r.append({tipo = "construcao", id = c.id, moedas = maxi(5, roundi(c.preco * METADE)), cupons = ceili(c.preco * (0.8 - METADE) / VALE) + ceili(_soma(c.custa) / 2.0), resta = 2})
 	for c: Construcao in _tirar(raras, 2 if feira else (1 if sorte.randf() < 0.5 else 0), sorte):
-		r.append({tipo = "construcao", id = c.id, moedas = roundi(c.preco * 1.2), cupons = 1 + c.nivel - niveis.get(c.morador, 0), resta = 1})
+		r.append({tipo = "construcao", id = c.id, moedas = c.preco, cupons = 2 + 3 * (c.nivel - niveis.get(c.morador, 0)), resta = 1})
 	if com_roupa:
 		var roupas := ajustes.roupas.filter(func(x: Roupa) -> bool: return not armario.has(x.id))
 		for x: Roupa in _tirar(roupas, 2 if feira else 1, sorte):
-			r.append({tipo = "roupa", id = x.id, moedas = x.preco, cupons = maxi(1, _soma(x.custa)) + maxi(0, x.nivel - niveis.get(x.morador, 0)), resta = 1})
+			r.append({tipo = "roupa", id = x.id, moedas = x.preco, cupons = maxi(1, _soma(x.custa)) + 3 * maxi(0, x.nivel - niveis.get(x.morador, 0)), resta = 1})
 	# no fim da estacao ja vende a semente da proxima, para plantar no primeiro dia
 	var estacao := Calendario.estacao(dia + (3 if sorte.randf() < 0.7 else 0))
 	var plantas := ajustes.cultivos.filter(func(c: Cultivo) -> bool: return c.estacao == estacao)

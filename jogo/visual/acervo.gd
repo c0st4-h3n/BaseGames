@@ -3,7 +3,7 @@ extends RefCounted
 ## Todas as pecas soltas do jogo pelo nome, venham do arquivo que vierem, e a figura de cada coisa.
 ## Peca que ainda nao existe vira um cubo de massa cor-de-rosa: o jogo abre e o teste `acervo` acusa.
 
-const ARQUIVOS: Array[String] = ["cenario", "fazenda", "maquinas", "plantas", "itens", "criacao", "defesas", "casas", "praca", "enfeites", "moveis", "estacoes", "terra_seca"]
+const ARQUIVOS: Array[String] = ["cenario", "fazenda", "maquinas", "plantas", "itens", "criacao", "defesas", "casas", "praca", "enfeites", "moveis", "estacoes", "terra_seca", "interior"]
 
 static var _malhas: Dictionary[String, Mesh] = {}
 static var _pecas: Dictionary[String, String] = {}
