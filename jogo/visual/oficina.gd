@@ -47,7 +47,6 @@ var _andando: Dictionary[Vector2i, bool] = {}   ## maquinas trabalhando
 var _andaimes: Dictionary[Vector2i, int] = {}   ## casa nova -> poses que faltam
 var _feitas: Dictionary[Vector2i, String] = {}  ## o que ja estava aqui, para saber o que e novo
 var _faltas: Dictionary[Vector2i, Array] = {}   ## maquina parada -> o que falta para ela andar
-var _pisos: Dictionary[Vector2i, float] = {}    ## quadrado de caminho -> altura da estrada embaixo
 var _sujo := true
 var _n := 0
 
@@ -102,7 +101,6 @@ func refazer() -> void:
 	_pulando.clear()
 	_andaimes.clear()
 	_feitas.clear()
-	_pisos.clear()
 	for q in mundo.obras.feitas:
 		_feitas[q] = mundo.obras.feitas[q].id
 		for s in Obras.quadrados(q, mundo.obras.feitas[q].lado):
@@ -300,7 +298,7 @@ func _desenhar_paradas() -> void:
 				continue
 		var trabalha := _trabalha(o)
 		_andando[q] = trabalha
-		var sobe := Transform3D(Basis.IDENTITY, Vector3(0, _piso(q), 0)) if _tipo(o.id) == "chao" else Transform3D.IDENTITY
+		var sobe := Transform3D(Basis.IDENTITY, Vector3(0, _cenario.piso_do_quadrado(q), 0)) if _tipo(o.id) == "chao" else Transform3D.IDENTITY
 		if _pulando.has(q):                     # enquanto pula vai com o que se mexe: a vila inteira nao e dita de novo a cada pose
 			_saltando.append([o, sobe])
 			_registrar(o, luz)
@@ -319,17 +317,6 @@ func _registrar(o: Dictionary, luz: Array) -> void:
 	_juntar_luz(o, luz)
 	if o.id in ["besta", "irrigador", "catavento", "esteira", "isca", "esguicho"] or mundo.producao.e_maquina(o) or tabela("enfeites").get(Acervo.peca_de(o.id), {}).has("mexe"):
 		_mexem.append(o)
-
-
-## Ladrilho em cima da estrada sobe a altura dela, senao os dois brigam pelo mesmo lugar.
-func _piso(q: Vector2i) -> float:
-	if not _pisos.has(q):
-		var c := Grade.centro(q)
-		var alto := 0.0
-		for d: Vector2 in [Vector2.ZERO, Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4), Vector2(0.4, 0.4)]:
-			alto = maxf(alto, _cenario.piso(c + d))
-		_pisos[q] = alto
-	return _pisos[q]
 
 
 ## Maquina com a receita andando. Cercado nao conta: quem se mexe la sao os bichos.

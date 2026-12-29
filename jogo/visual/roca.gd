@@ -171,14 +171,15 @@ func _desenhar() -> void:
 		var acaso := hash(q)
 		var torto := (acaso % 100) / 100.0 - 0.5
 		var pulo: float = PULO[_pulando[q]] if _pulando.has(q) else 1.0
-		_por("Terra_molhada" if c.molhado else "Terra", usados, onde, torto * 0.12 + (acaso / 100 % 2) * PI, pulo if _novos.has(q) else 1.0)
+		var chao := cenario.piso_do_quadrado(q)
+		_por("Terra_molhada" if c.molhado else "Terra", usados, onde, torto * 0.12 + (acaso / 100 % 2) * PI, pulo if _novos.has(q) else 1.0, chao)
 		if mundo.restos.has(q):
-			_por("Planta_comida", usados, onde, torto * 2.6, pulo)
+			_por("Planta_comida", usados, onde, torto * 2.6, pulo, chao)
 		elif c.cultivo != "":
 			var cv := mundo.ajustes.cultivo(c.cultivo)
 			var i := mini(c.idade, cv.pecas.size() - 1)
 			if mundo.cultivos.com_sede(q):
-				_por("Gota", usados, onde, 0.6, 1.0, ALTURA_DA_GOTA[i] + 0.06 * _balanco)
+				_por("Gota", usados, onde, 0.6, 1.0, chao + ALTURA_DA_GOTA[i] + 0.06 * _balanco)
 			var tamanho: float = cv.escalas[i] * (0.95 + 0.1 * absf(torto))
 			var inclina := 0.0
 			if mundo.cultivos.pronto(q):
@@ -186,11 +187,11 @@ func _desenhar() -> void:
 				if _animadas.has(q):            # cada uma no seu tempo: nao e um exercito
 					inclina = balanco(q, _n)
 					pulo *= 1.0 + absf(inclina) * 0.35
-			_por(cv.pecas[i], usados, onde, torto * 2.6, pulo * tamanho, CHAO, inclina)
+			_por(cv.pecas[i], usados, onde, torto * 2.6, pulo * tamanho, chao + CHAO, inclina)
 	_colhidas.comecar()
 	for q in _puxando:
 		var x := _puxando[q]
-		_colhidas.por(x[0], _torta(Grade.centro(q), x[1], x[2], CHAO + 0.12 * x[3], 0.0, PUXA[x[3]]))
+		_colhidas.por(x[0], _torta(Grade.centro(q), x[1], x[2], cenario.piso_do_quadrado(q) + CHAO + 0.12 * x[3], 0.0, PUXA[x[3]]))
 	_colhidas.terminar()
 	_ver_perto()
 	for n in _lotes:

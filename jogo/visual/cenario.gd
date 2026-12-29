@@ -10,6 +10,7 @@ extends Node3D
 ##                          da divisa, com as arvores pulando do chao. Avisa `comecou_festa` (a camera vai) e `festejou` (acabou)
 ## estacao(qual)            0 a 3: troca a malha do mato, a cor da grama e quanta flor aparece. Na hora: ao abrir o jogo ou no escuro
 ## virar_estacao(qual)      a mesma troca, para ser vista: a grama muda de cor em 8 poses e as copas pulam uma turma de cada vez
+## piso(p), piso_do_quadrado(q)   quanto a estrada e o largo sobem ali: ladrilho e canteiro nascem em cima deles
 ## efeitos                  se alguem der (a oficina da), a festa e a virada soltam pedacinhos
 ## cercado()                por onde da para andar agora (a uniao das terras vivas)
 
@@ -70,6 +71,7 @@ var _chao_vivo: ShaderMaterial
 var _beira: Node3D
 var efeitos: Efeitos
 var _pisos: Array[Array] = []                   ## o que tem altura para se andar em cima: [lugar, ao contrario, caixa, triangulos, instancia]
+var _alturas: Dictionary[Vector2i, float] = {}  ## quadrado -> altura da estrada embaixo, para nao medir de novo
 var _virada := {}                               ## {de, para, pose} enquanto a estacao vira
 var _festa := {}                                ## {id, area, novos, velhos, pose, passo, bordas} enquanto uma terra revive
 var _fatiado := false                           ## montando aos poucos
@@ -175,6 +177,7 @@ func viver(ids: Array) -> void:
 	var novas := ids.filter(func(id: String) -> bool: return _areas.has(id) and not vivas.has(id))
 	if novas.is_empty():
 		return
+	_alturas.clear()
 	for id: String in novas:
 		vivas[id] = true
 	await _por_vivas(novas)
@@ -675,7 +678,7 @@ func limpar_mato(q: Vector2i) -> void:
 ## Caro: olha os triangulos da peca. Perguntar so quando alguem constroi.
 func piso(p: Vector2) -> float:
 	if _pisos.is_empty():                       # so estrada e largo tem altura: sao meia duzia, guardados prontos
-		for i: Dictionary in dados.instancias:
+		for i: Dictionary in dados.get("instancias", []):
 			if i.peca in ["Caminho_fazenda", "Largo", "Pedras_fazenda"] and _malha.has(i.peca):
 				var t := Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z))
 				var caixa := _malha[i.peca].get_aabb().grow(0.1)
@@ -689,6 +692,16 @@ func piso(p: Vector2) -> float:
 		if not onde.is_empty():
 			alto = maxf(alto, ((x[0] as Transform3D) * (onde.position as Vector3)).y)
 	return alto
+
+
+## O mesmo para um quadrado inteiro: ladrilho e canteiro em cima da estrada sobem a altura dela, senao os dois brigam pelo mesmo lugar.
+func piso_do_quadrado(q: Vector2i) -> float:
+	if not _alturas.has(q):
+		var alto := 0.0
+		for d: Vector2 in [Vector2.ZERO, Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4), Vector2(0.4, 0.4)]:
+			alto = maxf(alto, piso(Grade.centro(q) + d))
+		_alturas[q] = alto
+	return _alturas[q]
 
 
 ## Onde esta a primeira peca com este nome, em metros.
@@ -798,6 +811,7 @@ func _chao(r: Rect2, instancias: Array, seca: bool, pai: Node3D, fundo: Array[Di
 	var s := [r, nx, p, escuro]
 	await _folga()
 	_sombrear(s, instancias, seca)
+	await _folga()
 	await _malhar_chao(s, seca, pai, r)
 	return s
 

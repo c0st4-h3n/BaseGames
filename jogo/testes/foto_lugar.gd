@@ -12,6 +12,8 @@ extends RefCounted
 ## lugar_cena=praca    praca, criacao, maquinas, enfeites, roca: um canto montado para olhar de perto, na terra do sul
 ## lugar_festa=flores  e dia desta festa
 ## lugar_carinho=1     acabaram de fazer carinho nos bichos
+## lugar_obra=12       constroi agora isca, esguicho e casa, e para tantas poses depois (na cena vazia: lugar_cena=nada)
+## lugar_colher=2      colhe o que esta em volta e para nesta pose, com confete (com lugar_cena=roca)
 ## lugar_reviver=leste lugar_pose=12    a terra revivendo, parada nesta pose
 ## lugar_virar=2 lugar_pose=5           a estacao virando para o outono
 ## lugar_hud=1         com os botoes na frente
@@ -157,6 +159,8 @@ static func cena(m: Mundo, qual: String, festa := "") -> Vector2:
 	_rico(m)
 	m.economia.moedas = 2450
 	match qual:
+		"nada":
+			return Vector2(0, 17.5)
 		"praca":
 			var gente := ["capivara", "tatu", "arara", "lobo", "onca"]
 			var onde := [Vector2(-6, 14.5), Vector2(6, 14.5), Vector2(-7, 19), Vector2(7, 19), Vector2(2, 21)]

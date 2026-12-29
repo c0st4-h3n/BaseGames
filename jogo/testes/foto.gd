@@ -222,6 +222,22 @@ func _lugar(jogo: Node, a: Dictionary) -> void:
 				m.obras.feitas[q].carinho = m.relogio.dia
 	for i in int(a.get("lugar_poses", 0)):
 		Lugar.bater()
+	if a.has("lugar_obra"):                     # constroi agora: isca, esguicho e uma casa, que passa pelo andaime
+		for x: Array in [["isca", -4, 17], ["esguicho", -2, 18.5], ["casa_tatu", 2, 17.5], ["poste_luz", 5, 18]]:
+			Lugar._por(m, x[0], Vector2(x[1], x[2]))
+		var comida: Dictionary = Lugar._por(m, "isca", Vector2(-4, 19.5))
+		comida.caida = true
+		for i in int(a.lugar_obra):
+			Lugar.bater()
+	if a.has("lugar_colher"):                   # colhe em volta e para nesta pose, com um item indo para a mochila
+		var perto: Vector2 = jogo.heroi.lugar()
+		for q: Vector2i in m.cultivos.canteiros.keys():
+			if Grade.centro(q).distance_to(perto) < 2.6:
+				m.colher(q)
+				jogo.efeitos.levar(m.ajustes.itens()["ovo"].peca, Vector3(Grade.centro(q).x, 0.8, Grade.centro(q).y), Vector3(perto.x, 1.6, perto.y))
+		jogo.efeitos.confete(Vector3(perto.x + 3.0, 1.5, perto.y), 24)
+		for i in int(a.lugar_colher):
+			Lugar.bater()
 	if a.has("lugar_reviver"):
 		jogo.cenario.reviver_com_festa(a.lugar_reviver)
 		while jogo.cenario.festejando() and jogo.cenario._festa.pose < int(a.get("lugar_pose", 999)):

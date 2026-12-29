@@ -586,6 +586,8 @@ func teste_caminho_e_cerca() -> void:
 		var p := Obras.meio(o)
 		_certo(c.livre(p, 0.2).distance_to(p) < 0.01, "da para passar por %s" % id)
 	_certo(jogo.oficina.altura_em(Obras.meio(_obra("cerquinha_branca"))) >= 0.0, "a cerquinha se pula")
+	_certo(c.piso_do_quadrado(Grade.quadrado(Vector2(0, 17))) > 0.005, "no largo o ladrilho e o canteiro sobem um dedo")
+	_igual(c.piso_do_quadrado(Grade.quadrado(Vector2(-9, 13))), 0.0, "na grama nao")
 	# no meio da fileira a cerca liga dos dois lados; na ponta, de um so
 	var fila: Array[Dictionary] = []
 	var ponta := Grade.quadrado(Vector2(-6, 12.5))
