@@ -20,7 +20,8 @@ class Ouvido extends Logger:
 func _ready() -> void:
 	var ouvido := Ouvido.new()
 	OS.add_logger(ouvido)
-	get_window().size = Vector2i(1600, 720)         # sem tela, a janela nasce quadrada
+	if DisplayServer.get_name() == "headless":
+		get_window().size = Vector2i(1600, 720)     # sem tela, a janela nasce quadrada. Com tela, vale o --resolution
 	var so := ""
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("so="):
