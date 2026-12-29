@@ -225,3 +225,20 @@ func teste_toque_duplo_em_construir() -> void:
 	_igual(m.obras.todas("besta").size(), 2, "o toque seguinte põe a do lado")
 	await _fechar_tela()
 	await _terminar()
+
+
+## Reviver a terra: o cartao da comemoracao fica por cima do mapa, inclusive do pedaco escolhido.
+func teste_comemoracao_por_cima_do_mapa() -> void:
+	await _comecar(31)
+	E.dar(jogo.mundo, {}, 1000)
+	var pag: VilaPagTerras = await _abrir_terras()
+	await _aperte_este(pag.pedacos["sul"])
+	await _quadros(10)
+	await _aperte_este(pag.reviver)
+	await _quadros(150)
+	var ver := _achar("Quero ver!")
+	_certo(not ver.is_empty(), "a comemoração apareceu")
+	for b: Dictionary in _olhar().botoes:
+		if b.c == pag.pedacos["sul"]:
+			_certo(b.ordem < ver.ordem, "o pedaço do mapa fica embaixo do cartão")
+	await _terminar()

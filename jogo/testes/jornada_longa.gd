@@ -580,16 +580,6 @@ func teste_terra() -> void:
 	await _terminar()
 
 
-func _abrir_terras() -> VilaPagTerras:
-	var c: PainelCaderno = jogo.telas[&"caderno"]
-	await _aperte_este(jogo.hud._caderno)
-	await _ate(func() -> bool: return c.visible, 60)
-	await _quadros(20)
-	await _aperte("Terras", c)
-	await _quadros(20)
-	return c.paginas[&"terras"]
-
-
 # ------------------------------------------------------------------ a vida de um celular
 ## O que da para abrir hoje, e como se abre com o dedo. Cada um deixa a tela aberta.
 func _telas_de_hoje() -> Dictionary[String, Callable]:
@@ -938,6 +928,52 @@ func teste_celular_dois_dedos() -> void:
 		_igual(m.economia.moedas - moedas, (tinha - m.economia.total(qual)) * m.ajustes.itens()[qual].venda, "um dedo vende e o outro fecha: a conta fecha")
 	await _fechar_tela()
 	await _terminar()
+
+
+## No meio da festa da terra: o voltar do Android, a ligacao e o app morto. O dinheiro sai uma vez, a camera volta para a pessoa.
+func teste_celular_na_festa_da_terra() -> void:
+	for o_que: String in ["voltar", "ligação", "app morto", "toques em tudo"]:
+		if desistiu:
+			break
+		await _comecar(31)
+		jogo.mundo.economia.moedas = 1000           # caso reduzido: juntar esta na jornada da terra
+		jogo.mundo.mudou_bolsa.emit()
+		var pag: VilaPagTerras = await _abrir_terras()
+		await _aperte_este(pag.pedacos["sul"])
+		await _quadros(10)
+		await _aperte_este(pag.reviver)
+		await _quadros(150)
+		await _aperte("Quero ver!")
+		await _ate(func() -> bool: return jogo.cenario.festejando(), 120)
+		await _quadros(50)
+		match o_que:
+			"voltar":
+				await _voltar_do_celular()
+			"ligação":
+				await _ligacao()
+			"app morto":
+				await _fechar_o_jogo()
+				await _reabrir()
+			"toques em tudo":
+				for p: Vector2 in [Vector2(1522, 72), Vector2(1410, 72), Vector2(1298, 72), Vector2(1456, 586), Vector2(908, 638), Vector2(800, 300)]:
+					await _toque(p)
+		await _foto("festa " + o_que)
+		await _ate(func() -> bool: return not jogo.cenario.festejando(), 600)
+		await _quadros(60)
+		for i in 4:
+			if _com_tela():
+				await _voltar_do_celular()
+		await _quadros(90)
+		_igual(jogo.mundo.economia.moedas, 600, "%s no meio da festa: a terra custou uma vez" % o_que)
+		_certo(jogo.mundo.terras.vivas.has("sul"), "%s: e segue viva" % o_que)
+		_certo(_direcional() != null and jogo.hud._caderno.is_visible_in_tree(), "%s: os controles voltaram" % o_que)
+		_certo(jogo.ambiente.camera.is_position_in_frustum(jogo.heroi.position), "%s: e a câmera voltou para a pessoa" % o_que)
+		var onde: Vector2 = jogo.heroi.lugar()
+		_andar(Vector2(1, 0))
+		await _quadros(30)
+		_andar(Vector2.ZERO)
+		_certo(jogo.heroi.lugar().distance_to(onde) > 0.3, "%s: que anda" % o_que)
+		await _terminar()
 
 
 ## Tudo que e de comer e de usar, esteja onde estiver: na mochila, no caixote, na mesa, na banca ou dentro das maquinas.

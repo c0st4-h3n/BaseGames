@@ -1476,6 +1476,17 @@ func _ler_cartas() -> int:
 	return n
 
 
+## Abre o caderno no mapa das terras.
+func _abrir_terras() -> VilaPagTerras:
+	var c: PainelCaderno = jogo.telas[&"caderno"]
+	await _aperte_este(jogo.hud._caderno)
+	await _ate(func() -> bool: return c.visible, 60)
+	await _quadros(20)
+	await _aperte("Terras", c)
+	await _quadros(20)
+	return c.paginas[&"terras"]
+
+
 func _fechar_leitura() -> void:
 	for nome: String in ["Guardar", "Pronto", "Que bom!", "Fechar"]:
 		if _tem_botao(nome):
