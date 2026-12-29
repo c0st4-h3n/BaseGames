@@ -9,6 +9,7 @@ const OBRA := 12.0
 var m: Mundo
 var gasta := true                               ## compra na loja, roupa e movel com o que sobra
 var atencao := 1.0                              ## com que parte dos vizinhos fala e presenteia por dia, em rodizio
+var limite := INF                               ## segundos: dai em diante nao puxa mais conversa hoje
 var cofre := 250                                ## moedas em que nao encosta
 var guardar: Dictionary[String, int] = {}       ## o que a fazenda ainda vai usar: ferragem de maquina, item de pesquisa...
 var centro := Vector2i(6, 18)                   ## perto de onde poe as casas
@@ -42,6 +43,8 @@ func dia() -> void:
 	_levar_na_festa()
 	_entregar()
 	for id in _de_hoje():
+		if segundos >= limite:
+			break
 		if v.conversar(id).pontos > 0:
 			conta.conversas += 1
 			segundos += CONVERSA
@@ -138,6 +141,8 @@ func _presentear(id: String) -> void:
 		if _sobra(item) <= 0:
 			continue
 		var i := m.ajustes.itens()[item]
+		if i.grupo == "obra":                   # pedra e madeira ficam para o Joao
+			continue
 		var pontos: int = Vila.PRESENTE[v.gosto(id, item)]
 		if i.venda > pontos * 12:
 			continue
