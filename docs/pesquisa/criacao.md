@@ -20,7 +20,7 @@
 - Vértice enxuto e índice bem ordenado contam em celular; o núcleo `glb.py` já junta vértices iguais.
   <https://developer.android.com/games/optimize/vertex-data-management>
 - Olhos, bochechas, pregas e fios viraram gomos só de frente (6 a 9 triângulos, em vez de 30 de uma bola fechada). Foi o que coube a lã da ovelha em 1.200.
-- Medido: perto de 77 bytes por triângulo no `.glb`. Bicho de 16 poses com 1.200 triângulos dá uns 1,4 MB.
+- Medido: de 61 a 77 bytes por triângulo no `.glb` (e pouco mais da metade disso depois de importado). Bicho de 16 poses com 1.200 triângulos dá uns 1,4 MB.
 
 ## O que não deu para confirmar
 - Quanto a compressão de atributos da Godot economiza de verdade. Só achei relato de fórum ("pode reduzir à metade", sem valer para a cor).

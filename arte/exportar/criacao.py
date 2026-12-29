@@ -335,10 +335,10 @@ def queijeira(rachado=False):
 
 
 def queijeira_prensa():
-    """Parafuso com cabo em T e o prato que aperta. Origem no meio da face de baixo do prato: desce em Y e pode girar."""
+    """Parafuso com cabo atravessado (abaixo da travessa, para nao furar a placa) e o prato que aperta. Origem no meio da face de baixo do prato: desce em Y e pode girar."""
     p = G_('madeira', 'prato'); p.cone(.262, .245, .085, (0, 0, 0), segs=14); p.fim(bevel=.02); e = G_('ouro', 'cubo'); e.cone(.10, .075, .07, (0, 0, .085), segs=8); e.fim(bevel=.012)
-    s = G_('metal2', 'rosca'); z0, z1 = .13, .98; n = 9
-    s.torno([(0, z0)] + [(r, z0 + (z1 - z0) * (i + .5 * k) / n) for i in range(n) for k, r in ((0, .062), (1, .044))] + [(.05, z1), (0, z1)], segs=7); s.fim(bevel=0); c = G_('madeira2', 'cabo'); c.membro((-.33, 0, .98), (.33, 0, .98), .042, segs=6); c.fim(); b = G_('azul', 'bolas'); [b.bola(.072, (x * .34, 0, .98), irr=0) for x in (-1, 1)]; b.fim()
+    s = G_('metal2', 'rosca'); z0, z1 = .13, .66; n = 6
+    s.torno([(0, z0)] + [(r, z0 + (z1 - z0) * (i + .5 * k) / n) for i in range(n) for k, r in ((0, .062), (1, .044))] + [(.05, z1), (0, z1)], segs=7); s.fim(bevel=0); c = G_('madeira2', 'cabo'); c.membro((-.25, 0, .26), (.25, 0, .26), .040, segs=6); c.fim(); b = G_('azul', 'bolas'); [b.bola(.062, (x * .255, 0, .26), irr=0) for x in (-1, 1)]; b.fim()
 
 
 # ------------------------------------------------------------------ tear
