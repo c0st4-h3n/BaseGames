@@ -19,6 +19,20 @@ extends RefCounted
 ## lugar_hud=1         com os botoes na frente
 ## lugar_largura=25    quantos metros a camera abre
 ## lugar_poses=40      deixa passar estas poses antes da foto
+## lugar_desfile=1     dez pessoas no meio da cena com as 20 roupas que os vizinhos ensinam por ultimo
+
+## roupas, gesto, pose, giro, [corpo, pele, cabelo, cor do cabelo], onde
+const DESFILE := [
+	["boina colete_croche calca_sino botina", "acenar", 3, 14, [2, 1, 2, 2], Vector2(-4.4, -1.1)],
+	["camiseta_listrada bermuda botina asas_arara", "parado", 6, 158, [0, 5, 6, 3], Vector2(-2.2, -1.3)],
+	["capacete_tatu sueter calca_oficina bota_biqueira", "parado", 2, 6, [1, 4, 1, 0], Vector2(0, -1.4)],
+	["camisa_xadrez bermuda botina capa_guara", "andar", 2, 128, [3, 7, 4, 0], Vector2(2.2, -1.3)],
+	["chapeu_feira camisa_florida saia_petala chinelo", "comemorar", 3, -10, [0, 6, 3, 0], Vector2(4.4, -1.1)],
+	["camiseta jardineira avental botina", "acenar", 2, 18, [1, 2, 5, 1], Vector2(-4.3, 1.3)],
+	["tiara_onca fantasia_onca pantufa", "parado", 4, 10, [0, 7, 3, 0], Vector2(-2.1, 1.6)],
+	["chapeu_palha casaco_bolsos bermuda tenis_asinha", "parado", 9, -6, [3, 3, 7, 2], Vector2(0, 1.8)],
+	["camiseta calca_oficina botina casco_jabuti", "parado", 3, 150, [2, 8, 2, 0], Vector2(2.1, 1.6)],
+	["camiseta_listrada calca_brejo botina colar_semente", "parado", 5, -14, [1, 0, 6, 4], Vector2(4.3, 1.3)]]
 
 
 ## Vila cheia: as casas em volta da praca, a criacao, as maquinas e um pouco de cada enfeite.
@@ -151,6 +165,23 @@ static func _rico(m: Mundo) -> void:
 		m.economia.pecas[id] = 99
 	for p in m.ajustes.pesquisas:
 		m.economia.sabe[p.id] = true
+
+
+static func desfile(jogo: Node, meio: Vector2) -> void:
+	jogo.heroi.hide()
+	var t := Ajustes.aparencias()
+	for x: Array in DESFILE:
+		var veste := {cabeca = "", extra = ""}
+		for id: String in (x[0] as String).split(" "):
+			veste[Boneco.dados().roupas[id].parte] = id
+		var b := Boneco.new()
+		jogo.add_child(b)
+		b.montar()
+		b.position = Vector3(meio.x + x[5].x, 0, meio.y + x[5].y)
+		b.rotation_degrees.y = x[3]
+		b.vestir({corpo = x[4][0], pele = x[4][1] % (t.pele as Array).size(), cabelo = x[4][2], cor_cabelo = x[4][3] % (t.cor_cabelo as Array).size(), veste = veste})
+		b.tocar(StringName(x[1]))
+		b.pose(x[2])
 
 
 ## Um canto montado, com o meio em (0, 17). Devolve para onde a camera olha.

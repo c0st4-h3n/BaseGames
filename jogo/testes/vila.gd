@@ -702,6 +702,47 @@ func teste_sempre_ha_novidade() -> void:
 		print("       jeito %d: %s, %d vizinhos" % [jeito, tipos, m.vila.estado.size()])
 
 
+# ------------------------------------------------------------------ o que a amizade libera
+## Cada um dos doze libera ao menos duas coisas ao longo dos niveis, e a sua roupa no nivel 5.
+func teste_todo_vizinho_libera() -> void:
+	var m := _mundo(1)
+	var donos := {}
+	for mo in ajustes.moradores:
+		var tudo: Array = []
+		for n in range(1, Vila.PONTOS.size()):
+			for x: Dictionary in m.vila.libera(mo.id, n):
+				_certo(x.nome != "" and x.id != "", "%s nivel %d: coisa sem nome" % [mo.id, n])
+				tudo.append(x)
+		_certo(tudo.size() >= 2, "%s libera so %d" % [mo.id, tudo.size()])
+		var no_5 := m.vila.libera(mo.id, 5).filter(func(x: Dictionary) -> bool: return x.tipo == "roupa")
+		_igual(no_5.size(), 1, "%s: roupa do nivel 5" % mo.id)
+		if not no_5.is_empty():
+			donos[no_5[0].id] = mo.id
+	_igual(donos.size(), 12, "uma roupa diferente para cada um")
+
+
+## Nenhuma roupa pede coisa que nao existe, nem o que so um vizinho que ainda nem chegou sabe fazer.
+func teste_roupa_possivel() -> void:
+	var chega := {}
+	var faz := {}
+	for mo in ajustes.moradores:
+		chega[mo.id] = ajustes.moradores.find(mo)
+		faz[mo.produz] = mo.id
+	for r in ajustes.roupas:
+		if r.comeca:
+			continue
+		_certo(r.preco > 0 and not r.custa.is_empty(), "%s de graca" % r.id)
+		# quem costura e a Aurora: ate la, e ate o dono da roupa chegar, quem mais ja mora aqui
+		var ate: int = maxi(chega.arara, chega.get(r.morador, 0))
+		for i: String in r.custa:
+			_certo(ajustes.itens().has(i), "%s pede %s, que nao existe" % [r.id, i])
+			_certo(int(r.custa[i]) > 0 and int(r.custa[i]) <= 12, "%s pede %d de %s" % [r.id, r.custa[i], i])
+			if faz.has(i):
+				_certo(chega[faz[i]] <= ate, "%s pede %s antes de %s chegar" % [r.id, i, faz[i]])
+			else:
+				_certo(ajustes.cultivo(i) != null or ajustes.receitas.any(func(x: Receita) -> bool: return x.sai == i), "%s pede %s, que ninguem faz" % [r.id, i])
+
+
 # ------------------------------------------------------------------ equilibrio
 ## Quanto cada vizinho devolve por porcao, e se ha uso para o que ele faz.
 func teste_equilibrio() -> void:

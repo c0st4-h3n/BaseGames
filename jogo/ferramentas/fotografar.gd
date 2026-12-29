@@ -279,6 +279,8 @@ func _foto(id: String, partes: Array, cor := Color.WHITE, material: Material = M
 		var c := no.transform * m.get_aabb()
 		caixa = c if caixa.size == Vector3.ZERO else caixa.merge(c)
 	var giro: float = GIRO.get(id, -9.0 if id in DE_FRENTE else VIRADO)
+	if (Boneco.dados().roupas.get(id, {}) as Dictionary).get("foto", "") == "costas": # mochila, capa e asa
+		giro += 180.0
 	_palco.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(DE_LADO.get(id, 0.0))) * Basis(Vector3.UP, deg_to_rad(giro)), Vector3.ZERO)
 	await _clicar(id, _palco.transform * caixa.get_center(), caixa.size.length() * 0.5, deg_to_rad(DE_CIMA.get(id, de_cima)), LADO)
 

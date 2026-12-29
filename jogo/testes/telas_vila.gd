@@ -716,19 +716,11 @@ func teste_caderno_ano_e_album() -> void:
 	_fechar()
 
 
-## As paginas de roupa e de enfeite: colada, ou a sombra com o que falta. Com quarenta roupas, que e quantas vai haver.
+## As paginas de roupa e de enfeite: colada, ou a sombra com o que falta.
 func teste_album_de_roupa_e_enfeite() -> void:
 	await _abrir()
 	_ouvir_recados()
 	var m: Mundo = jogo.mundo
-	var guardadas := m.ajustes.roupas.duplicate()
-	for i in 40 - guardadas.size():
-		var x: Roupa = guardadas[i].duplicate()
-		x.id = "outra_%d" % i
-		x.comeca = false
-		Acervo._figuras[x.id] = Acervo.figura(guardadas[i].id)
-		m.ajustes.roupas.append(x)
-		m.ajustes._onde["roupa:" + x.id] = x
 	var c := _caderno()
 	var a: VilaPagAlbum = c.paginas[&"album"]
 	for como: String in ["vazia", "meio", "cheia"]:
@@ -774,10 +766,6 @@ func teste_album_de_roupa_e_enfeite() -> void:
 			_igual([a.get_child_count(), a.figurinhas.size(), a.get_child(0).get_child(0).get_child_count()], [1, linhas.size(), linhas.size()], "%s: uma folha so" % k)
 		jogo._fechar_paineis()
 		await _quadros(3)
-	m.ajustes.roupas.resize(guardadas.size())
-	for i in 40 - guardadas.size():
-		m.ajustes._onde.erase("roupa:outra_%d" % i)
-		Acervo._figuras.erase("outra_%d" % i)
 	_fechar()
 
 

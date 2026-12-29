@@ -16,6 +16,7 @@ const BARRA := {1: "pe_D", 5: "pe_E"}           ## poses do andar em que o cano 
 const FERRAMENTAS: Array[String] = ["Enxada", "Regador", "Saquinho", "Lanterna", "Martelo", "Cesta"]
 
 static var _pecas: Dictionary[String, Array] = {}       ## nome -> [malha, amarracao]
+static var _folgadas: Dictionary[String, Skin] = {}     ## "peca folga" -> a mesma amarracao, mais larga
 static var _dados: Dictionary = {}                      ## arte/roupas.json: o que cada roupa esconde, os corpos e os gestos
 
 var aparencia := {}                             ## a ultima vestida, ja completa
@@ -25,7 +26,9 @@ var _player: AnimationPlayer
 var _vagas: Dictionary[String, MeshInstance3D] = {}     ## um no por lugar: trocar de roupa so troca a malha
 var _solta: MeshInstance3D                      ## peca do Acervo na mao; so nasce se alguem segurar uma
 var _escala: Dictionary[int, Vector3] = {}      ## osso -> quanto o tipo de corpo estica
-var _aperta := false                            ## galocha com saia ou vestido: o cano baixa um pouco nas poses de BARRA
+var _aperta := false                            ## cano alto com barra rodada: o cano baixa um pouco nas poses de BARRA
+var _folga := 1.0                               ## quanto o extra cresce para passar por cima do casaco
+var _justa := 1.0                               ## quanto a calca encolhe no quadril para caber debaixo do casaco
 var _anim := &""
 var _pose := 0.0
 var _rosto := [false, false]
@@ -97,6 +100,10 @@ func vestir(a: Dictionary) -> void:
 		if veste.get(r.parte, "") == r.id:
 			cobre = cobre or r.get("cobre_cabelo", false)
 			sem_pernas = sem_pernas or r.get("sem_pernas", false)
+	_folga = _marca_da(veste.tronco, "folga", 1.0)
+	if not sem_pernas and _marca_da(veste.extra, "cintura", false): # o avental passa por cima do martelo no cinto
+		_folga = maxf(_folga, _marca_da(veste.pernas, "folga", 1.0))
+	_justa = _marca_da(veste.pernas, "por_baixo", 1.0) if _marca_da(veste.tronco, "folga", 1.0) > 1.0 else 1.0
 	for p in PARTES:
 		var id: String = veste.get(p, "")
 		var ficha: Dictionary = dados().roupas.get(id, {})
@@ -114,7 +121,7 @@ func vestir(a: Dictionary) -> void:
 	_por("Cabelo", "Cabelo_" + cabelo + ("_chapeu" if cobre else ""), fios)
 	_vagas["Olhos"].set_instance_shader_parameter(&"tom", fios)          # a sobrancelha vem junto
 	rosto(_rosto[0], _rosto[1])
-	_aperta = veste.pes == "galocha" and (veste.pernas == "saia" or sem_pernas)
+	_aperta = _marca_da(veste.pes, "cano", false) and (_marca_da(veste.tronco, "rodada", false) or not sem_pernas and _marca_da(veste.pernas, "rodada", false))
 	# corpo e a folga do chapeu sao escala de osso, posta depois de cada pose
 	_escala.clear()
 	var corpo: Dictionary = dados().corpos[_nome(t.corpo, aparencia.corpo)]
@@ -250,7 +257,28 @@ func _malha(vaga: String, malha: String) -> void:
 	m.visible = _pecas.has(malha)
 	if m.visible:
 		m.mesh = _pecas[malha][0]
-		m.skin = _pecas[malha][1]
+		m.skin = _folgada(malha, {"extra": _folga, "pernas": _justa}.get(vaga, 1.0))
+
+
+## A amarracao da peca, `k` vezes mais larga no tronco, para os lados e para a frente, sem subir: avental, capa e casco passam por cima do casaco,
+## e o cinto com martelo passa por baixo.
+func _folgada(malha: String, k: float) -> Skin:
+	if k == 1.0:
+		return _pecas[malha][1]
+	var chave := "%s %.2f" % [malha, k]
+	if not _folgadas.has(chave):
+		var larga: Skin = (_pecas[malha][1] as Skin).duplicate()
+		var tronco := _esqueleto.find_bone("tronco")
+		for i in larga.get_bind_count():
+			if larga.get_bind_name(i) == &"tronco" or larga.get_bind_name(i) == &"" and larga.get_bind_bone(i) == tronco:
+				larga.set_bind_pose(i, Transform3D(Basis.from_scale(Vector3(k, 1.0, k)), Vector3.ZERO) * larga.get_bind_pose(i))
+		_folgadas[chave] = larga
+	return _folgadas[chave]
+
+
+## Um recado da ficha da roupa (roupas.json): folga, cano alto, barra rodada.
+func _marca_da(id: String, campo: String, falta: Variant) -> Variant:
+	return (dados().roupas.get(id, {}) as Dictionary).get(campo, falta)
 
 
 static func _cor(lista: Array, i: int) -> Color:
