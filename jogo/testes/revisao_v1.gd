@@ -78,3 +78,18 @@ func teste_jantar_nao_depende_da_ordem() -> void:
 				if comeu[0] != comeu[1]:
 					ruins.append("%s: %s ou %s" % [quem.id, a, b])
 	_igual(ruins, [], "jantares em que a ordem decide")
+
+
+## Um carinho por dia: guardar a criacao e por de novo nao da outro, nem fechando o jogo no meio.
+func teste_um_carinho_por_dia() -> void:
+	var m := _novo()
+	var q := Vizinhanca.new(m).lote(ajustes.construcao("galinheiro").lado)
+	m.economia.pecas.galinheiro = 2
+	_certo(m.construir("galinheiro", q) and m.carinho(q), "o primeiro vale")
+	m.retirar(q)
+	for n: Mundo in [m, _copia(m)]:
+		_certo(n.construir("galinheiro", q) and not n.pode_carinho(q), "a mesma criacao ja ganhou o de hoje")
+		var outro := Vizinhanca.new(n).lote(ajustes.construcao("galinheiro").lado)
+		_certo(n.construir("galinheiro", outro) and n.pode_carinho(outro), "a segunda ainda nao")
+		n.dormir()
+		_certo(n.pode_carinho(q), "e amanha todas podem")
