@@ -63,6 +63,11 @@ static func cena(jogo: Node, nome: String) -> void:
 				m.relogio.dia = 15
 				jogo.hud._virou = true
 				jogo.hud._mostrar_estacao()
+			elif x[1] == "maquina":             # abastecer no botao grande, receitas no pequeno
+				rica(m)
+				m.economia.pecas.forno = 1
+				m.construir("forno", Vector2i(22, 12))
+				jogo.heroi.levar(Obras.meio(m.obras.em(Vector2i(22, 12))) + Vector2(0.0, 1.5))
 			elif x[1] == "bicho":
 				m.economia.pecas.galinheiro = 1
 				m.construir("galinheiro", Vector2i(22, 10))

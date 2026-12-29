@@ -622,3 +622,53 @@ func teste_tremor_desliga() -> void:
 	jogo.assistir._abalo = 0.0
 	jogo.assistir._tremer(0.0)
 	_fechar()
+
+
+## Do mundo para a tela: perto da maquina, um dos dois botoes abre as receitas. Precisa das linhas da principal.
+func teste_receitas_pelo_botao() -> void:
+	await _abrir()
+	if not jogo.telas.has(&"maquina"):
+		print("       a principal ainda nao tem a tela das maquinas")
+		_certo(true, "")
+		_fechar()
+		return
+	var m: Mundo = jogo.mundo
+	var h: Hud = jogo.hud
+	E.nada(m)
+	for p in m.ajustes.pesquisas:
+		m.economia.sabe[p.id] = true
+	for x: Array in [["forno", Vector2i(22, 12)], ["galinheiro", Vector2i(26, 12)]]:
+		m.economia.pecas[x[0]] = 1
+		_certo(m.construir(x[0], x[1]), "%s no lugar: %s" % [x[0], m.impede(x[0], x[1])])
+	var forno := m.obras.em(Vector2i(22, 12))
+	await _chegar_na_obra(forno)
+	_igual([jogo._mira.acao, jogo._segunda], [&"receitas", &""], "sem nada na mochila, o botao grande mostra as receitas")
+	await _apertar(h._acao)
+	await _quadros(24)
+	_certo(jogo.telas[&"maquina"].visible and jogo.telas[&"maquina"]._q == Vector2i(22, 12), "abriu a deste forno")
+	await _apertar(jogo.telas[&"maquina"].fecha)
+	await _quadros(24)
+	Vila_.dar(m, {abobora = 2}, 0)
+	await _quadros(4)
+	_igual([jogo._mira.acao, jogo._segunda], [&"abastecer", &"receitas"], "com abobora, abastecer no grande e receitas no pequeno")
+	await _apertar(h._segunda)
+	await _quadros(24)
+	_certo(jogo.telas[&"maquina"].visible, "o pequeno tambem abre")
+	await _apertar(jogo.telas[&"maquina"].fecha)
+	await _quadros(24)
+	forno.rachada = true
+	await _quadros(4)
+	_igual([jogo._mira.acao, jogo._segunda], [&"consertar", &""], "rachada so se conserta")
+	E.nada(m)
+	await _chegar_na_obra(m.obras.em(Vector2i(26, 12)))
+	_igual([jogo._mira.acao, jogo._segunda], [&"carinho", &"receitas"], "bicho: carinho primeiro, receitas do lado")
+	m.carinho(Vector2i(26, 12))
+	await _quadros(4)
+	_igual([jogo._mira.acao, jogo._segunda], [&"receitas", &""], "ja ganhou carinho")
+	_fechar()
+
+
+func _chegar_na_obra(o: Dictionary) -> void:
+	jogo.heroi.levar(Obras.meio(o) + Vector2(0.0, 2.4))
+	await _ir(Obras.meio(o) + Vector2(0.0, 1.0), 0.1, 40)
+	await _quadros(6)
