@@ -1040,13 +1040,13 @@ const MANDA := [                                ## o que a dica pede, do pedaco 
 	["compre mais terra", &"terra"], ["toque no martelo", &"martelo"], ["escolha o lugar da casa", &"martelo"], ["ponha a banca", &"martelo"], ["ela está no martelo", &"martelo"],
 	["segure o botão grande, à direita", &"roca"], ["plante", &"roca"], ["regue", &"roca"], ["colha alguma", &"roca"],
 	["venda", &"vender"], ["tem semente", &"comprar"], ["compre semente", &"comprar"], ["compre mais no caixote", &"comprar"],
-	["ao laboratório", &"laboratorio"], ["pegue na máquina", &"pegar"], ["leve", &"levar"], ["ponha comida", &"mesa"], ["na banca", &"banca"],
+	["ao laboratório", &"laboratorio"], ["pegue na máquina", &"pegar"], ["para pegar", &"pegar"], ["leve", &"levar"], ["ponha comida", &"mesa"], ["na banca", &"banca"],
 	["durma", &"dormir"], ["faça um carinho", &"carinho"]]
 
 
 ## O que esta dica manda fazer agora. Vazio: so conta alguma coisa ("Faltam 12 moedas"), e a pessoa segue a vida.
 static func _ordem(frase: String) -> StringName:
-	var f := frase.to_lower()
+	var f := (frase.get_slice(". ", 1) + " " + frase.get_slice(". ", 2) if frase.begins_with("Junte ") else frase).to_lower()
 	for x: Array in MANDA:
 		if x[0] in f:
 			return x[1]
@@ -1099,6 +1099,8 @@ func _grama() -> Vector2i:
 ## Faz o que a dica manda. Falso quando ela nao manda nada que de para fazer agora.
 func _obedecer(frase: String) -> bool:
 	var m: Mundo = jogo.mundo
+	if frase.begins_with("Junte "):             # "Junte tal coisa para descobrir: tal. Você tem 0. Plante milho e leve ao moinho.": a ordem e o fim
+		frase = ". ".join(Array(frase.split(". ")).slice(1).filter(func(x: String) -> bool: return not x.begins_with("Você tem")))
 	match _ordem(frase):
 		&"semente": return await _escolher(_planta_citada(frase))
 		&"enxada": return await _escolher(Mira.ENXADA)

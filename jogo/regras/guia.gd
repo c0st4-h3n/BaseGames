@@ -120,18 +120,18 @@ func _alimentar(mundo: Mundo, maquina: String) -> Dictionary:
 	var onde: String = mundo.ajustes.construcao(maquina).nome.to_lower()
 	for id in mundo.economia.mochila:
 		if mundo.economia.mochila[id] > 0 and mundo.producao.usa(maquina, id):
-			return _fala("Leve %s ao %s." % [mundo.ajustes.itens()[id].plural, onde], StringName(maquina))
+			return _fala("Leve %s ao %s." % [mundo.ajustes.itens()[id].nome.to_lower(), onde], StringName(maquina))
 	var serve := mundo.da_estacao().filter(func(c: Cultivo) -> bool: return mundo.producao.usa(maquina, c.id))
 	for c: Cultivo in serve:
 		for q in mundo.cultivos.canteiros:
 			if mundo.cultivos.canteiros[q].cultivo == c.id:
-				return _fala("Quando der para colher %s, leve ao %s." % [c.plural, onde])
+				return _fala("Quando der para colher %s, leve ao %s." % [c.nome.to_lower(), onde])
 	for c: Cultivo in serve:
 		if mundo.economia.sementes[c.id] > 0:
-			return _fala("O %s usa %s. Plante a semente que você tem." % [onde, c.plural])
+			return _fala("O %s usa %s. Plante a semente que você tem." % [onde, c.nome.to_lower()])
 	if serve.is_empty():
 		return _fala("")
-	return _fala("O %s usa %s. Compre semente no caixote." % [onde, serve[0].plural], &"caixote")
+	return _fala("O %s usa %s. Compre semente no caixote." % [onde, serve[0].nome.to_lower()], &"caixote")
 
 
 ## A vila: quem chegou, a mesa, a banca e o primeiro pedido.
@@ -216,7 +216,42 @@ static func _pesquisa(mundo: Mundo, id: String) -> Dictionary:
 	if mundo.pode_pesquisar(id):
 		return _fala("Leve %s ao laboratório e descubra: %s." % [mundo.lista(custo), nome], &"laboratorio")
 	var tem: Array = custo.keys().filter(func(x: String) -> bool: return mundo.economia.total(x) < int(custo[x])).map(func(x: String) -> String: return str(mundo.economia.total(x)))
-	return _fala("Junte %s para descobrir: %s.%s" % [mundo.lista(custo), nome, " Você tem %s." % tem[0] if custo.size() == 1 else ""])
+	var como := _como(mundo, custo.keys().filter(func(x: String) -> bool: return mundo.economia.total(x) < int(custo[x]))[0])
+	return _fala("Junte %s para descobrir: %s.%s%s" % [mundo.lista(custo), nome, " Você tem %s." % tem[0] if custo.size() == 1 else "", " " + como.frase if como.frase != "" else ""], como.alvo)
+
+
+## Como se arranja isto com o que ja esta na fazenda: pegar pronto, levar a planta a maquina, ou plantar. Vazia se ainda nao da.
+static func _como(mundo: Mundo, item: String) -> Dictionary:
+	if mundo.na_estacao(item):
+		return _planta(mundo, item, "É só colher quando ficar no ponto.", "Plante %s.")
+	for r in mundo.ajustes.receitas:
+		if r.sai != item or mundo.obras.todas(r.maquina).is_empty() or not mundo.producao.sabe(r):
+			continue
+		var nome: String = mundo.ajustes.construcao(r.maquina).nome.to_lower()
+		var no := ("na " if r.maquina == "queijeira" else "no ") + nome
+		var ao := ("à " if r.maquina == "queijeira" else "ao ") + nome
+		for o in mundo.obras.todas(r.maquina):
+			if o.saida.get(item, 0) > 0:
+				return _fala("Tem %s para pegar %s." % [mundo.ajustes.itens()[item].nome.to_lower(), no], StringName(r.maquina))
+		var falta := r.entra.keys().filter(func(x: String) -> bool: return mundo.economia.mochila.get(x, 0) < r.entra[x])
+		if falta.is_empty():
+			return _fala("Leve %s %s." % [Mundo._e_mais(r.entra.keys().map(func(x: String) -> String: return mundo.ajustes.itens()[x].nome.to_lower())), ao], StringName(r.maquina))
+		var f := _como(mundo, falta[0])
+		if mundo.na_estacao(falta[0]):
+			f = _planta(mundo, falta[0], "Quando der para colher %s, leve " + ao + ".", "Plante %s e leve " + ao + ".")
+		if f.frase != "":
+			return f
+	return _fala("")
+
+
+static func _planta(mundo: Mundo, id: String, crescendo: String, plante: String) -> Dictionary:
+	var nome := mundo.ajustes.cultivo(id).nome.to_lower()
+	for q in mundo.cultivos.canteiros:
+		if mundo.cultivos.canteiros[q].cultivo == id:
+			return _fala(crescendo % nome if "%s" in crescendo else crescendo)
+	if mundo.economia.sementes[id] > 0:
+		return _fala(plante % nome)
+	return _fala("Compre semente de %s no caixote." % nome, &"caixote")
 
 
 func _plantar(mundo: Mundo, na_mao: String, frase: String) -> Dictionary:
