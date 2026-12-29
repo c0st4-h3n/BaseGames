@@ -50,7 +50,10 @@ func _init(arquivo := "res://arte/fazenda.json") -> void:
 			grade.fechar_area(Vector2(i.x, i.z), SO_OBRA[i.peca] * float(i.escala), i.giro)
 	grade.fechar_area(Vector2(dados.vaca[0], dados.vaca[1]), Vector2(0.5, 0.95), dados.vaca[2])
 	chao.fechar_area(Vector2(dados.vaca[0], dados.vaca[1]), Vector2(0.4, 0.8), dados.vaca[2], 0.12)
-	for q in Obras.quadrados(canto_caixote() + Vector2i(0, 1), Vector2i(2, 1)) + Obras.quadrados(canto_laboratorio() + Vector2i(0, 2), Vector2i(2, 1)):
+	var livres := Obras.quadrados(canto_caixote() + Vector2i(0, 1), Vector2i(2, 1)) + Obras.quadrados(canto_laboratorio() + Vector2i(0, 2), Vector2i(2, 1))
+	if dados.get("lugares", {}).has("portao"):  # embaixo do arco passa a vila inteira
+		livres += Obras.quadrados(Grade.quadrado(Vector2(dados.lugares.portao[0], dados.lugares.portao[1])) - Vector2i(1, 2), Vector2i(3, 4))
+	for q in livres:
 		grade.reservar(q)
 	grade.fechar_area(porta(), Vector2(0.9, 0.35), 0.0)
 

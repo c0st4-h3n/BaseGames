@@ -56,7 +56,7 @@ static func cena(jogo: Node, nome: String) -> void:
 				jogo.guia.feitos.clear()
 			elif x[1] == "recado":
 				jogo.hud.recado("Está anoitecendo e eles vêm aí. Última chance de reforçar!", 60.0)
-				jogo.hud.mostrar_segunda("presentear", "Presentear")
+				jogo.hud.mostrar_segunda("presentear", "Presente")
 				m.relogio.passos = 2500
 				jogo._avisou_noite = true
 			elif x[1] == "estacao":

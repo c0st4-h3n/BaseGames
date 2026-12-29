@@ -5,7 +5,7 @@ const PRIMEIROS: Array[Vector2i] = [            ## os canteiros que ja vem com r
 	Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
 const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar", &"caixote": "Caixote", &"dormir": "Dormir",
 	&"guardar": "Guardar", &"laboratorio": "Pesquisar", &"abastecer": "Abastecer", &"pegar": "Pegar", &"consertar": "Consertar",
-	&"conversar": "Conversar", &"presentear": "Presentear", &"mesa": "Mesa", &"banca": "Banca", &"carinho": "Carinho", &"entrar": "Entrar", &"sair": "Sair",
+	&"conversar": "Conversar", &"presentear": "Presente", &"mesa": "Mesa", &"banca": "Banca", &"carinho": "Carinho", &"entrar": "Entrar", &"sair": "Sair",
 	&"vestir": "Vestir", &"arrumar": "Arrumar", &"receitas": "Receitas"}
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}

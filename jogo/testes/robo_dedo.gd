@@ -1391,7 +1391,7 @@ func _tem_rua() -> bool:
 	return jogo.vila_viva.get("gente") != null
 
 
-## Vai ate o vizinho, que tambem anda, e abre a conversa. `botao`: "Conversar" (o grande) ou "Presentear" (o pequeno).
+## Vai ate o vizinho, que tambem anda, e abre a conversa. `botao`: "Conversar" (o grande) ou "Presente" (o pequeno).
 func _chamar(id: String, botao := "Conversar") -> bool:
 	var v: VilaViva = jogo.vila_viva
 	var c: PainelConversa = jogo.telas[&"conversa"]
