@@ -249,7 +249,7 @@ func _passear(delta: float) -> void:
 
 ## Quanto do corpo uma casa, uma maquina ou o que for grande esconde da camera, de 0 a 1.
 func escondido() -> float:
-	var olho := get_viewport().get_camera_3d() if is_visible_in_tree() else null
+	var olho := get_viewport().get_camera_3d() if is_inside_tree() and is_visible_in_tree() else null
 	if olho == null or cenario == null or not cenario.is_visible_in_tree():
 		return 0.0
 	return cenario.escondido.quanto(_corpo.global_position, olho.global_position, _corpo.scale.y)

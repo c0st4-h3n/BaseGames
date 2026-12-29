@@ -19,6 +19,7 @@ const SONS := {&"vendeu": "moeda", &"comprou": "comprar", &"comprou_terra": "com
 	&"festa_ganha": "bater_palma", &"leu_carta": "carta", &"segredo": "conquista", &"pintou": "tingir", &"carinho": "carinho"}
 const ESTACOES := ["primavera", "verao", "outono", "inverno"]
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
+const PERTO_DA_VACA := 1.9                      ## metros ate o meio dela, que e comprida
 const PERTO_DA_OBRA := 0.85                     ## metros ate a beirada de uma maquina
 const ESPERA := 0.5                             ## segundos entre mudar alguma coisa e gravar
 
@@ -311,6 +312,10 @@ func _mirar() -> void:
 	var gente := vila_viva.perto(heroi.lugar(), heroi.frente())
 	if not gente.is_empty():
 		_mira = {acao = &"conversar", q = Grade.NADA, id = gente.id}
+	elif _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]:
+		var ate_ela := vaca.lugar() - heroi.lugar()
+		if ate_ela.length() < PERTO_DA_VACA and heroi.frente().dot(ate_ela.normalized()) > 0.3:
+			_mira = {acao = &"carinho", q = Grade.NADA}    # a vaca da casa, que nao e obra
 	if por_dentro.aberto:
 		_mira = por_dentro.mirar(heroi.lugar(), heroi.frente())
 	_segunda = _outra_coisa()
@@ -418,6 +423,9 @@ func _fazer(acao: StringName) -> void:
 			_abrir_tela(&"maquina", {q = _mira.q})
 		&"carinho":
 			var q: Vector2i = _mira.q
+			if q == Grade.NADA:
+				heroi.agir(&"carinho", vaca.lugar(), "", _agradar_a_vaca)
+				return
 			heroi.agir(&"carinho", Obras.meio(mundo.obras.em(q)), "", func() -> void:
 				if mundo.carinho(q):
 					var c := Obras.meio(mundo.obras.em(q))
@@ -465,6 +473,16 @@ func _pediu(o_que: StringName, d: Dictionary) -> void:
 			_fechar_paineis()
 			construir.abrir(d.get("onde", heroi.lugar()), d.get("aba", ""), d.get("id", ""))
 			_abriu_painel()
+
+
+## Carinho na vaca da casa: coracao, mugido e pulinho. Em dia de ataque ela gosta, mas conta o que esta vendo.
+func _agradar_a_vaca() -> void:
+	vaca.alegrar(heroi.lugar())
+	efeitos.soltar("Coracao", vaca.position + Vector3(0, 1.7, 0), 5)
+	Som.tocar("vaca", -3.0)
+	var s := mundo.sinal()
+	if s.get("quando", "") == "hoje":
+		hud.recado("Ela gostou, mas não sossega: olha para fora e bufa.\nEles vêm hoje à noite, %s." % Mapa.NOMES[s.lados[0]], 4.0)
 
 
 ## A terra acabou de reviver: a camera voltou, e a pessoa tambem.
@@ -898,7 +916,7 @@ func _escutar() -> void:
 func _ir_para_teste() -> void:
 	if not gravar():
 		return
-	get_tree().change_scene_to_file("res://prova/cena.tscn")
+	Compasso.trocar_cena("res://prova/cena.tscn")
 
 
 func _pensar_em_recomecar() -> void:
@@ -927,7 +945,7 @@ func _recomecar() -> void:
 
 func _reabrir() -> void:
 	if get_tree().current_scene == self:        # nos testes a cena de fora e outra, e quem reabre e o teste
-		get_tree().reload_current_scene()
+		Compasso.trocar_cena(scene_file_path)
 
 
 # ------------------------------------------------------------------ guardar

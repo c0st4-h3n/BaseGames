@@ -6,6 +6,8 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 : "${GODOT:=godot}" "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:?falta a chave}"
+# O motor do APK e outro: nele, chamar funcao de quem nao existe fecha o jogo em vez de avisar. O defeito do 0.3.0 so aparecia nele.
+: "${GODOT_FINAL:?falta o modelo final de Linux, linux_release.x86_64 dos modelos de exportacao da mesma versao}"
 saida="$(realpath -m "${1:-../massinha-v0.apk}")"
 diario="$(mktemp)"; dentro="$(mktemp -d)"; trap 'rm -rf "$diario" "$dentro"' EXIT
 parar() { grep -E "ERROR|falhou|FALHA" "$diario" | head -20; echo "PAROU: $1. APK nao gerado."; exit 1; }
@@ -47,6 +49,12 @@ cp -r testes "$dentro/apk/assets/"
 XDG_DATA_HOME="$dentro/abre" timeout 60 "$GODOT" --headless --fixed-fps 60 --path "$dentro/apk/assets" --script res://testes/abre.gd >"$diario" 2>&1
 grep "^ABRIU" "$diario"
 grep -q "^ABRIU CERTO" "$diario" || { mv "$saida" "$saida.ruim"; parar "o APK nao abre na fazenda (guardado em $saida.ruim)"; }
+# no motor final: a pessoa vai e volta das vilas prontas, do teste de velocidade e recomeca. Autoload, porque ele nao aceita cena por fora
+cp -r "$dentro/apk/assets" "$dentro/final"; cp "$GODOT_FINAL" "$dentro/final/jogo_final"; chmod +x "$dentro/final/jogo_final"
+printf '[autoload]\n\nTroca="*res://testes/troca.gd"\n' >"$dentro/final/override.cfg"
+(cd "$dentro/final" && XDG_DATA_HOME="$dentro/troca" timeout 120 ./jogo_final --headless --fixed-fps 60 >"$diario" 2>&1)
+echo "No motor final:"; grep -E "^ok|^FALHA|^TROCOU" "$diario"
+grep -q "^TROCOU CERTO" "$diario" || { mv "$saida" "$saida.ruim"; parar "o jogo fechou ou errou ao trocar de cena no motor final (guardado em $saida.ruim)"; }
 echo "Dentro do APK:"
 testar "$dentro/apk/assets" jogo vizinhos silhueta telas telas_fazenda telas_vila noite criar por_dentro lugar jornada textos sons dez_dias revisao folego amostra partida_antiga
 ls -la "$saida"

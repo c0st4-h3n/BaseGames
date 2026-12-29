@@ -1,0 +1,58 @@
+extends Node
+## Roda DENTRO do APK, no motor final: vai e volta das quatro vilas prontas, do teste de velocidade e de "Comecar de novo", como a pessoa faz.
+## Entra como autoload (exportar.sh). O compasso bate em todo quadro, para a batida cair sempre no pior instante da troca.
+
+var _n := 0
+
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	await _quadros(30)
+	var j := _jogo()
+	j.mundo.aparencia.feito = true
+	j._fechar_paineis()
+	j.mundo.economia.moedas = 77
+	await _quadros(250)                         # passa dos 4 s, quando o jogo pergunta o calor
+	for estacao in 4:
+		_jogo()._abrir_pausa()
+		await _quadros(5)
+		_jogo().pausa.amostra.pressed.emit()
+		await _quadros(5)
+		await _troca(func() -> void: _jogo().telas[&"amostra"].folhas[estacao].pressed.emit())
+		_certo(_jogo().mundo.vila.estado.size() == 12 and Calendario.estacao(_jogo().mundo.relogio.dia) == estacao, "chegou na vila %d" % estacao)
+		_jogo()._abrir_pausa()
+		await _quadros(5)
+		await _troca(func() -> void: _jogo().pausa.amostra.pressed.emit())
+		_certo(_jogo().mundo.vila.estado.is_empty() and _jogo().mundo.economia.moedas == 77, "voltou da vila %d para a fazenda" % estacao)
+	await _troca(func() -> void: _jogo()._ir_para_teste())
+	_certo(_jogo().scene_file_path == "res://prova/cena.tscn", "foi para o teste de velocidade")
+	await _troca(func() -> void: _jogo()._voltar())
+	_certo(_jogo().scene_file_path == "res://principal.tscn" and _jogo().mundo.economia.moedas == 77, "e voltou")
+	await _troca(func() -> void: _jogo()._recomecar())
+	_certo(_jogo().mundo.economia.moedas != 77, "comecou de novo")
+	print("TROCOU %s" % ("CERTO" if _n == 11 else "ERRADO, %d de 11" % _n))
+	get_tree().quit()
+
+
+func _jogo() -> Node:
+	return get_tree().current_scene
+
+
+func _troca(como: Callable) -> void:
+	Compasso.por_segundo = 100000.0
+	como.call()
+	await get_tree().scene_changed
+	await _quadros(40)
+	if _jogo().get("mundo") != null:
+		_jogo().mundo.aparencia.feito = true
+		_jogo()._fechar_paineis()
+
+
+func _quadros(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _certo(v: bool, o_que: String) -> void:
+	_n += int(v)
+	print("%s  %s" % ["ok   " if v else "FALHA", o_que])

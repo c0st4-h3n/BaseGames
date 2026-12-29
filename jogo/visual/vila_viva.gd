@@ -269,6 +269,8 @@ func _chamar_gente(chegando := true) -> void:
 
 ## Quem espera no portao e ficou atras de uma obra aparece em recorte, como a pessoa.
 func _recortar() -> void:
+	if not is_inside_tree():
+		return
 	var camera := get_viewport().get_camera_3d()
 	for id in gente:
 		var v := gente[id]

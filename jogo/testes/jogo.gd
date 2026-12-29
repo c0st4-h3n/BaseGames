@@ -363,3 +363,71 @@ func teste_mapa() -> void:
 			livres += 1 if jogo.mundo.grade.livre(Vector2i(x, y)) else 0
 	_igual(livres, 63, "o campo da roca tem que estar livre")
 	_fechar()
+
+
+## Ao trocar de cena, a Godot tira a velha da tela num quadro e so apaga no outro. Se o compasso bater ali, ninguem pode reclamar: no motor
+## final um tropeco desses fecha o jogo (era o que acontecia ao visitar a vila pronta no 0.3.0).
+func teste_bater_fora_da_tela() -> void:
+	for estacao in [-1, 0, 2]:                  # a fazenda e a vila cheia
+		Amostra.visitando = estacao
+		await _abrir()
+		await _quadros(40)
+		remove_child(jogo)
+		for i in 60:
+			Compasso.n += 1
+			Compasso.bateu.emit(Compasso.n)     # se alguem tropecar, o Ouvido de rodar.gd acusa
+		_certo(not jogo.is_inside_tree(), "bateu 60 vezes fora da tela")
+		jogo.free()
+	Amostra.visitando = -1
+
+
+## Trocando de cena, o compasso fica mudo ate a nova chegar.
+func teste_mudo_na_troca() -> void:
+	var ouviu := [0]
+	var c := func(_n: int) -> void: ouviu[0] += 1
+	Compasso.bateu.connect(c)
+	Compasso._calado = true
+	await _quadros(30)
+	_igual(ouviu[0], 0, "mudo")
+	Compasso._calado = false
+	await _quadros(30)
+	_certo(ouviu[0] > 3, "e volta a bater")
+	Compasso.bateu.disconnect(c)
+
+
+## A vaca da casa responde a carinho: botao, coracao, pulinho. Nada disso mexe nas regras, e em dia de ataque ela conta de que lado eles vem.
+func teste_carinho_na_vaca() -> void:
+	await _abrir()
+	await _ir_ate_a_vaca()
+	_igual(jogo._mira.acao, &"carinho", "o botao grande oferece carinho, a %.2f m" % jogo.vaca.lugar().distance_to(jogo.heroi.lugar()))
+	_igual(jogo.hud._acao_nome.text, "Carinho", "e diz o nome")
+	var e: Economia = jogo.mundo.economia
+	var antes := [e.moedas, e.mochila.duplicate(), e.caixote.duplicate()]
+	await _tocar()
+	_certo(jogo.vaca.alegre(), "ela gosta")
+	var pulou := 0.0
+	for i in 220:
+		await _quadros(1)
+		pulou = maxf(pulou, jogo.vaca._no.position.y)
+	_certo(pulou > 0.1 and not jogo.vaca.alegre() and jogo.vaca._no.position.y == 0.0, "da um pulinho e para: %.2f" % pulou)
+	_certo(is_equal_approx(jogo.vaca.rotation.y, jogo.vaca._calma), "e volta a olhar para onde olhava")
+	_igual([e.moedas, e.mochila, e.caixote], antes, "nada muda na fazenda")
+	jogo.heroi.levar(jogo._lugar_porta + Vector2(3, 3))
+	await _quadros(6)
+	_certo(jogo._mira.acao != &"carinho", "de longe, nao")
+	_fechar()
+	Amostra.visitando = 0                       # aqui o ataque e hoje
+	await _abrir()
+	await _ir_ate_a_vaca()
+	await _tocar()
+	_certo("hoje" in jogo.hud._recado_texto.text and Mapa.NOMES[jogo.mundo.sinal().lados[0]] in jogo.hud._recado_texto.text, "em dia de ataque ela conta de onde vem: %s" % jogo.hud._recado_texto.text)
+	Amostra.visitando = -1
+	_fechar()
+
+
+func _ir_ate_a_vaca() -> void:
+	var l: Vector2 = jogo.vaca.lugar()
+	jogo.heroi.levar(jogo.cenario.livre(l + Vector2(0, 1.7)))
+	await _quadros(2)
+	await _ir(l, 0.1, 40)                       # empurra ate encostar
+	await _quadros(4)

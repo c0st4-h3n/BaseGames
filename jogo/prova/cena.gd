@@ -199,7 +199,7 @@ func _voltar() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	get_viewport().scaling_3d_scale = 1.0
 	RenderingServer.global_shader_parameter_set(&"massa_mexida", 1.0)
-	get_tree().change_scene_to_file("res://principal.tscn")
+	Compasso.trocar_cena("res://principal.tscn")
 
 
 func _interromper() -> void:

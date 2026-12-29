@@ -2,10 +2,15 @@ class_name Vaca
 extends Node3D
 ## Troca de modelo, igual aos inimigos. No dia de um ataque fica inquieta, virada para o lado de onde eles vem.
 
+const ALEGRIA := 30                             ## poses
+const PULO: Array[float] = [0.0, 0.1, 0.16, 0.16, 0.1, 0.0]
+
 var _malhas: Array[Mesh] = []
 var _no := MeshInstance3D.new()
 var _calma := 0.0                               ## para onde ela olha num dia normal
 var _olha := Vector2.ZERO                       ## para onde olha com medo, ou zero
+var _feliz := 0                                 ## poses que faltam da alegria do carinho
+var _de_frente := 0.0                           ## para quem fez o carinho
 
 
 func montar() -> void:
@@ -32,8 +37,29 @@ func inquieta(rumo: Vector2) -> void:
 		_no.position = Vector3.ZERO
 
 
+func lugar() -> Vector2:
+	return Vector2(position.x, position.z)
+
+
+## Ganhou carinho: vira o rosto para a pessoa, da dois pulinhos e balanca de contente.
+func alegrar(de: Vector2) -> void:
+	_feliz = ALEGRIA
+	_de_frente = _calma + clampf(angle_difference(_calma, atan2(de.x - position.x, de.y - position.z)), -0.5, 0.5)
+
+
+func alegre() -> bool:
+	return _feliz > 0
+
+
 func _bateu(n: int) -> void:
-	_no.mesh = _malhas[n / (1 if _olha != Vector2.ZERO else 2) % _malhas.size()]
+	_no.mesh = _malhas[n / (1 if _olha != Vector2.ZERO or _feliz > 0 else 2) % _malhas.size()]
+	if _feliz > 0:
+		_feliz -= 1
+		var k := ALEGRIA - _feliz - 1
+		rotation.y = _de_frente if _feliz > 0 else _calma
+		_no.position.y = PULO[k % PULO.size()] if k < PULO.size() * 2 else 0.0
+		_no.rotation.z = (0.05 if k / 3 % 2 == 0 else -0.05) if k >= PULO.size() * 2 and _feliz > 0 else 0.0
+		return
 	if _olha == Vector2.ZERO:
 		return
 	# olha, bate o pe tres vezes, olha para a pessoa um instante e volta a olhar
