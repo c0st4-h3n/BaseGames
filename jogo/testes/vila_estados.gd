@@ -122,6 +122,11 @@ static func cena(jogo: Node, nome: String) -> void:
 			jogo._abrir_tela(&"conversa", d)
 			match p[2] if p.size() > 2 else "":
 				"escolhas": await _ler_tudo(c)
+				"recado":
+					await _ler_tudo(c)
+					for i in 40:
+						await t.process_frame
+					c._entregar(c._pedido(), c.botoes[&"entregar"])
 				"longa":
 					c._fila.clear()
 					c._dizer(mais_comprido(p[1]))
