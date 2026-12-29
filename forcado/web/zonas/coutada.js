@@ -55,6 +55,8 @@ function lacos() {
 function jirau() {
   const s = (...q) => J.obstaculo({ seg: q, baixo: true, ativo: true }), [x0, x1, z0, z1] = [-18.6, -14.6, 23.4, 27.0], [r1, a, b] = [-8.8, 24.0, 26.4];
   s(x0, z0, x0, z1, .42); s(x0, z0, x1, z0, .42); s(x0, z1, x1, z1, .42); s(x1, z0, x1, a, .42); s(x1, b, x1, z1, .42); s(x1, a, r1, a, .42); s(x1, b, r1, b, .42);
+  /* entre o parapeito e o chão de baixo é tudo cheio: não sobra fresta para o corpo cair */
+  s(x0 - .45, z0 - .45, x0 - .45, z1 + .45, .87); s(x0 - .45, z1 + .45, x1, z1 + .45, .87); s(x0 - .45, z0 - .45, x1, z0 - .45, .87); s(x1 + .4, b + .47, r1 - 1.2, b + .47, .89); s(x1 + .4, 23.33, r1 - 1.2, 23.55, .87);
   s(x0 - .9, z0 - .9, x0 - .9, z1 + .9, .42); s(x0 - .9, z1 + .9, x1 + .2, z1 + .9, .42); s(x1 + .2, z1 + .9, x1 + 1, b + .95, .42); s(x1 + 1, b + .95, r1 - 1, b + .95, .42); s(x0 - .9, z0 - .9, x1, z0 - .9, .42); s(x1, z0 - .9, r1 - 1, a - .9, .42);
 }
 /* ------------------------------------------------------------ gaiola de Jonas */

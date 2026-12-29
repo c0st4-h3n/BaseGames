@@ -15,6 +15,10 @@ Cada arquivo tem um dono. **Não edite arquivo dos outros.** Precisou de algo no
 | `web/npcs.js`, `blender/{duque,dita,quiteria,jonas,monge,caranguejo,chaleira}.py`, `web/inimigos/chaleira.js` | NPCs |
 | `web/zonas/Z.js`, `blender/z_Z.py`, texturas novas `t_*` | quem faz a zona Z |
 | `web/index.html ui.js historia.js` | interface e história |
+| `web/mapa.js mundo.js pecas.js`, `blender/z_pecas.py z_horizonte.py`, `web/assets/{mundo,horizonte,chao_sitios}.json` | mundo aberto |
+| `web/lugares.js`, `blender/z_lugares.py z_foras.py`, `web/assets/m_*.json` | lugares com nome e a parte de fora das áreas |
+| `web/carta.js cronica.js` | o mapa que se abre com M e tudo o que se lê no mundo |
+| `web/rosto.js`, `blender/caretas.py` | rostos |
 
 Pinturas (`@painter`) e texturas novas ficam no seu próprio script. **Não rode git.** Não apague nada que não criou.
 
@@ -153,6 +157,15 @@ Há uma fila para a máquina toda (4 núcleos): 2 Blenders e 2 navegadores por v
 | `ferramentas/foto.sh 960x540 "arena=tipo" "saida.png=>código JS"` | foto depois de rodar código (`J`, `n(quadros)`, `toca('atk')`, `aperta/solta`) |
 | `ferramentas/robo.sh TIPO [pessoas] [forma] [nos] [nivel] [novato\|medio\|bom]` | jogadores simulados com reação humana: tentativas até vencer e dano por golpe |
 
+| `ferramentas/mundo.sh 800x450 PASTA "nome:x,z,giro[,inclina]" ...` | fotos do mundo aberto em qualquer coordenada (`SEMMAO=1` esconde os braços) |
+| `ferramentas/anda.sh "canil,coutada:-1"` | percorre estradas a pé e acusa buraco no chão, degrau, obstáculo e quadro lento |
+| `ferramentas/t_mundo.sh` | regras do mundo: morrer longe, recuperar cobres, altares, viagem, continuar do ponto exato |
+| `ferramentas/pesa.sh` | triângulos e chamadas de desenho em pontos do mundo |
+| `ferramentas/jornada.sh RAMO PERFIL ATÉ SALTO` | um robô joga a história; dá para rodar as partes ao mesmo tempo |
+| `ferramentas/t_zonas.sh` | marcas alcançáveis em cada área |
+| `ferramentas/t_paredes.sh` | empurra o jogador contra toda parede: com a trava (`J.cruzou`), zero travessias |
+| `ferramentas/letras.py`, `ferramentas/pacote.sh saida.zip` | embute as letras; monta o zip completo do projeto |
+
 Salve imagens de teste no seu diretório: `$FERR/<seu nome>/`. Olhe as folhas de contato com a ferramenta de leitura de imagem: **ninguém julga animação sem ver**.
 
 ## Pronto é quando
@@ -173,3 +186,24 @@ Salve imagens de teste no seu diretório: `$FERR/<seu nome>/`. Olhe as folhas de
 - **Lugares.** `MAPA.LUGARES` (com nome) e `MAPA.daQuadra` (sorteados, um por quadra de 92 m). O campo `peca` é o modelo.
 - **Peças.** `web/assets/mundo.json`: `{ pecas: { nome: { r, alto, col, seg, luz, g: { material: malha } } } }`. Origem no chão, frente para +Z do jogo. `col` [[x, z, raio]], `seg` [[x0, z0, x1, z1, meia largura]], `luz` igual à das zonas, `malha` igual à das zonas (`p` cm, `n` ×50, `uv` ×200, `c` sombra ×50, `i`), em listas ou em base64 como na Coutada. Lugares grandes ficam em arquivo próprio, `m_<peca>.json`, mesmo formato de uma peça, mais `marcas` e `pecas` móveis se precisar.
 - **Save.** Mortos e itens do mundo ficam em `S.mortos.mundo` e `S.pegos['mundo:...']`. Lugares achados em `S.achados`, terreno visto em `S.visto`.
+- **Estradas.** `MAPA.ESTRADAS`: `tipo` (talha, trilha ou apagada), `larg` e pontos `p`. A cor clara do leito e a beirada escura saem de `chao`; o capim que emoldura sai de `planta` em `mundo.js`. Mudou um traçado: rode `anda.sh` nos dois sentidos.
+
+## Rostos
+
+`web/rosto.js` (**ROSTO**) mexe a face de todos os personagens sozinho: pisca, olha para o jogador, reage a golpe. A boca acompanha as letras da fala, no ritmo em que o texto aparece.
+
+- `ROSTO.diz(dono, texto, { e })` faz falar; `e` é a expressão. O diálogo da interface já chama.
+- `ROSTO.cara(dono, 'riso .8', segundos)` força uma expressão. `ROSTO.cps(dono)` é a velocidade da boca, em letras por segundo.
+- Personagem novo ganha rosto incluindo as caretas de `blender/caretas.py` no script dele. Veja `blender/dita.py`.
+
+## Mapa e leituras
+
+- `web/carta.js` (**CARTA**) pinta o mapa em pergaminho a partir de `MAPA` e só mostra o que foi visto (`S.visto`, `S.achados`).
+- `web/cronica.js` (**CRONICA**) guarda os textos: `CRONICA.lugar(id).ler[i]` responde às marcas `ler1` a `ler4` do modelo, `CRONICA.solto(q)` escolhe o texto dos lugares sem nome.
+
+## Casa nova, na ordem
+
+1. `blender/z_<area>.py` e os inimigos, como nas áreas atuais.
+2. Entrada em `MAPA.SITIOS` no ponto onde hoje está o portão da casa (`sapo`, `coruja` ou `lampreia` em `MAPA.LUGARES`), e `ferramentas/chao_sitios.py` para o chão.
+3. `web/zonas/<area>.js`, falas em `historia.js`, script em `index.html`.
+4. `anda.sh`, `t_mundo.sh` e `jornada.sh`.

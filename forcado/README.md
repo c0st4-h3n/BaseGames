@@ -37,6 +37,21 @@ Versão jogável: https://claude.ai/artifact/M99TuYMP3nXfRNWPtycdei (só quem é
 - `ferramentas/`: fotos, folhas de animação e jogadores simulados.
 - `trailer/`: o trailer de 96 segundos, filmado dentro do próprio jogo. O vídeo pronto fica fora do repositório.
 
+## Trocar a música
+
+Toda a trilha está em `web/sons.js`, no objeto `P` de `TRILHA`: são notas tocadas por instrumentos sintetizados, sem arquivo de áudio. Para ouvir as peças antigas fora do jogo, `ferramentas/musica.sh PASTA` grava cada uma em WAV.
+
+| Nome | Quando toca | Andamento |
+|---|---|---|
+| `canil`, `vila`, `coutada`, `pavilhao` | andando em cada área e nas estradas em volta | 66, 74, 58, 54 |
+| `combate` | inimigo comum a menos de 16 m | 104 |
+| `chaleira` | a dona da ponte | 126 |
+| `montaria`, `montaria2` | a guardiã, primeira e segunda fase | 118, 138 |
+| `barao`, `barao2` | o Barão, primeira e segunda fase | 108, 132 |
+| `final` | cartão do fim | 60 |
+
+Quem escolhe a peça é a função `quer`, no fim do mesmo arquivo, e quem faz a passagem de uma para outra é `TRILHA.muda(nome, segundos)`. Para usar músicas gravadas, basta que `muda` toque o arquivo com esse nome no lugar das notas: o resto do jogo não precisa mudar. As peças ficam em Ré menor e tocam em volta contínua.
+
 ## Testar
 
 As ferramentas pedem Node com Playwright e, para refazer modelos, Blender 4.5 e Python com numpy e Pillow. Diga onde está cada coisa em `ferramentas/ambiente.sh`.
@@ -45,6 +60,7 @@ As ferramentas pedem Node com Playwright e, para refazer modelos, Blender 4.5 e 
 - `ferramentas/robo.sh TIPO`: mede a dificuldade de um inimigo.
 - `ferramentas/anda.sh "canil,coutada"`: percorre as estradas à procura de buraco no chão, tranco e travada.
 - `ferramentas/t_mundo.sh`: morte longe de casa, cobres perdidos, altares do caminho, continuar do ponto exato, andar sem rumo.
+- `ferramentas/t_paredes.sh`: empurra o jogador contra toda parede e conta travessias (tem de dar zero com a trava).
 - `ferramentas/mundo.sh 960x540 PASTA "nome:x,z,giro"`: fotos de qualquer ponto do mundo.
 - `ferramentas/t_zonas.sh ZONA MARCA`: anda por uma zona inteira à procura de fugas e cantos sem volta.
 
