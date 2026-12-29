@@ -591,6 +591,161 @@ func teste_terra() -> void:
 	await _terminar()
 
 
+# ------------------------------------------------------------------ o personagem e a casa por dentro
+## Primeira vez: cria a pessoa so com o dedo, com ligacao e com o app morto no meio, e sai jogando com ela.
+func teste_criar() -> void:
+	await _abrir_pela_primeira_vez(11)
+	var t: Painel = jogo.telas[&"criar"]
+	if not _tem_criar():
+		print("       a tela de criar ainda não chegou nesta versão")
+		await _terminar()
+		return
+	_certo(t.visible, "o jogo novo abre criando a pessoa")
+	await _voltar_do_celular()
+	_certo(t.visible, "voltar não pula a primeira vez")
+	await _foto("1 corpo")
+	var de := relogio
+	await _criar_ate("rosto", t)
+	await _ligacao()
+	_certo(t.visible and t.aba == &"rosto", "a ligação no meio não perde o lugar")
+	await _fechar_o_jogo()
+	await _reabrir_sem_ninguem()
+	t = jogo.telas[&"criar"]
+	_certo(t.visible, "app morto no meio da criação: abre criando de novo")
+	for aba: String in ["rosto", "cabelo", "roupa", "nome"]:
+		await _criar_ate(aba, t)
+		await _foto("2 " + aba)
+	var a: Aparencia = jogo.mundo.aparencia
+	await _aperte("Começar!")
+	_certo(await _ate(func() -> bool: return not _com_tela(), 400), "começou")
+	_certo(a.feito and a.nome != "", "a pessoa está pronta, e se chama %s" % a.nome)
+	var cara := JSON.stringify(a.para_dados())
+	print("       criar a pessoa: %.0f s, %d toques" % [(relogio - de) / 60.0, toques])
+	await _quadros(30)
+	await _foto("3 na fazenda")
+	_certo(_direcional() != null and _dica() != "", "e a primeira dica está na tela: %s" % _dica())
+	await _colher_tudo()
+	_certo(jogo.mundo.economia.total("repolho") > 0, "e ela colhe")
+	await _fechar_o_jogo()
+	await _reabrir_sem_ninguem()
+	_certo(not jogo.telas[&"criar"].visible, "não pergunta de novo")
+	_igual(JSON.stringify(jogo.mundo.aparencia.para_dados()), cara, "e é a mesma pessoa")
+	await _terminar()
+
+
+## Toque nervoso no botao verde nao pula o rosto, o cabelo e a roupa.
+func teste_criar_com_pressa() -> void:
+	await _abrir_pela_primeira_vez(11)
+	if _tem_criar():
+		var t: Painel = jogo.telas[&"criar"]
+		await _martelar(_visto(_achar("Próximo").c).get_center(), 3)
+		await _quadros(30)
+		_igual(t.aba, &"rosto", "três toques rápidos em Próximo passam uma página só")
+	await _terminar()
+
+
+## Escolhe uma opcao e uma cor nesta pagina e vai para a seguinte.
+func _criar_ate(aba: String, t: Painel) -> void:
+	if t._celas.size() > 2:
+		await _aperte_este(t._celas[2])
+		await _quadros(20)
+	if t._bolotas.size() > 2 and t._bolotas[2].is_visible_in_tree():
+		await _aperte_este(t._bolotas[2])
+		await _quadros(20)
+	await _aperte("Próximo")
+	await _quadros(30)
+	_igual(String(t.aba), aba, "o botão verde leva para %s" % aba)
+
+
+func _reabrir_sem_ninguem() -> void:
+	(load("res://principal.gd") as GDScript).set("_ja_abriu", false)
+	_malha_de = 0
+	jogo = load("res://principal.tscn").instantiate()
+	add_child(jogo)
+	await _quadros(40)
+
+
+## A casa por dentro, num dia de verdade: entra, compra e poe a cama, troca de roupa, dorme la, sai, e tudo segue no lugar.
+func teste_casa_por_dentro() -> void:
+	await _uma_fazenda_andando(330)
+	var m: Mundo = jogo.mundo
+	if not _tem_quarto():
+		print("       o quarto ainda não chegou nesta versão")
+		await _terminar()
+		return
+	if not await _entrar_em_casa():
+		await _terminar()
+		return
+	await _foto("1 entrou")
+	var passo: int = m.relogio.passos
+	await _quadros(60)
+	_certo(m.relogio.passos > passo, "o dia continua andando lá dentro")
+	await _ligacao()
+	_certo(jogo.por_dentro.aberto, "a ligação não tira a pessoa de casa")
+	# arrumar: compra a cama, conferindo o preco escrito
+	await _achar_dentro("Arrumar")
+	await _aperte("Arrumar")
+	await _quadros(50)
+	var p: Painel = jogo.por_dentro.painel
+	_certo(p.visible, "a tela de arrumar abriu")
+	await _foto("2 arrumar")
+	var cartao: Button = p._cartoes["cama"]
+	var preco := _ultimo_numero(" ".join(_textos_de(cartao)))
+	var antes := m.economia.moedas
+	await _aperte_este(cartao)
+	await _quadros(20)
+	await _martelar(_visto(p._acoes[&"por"]).get_center(), 4)
+	await _quadros(30)
+	await _foto("3 quatro toques em por")
+	_pagou(antes, -preco, "comprar a cama")
+	_igual(m.casa.todos().filter(func(x: Dictionary) -> bool: return x.id == "cama").size(), 1, "quatro toques em Pôr põem uma cama só")
+	await _foto("3 com cama")
+	for t: Vector2i in [Vector2i(1920, 1080), Vector2i(1600, 720)]:
+		await _girar(t)
+		_certo(p.visible, "arrumar segue aberto em %s" % t)
+	for i in 4:
+		if _com_tela():
+			await _voltar_do_celular()
+	await _quadros(30)
+	_certo(jogo.por_dentro.aberto and _direcional() != null, "o voltar fecha o arrumar e a pessoa segue em casa")
+	# a roupa
+	if await _achar_dentro("Vestir"):
+		await _aperte("Vestir")
+		await _quadros(40)
+		_certo(jogo.telas[&"criar"].visible, "o guarda-roupa abriu")
+		await _foto("4 vestir")
+		for i in 4:
+			if _com_tela():
+				await _voltar_do_celular()
+	# o app morre la dentro
+	var era := _estado()
+	await _fechar_o_jogo()
+	await _reabrir()
+	m = jogo.mundo
+	_igual(_diferenca(era, _estado(), ""), "", "fechou dentro de casa: a fazenda volta igual")
+	if not jogo.por_dentro.aberto:
+		await _entrar_em_casa()
+	# dormir na cama comprada
+	var hoje := _dia()
+	if await _achar_dentro("Dormir"):
+		await _aperte("Dormir")
+		await _quadros(10)
+		if jogo.pergunta.visible:
+			await _calma()
+			await _aperte("Dormir", jogo.pergunta)
+		await _acordar(hoje)
+		_igual(_dia(), hoje + 1, "dormiu na cama, e é outro dia")
+		await _foto("5 acordou")
+	await _conferir_guardado("depois de dormir lá dentro")
+	if jogo.por_dentro.aberto and await _achar_dentro("Sair"):
+		await _aperte("Sair")
+	_certo(await _ate(func() -> bool: return not jogo.por_dentro.aberto and not jogo.por_dentro.passando(), 400), "saiu de casa")
+	await _quadros(40)
+	_certo(jogo.ambiente.camera.current, "a câmera de fora voltou")
+	await _colher_tudo()
+	await _terminar()
+
+
 # ------------------------------------------------------------------ a vida de um celular
 ## O que da para abrir hoje, e como se abre com o dedo. Cada um deixa a tela aberta.
 func _telas_de_hoje() -> Dictionary[String, Callable]:

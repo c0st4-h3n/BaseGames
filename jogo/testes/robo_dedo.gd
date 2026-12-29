@@ -1577,6 +1577,73 @@ func _acordar(hoje: int) -> bool:
 	return true
 
 
+# ------------------------------------------------------------------ o personagem e a casa por dentro
+## Ja tem a tela de criar e o quarto? Sem as frentes deles, a tela e um aviso e o quarto nao abre.
+func _tem_criar() -> bool:
+	return jogo.telas[&"criar"].get("palco") != null
+
+
+func _tem_quarto() -> bool:
+	return "chao" in jogo.por_dentro
+
+
+## O jogo como ele abre pela primeira vez na vida, sem ninguem ter feito o personagem.
+func _abrir_pela_primeira_vez(semente: int) -> void:
+	await _comecar(semente)
+	Salvamento.new().apagar()
+	jogo.free()
+	(load("res://principal.gd") as GDScript).set("_ja_abriu", false)
+	jogo = load("res://principal.tscn").instantiate()
+	add_child(jogo)
+	jogo.mundo.semente = semente
+	await _quadros(40)
+
+
+## Anda la dentro, em linha reta: o quarto e pequeno, e a parede e os moveis seguram.
+func _andar_dentro(ate: Vector2, chega := Callable(), limite := 300) -> bool:
+	for i in limite:
+		var falta: Vector2 = ate - (jogo.heroi.lugar() - jogo.por_dentro.chao.origem)
+		if (chega.is_valid() and chega.call()) or falta.length() < 0.12:
+			break
+		_andar(falta.normalized())
+		await _quadros(1)
+	_andar(Vector2.ZERO)
+	await _quadros(12)
+	return not chega.is_valid() or chega.call()
+
+
+## Entra em casa pelo botao pequeno da porta.
+func _entrar_em_casa() -> bool:
+	if not await _usar(jogo._lugar_porta, "Dormir", false):
+		return false
+	await _aperte("Entrar")
+	return await _ate(func() -> bool: return jogo.por_dentro.aberto and not jogo.por_dentro.passando() and not jogo.heroi.ocupado(), 400) or _falhou("não entrei em casa")
+
+
+## Vai ate o movel (ou a porta) em que o botao grande diz isto, parando do lado dele que esta livre.
+func _achar_dentro(diz: String) -> bool:
+	var vale := func() -> bool: return _botao_grande() == diz
+	var quarto: Node = jogo.por_dentro
+	var acao: StringName = {"Dormir": &"dormir", "Vestir": &"vestir", "Sair": &"sair"}.get(diz, &"")
+	for x: Array in quarto._alcancaveis():
+		if x[0] != acao:
+			continue
+		for lado: Vector2 in [Vector2(0, 0.8), Vector2(-0.8, 0), Vector2(0.8, 0), Vector2(0, -0.8), Vector2(0, 1.0), Vector2(-1.1, 0)]:
+			await _andar_dentro(Vector2(0, 0.6), vale)
+			if vale.call() or await _andar_dentro(x[2] + lado, vale):
+				return true
+			_andar(-lado.normalized())
+			await _quadros(4)
+			_andar(Vector2.ZERO)
+			await _quadros(12)
+			if vale.call():
+				return true
+	for p: Vector2 in [Vector2(0, 0.6), Vector2(1.4, 1.0), Vector2(-1.4, 1.0), Vector2(0, -0.4)]:
+		if vale.call() or await _andar_dentro(p, vale):
+			return true
+	return _falhou("andei pelo quarto todo e o botão grande nunca disse \"%s\"" % diz)
+
+
 # ------------------------------------------------------------------ a noite
 ## Uma linha para cada passo da noite que a tela mostrou: onde esta cada bicho e o que faz. Serve para comparar com o replay.
 func _anotar_a_noite(em: Dictionary) -> void:
@@ -1865,7 +1932,7 @@ func _conferir_mundo() -> void:
 			for id: Variant in d:
 				if d[id] < 0:
 					_defeito("%s com %s negativo" % [o.id, id])
-	if not jogo.heroi.visible or jogo.por_dentro.aberto:
+	if not jogo.heroi.visible or jogo.por_dentro.aberto or (jogo.por_dentro.has_method("passando") and jogo.por_dentro.passando()):
 		return
 	var eu: Vector2 = jogo.heroi.lugar()
 	if jogo.cenario.dentro(eu, 0.1) and not jogo.construir.aberto:
