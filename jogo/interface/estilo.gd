@@ -99,6 +99,7 @@ static func icone(nome: String, lado: float) -> TextureRect:
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(lado, lado)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS     # a mesma foto aparece grande e pequena
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
 
