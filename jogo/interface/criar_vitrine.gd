@@ -2,6 +2,7 @@ class_name CriarVitrine
 extends Node
 ## As amostras da tela de criar: o proprio boneco da pessoa com cada opcao, fotografado uma vez a cada troca.
 ## Um mundo so, oito cameras. Depois da foto nada disto desenha nem se mexe.
+## Os bonecos nascem com a tela aberta, um por quadro para ninguem sentir, e `soltar` os libera quando ela fecha.
 
 const LUGARES := 8
 const LADO := 216                               ## pontos da foto
@@ -13,6 +14,7 @@ var _mundo := World3D.new()
 var _vps: Array[SubViewport] = []
 var _bonecos: Array[Boneco] = []
 var _cameras: Array[Camera3D] = []
+var _pedidos: Dictionary[int, Array] = {}       ## lugar -> [ficha, FOTO da parte], a espera do boneco
 
 
 func montar(lugares := LUGARES) -> void:
@@ -39,10 +41,6 @@ func montar(lugares := LUGARES) -> void:
 			sol.light_color = Color("fff1dc")
 			sol.light_energy = 1.35
 			vp.add_child(sol)
-		var b := Boneco.new()
-		b.position = Vector3(i * 6.0, 0, 0)     # longe um do outro: cada camera so ve o seu
-		vp.add_child(b)
-		b.montar()
 		var c := Camera3D.new()
 		c.projection = Camera3D.PROJECTION_ORTHOGONAL
 		c.near = 1.0
@@ -50,8 +48,8 @@ func montar(lugares := LUGARES) -> void:
 		c.environment = e
 		vp.add_child(c)
 		_vps.append(vp)
-		_bonecos.append(b)
 		_cameras.append(c)
+	set_process(false)
 
 
 ## Fotografa cada ficha (o formato de `Boneco.vestir`) olhando para `parte`. Devolve uma figura por ficha, na ordem.
@@ -59,14 +57,42 @@ func tirar(fichas: Array, parte: String) -> Array[Texture2D]:
 	var r: Array[Texture2D] = []
 	var f: Array = FOTO[parte]
 	for i in fichas.size():
-		var b := _bonecos[i]
-		b.vestir(fichas[i])
-		b.rosto()
-		b.rotation.y = f[2]
-		var c := _cameras[i]
-		c.size = f[1]
-		c.position = Vector3(i * 6.0, f[0], 0) + Vector3(0, sin(0.16), cos(0.16)) * 8.0
-		c.rotation.x = -0.16
-		_vps[i].render_target_update_mode = SubViewport.UPDATE_ONCE
+		_pedidos[i] = [fichas[i], f]
 		r.append(_vps[i].get_texture())
+	while not _pedidos.is_empty() and _pedidos.keys().min() < _bonecos.size():
+		_foto(_pedidos.keys().min())
+	set_process(not _pedidos.is_empty())
 	return r
+
+
+func _process(_delta: float) -> void:
+	var i := _bonecos.size()
+	var b := Boneco.new()
+	b.position = Vector3(i * 6.0, 0, 0)         # longe um do outro: cada camera so ve o seu
+	_vps[i].add_child(b)
+	b.montar()
+	_bonecos.append(b)
+	if _pedidos.has(i):
+		_foto(i)
+	set_process(not _pedidos.is_empty())
+
+
+func _foto(i: int) -> void:
+	var f: Array = _pedidos[i][1]
+	_bonecos[i].vestir(_pedidos[i][0])
+	_bonecos[i].rosto()
+	_bonecos[i].rotation.y = f[2]
+	_pedidos.erase(i)
+	var c := _cameras[i]
+	c.size = f[1]
+	c.position = Vector3(i * 6.0, f[0], 0) + Vector3(0, sin(0.16), cos(0.16)) * 8.0
+	c.rotation.x = -0.16
+	_vps[i].render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func soltar() -> void:
+	_pedidos.clear()
+	for b in _bonecos:
+		b.queue_free()
+	_bonecos.clear()
+	set_process(false)

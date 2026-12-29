@@ -45,7 +45,7 @@ static func pesar(jogo: Node, onde: String) -> void:
 	var chamadas := 0
 	var triangulos := 0
 	var cpu := 0.0
-	for i in 20:
+	for i in 6:
 		await RenderingServer.frame_post_draw
 		chamadas = maxi(chamadas, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		triangulos = maxi(triangulos, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))

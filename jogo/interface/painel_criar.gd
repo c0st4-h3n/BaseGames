@@ -170,6 +170,7 @@ func limpar() -> void:
 	prova = {}
 	_sorteio = []
 	_largar_campo()
+	_vitrine.soltar()
 	palco.ligar(false)
 	get_viewport().disable_3d = false
 

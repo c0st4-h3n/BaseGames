@@ -35,6 +35,8 @@ func montar() -> void:
 	_massa.shader = load("res://visual/movel_quarto.gdshader")
 	_massa.set_shader_parameter(&"relevo", load("res://arte/massa_normal.png"))
 	_malha.mesh = Acervo.malha("Quarto")
+	# desenhado antes de tudo: vindo depois de certas pecas, a Godot 4.8 (Mobile) perde o sol desta malha e o quarto fica sem luz nem sombra
+	_massa.render_priority = -1
 	_malha.material_override = _massa
 	_malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # senao a parede apaga o quarto
 	add_child(_malha)
