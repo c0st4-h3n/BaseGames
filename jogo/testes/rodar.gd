@@ -21,7 +21,11 @@ func _ready() -> void:
 	for arquivo: String in ARQUIVOS + ([so] if so != "" and so not in ARQUIVOS else []):
 		if so != "" and so != arquivo:
 			continue
-		var t: Node = (load("res://testes/%s.gd" % arquivo) as GDScript).new()
+		var roteiro := load("res://testes/%s.gd" % arquivo) as GDScript
+		if roteiro == null or not roteiro.can_instantiate():        # nao compila: falha ja, sem esperar o tempo acabar
+			falhas += 1
+			continue
+		var t: Node = roteiro.new()
 		add_child(t)
 		for m in t.get_script().get_script_method_list():
 			if not (m.name as String).begins_with("teste_") or (parte != "" and m.name != "teste_" + parte):

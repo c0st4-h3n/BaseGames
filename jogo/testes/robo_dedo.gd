@@ -6,8 +6,11 @@ extends "res://testes/jogo_base.gd"
 
 const PASSO := 0.5                              ## metros entre dois pontos do caminho
 const PALAVRAS := 3.3                           ## por segundo: quem le devagar
+const TROPECOS := 5
 const PENSA := 18                               ## quadros entre um toque e outro, para quem nao tem pressa
 
+var desistiu := false                           ## tropecou demais: os lacos param
+var _tropecos := 0
 var relogio := 0                                ## quadros jogados: 60 por segundo de jogo
 var toques := 0                                 ## cada vez que um dedo encosta
 var defeitos: Dictionary[String, int] = {}      ## frase -> quantas vezes. Cada uma falha uma vez so
@@ -15,6 +18,8 @@ var fotos := ""                                 ## pasta das fotos, ou vazio
 var ligado := true                              ## o conferidor da tela
 var tolerar: Array[String] = []                 ## pedacos de frase de defeito ja relatado, de arquivo de outra frente
 var conhecidos: Dictionary[String, int] = {}    ## os tolerados que apareceram: vao para o registro, sem falhar
+var marcos: Dictionary[String, Array] = {}      ## fato -> [segundos, dia, toques] da primeira vez
+var sem_ordem := 0                              ## vezes em que a dica nao disse o que fazer
 var parte := ""                                 ## so esta parte da jornada longa
 
 var _escuta := Escuta.new()
@@ -52,6 +57,9 @@ func _comecar(semente := 0) -> void:
 	seed(semente + 1)
 	relogio = 0
 	toques = 0
+	sem_ordem = 0
+	desistiu = false
+	_tropecos = 0
 	_andando = false
 	_agindo = false
 	await _abrir()
@@ -75,6 +83,8 @@ func _reabrir() -> void:
 
 
 func _quadros(n: int) -> void:
+	if desistiu:
+		n = mini(n, 1)
 	for i in n:
 		await get_tree().process_frame
 		relogio += 1
@@ -323,6 +333,8 @@ func _nome_de(c: Control) -> String:
 	for k in jogo.hud._casas:
 		if jogo.hud._casas[k] == c:
 			t = k
+	if t == "" and c is BaseButton:
+		t = "figura " + _desenho(c)
 	return "\"%s\"" % t.strip_edges().left(60) if t != "" else "%s (%s)" % [c.name if not String(c.name).begins_with("@") else c.get_class(), _dono(c)]
 
 
@@ -612,7 +624,7 @@ func _cuidar(quero: Array[StringName] = [Mira.COLHER, Mira.REGAR, Mira.PLANTAR],
 	var m: Mundo = jogo.mundo
 	var fez := 0
 	var fim := relogio + limite
-	while relogio < fim and _direcional() != null:
+	while relogio < fim and _direcional() != null and not desistiu:
 		var alvo := Grade.NADA
 		var menor := INF
 		for q in m.cultivos.canteiros:
@@ -666,6 +678,523 @@ func _cavar(onde: Array[Vector2i]) -> int:
 	return fez
 
 
+# ------------------------------------------------------------------ as telas
+
+## O botao de fechar que a tela mostra: o X, "Pronto", "Continuar"... Quem nao acha usa o voltar do celular.
+func _fechar_tela() -> bool:
+	if not _com_tela():
+		return true
+	for vez in 4:
+		var x := {}
+		for b: Dictionary in _olhar().botoes:
+			if b.textos.is_empty() and _e_o_xis(b.c) and _ponto(b.c, b.r) != Vector2.INF:
+				x = b
+		if x.is_empty():
+			for nome: String in ["Pronto", "Continuar", "Cuidar da roça", "Tchau"]:
+				x = _achar(nome) if x.is_empty() else x
+		if x.is_empty():
+			return _falhou("não achei como fechar a tela")
+		await _aperte_este(x.c)
+		await _quadros(10)
+		if not _com_tela():
+			return true
+	return _falhou("a tela não fecha")
+
+
+func _e_o_xis(c: Control) -> bool:
+	return _desenho(c) in ["fechar", "vila_fechar", "vila_tchau"]
+
+
+## A figura do botao que so tem figura: o nome do arquivo dela.
+func _desenho(c: Control) -> String:
+	for t: TextureRect in c.find_children("*", "TextureRect", true, false):
+		if t.texture != null and t.is_visible_in_tree():
+			return t.texture.resource_path.get_file().get_basename()
+	return ""
+
+
+func _voltar_do_celular() -> void:
+	jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _quadros(12)
+
+
+func _abrir_caixote(aba := "") -> bool:
+	if not jogo.caixote.visible:
+		if not await _usar(jogo._lugar_caixote, "Caixote|Guardar"):
+			return false
+		if not jogo.caixote.visible:            # so guardou o que trazia: outro toque abre
+			await _ate(func() -> bool: return not jogo.heroi.ocupado(), 120)
+			await _usar(jogo._lugar_caixote, "Caixote")
+		if not await _ate(func() -> bool: return jogo.caixote.visible, 90):
+			return _falhou("apertei Caixote e ele não abriu")
+		await _quadros(25)
+	return await _aperte(aba, jogo.caixote) if aba != "" else true
+
+
+## Vende o que a tela chama de sobra. Devolve quantas moedas entraram.
+func _vender_sobra() -> int:
+	var antes: int = jogo.mundo.economia.moedas
+	await _abrir_caixote("Vender")
+	if _tem_botao("Vender a sobra"):
+		await _aperte("Vender a sobra")
+	await _quadros(20)
+	return jogo.mundo.economia.moedas - antes
+
+
+## Vende `n` disto tocando no cartao, um toque para cada. O que alguem pediu ou ama pede um toque a mais.
+func _vender(id: String, n: int) -> int:
+	await _abrir_caixote("Vender")
+	var m: Mundo = jogo.mundo
+	var antes := m.economia.total(id)
+	for i in n + 3:
+		if antes - m.economia.total(id) >= n or not jogo.caixote._vender.has(id):
+			break
+		await _aperte_este(jogo.caixote._vender[id].botao)
+	return antes - m.economia.total(id)
+
+
+func _comprar_semente(id: String, n: int) -> int:
+	await _abrir_caixote("Sementes")
+	var m: Mundo = jogo.mundo
+	var antes: int = m.economia.sementes[id]
+	for i in n:
+		if m.economia.moedas < m.ajustes.cultivo(id).semente:
+			break
+		await _aperte_este(jogo.caixote._comprar[id].botao)
+	return m.economia.sementes[id] - antes
+
+
+## Compra de uma vez o que falta para todos os canteiros vazios.
+func _encher_de(id: String) -> int:
+	await _abrir_caixote("Sementes")
+	var antes: int = jogo.mundo.economia.sementes[id]
+	await _aperte_este(jogo.caixote._comprar[id].encher)
+	return jogo.mundo.economia.sementes[id] - antes
+
+
+func _comprar_terra() -> bool:
+	await _abrir_caixote("Terra")
+	var antes: int = jogo.mundo.economia.terra
+	await _aperte_este(jogo.caixote._terra)
+	return jogo.mundo.economia.terra > antes
+
+
+## Onde este quadrado esta na tela.
+func _na_tela(q: Vector2i) -> Vector2:
+	var c := Grade.centro(q)
+	return jogo.ambiente.camera.unproject_position(Vector3(c.x, 0.0, c.y))
+
+
+## O chao neste ponto esta livre para o dedo (nem barra nem botao por cima)?
+func _chao_livre(p: Vector2) -> bool:
+	return _tela().grow(-24.0).has_point(p) and _quem_pega(p) == jogo.construir.painel._tela
+
+
+## Arrasta o chao ate o quadrado ficar num lugar bom para o dedo.
+func _trazer_chao(q: Vector2i) -> bool:
+	for vez in 12:
+		await _quadros(20)
+		var p := _na_tela(q)
+		if _chao_livre(p) and Rect2(260, 150, _tela().size.x - 520, 330).has_point(p):
+			return true
+		var falta := (_tela().size * Vector2(0.5, 0.42) - p).limit_length(420.0)
+		# longe da peca que esta na mao: perto dela o dedo pega a peca, e nao o chao
+		var de := Vector2.INF
+		for x: Vector2 in [Vector2(0.5, 0.45), Vector2(0.25, 0.3), Vector2(0.75, 0.3), Vector2(0.2, 0.55), Vector2(0.8, 0.55)]:
+			var tenta := _tela().size * x
+			if _chao_livre(tenta) and _tela().grow(-30).has_point(tenta + falta) and jogo.ambiente.no_chao(tenta).distance_to(Obras.meio_de(jogo.construir._q, Vector2i.ONE * 2)) > 2.6:
+				de = tenta
+				break
+		if de == Vector2.INF:
+			de = _tela().size * Vector2(0.5, 0.45)
+		await _riscar([de, de + falta], 16)
+	return _chao_livre(_na_tela(q))
+
+
+## Abre o martelo e poe esta peca na mao, pela aba e pelo cartao.
+func _pegar_peca(id: String) -> bool:
+	if not jogo.construir.aberto:
+		await _aperte_este(jogo.hud._construir)
+		if not await _ate(func() -> bool: return jogo.construir.aberto, 60):
+			return _falhou("o martelo não abriu o construir")
+		await _quadros(20)
+	var p: PainelConstruir = jogo.construir.painel
+	if not p._casas.has(id):
+		for x: Array in PainelConstruir.ABAS:
+			if PainelConstruir.aba_de(jogo.ajustes.construcao(id)) == x[0]:
+				await _aperte_este(p._abas[x[0]])
+		await _ate(func() -> bool: return p._casas.has(id), 90)
+	if not p._casas.has(id):
+		return _falhou("não achei %s em nenhuma aba do construir" % id)
+	await _aperte_este(p._casas[id].botao)
+	return jogo.construir.id == id or _falhou("toquei em %s e não veio para a mão: %s" % [id, p._dita])
+
+
+## Poe uma obra neste quadrado (o canto de cima, na esquerda) com o dedo, e confirma. Deixa a tela aberta.
+func _construir(id: String, q: Vector2i, giro := 0) -> bool:
+	if not await _pegar_peca(id):
+		return false
+	var c: Construir = jogo.construir
+	for vez in 4:
+		if c._q == q:
+			break
+		if not await _trazer_chao(q):
+			return _falhou("não consegui ver o quadrado %s para pôr %s" % [q, id])
+		await _toque(_na_tela(q))
+		await _quadros(6)
+	if c._q != q:
+		return _falhou("toquei no chão em %s e a peça foi para %s" % [q, c._q])
+	while c._giro != giro:
+		await _aperte_este(c.painel._botoes.girar)
+	await _aperte_este(c.painel._botoes.confirmar)
+	return jogo.mundo.obras.id_em(q) == id or _falhou("não deu para pôr %s em %s: %s" % [id, q, c.painel._dita])
+
+
+## Risca com o dedo por estes quadrados (esteira, cerca, caminho).
+func _riscar_no_chao(id: String, passos: Array[Vector2i]) -> bool:
+	if jogo.construir.id != id and not await _pegar_peca(id):
+		return false
+	if not await _trazer_chao(passos[passos.size() / 2]):
+		return _falhou("não consegui ver onde riscar %s" % id)
+	var pontos: Array[Vector2] = []
+	for q in passos:
+		pontos.append(_na_tela(q))
+		if not _chao_livre(pontos[-1]):
+			return _falhou("o quadrado %s está fora da tela ou coberto na hora de riscar" % q)
+	await _riscar(pontos, 5)
+	await _quadros(10)
+	return true
+
+
+## O lugar livre mais perto deste quadrado para uma peca, com espaco em volta para passar.
+func _vaga(id: String, perto: Vector2i, folga := 1) -> Vector2i:
+	var m: Mundo = jogo.mundo
+	var lado: int = m.ajustes.construcao(id).lado
+	var melhor := Grade.NADA
+	var menor := INF
+	for y in range(-9, 10):
+		for x in range(-12, 13):
+			var q := perto + Vector2i(x, y)
+			var d := Vector2(x, y).length()
+			if d >= menor or m.impede(id, q) != "":
+				continue
+			var livre := true
+			for yy in range(-folga, lado + folga):
+				for xx in range(-folga, lado + folga):
+					var p := q + Vector2i(xx, yy)
+					livre = livre and not m.obras.tem(p) and not m.cultivos.tem(p) and _pisa(Grade.centro(p))
+			if livre:
+				menor = d
+				melhor = q
+	return melhor
+
+
+## Vai ate a beirada de uma obra e faz o que o botao grande oferece.
+func _na_obra(o: Dictionary, nomes: String, aperta := true) -> bool:
+	var meio := Obras.meio(o)
+	var quero := nomes.split("|")
+	var diz := func() -> bool: return _botao_grande() in quero and jogo._mira.q == o.q
+	if not diz.call():
+		await _ir_ate(meio + Vector2(0, o.lado.y * 0.5 + 0.45), 0.2, diz)
+	if not diz.call():
+		await _virar(meio)
+	if not diz.call():
+		return _falhou("perto de %s o botão diz \"%s\", não \"%s\"" % [o.id, _botao_grande(), nomes])
+	return await _agir() if aperta else true
+
+
+## Leva o que tem na mochila (ou no caixote) para dentro da maquina.
+func _abastecer(o: Dictionary) -> bool:
+	return await _na_obra(o, "Abastecer")
+
+
+## Uma pesquisa inteira: ir ate la, escolher o desenho, apertar, sair.
+func _pesquisar(id: String) -> bool:
+	var o: Dictionary = jogo.mundo.obras.todas(Obras.LABORATORIO)[0]
+	if not await _na_obra(o, "Pesquisar"):
+		return false
+	await _ate(func() -> bool: return jogo.laboratorio.visible, 60)
+	await _quadros(20)
+	await _aperte_este(jogo.laboratorio._nos[id].botao)
+	await _aperte("Pesquisar", jogo.laboratorio)
+	await _quadros(30)
+	var deu: bool = jogo.mundo.economia.sabe.get(id, false)
+	if jogo.laboratorio.visible:
+		await _fechar_tela()
+	return deu or _falhou("pesquisei %s e não ficou descoberto" % id)
+
+
+# ------------------------------------------------------------------ a cabeca de quem joga pela primeira vez
+
+const MANDA := [                                ## o que a dica pede, do pedaco mais certo para o mais geral
+	["toque na semente", &"semente"], ["toque na enxada", &"enxada"], ["abrir canteiros", &"cavar"], ["a enxada abre mais", &"enxada"],
+	["compre mais terra", &"terra"], ["toque no martelo", &"martelo"], ["escolha o lugar da casa", &"martelo"], ["ponha a banca", &"martelo"], ["ela está no martelo", &"martelo"],
+	["segure o botão grande, à direita", &"roca"], ["plante", &"roca"], ["regue", &"roca"], ["colha alguma", &"roca"],
+	["venda", &"vender"], ["tem semente", &"comprar"], ["compre semente", &"comprar"], ["compre mais no caixote", &"comprar"],
+	["ao laboratório", &"laboratorio"], ["pegue na máquina", &"pegar"], ["leve", &"levar"], ["ponha comida", &"mesa"], ["na banca", &"banca"],
+	["durma", &"dormir"], ["faça um carinho", &"carinho"]]
+
+
+## O que esta dica manda fazer agora. Vazio: so conta alguma coisa ("Faltam 12 moedas"), e a pessoa segue a vida.
+static func _ordem(frase: String) -> StringName:
+	var f := frase.to_lower()
+	for x: Array in MANDA:
+		if x[0] in f:
+			return x[1]
+	return &""
+
+
+## O que a frase cita, na lista dada: {palavra -> id}. A mais comprida ganha.
+static func _citado(frase: String, nomes: Dictionary) -> String:
+	var f := frase.to_lower()
+	var melhor := ""
+	for n: String in nomes:
+		if n.to_lower() in f and n.length() > melhor.length():
+			melhor = n
+	return nomes[melhor] if melhor != "" else ""
+
+
+func _planta_citada(frase: String) -> String:
+	var nomes := {}
+	for c in jogo.ajustes.cultivos:
+		nomes[c.nome] = c.id
+	return _citado(frase, nomes)
+
+
+func _obra_citada(frase: String) -> String:
+	var nomes := {}
+	for c in jogo.ajustes.construcoes:
+		if c.mora == "":
+			nomes[c.nome] = c.id
+			nomes[c.id.replace("_", " ")] = c.id    # "a banca", "a mesa": o jeito curto de dizer
+	for m in jogo.ajustes.moradores:
+		if "casa %s %s" % [m.de, m.nome] in frase:
+			return "casa_" + m.id
+	return _citado(frase, nomes)
+
+
+## Um quadrado de grama encostado na roca, para abrir canteiro.
+func _grama() -> Vector2i:
+	var m: Mundo = jogo.mundo
+	var melhor := Grade.NADA
+	var menor := INF
+	for q in m.cultivos.canteiros:
+		for v: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
+			var d := Grade.centro(q + v).distance_to(Vector2(3.0, 2.0))
+			if d < menor and m.pode_abrir(q + v) and _pisa(Grade.centro(q + v)):
+				menor = d
+				melhor = q + v
+	return melhor
+
+
+## Faz o que a dica manda. Falso quando ela nao manda nada que de para fazer agora.
+func _obedecer(frase: String) -> bool:
+	var m: Mundo = jogo.mundo
+	match _ordem(frase):
+		&"semente": return await _escolher(_planta_citada(frase))
+		&"enxada": return await _escolher(Mira.ENXADA)
+		&"cavar":
+			var q := _grama()
+			return q != Grade.NADA and await _cavar([q]) > 0
+		&"terra":
+			var deu := await _comprar_terra()
+			await _fechar_tela()
+			return deu
+		&"roca": return await _cuidar() > 0
+		&"vender":
+			var ganhou := await _vender_sobra()
+			await _fechar_tela()
+			return ganhou > 0
+		&"comprar":
+			var qual := _planta_citada(frase)
+			var n := await _comprar_semente(qual if qual != "" else "repolho", 4)
+			await _fechar_tela()
+			if n > 0 and qual != "":
+				await _escolher(qual)
+				await _cuidar()
+			return n > 0
+		&"dormir": return await _dormir_na_cama()
+		&"martelo":
+			var id := _obra_citada(frase)
+			if id == "":
+				return false
+			if id == "esteira":
+				return await _ligar_as_maquinas()
+			var perto := Vector2i(21, 16) if id == "besta" else Vector2i(12, 14) if id.begins_with("casa_") else Vector2i(21, 9)
+			var deu := await _construir(id, _vaga(id, perto))
+			await _fechar_tela()
+			return deu
+		&"laboratorio":
+			for p in jogo.ajustes.pesquisas:
+				if p.nome.to_lower() in frase.to_lower() and m.pode_pesquisar(p.id):
+					return await _pesquisar(p.id)
+		&"levar":
+			var o := m.obras.todas(_obra_citada(frase))
+			if o.is_empty() or m.acao_na_obra(o[0]) != &"abastecer":
+				return false
+			return await _abastecer(o[0])
+		&"pegar":
+			for id: String in ["forno", "moinho"]:
+				for o in m.obras.todas(id):
+					if m.acao_na_obra(o) == &"pegar":
+						return await _na_obra(o, "Pegar")
+		&"mesa": return await _por_na_mesa(6) > 0
+		&"banca": return await _pegar_da_banca()
+	return false
+
+
+## Um dia comum: colhe, vende a sobra, enche os vazios, abastece o que da, rega e dorme.
+## E o que resta fazer quando a dica nao manda nada.
+func _rotina(planta := "repolho", dorme := true) -> void:
+	var m: Mundo = jogo.mundo
+	var sem := Guia.com_semente(m, jogo.na_mao)
+	if sem != "":
+		await _escolher(sem)
+	await _cuidar()
+	await _girar_maquinas()
+	if m.economia.na_mochila() > 0:
+		await _vender_sobra()
+	if m.cultivos.canteiros.keys().any(m.cultivos.vazio):
+		await _abrir_caixote()
+		await _encher_de(planta)
+	await _fechar_tela()
+	sem = Guia.com_semente(m, planta)
+	if sem != "":
+		await _escolher(sem)
+	await _cuidar()
+	if dorme:
+		await _dormir_na_cama()
+
+
+## Passa em cada maquina que tem o que pegar ou que aceita o que ele carrega.
+func _girar_maquinas() -> void:
+	var m: Mundo = jogo.mundo
+	for vez in 2:
+		for q: Vector2i in m.obras.feitas.keys():
+			var o := m.obras.em(q)
+			var acao := m.acao_na_obra(o)
+			if m.producao.e_maquina(o) and acao in [&"pegar", &"abastecer"]:
+				await _na_obra(o, "Pegar|Abastecer")
+
+
+## Risca uma volta de esteiras: caixote, moinho, forno e de volta ao caixote. Devolve se as tres ligacoes ficaram no chao.
+func _ligar_as_maquinas() -> bool:
+	var m: Mundo = jogo.mundo
+	var caixote: Dictionary = m.obras.todas(Obras.CAIXOTE)[0]
+	var deu := not m.obras.todas("moinho").is_empty() and not m.obras.todas("forno").is_empty()
+	if deu:
+		var moinho := m.obras.todas("moinho")[0]
+		var forno := m.obras.todas("forno")[0]
+		deu = await _ligar(caixote, moinho) and await _ligar(moinho, forno) and await _ligar(forno, caixote)
+	await _fechar_tela()
+	return deu
+
+
+## Uma linha de esteiras de uma obra ate a outra, pelo caminho livre mais curto, riscada com um dedo so.
+func _ligar(de: Dictionary, ate: Dictionary) -> bool:
+	var m: Mundo = jogo.mundo
+	var veio: Dictionary[Vector2i, Vector2i] = {}
+	var fila: Array[Vector2i] = Obras.quadrados(de.q, de.lado)
+	for q in fila:
+		veio[q] = q
+	var fim := Grade.NADA
+	while not fila.is_empty() and fim == Grade.NADA:
+		var q: Vector2i = fila.pop_front()
+		for d in Obras.DIRECOES:
+			var v := q + d
+			if veio.has(v):
+				continue
+			if m.obras.tem(v) and m.obras.em(v).q == ate.q and m.obras.em(q).is_empty():
+				veio[v] = q
+				fim = v
+				break
+			if m.impede("esteira", v) == "" and v.distance_to(Vector2(de.q)) < 14.0:
+				veio[v] = q
+				fila.append(v)
+	if fim == Grade.NADA:
+		return _falhou("não há caminho livre para esteira de %s até %s" % [de.id, ate.id])
+	var passos: Array[Vector2i] = [fim]
+	while veio[passos[0]] != passos[0]:
+		passos.push_front(veio[passos[0]])
+	await _riscar_no_chao("esteira", passos)
+	for i in range(1, passos.size() - 1):
+		if m.obras.id_em(passos[i]) != "esteira":
+			return _falhou("risquei de %s até %s e ficou um buraco em %s: %s" % [de.id, ate.id, passos[i], jogo.construir.painel._dita])
+		if m.obras.em(passos[i]).giro != Obras.DIRECOES.find(passos[i + 1] - passos[i]):
+			return _falhou("a esteira em %s não aponta para a próxima" % passos[i])
+	return true
+
+
+## Poe comida na mesa da vila, do que mais tem, ate dar estas porcoes.
+func _por_na_mesa(porcoes: int) -> int:
+	var m: Mundo = jogo.mundo
+	var mesas := m.obras.todas("mesa")
+	if mesas.is_empty() or not await _na_obra(mesas[0], "Mesa"):
+		return 0
+	await _ate(func() -> bool: return jogo.telas[&"mesa"].visible, 60)
+	await _quadros(25)
+	var t: PainelMesa = jogo.telas[&"mesa"]
+	var pos := 0
+	while pos < porcoes and not desistiu:
+		var qual := ""
+		for id: String in t.prateleira.casas:
+			if m.economia.total(id) > (m.economia.total(qual) if qual != "" else 0):
+				qual = id
+		if qual == "":
+			break
+		if t.prateleira.escolhido != qual:
+			await _aperte_este(t.prateleira.casas[qual])
+		var antes := m.economia.total(qual)
+		await _aperte_este(t.prateleira.botoes[&"um"])
+		if m.economia.total(qual) >= antes:
+			_falhou("apertei +1 com %d %s e nada foi para a mesa" % [antes, qual])
+			break
+		pos += m.ajustes.itens()[qual].porcoes
+	await _quadros(30)
+	await _fechar_tela()
+	return pos
+
+
+func _pegar_da_banca() -> bool:
+	var m: Mundo = jogo.mundo
+	var bancas := m.obras.todas("banca")
+	if bancas.is_empty() or not await _na_obra(bancas[0], "Banca"):
+		return false
+	await _ate(func() -> bool: return jogo.telas[&"mesa"].visible, 60)
+	await _quadros(25)
+	var tinha := not m.vila.banca.is_empty()
+	if tinha:
+		await _aperte("Pegar tudo")
+		await _quadros(30)
+	await _fechar_tela()
+	return tinha and m.vila.banca.is_empty()
+
+
+## Joga so pela dica ate valer `ate`, ou ate o dia passar de `dias`. Conta quanto tempo a tela deixou a pessoa sem ordem.
+func _viver_pela_dica(ate: Callable, dias: int, conta := true) -> void:
+	var ultima := ""
+	var teima := 0
+	while not ate.call() and _dia() <= dias and not desistiu:
+		if jogo.assistir.aberto:
+			await _ate(func() -> bool: return not jogo.assistir.aberto, 9000)
+			await _quadros(60)
+		if _com_tela():
+			await _ler(" ".join(_escrito()).left(120))
+			await _fechar_tela()
+		await _quadros(3)
+		var d := _dica()
+		if d != ultima:
+			if conta:
+				print("       %6.0f s  dia %d  %4d toques  %4d moedas   \"%s\"%s" % [_agora(), _dia(), toques, jogo.mundo.economia.moedas, d, "" if _ordem(d) != &"" else "   (nada a fazer)"])
+			ultima = d
+			teima = 0
+			await _ler(d)
+		if teima > 2 or not await _obedecer(d):
+			await _rotina(_planta_citada(d) if _planta_citada(d) != "" else "repolho")
+			sem_ordem += 1
+		teima += 1
+
+
 # ------------------------------------------------------------------ dormir
 
 func _dia() -> int:
@@ -699,8 +1228,15 @@ func _acordar(hoje: int) -> bool:
 
 # ------------------------------------------------------------------ o conferidor
 
+## O robo nao conseguiu fazer o que uma pessoa faria. Depois de algumas, desiste da jornada: o resto seria so eco da primeira.
 func _falhou(aviso: String) -> bool:
+	if desistiu:
+		return false
 	_defeito(aviso, true)
+	_tropecos += 1
+	if _tropecos >= TROPECOS:
+		desistiu = true
+		printerr("   o robô desistiu desta jornada")
 	return false
 
 
@@ -715,7 +1251,8 @@ func _defeito(aviso: String, no_ato := false) -> void:
 			return
 	_certo(false, "%s [%s]" % [aviso, _onde_estou()])
 	if fotos == "":
-		printerr("            na tela: ", " / ".join(_escrito()).left(700))
+		printerr("            na tela: ", " / ".join(_escrito()).left(500))
+		printerr("            botões: ", ", ".join(_olhar().botoes.map(func(b: Dictionary) -> String: return "%s %d,%d%s" % [_nome_de(b.c).left(40), b.r.get_center().x, b.r.get_center().y, "" if _ponto(b.c, b.r) != Vector2.INF else " coberto"])).left(900))
 	else:
 		_revelar.append("falha_" + aviso.left(40))      # a foto sai no proximo quadro
 
@@ -936,6 +1473,27 @@ func _contar_nos() -> Dictionary:
 
 
 # ------------------------------------------------------------------ no fim
+
+## Anota a primeira vez de cada coisa: quando foi, em que dia, com quantos toques.
+func _ouvir_marcos() -> void:
+	marcos.clear()
+	jogo.mundo.fato.connect(func(nome: StringName, d: Dictionary) -> void:
+		var k := String(nome)
+		for c: String in ["peca", "pesquisa", "item", "cultivo", "maquina", "semente", "terra"]:
+			if d.has(c):
+				k += " " + str(d[c])
+				break
+		if not marcos.has(k):
+			marcos[k] = [_agora(), _dia(), toques])
+
+
+func _tabela(quais: Array[String]) -> void:
+	for k in quais:
+		if marcos.has(k):
+			print("       %-26s %4.0f s  dia %-2d %4d toques" % [k, marcos[k][0], marcos[k][1], marcos[k][2]])
+		else:
+			print("       %-26s   nunca" % k)
+
 
 func _marco(nome: String) -> void:
 	print("       %6.0f s  dia %d  %4d toques  %4d moedas   %s" % [_agora(), _dia(), toques, jogo.mundo.economia.moedas, nome])

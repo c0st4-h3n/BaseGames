@@ -3,6 +3,21 @@ extends "res://testes/robo_dedo.gd"
 ## E os defeitos que ela achou entre as partes, cada um no menor caso.
 
 
+## Quem nunca jogou, lendo cada frase e fazendo so o que ela pede, chega a vender o que a maquina fez.
+func teste_seguindo_a_dica() -> void:
+	await _comecar(11)
+	_ouvir_marcos()
+	var vendeu := func() -> bool: return ["fuba", "broa", "doce"].any(func(i: String) -> bool: return marcos.has("vendeu " + i))
+	await _viver_pela_dica(vendeu, 14, false)
+	_tabela(["colheu repolho", "plantou repolho", "regou", "vendeu repolho", "comprou repolho", "abriu", "dormiu", "construiu casa_capivara", "construiu mesa",
+		"construiu banca", "construiu besta", "construiu moinho", "plantou milho", "pos_na_mesa capivara", "abasteceu moinho", "pegou moinho", "pesquisou forno", "vendeu fuba", "vendeu broa"])
+	_certo(vendeu.call(), "seguindo as dicas a pessoa vende um produto de maquina ate o dia 14 (dia %d)" % _dia())
+	_certo(marcos.get("vendeu repolho", [999])[0] < 60.0, "a primeira venda sai no primeiro minuto: %s" % [marcos.get("vendeu repolho")])
+	_certo(marcos.has("construiu moinho") and marcos["construiu moinho"][1] <= 6, "o moinho ate o dia 6: %s" % [marcos.get("construiu moinho")])
+	await _conferir_guardado("depois da primeira semana")
+	await _terminar()
+
+
 ## A tela que abre com o dedo ainda no botao grande nao pode engolir o toque seguinte.
 func teste_toque_depois_da_tela() -> void:
 	await _comecar(11)
