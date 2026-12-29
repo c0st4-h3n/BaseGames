@@ -301,6 +301,8 @@ func _olhar_o_ceu() -> void:
 
 func _mirar() -> void:
 	_mira = Mira.procurar(mundo, heroi.lugar(), heroi.frente(), na_mao, _parado > 0.4 and guia.basico())
+	if _mira.has("chave"):                      # arvore e pedra ainda nao tem gesto: quem liga e a frente do visual
+		_mira = {acao = Mira.NADA, q = Grade.NADA}
 	# caixote e porta ganham quando esta virado para eles, ou quando nao ha nada para fazer na roca
 	var obra := _obra_perto()
 	if not obra.is_empty():
@@ -645,7 +647,7 @@ func _fato(nome: StringName, dados: Dictionary) -> void:
 	elif nome == &"pesquisou":
 		_vendeu = true
 		hud.recado("Descoberto: %s! Já dá para construir." % ajustes.pesquisa(dados.pesquisa).nome.to_lower(), 4.0)
-	if nome not in [&"produziu", &"entregou"]:      # isso a fazenda faz sozinha
+	if nome not in [&"produziu", &"entregou"] and dados.get("quem") != Empreitada.QUEM: # isso a fazenda faz sozinha
 		_fez_hoje = 0 if nome == &"dormiu" else _fez_hoje + 1
 	guia.ouvir(nome, dados)
 	relatorio.ouvir(nome, dados)

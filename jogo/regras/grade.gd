@@ -9,8 +9,9 @@ const ORIGEM := Vector2i(-16, -12)              ## canto do mapa inteiro
 const TAMANHO := Vector2i(64, 48)               ## o mapa inteiro, com todas as terras
 const FIM := ORIGEM + TAMANHO                   ## um depois do ultimo
 const NADA := Vector2i(-999, -999)
+const RESERVADO := 128
 
-var _fixo := PackedByteArray()                  ## 1 = casa, arvore, lago... 2 = so para passar
+var _fixo := PackedByteArray()                  ## quantas pecas fecham o quadrado (casa, arvore, lago...), mais RESERVADO se e so para passar
 
 
 func _init() -> void:
@@ -46,23 +47,48 @@ func livre(q: Vector2i) -> bool:
 	return dentro(q) and _fixo[indice(q)] == 0
 
 
+## Outra igual, para mexer sem mudar esta.
+func copia() -> Grade:
+	var g := Grade.new()
+	g._fixo = _fixo.duplicate()
+	return g
+
+
 func fechar(q: Vector2i) -> void:
 	if dentro(q):
-		_fixo[indice(q)] = 1
+		_fixo[indice(q)] += 1
+
+
+## Uma das pecas que fechavam este quadrado saiu. Ele so abre quando sai a ultima.
+func abrir(q: Vector2i) -> void:
+	if dentro(q) and _fixo[indice(q)] % RESERVADO > 0:
+		_fixo[indice(q)] -= 1
 
 
 ## Frente do caixote e do laboratorio: fica livre para a pessoa. Esteira pode, porque da para andar por cima.
 func reservar(q: Vector2i) -> void:
-	if dentro(q) and _fixo[indice(q)] == 0:
-		_fixo[indice(q)] = 2
+	if dentro(q):
+		_fixo[indice(q)] |= RESERVADO
 
 
 func reservado(q: Vector2i) -> bool:
-	return dentro(q) and _fixo[indice(q)] == 2
+	return dentro(q) and _fixo[indice(q)] == RESERVADO
 
 
 ## Fecha todo quadrado que encosta num retangulo girado.
 func fechar_area(meio: Vector2, meia: Vector2, giro: float, folga := 0.42) -> void:
+	for q in _da_area(meio, meia, giro, folga):
+		fechar(q)
+
+
+## Desfaz um `fechar_area` com os mesmos numeros.
+func abrir_area(meio: Vector2, meia: Vector2, giro: float, folga := 0.42) -> void:
+	for q in _da_area(meio, meia, giro, folga):
+		abrir(q)
+
+
+static func _da_area(meio: Vector2, meia: Vector2, giro: float, folga: float) -> Array[Vector2i]:
+	var r: Array[Vector2i] = []
 	var alcance := Vector2.ONE * (meia.length() + 1.0)
 	var a := quadrado(meio - alcance)
 	var b := quadrado(meio + alcance)
@@ -70,4 +96,5 @@ func fechar_area(meio: Vector2, meia: Vector2, giro: float, folga := 0.42) -> vo
 		for x in range(a.x, b.x + 1):
 			var l := (centro(Vector2i(x, y)) - meio).rotated(giro).abs() - meia
 			if l.x < folga and l.y < folga:
-				fechar(Vector2i(x, y))
+				r.append(Vector2i(x, y))
+	return r

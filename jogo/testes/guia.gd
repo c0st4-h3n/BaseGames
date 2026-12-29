@@ -190,6 +190,10 @@ func teste_processar_e_criar() -> void:
 	_igual(g.dizer(m, "").alvo, &"laboratorio", "ja da: aponta o laboratorio")
 	m.pesquisar("irrigador")
 	m.economia.moedas = 500
+	_certo("Terras" not in g.dizer(m, "").frase, "sem o Joao ninguem abre terra: %s" % g.dizer(m, "").frase)
+	AMIGOS.ensinar(m, "joao", 1)
+	m.economia.pecas.casa_joao = 1
+	m.obras.por("casa_joao", Vector2i(24, 4), Vector2i(3, 3)) # longe da roca
 	_certo("Terras" in g.dizer(m, "").frase, "com moeda para a terra, ela vem antes dos outros desejos: %s" % g.dizer(m, "").frase)
 	g.feitos[&"dica_terra_ja"] = Guia.LER       # tres dias depois, os desejos de sempre
 	m.economia.moedas = 10
@@ -224,10 +228,10 @@ func teste_processar_e_criar() -> void:
 		g.dizer(m, "")
 	g.feitos.erase(&"dica_terra")
 	m.economia.moedas = 100
-	_certo("Terra de baixo: faltam 300 moedas." in g.dizer(m, "").frase, "por fim a terra: %s" % g.dizer(m, "").frase)
+	_certo("Terra de baixo: faltam %d moedas." % (int(m.terras.dados("sul").preco) - 100) in g.dizer(m, "").frase, "por fim a terra: %s" % g.dizer(m, "").frase)
 	m.economia.moedas = 9999
 	_certo("abra o caderno, em Terras." in g.dizer(m, "").frase and g.dizer(m, "").barra == "caderno", "e onde se revive: %s" % g.dizer(m, ""))
-	m.reviver("sul")
+	AMIGOS.abrir_terra(m, "sul")
 	_igual(g.dizer(m, "").frase, "", "e depois se cala")
 
 

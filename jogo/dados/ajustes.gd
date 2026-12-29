@@ -93,6 +93,22 @@ static func terras() -> Array:
 	return tabela("terras")
 
 
+## objetos.json pelo nome da peca: o que se tira do chao, com quantos golpes e o que da.
+static func objetos() -> Dictionary:
+	if not _tabelas.has("objetos:pela_peca"):
+		var r := {}
+		for d: Dictionary in tabela("objetos"):
+			var o := d.duplicate()
+			o.golpes = int(d.golpes)
+			o.com = StringName(d.com)
+			o.da = {}
+			for id: String in d.da:
+				o.da[id] = int(d.da[id])
+			r[d.peca] = o
+		_tabelas["objetos:pela_peca"] = r
+	return _tabelas["objetos:pela_peca"]
+
+
 func _ler() -> void:
 	if not _cultivos.is_empty():
 		return

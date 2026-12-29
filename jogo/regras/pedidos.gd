@@ -8,8 +8,9 @@ const PAGA_CIDADE := 1.8
 const NAO_DA := Vector3i(-1, 0, 0)
 ## Quem precisa do que o outro faz, para o proprio oficio. Todo produto tem alguem atras dele, e ninguem pede o que nao curte.
 const PRECISA := {
-	"capivara": ["linha", "palha", "cancao"],   # avental, cesto de pao, sovar cantando
-	"tatu": ["palha", "tinta", "apito"],        # o fogo da forja, a marca da peca, o fim do expediente
+	"capivara": ["linha", "palha", "cancao", "tijolo"], # avental, cesto de pao, sovar cantando, forno novo
+	"tatu": ["palha", "tinta", "apito", "tijolo"], # o fogo da forja, a marca da peca, o fim do expediente, a boca da fornalha
+	"joao": ["ferragem", "palha", "pao"],       # colher de pedreiro, liga do barro, a merenda da obra
 	"angola": ["linha", "mapinha", "tinta"],    # amarrar pacote, achar endereco, carimbo
 	"tamandua": ["ferragem", "historia", "palha"], # tesoura de poda, caso para contar as flores, cobrir o canteiro
 	"quati": ["tinta", "apito", "selo"],        # placa, chamar freguesia, mandar panfleto
@@ -18,7 +19,7 @@ const PRECISA := {
 	"sapo": ["ferragem", "linha", "historia"],  # corda da viola, estandarte, letra
 	"preguica": ["linha", "cancao", "muda"],    # rede, cochilo, sombra
 	"onca": ["ferragem", "mapinha", "selo"],    # lanterna, ronda, relatorio
-	"jabuti": ["cancao", "selo", "muda"],       # lembrar, carta para velho amigo, quintal
+	"jabuti": ["cancao", "selo", "muda", "tijolo"], # lembrar, carta para velho amigo, quintal, o muro dele
 	"lobo": ["pao", "ferragem", "apito"],       # a estrada
 }
 const DO_OFICIO := 0.45                         ## das vezes, o pedido e o produto de outro vizinho
@@ -118,7 +119,7 @@ func _sortear(m: Morador, dia: int, niveis: Dictionary[String, int], recentes: A
 	var pesos := PackedFloat32Array()
 	for id in _ajustes.itens():
 		var i := _ajustes.itens()[id]
-		if i.venda <= 0 or (m != null and i.grupo == "vila"): # produto de vizinho, so o que o oficio dele precisa
+		if i.venda <= 0 or (m != null and (i.grupo == "vila" or i.de == m.id)): # produto de vizinho, so o que o oficio dele precisa
 			continue
 		var p: float = PESO[gosto(m, id)] if m != null else (2.0 if i.grupo == "feito" else 1.0)
 		if i.grupo == "vila":

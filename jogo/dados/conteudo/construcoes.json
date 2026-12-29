@@ -18,6 +18,7 @@
 {"id":"banca","nome":"Banca da vila","texto":"Aqui os vizinhos deixam o que fizeram.","tipo":"vila","preco":0,"lado":2,"peca":"Banca_vila","unica":true},
 {"id":"casa_capivara","nome":"Casa da Capivara","texto":"Escolha o lugar. A vizinhança muda conforme você põe.","tipo":"vila","preco":0,"lado":3,"peca":"Casa_capivara","unica":true,"mora":"capivara"},
 {"id":"casa_tatu","nome":"Casa do Tatu","texto":"Escolha o lugar. A vizinhança muda conforme você põe.","tipo":"vila","preco":0,"lado":3,"peca":"Casa_tatu","unica":true,"mora":"tatu"},
+{"id":"casa_joao","nome":"Casa do João-de-barro","texto":"Escolha o lugar. A vizinhança muda conforme você põe.","tipo":"vila","preco":0,"lado":3,"peca":"Casa_joao","unica":true,"mora":"joao"},
 {"id":"casa_angola","nome":"Casa da Galinha-d'angola","texto":"Escolha o lugar. A vizinhança muda conforme você põe.","tipo":"vila","preco":0,"lado":3,"peca":"Casa_angola","unica":true,"mora":"angola"},
 {"id":"casa_tamandua","nome":"Casa do Tamanduá","texto":"Escolha o lugar. A vizinhança muda conforme você põe.","tipo":"vila","preco":0,"lado":3,"peca":"Casa_tamandua","unica":true,"mora":"tamandua"},
 {"id":"casa_quati","nome":"Casa do Quati","texto":"Escolha o lugar. A vizinhança muda conforme você põe.","tipo":"vila","preco":0,"lado":3,"peca":"Casa_quati","unica":true,"mora":"quati"},

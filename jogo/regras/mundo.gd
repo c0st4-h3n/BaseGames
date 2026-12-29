@@ -6,6 +6,7 @@ extends RefCounted
 signal mudou_canteiro(q: Vector2i)
 signal mudou_obra(q: Vector2i)                  ## construiu, tirou, moveu ou rachou
 signal mudou_bolsa                              ## moedas, mochila, sementes, pecas ou terra
+signal objeto_caiu(chave: Vector2i, quem: StringName) ## arvore, tronco, moita ou pedra saiu do chao. quem = &"pessoa" ou &"joao"
 signal virou_dia(resumo: Dictionary)
 signal anoiteceu                                ## comecou uma noite com ataque
 signal na_noite(f: Dictionary)                  ## cada coisa que acontece no ataque, para a tela e o som
@@ -13,17 +14,21 @@ signal fato(nome: StringName, dados: Dictionary) ## para o relatorio de teste e 
 
 const VERSAO := 4                               ## 1 = Marco 1, so com a roca; 2 = nunca saiu daqui; 3 = a V0; 4 = a vila
 
+const FERRO := 2                                ## amizade com o Joao em que ele da o machado de ferro
 const TETO := 99999999                          ## moedas ou itens: mais que isso so em arquivo estragado
 
 var ajustes: Ajustes
 var relogio: Relogio
 var grade: Grade                                ## onde se pode construir
 var chao: Grade                                 ## onde se pode pisar
+var seco := Grade.new()                         ## e onde se pode pisar numa terra em obra
 var cultivos: Cultivos
 var economia: Economia
 var obras := Obras.new()
 var producao: Producao
 var terras := Terras.new()
+var objetos := Objetos.new(terras)              ## arvore, pedra e mato que da para tirar
+var empreitada: Empreitada                      ## o servico do Joao-de-barro
 var vila: Vila
 var casa: Casa                                  ## a casa da pessoa por dentro
 var aparencia: Aparencia                        ## o personagem da pessoa e o armario
@@ -61,6 +66,9 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	vila.aparencia = aparencia
 	vila.mudou.connect(_mudou_vila)
 	vila.fato.connect(_fato_da_vila)
+	empreitada = Empreitada.new(relogio, vila, obras, objetos)
+	empreitada.derrubou.connect(_joao_derrubou)
+	vila.servico = empreitada.alvo
 	fato.connect(vila.ouvir)                    # o album dela: o que ja se colheu e fez, e a casa que puseram
 	mudou_bolsa.connect(vila.reparar)           # e a roupa e o enfeite que a pessoa ja teve
 	aparencia.mudou.connect(vila.reparar)
@@ -68,9 +76,29 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	_aprender()
 
 
-## Da para pisar aqui: esta vivo e nao tem arvore, pedra nem agua. Obra se confere a parte.
+## Da para pisar aqui: esta vivo ou em obra, e nao tem arvore, pedra nem agua. Obra se confere a parte.
 func pisa(q: Vector2i) -> bool:
-	return chao.livre(q) and terras.viva(q)
+	return chao.livre(q) if terras.viva(q) else seco.livre(q) and terras.na_obra(q)
+
+
+## O quadrado mais perto deste de onde se volta para casa a pe. Quando uma terra revive, arvore e lago aparecem onde antes se andava.
+func saida(q: Vector2i) -> Vector2i:
+	var visto: Dictionary[Vector2i, bool] = {}
+	var vez: Array[Vector2i] = []
+	for o in obras.todas(Obras.CAIXOTE):
+		vez.append((o.q as Vector2i) + Vector2i.DOWN)
+	var melhor := Grade.NADA
+	while not vez.is_empty():
+		var x: Vector2i = vez.pop_back()
+		if visto.has(x) or not pisa(x) or not pisavel(obras.em(x)):
+			continue
+		visto[x] = true
+		var d := (x - q).length_squared()
+		if melhor == Grade.NADA or d < (melhor - q).length_squared() or (d == (melhor - q).length_squared() and x < melhor):
+			melhor = x
+		for lado in Obras.DIRECOES:
+			vez.append(x + lado)
+	return melhor
 
 
 func _mudou_vila() -> void:
@@ -147,6 +175,7 @@ func correr(delta: float) -> void:
 ## Um decimo de segundo da fazenda inteira. Verdadeiro quando a noite acabou.
 func passo() -> bool:
 	producao.passo()
+	empreitada.passo()
 	var fim := relogio.passo()
 	if relogio.passos == relogio.duracao_dia:
 		_anoitecer()
@@ -155,6 +184,16 @@ func passo() -> bool:
 		for f in ataque.fatos:
 			_estragar(f)
 	return fim
+
+
+## Muitos passos de uma vez, com o mesmo resultado de um por um. So para quando nao ha ataque, e sem passar do anoitecer nem da virada.
+func adiantar(passos: int) -> void:
+	while passos > 0:
+		var n := mini(passos, empreitada.espera())
+		producao.correr(n)
+		empreitada.correr(n)
+		relogio.passos += n
+		passos -= n
 
 
 func dormir(na_cama := true) -> void:
@@ -173,8 +212,7 @@ func _virar(na_cama: bool) -> void:
 		elif ate >= relogio.duracao_dia and (ataque == null or ataque.acabou):
 			ate = fim
 		if ate > relogio.passos:                # sem ataque, so a producao anda: da para correr
-			producao.correr(ate - relogio.passos)
-			relogio.passos = ate
+			adiantar(ate - relogio.passos)
 		else:
 			passo()
 	rapido = false
@@ -182,6 +220,7 @@ func _virar(na_cama: bool) -> void:
 	var resumo := cultivos.virar()
 	_irrigar()
 	relogio.virar()
+	empreitada.amanhecer()
 	_mimadas.clear()
 	resumo.ataque = _amanhecer()
 	resumo.dia = relogio.dia
@@ -543,7 +582,7 @@ func vender(id: String, quantos: int) -> bool:
 
 ## Quanto guardar deste item ao vender tudo: dois dias de servico das maquinas, o que uma pesquisa ainda pede e o que um vizinho pediu.
 func reserva(id: String) -> int:
-	if ajustes.itens()[id].grupo == "vila":     # o que os vizinhos fizeram so se vende um por um, por querer
+	if ajustes.itens()[id].grupo in ["vila", "obra"]: # o que os vizinhos fizeram e o que saiu do chao so se vende um por um, por querer
 		return economia.total(id)
 	var n := 0
 	for o in producao.maquinas():
@@ -615,33 +654,129 @@ func comprar_terra() -> bool:
 	return true
 
 
-# ------------------------------------------------------------------ terra seca
-## Por que esta terra ainda nao volta a vida. Vazio quando da.
-func por_que_nao_reviver(id: String) -> String:
+# ------------------------------------------------------------------ terra nova e o que sai do chao
+## Por que o Joao ainda nao pode abrir esta terra. Vazio quando pode.
+func por_que_nao_chamar(id: String) -> String:
 	var t := terras.dados(id)
 	if t.is_empty():
 		return "Essa terra não existe."
 	if terras.vivas.has(id):
 		return "%s já está viva." % t.nome
+	if terras.em_obra.has(id):
+		return "%s já está em obra." % t.nome
+	var joao := _falta_o_joao()
+	if joao != "":
+		return joao
 	if not terras.alcanca(id):
 		var faltam: Array = (t.antes as Array).filter(func(x: String) -> bool: return not terras.vivas.has(x))
-		return "Reviva antes: %s." % _e_mais(faltam.map(func(x: String) -> String: return terras.dados(x).nome))
+		return "Abra antes: %s." % _e_mais(faltam.map(func(x: String) -> String: return terras.dados(x).nome))
 	if not livre():
 		return "Agora não: tem Ressecado na fazenda."
 	return _falta_pagar(int(t.preco), t.get("custa", {}))
 
 
-## A terra seca volta a vida: da para andar, plantar e construir nela.
-func reviver(id: String) -> bool:
-	if por_que_nao_reviver(id) != "":
+func _falta_o_joao() -> String:
+	if vila.chegou(Empreitada.QUEM):
+		return ""
+	return "Ponha a casa do Mestre João primeiro." if vila.esperando == Empreitada.QUEM else "Quem faz isso é o Mestre João, e ele ainda não chegou."
+
+
+## Paga e chama o Joao para esta terra. Ja da para entrar nela e tirar o que e pequeno; quando nao sobrar nada seco, ela revive.
+func chamar(id: String) -> bool:
+	if por_que_nao_chamar(id) != "":
 		return false
 	var t := terras.dados(id)
 	economia.pagar(int(t.preco))
 	economia.gastar_itens(t.get("custa", {}))
-	terras.vivas[id] = true
+	terras.em_obra[id] = true
+	empreitada.por(&"terra", id)
+	mudou_bolsa.emit()
+	fato.emit(&"chamou", {terra = id})
+	_ver_se_limpou(id)
+	return true
+
+
+## Nao sobrou nada seco: a terra volta a vida, e da para plantar e construir nela.
+func _ver_se_limpou(id: String) -> void:
+	if not terras.em_obra.has(id) or objetos.proximo(id) != Grade.NADA:
+		return
+	_reviver(id)
 	mudou_bolsa.emit()
 	fato.emit(&"reviveu", {terra = id})
+
+
+func _reviver(id: String) -> void:
+	terras.em_obra.erase(id)
+	terras.vivas[id] = true
+	empreitada.acabou(id)
+	objetos.esquecer(id)
+
+
+## Presente do Joao: com ele a pessoa tambem derruba o que e grande.
+func tem_machado_de_ferro() -> bool:
+	return vila.nivel(Empreitada.QUEM) >= FERRO
+
+
+func pode_golpear(chave: Vector2i) -> bool:
+	return livre() and objetos.de_pe(chave) and (not objetos.lista[chave].grande or tem_machado_de_ferro())
+
+
+## Um golpe da pessoa: {caiu, deu: {item: n}, faltam: golpes}, ou vazio se nao pode. O que cai vai para a mochila na hora.
+func golpear(chave: Vector2i) -> Dictionary:
+	if not pode_golpear(chave):
+		return {}
+	var faltam := objetos.golpes(chave) - 1
+	if faltam > 0:
+		objetos.batidas[chave] = objetos.batidas.get(chave, 0) + 1
+		return {caiu = false, deu = {}, faltam = faltam}
+	var deu: Dictionary = objetos.lista[chave].da.duplicate()
+	for id: String in deu:
+		economia.mochila[id] += deu[id]
+	mudou_bolsa.emit()
+	_derrubar(chave, &"pessoa")
+	return {caiu = true, deu = deu, faltam = 0}
+
+
+func pode_marcar(chave: Vector2i) -> bool:
+	return livre() and vila.chegou(Empreitada.QUEM) and objetos.de_pe(chave) and objetos.lista[chave].grande and not objetos.lista[chave].seco
+
+
+## Poe ou tira a fita: o Joao derruba o que tem fita, alem da obra dele.
+func marcar(chave: Vector2i) -> bool:
+	if not pode_marcar(chave):
+		return false
+	if objetos.marcados.has(chave):
+		objetos.marcados.erase(chave)
+	else:
+		objetos.marcados.append(chave)
+	fato.emit(&"marcou", {peca = objetos.lista[chave].peca, fita = objetos.marcados.has(chave)})
 	return true
+
+
+## O que o Joao tira vai para a banca.
+func _joao_derrubou(chave: Vector2i) -> void:
+	vila.deixar_na_banca(objetos.lista[chave].da)
+	_derrubar(chave, &"joao")
+
+
+func _derrubar(chave: Vector2i, quem: StringName) -> void:
+	var o := objetos.lista[chave]
+	objetos.tirar(chave)
+	_abrir_o_chao(o)
+	objeto_caiu.emit(chave, quem)
+	fato.emit(&"cortou", {peca = o.peca, quem = quem})
+	if o.seco:
+		_ver_se_limpou(o.terra)
+
+
+## O quadrado de quem caiu fica livre para andar, plantar e construir, se outra peca nao o fecha tambem.
+func _abrir_o_chao(o: Dictionary, abre := true) -> void:
+	for b: Dictionary in o.barras:
+		for x: Array in [[seco, Mapa.PISO, Mapa.FOLGA]] if o.seco else [[grade, 1.0, 0.42], [chao, Mapa.PISO, Mapa.FOLGA]]:
+			if abre:
+				x[0].abrir_area(b.centro, b.meia * x[1], b.giro, x[2])
+			else:
+				x[0].fechar_area(b.centro, b.meia * x[1], b.giro, x[2])
 
 
 ## Ao chegar no caixote: o que a esteira usa fica nele, e o resto do que estiver nele vai para a mochila se nao houver esteira.
@@ -711,7 +846,7 @@ func impede(id: String, q: Vector2i) -> String:
 		if obras.tem(s):
 			return "Aqui já tem uma construção."
 		if not terras.viva(s):
-			return "Aqui ainda é terra seca."
+			return "Aqui tem obra do Mestre João. Dá para usar quando a terra reviver." if terras.na_obra(s) else "Aqui ainda é terra seca."
 		if grade.reservado(s):
 			if not rasteiro:
 				return "Precisa ficar livre para passar. Só esteira ou caminho pode aqui."
@@ -1099,7 +1234,7 @@ func para_dados(completo := true) -> Dictionary:
 		mochila = economia.mochila.duplicate(), sementes = economia.sementes.duplicate(), canteiros = lista,
 		caixote = economia.caixote.duplicate(), pecas = economia.pecas.duplicate(), sabe = economia.sabe.keys(), obras = _obras_para_dados(),
 		restos = restos.keys().map(func(q: Vector2i) -> Array: return [q.x, q.y]),
-		terras = terras.vivas.keys(), vila = vila.para_dados(), casa = casa.para_dados(), aparencia = aparencia.para_dados()}
+		terras = terras.vivas.keys(), em_obra = terras.em_obra.keys(), objetos = objetos.para_dados(), empreitada = empreitada.para_dados(), vila = vila.para_dados(), casa = casa.para_dados(), aparencia = aparencia.para_dados()}
 	for id in _mimadas:
 		if _mimadas[id] > 0:
 			r.get_or_add("mimadas", {})[id] = _mimadas[id]
@@ -1158,6 +1293,15 @@ func de_dados(d: Dictionary) -> bool:
 			for x: Variant in d.terras:
 				if terras.alcanca(str(x)):
 					terras.vivas[str(x)] = true
+	if d.get("em_obra") is Array:
+		for x: Variant in d.em_obra:
+			if terras.alcanca(str(x)):
+				terras.em_obra[str(x)] = true
+	for k in objetos.tirados:                   # este mundo ja tinha sido jogado: tudo volta para o chao antes de ler
+		_abrir_o_chao(objetos.lista[k], false)
+	objetos.de_dados(d.get("objetos"))
+	for k in objetos.tirados:
+		_abrir_o_chao(objetos.lista[k])
 	economia.moedas = clampi(numero(d.get("moedas")), 0, TETO)
 	economia.terra = clampi(numero(d.get("terra")), ajustes.canteiros, maximo())
 	for id in economia.mochila:
@@ -1202,6 +1346,10 @@ func de_dados(d: Dictionary) -> bool:
 		for x: Variant in d.obras:
 			if x is Dictionary:
 				_obra_de_dados(x)
+	empreitada.de_dados(d.get("empreitada"), terras)
+	for id: String in terras.em_obra.keys():    # so em arquivo estragado: em obra e ja sem nada seco
+		if objetos.proximo(id) == Grade.NADA:
+			_reviver(id)
 	vila.reparar(true)                          # partida de antes dessas paginas: conta o que ja tem no armario, na mao e no chao
 	_aprender()
 	producao.ligar()

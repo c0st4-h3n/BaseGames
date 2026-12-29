@@ -67,8 +67,7 @@ func _gastar(segundos: float) -> bool:
 	_tempo -= segundos
 	var passos := mini(roundi(segundos / foco * Relogio.PASSOS_POR_SEGUNDO), m.relogio.duracao_dia - 1 - m.relogio.passos)
 	if passos > 0:
-		m.producao.correr(passos)
-		m.relogio.passos += passos
+		m.adiantar(passos)
 	return true
 
 
@@ -132,7 +131,7 @@ func _vender() -> void:
 				m.vender(id, m.economia.total(id) - m.reserva(id) - veste.get(id, 0))
 	var quero := _para_semear() + _falta_cedo() # sem dinheiro para isso, vende ate o que guardava
 	for id in m.economia.mochila:
-		if id != "doce" and m.ajustes.itens()[id].grupo != "vila" and m.economia.moedas < quero:
+		if id != "doce" and not m.ajustes.itens()[id].grupo in ["vila", "obra"] and m.economia.moedas < quero:
 			m.vender(id, m.economia.total(id))
 
 
@@ -363,8 +362,8 @@ func _progredir() -> void:
 		m.comprar_terra()
 	if m.lote() == 0:
 		for id in m.terras.todas():
-			if m.por_que_nao_reviver(id) == "" and m.economia.moedas > int(m.terras.dados(id).preco) + 100 + 6 * m.economia.terra:
-				m.reviver(id)
+			if m.por_que_nao_chamar(id) == "" and m.economia.moedas > int(m.terras.dados(id).preco) + 100 + 6 * m.economia.terra:
+				m.chamar(id)
 				break
 	if enfeita:
 		_enfeitar()

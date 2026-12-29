@@ -20,6 +20,11 @@ const BARRA := {
 	"Rochedo": Vector2(0.95, 0.75), "Barranco": Vector2(4.35, 0.57), "Poca": Vector2(1.1, 0.7), "Taboa": Vector2(0.28, 0.22),
 	"Fardo_redondo": Vector2(0.52, 0.5), "Cocho": Vector2(0.72, 0.3), "Tronco_caido": Vector2(1.0, 0.24),
 }
+## O mesmo para o que so existe na terra seca: vale enquanto ela esta em obra.
+const BARRA_SECA := {
+	"Seco_moita": Vector2(0.32, 0.32), "Seco_tronco_0": Vector2(0.28, 0.28), "Seco_tronco_1": Vector2(0.28, 0.28), "Seco_tronco_2": Vector2(0.35, 0.3),
+	"Seco_tronco_3": Vector2(1.05, 0.28), "Seco_pedra_0": Vector2(0.38, 0.34), "Seco_pedra_1": Vector2(0.34, 0.34), "Seco_pedra_2": Vector2(0.4, 0.32),
+}
 ## A origem da esteira fica na ponta, nao no meio.
 const CENTRO := {"Esteira": Vector2(2.0, 0.0), "Cerca": Vector2(0.6, 0.0)}
 ## O que nao cabe num retangulo so: [meio, meia, meio, meia...], no eixo da peca. No lago fica livre a passagem da ponte.
@@ -30,26 +35,33 @@ const PARTES := {
 }
 ## Da para passar por cima, mas nao para construir.
 const SO_OBRA := {"Ponte": Vector2(0.7, 1.6)}
+const PISO := 0.9                               ## quem anda passa mais rente do que quem constroi
+const FOLGA := 0.12
 
 static var _lidos: Dictionary[String, Dictionary] = {}
 
 var dados: Dictionary
 var grade := Grade.new()                        ## onde se pode construir
 var chao := Grade.new()                         ## onde se pode pisar
+var seco := Grade.new()                         ## onde se pode pisar numa terra em obra
 
 
 func _init(arquivo := "res://arte/fazenda.json") -> void:
 	dados = ler(arquivo)
 	for i: Dictionary in dados.instancias:
-		if not conta(i):
-			continue
-		for b in barras_de(i):
-			grade.fechar_area(b.centro, b.meia, b.giro)
-			chao.fechar_area(b.centro, b.meia * 0.9, b.giro, 0.12)
-		if SO_OBRA.has(i.peca):
-			grade.fechar_area(Vector2(i.x, i.z), SO_OBRA[i.peca] * float(i.escala), i.giro)
-	grade.fechar_area(Vector2(dados.vaca[0], dados.vaca[1]), Vector2(0.5, 0.95), dados.vaca[2])
-	chao.fechar_area(Vector2(dados.vaca[0], dados.vaca[1]), Vector2(0.4, 0.8), dados.vaca[2], 0.12)
+		if conta(i):
+			for b in barras_de(i):
+				grade.fechar_area(b.centro, b.meia, b.giro)
+				chao.fechar_area(b.centro, b.meia * PISO, b.giro, FOLGA)
+			if SO_OBRA.has(i.peca):
+				grade.fechar_area(Vector2(i.x, i.z), SO_OBRA[i.peca] * float(i.escala), i.giro)
+		elif i.get("quando") == "seca":
+			for b in barras_secas(i):
+				seco.fechar_area(b.centro, b.meia * PISO, b.giro, FOLGA)
+	var c: Array = dados.get("catavento", dados.get("vaca", [])) # o que avisa do ataque
+	if c.size() >= 3:
+		grade.fechar_area(Vector2(c[0], c[1]), Vector2(0.5, 0.95), c[2])
+		chao.fechar_area(Vector2(c[0], c[1]), Vector2(0.4, 0.8), c[2], FOLGA)
 	var livres := Obras.quadrados(canto_caixote() + Vector2i(0, 1), Vector2i(2, 1)) + Obras.quadrados(canto_laboratorio() + Vector2i(0, 2), Vector2i(2, 1))
 	if dados.get("lugares", {}).has("portao"):  # embaixo do arco passa a vila inteira
 		livres += Obras.quadrados(Grade.quadrado(Vector2(dados.lugares.portao[0], dados.lugares.portao[1])) - Vector2i(1, 2), Vector2i(3, 4))
@@ -95,6 +107,13 @@ static func barra_de(i: Dictionary) -> Dictionary:
 	return {centro = Vector2(i.x, i.z) + (CENTRO.get(i.peca, Vector2.ZERO) as Vector2).rotated(-giro), meia = (BARRA[i.peca] as Vector2) * float(i.escala), giro = giro}
 
 
+## O que barra numa terra em obra: o tronco e a pedra secos, alem da cerca e do barranco de sempre.
+static func barras_secas(i: Dictionary) -> Array[Dictionary]:
+	if BARRA_SECA.has(i.peca):
+		return [{centro = Vector2(i.x, i.z), meia = (BARRA_SECA[i.peca] as Vector2) * float(i.escala), giro = float(i.giro)}]
+	return barras_de(i)
+
+
 ## Onde esta a primeira peca com este nome, em metros.
 func lugar(peca: String) -> Vector2:
 	for i: Dictionary in dados.instancias:
@@ -115,9 +134,11 @@ func canto_laboratorio() -> Vector2i:
 	return Grade.quadrado(lugar("Laboratorio") + Vector2(-0.5, -0.5))
 
 
-## Um mundo novo nesta fazenda, com o que ela ja traz.
+## Um mundo novo nesta fazenda, com o que ela ja traz. O terreno e copia: o que se derruba num mundo continua de pe nos outros.
 func mundo(ajustes: Ajustes) -> Mundo:
-	var m := Mundo.new(ajustes, grade, chao)
+	var m := Mundo.new(ajustes, grade.copia(), chao.copia())
+	m.seco = seco.copia()
+	m.objetos.montar(dados.instancias)
 	m.por_fixa(Obras.CAIXOTE, canto_caixote(), Vector2i(2, 1))
 	m.por_fixa(Obras.LABORATORIO, canto_laboratorio(), Vector2i(2, 2))
 	return m

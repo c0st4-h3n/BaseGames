@@ -158,8 +158,7 @@ static func montar(m: Mundo, estacao: int) -> void:
 	_bolsa(m, estacao)
 	m.dormir()
 	var ate := int(m.relogio.duracao_dia * HORA) # de manha cedo todos ainda estao em casa: chega com a praca enchendo
-	m.producao.correr(ate - m.relogio.passos)
-	m.relogio.passos = ate
+	m.adiantar(ate - m.relogio.passos)
 
 
 static func _por(m: Mundo, p: PackedStringArray) -> bool:

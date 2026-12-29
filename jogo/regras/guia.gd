@@ -17,6 +17,8 @@ var _dizendo := &""                             ## a dica que esta na tela, para
 
 
 func ouvir(nome: StringName, dados := {}) -> void:
+	if dados.get("quem") == Empreitada.QUEM:    # o que o Joao faz nao e a pessoa aprendendo
+		return
 	feitos[nome] = feitos.get(nome, 0) + 1
 	if nome in [&"construiu", &"pesquisou"]:
 		feitos[StringName("%s_%s" % [nome, dados.get("peca", dados.get("pesquisa", ""))])] = 1
@@ -234,15 +236,15 @@ func _desejos(mundo: Mundo) -> Dictionary:
 	return _terra(mundo, false)
 
 
-## A primeira terra seca. `ja`: so se der para reviver agora, e entao vem antes dos outros desejos.
+## A primeira terra seca, depois que o Joao mora aqui. `ja`: so se der para abrir agora, e entao vem antes dos outros desejos.
 func _terra(mundo: Mundo, ja: bool) -> Dictionary:
 	var qual := &"dica_terra_ja" if ja else &"dica_terra"
-	if feitos.has(&"reviveu") or _cansou(qual):
+	if feitos.has(&"chamou") or feitos.has(&"reviveu") or not mundo.vila.chegou(Empreitada.QUEM) or _cansou(qual):
 		return _fala("")
 	for id in mundo.terras.todas():
 		if mundo.terras.vivas.has(id) or not mundo.terras.alcanca(id):
 			continue
-		var falta := mundo.por_que_nao_reviver(id)
+		var falta := mundo.por_que_nao_chamar(id)
 		if falta == "":
 			return _dica(qual, "A terra seca pode voltar a viver. %s: abra o caderno, em Terras." % mundo.terras.dados(id).nome, &"", "caderno")
 		if not ja:
