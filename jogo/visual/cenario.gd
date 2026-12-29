@@ -16,7 +16,8 @@ extends Node3D
 
 const PEDACO := 9.0                             ## metros
 const PEDACO_TERRA := Vector2(8, 12)            ## nas terras: casa com o tamanho delas
-const PEDACO_CAPIM := Vector2(8, 6)
+const POUCO := 2500                             ## triangulos: a peca que soma menos que isto na terra toda vai num lote so
+const PEDACO_MATO := Vector2(12, 9)           ## capim e florzinha: cada terra em quatro. Em pedaco menor sao desenhos demais, em maior sobra capim fora da tela
 const RASTEIRAS: Array[String] = ["Caminho", "Pedras_caminho", "Caminho_fazenda", "Pedras_fazenda", "Lago", "Largo", "Lago_grande", "Poca", "Seco_rachado"]
 const GRAMA := Color("8cc465")
 const SECO := Color("d9c6ac")
@@ -733,20 +734,33 @@ func _registrar(i: Dictionary) -> void:
 
 func _lotes(instancias: Array, pedaco: Vector2, seca: bool, pai: Node3D) -> void:
 	var lotes := {}
+	var peso: Dictionary[String, int] = {}
+	for i: Dictionary in instancias:
+		if not peso.has(i.peca):
+			peso[i.peca] = 0
+		peso[i.peca] += _malha_de(i.peca).surface_get_array_index_len(0) / 3
 	for i: Dictionary in instancias:
 		var t := Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z))
-		# capim tem em toda parte: em pedaco menor, menos capim fora da tela e desenhado junto
 		var peca: String = i.peca
 		var cor: Color = Color.WHITE if seca else _cor_da_flor.get(peca, Color.WHITE)
 		if not seca and _cor_da_flor.has(peca):
 			peca = "Flor_leve"
-		var chave := [peca, Vector2i((Vector2(i.x, i.z) / (pedaco if peca != "Tufo" else PEDACO_CAPIM)).floor())]
+		var onde := Vector2i.ZERO
+		if peca in ["Tufo", "Flor_leve"]:
+			onde = Vector2i((Vector2(i.x, i.z) / PEDACO_MATO).floor())
+		elif peso[i.peca] >= POUCO:
+			onde = Vector2i((Vector2(i.x, i.z) / pedaco).floor())
+		var chave := [peca, onde]
 		if not lotes.has(chave):
 			lotes[chave] = []
 		lotes[chave].append([t, cor])
 	for chave: Array in lotes:
 		_lote(chave[0], lotes[chave], seca, pai)
 		await _folga()
+
+
+func _malha_de(peca: String) -> Mesh:
+	return _malha[peca] if _malha.has(peca) else _malha[peca + "_primavera"]
 
 
 ## `lista` tem [lugar, cor] de cada copia. So a florzinha usa a cor.
@@ -765,7 +779,7 @@ func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
 		tinta = DESBOTADO if peca != "Barranco" else Color(1.0, 1.12, 1.3)
 	mm.use_colors = tinta != Color.WHITE
 	mm.use_custom_data = peca == "Flor_leve"
-	mm.mesh = _malha[peca] if _malha.has(peca) else _malha[peca + "_primavera"]
+	mm.mesh = _malha_de(peca)
 	mm.instance_count = lista.size()
 	for k in lista.size():
 		mm.set_instance_transform(k, lista[k][0])
