@@ -50,10 +50,12 @@ func abrir_carta(i: int) -> void:
 	if i >= mundo.vila.cartas.size():
 		return
 	var de := envelopes[i].get_global_rect().get_center() if envelopes.has(i) else size * 0.5
+	var nova: bool = not mundo.vila.cartas[i].lida
 	var r := mundo.vila.abrir_carta(i)
 	if r.is_empty():
 		return
-	Som.tocar("carta")
+	if not nova:                                # a que se abre pela primeira vez ja faz barulho no jogo
+		Som.tocar("carta")
 	var m := mundo.ajustes.morador(r.de)
 	var f := VilaLeitura.new()
 	f.montar_carta(r, m.chama if m != null else "Gente da cidade", m, mundo.ajustes, r.brinde)

@@ -122,17 +122,22 @@ func trocar(qual: StringName) -> void:
 
 # ------------------------------------------------------------------ a mesa
 ## Quem janta o que hoje a noite, com a propria regra da vila numa copia dela: a tela nunca promete diferente do que acontece.
-## vizinho -> {prato, amou, rende}. Quem fica sem: prato "".
+## vizinho -> {prato, amou, comeu, rende, ajudou}. Quem fica sem: prato "". `ajudou`: tem produto de sobra, e vai dar uma mao para esse.
 static func previsao(de: Mundo) -> Dictionary[String, Dictionary]:
-	var copia := Vila.new(de.ajustes, Economia.new(de.ajustes), de.relogio, de.obras, de.terras)
+	var bolso := Economia.new(de.ajustes)       # quem ve que ja tem bastante trabalha menos: a copia precisa saber o que se tem
+	bolso.mochila = de.economia.mochila.duplicate()
+	bolso.caixote = de.economia.caixote.duplicate()
+	var copia := Vila.new(de.ajustes, bolso, de.relogio, de.obras, de.terras)
 	copia.de_dados(de.vila.para_dados())
 	var comeram := copia._jantar()
 	var r: Dictionary[String, Dictionary] = {}
 	for id in de.vila.estado:
-		var e := copia.estado[id]
-		r[id] = {prato = "", amou = e.amou, comeu = e.comeu, rende = Vila.rende(de.vila.nivel(id), e.amou) if e.comeu else 0}
+		r[id] = {prato = "", amou = copia.estado[id].amou, comeu = copia.estado[id].comeu, rende = 0, ajudou = ""}
 	for x in comeram:
 		r[x.de].prato = x.item
+	for x in copia._trabalhar():
+		r[x.de].rende = x.n
+		r[x.de].ajudou = x.ajudou
 	return r
 
 
@@ -253,6 +258,10 @@ func _sentar(id: String, x: Dictionary, pula: bool) -> void:
 		um.size = Vector2(36, 36)
 		um.position = Vector2(60, 12)
 		o.add_child(um)
+	if x.ajudou != "":                          # tem de sobra: vai ajudar outro, e o rosto diz quem
+		var a := VilaPecas.retrato(mundo.ajustes.morador(x.ajudou), 46)
+		a.position = Vector2(-4, 44)
+		o.add_child(a)
 	o.pressed.connect(_para_que.bind(m.produz))
 	c.add_child(o)
 	lugares[id] = {retrato = t, prato = p, produto = o, tem = x.prato}
@@ -274,6 +283,8 @@ func _dizer_de(id: String, x: Dictionary) -> void:
 		frase = "%s janta na festa." % m.chama
 	else:
 		frase = "Ainda falta um prato para %s." % m.chama
+	if x.ajudou != "":
+		frase += "\nVocê já tem bastante %s. Amanhã a ajuda vai para %s." % [Falas.do_item(mundo.ajustes.itens()[m.produz]), mundo.ajustes.morador(x.ajudou).chama]
 	if x.rende == 0 and mundo.vila.nivel(id) < 1:
 		frase += "\nCom 1 coração, começa a deixar %s na banca." % Falas.do_item(mundo.ajustes.itens()[m.produz])
 	pediu.emit(&"recado", {frase = frase})
@@ -285,7 +296,6 @@ func _por(id: String, n: int) -> void:
 		VilaPecas.negar(prateleira.botoes[&"um"])
 		pediu.emit(&"recado", {frase = "Você não tem mais disso." if id != "" else "Colha alguma coisa para pôr na mesa."})
 		return
-	Som.tocar("mesa")
 	var de := prateleira.casas[id].get_global_rect().get_center()
 	var alvos: Array[Vector2] = []
 	_mostrar_mesa(true)
@@ -386,7 +396,6 @@ func _pegar() -> void:
 		pediu.emit(&"recado", {frase = "A banca já está vazia."})
 		_mostrar_banca()
 		return
-	Som.tocar("banca")
 	_mostrar_banca()
 	var bolsa: Control = _banca.get_child(1).get_node(^"Bolsa")
 	await get_tree().process_frame              # o lugar da mochila so existe depois de arrumar
@@ -452,7 +461,6 @@ func _levar_na_festa(id: String, n: int) -> void:
 		VilaPecas.negar(na_festa.botoes[&"um"])
 		pediu.emit(&"recado", {frase = "Você não tem nada que sirva nesta festa." if ganha else "A mesa já está cheia. Agora é dançar!"})
 		return
-	Som.tocar("mesa")
 	var foi := tinha - mundo.economia.total(id)
 	_mostrar_festa()
 	VilaPecas.voar(voo, id, de, _festa.get_global_rect().position + _festa.size * Vector2(0.35, 0.3), foi)
@@ -478,7 +486,6 @@ func _festejar() -> void:
 	_momento.pronto.connect(fim)
 	por_cima(_momento, fim)
 	VilaChuva.soltar(voo, ["vila_coracao", "estrela", "vila_festa"], size * Vector2(0.5, 0.4), 28, 1.4, 60)
-	Som.tocar("conquista")
 	for id in mundo.vila.presentes():
 		pediu.emit(&"gesto", {id = id, gesto = &"dancar"})
 

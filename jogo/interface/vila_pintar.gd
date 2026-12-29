@@ -85,7 +85,6 @@ func _pintar(cor: int) -> void:
 		VilaPecas.negar(potes[cor])
 		avisou.emit("Já está dessa cor." if int(o.get("cor", -1)) == cor else "Falta tinta. O Téo deixa na banca quando janta.")
 		return
-	Som.tocar("tingir")
 	VilaChuva.soltar(voo, ["tinta"], meio_de(casas[_q]), 8, 0.8)
 	acenou.emit(&"gesto", {id = quem, gesto = &"comemorar"})
 	encher()

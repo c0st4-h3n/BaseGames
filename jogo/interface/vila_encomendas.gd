@@ -1,6 +1,6 @@
 class_name VilaEncomendas
 extends VilaBandeja
-## As encomendas da cidade, na mesa da Pintadinha: um caixote cada. Um selo aceita, e ai o prazo comeca a contar.
+## As encomendas da cidade, na mesa da Pintadinha: um caixote cada. Os selos aceitam, e ai o prazo comeca a contar.
 
 var botoes: Array[Button] = []
 
@@ -45,8 +45,8 @@ func _caixote(i: int) -> Control:
 	v.add_child(h)
 	var b: Button
 	if not e.aceita:
-		var selo := mundo.economia.total("selo") > 0
-		b = VilaPecas.botao("Aceitar", "selo", Estilo.VERDE)
+		var selo := mundo.economia.total("selo") >= int(e.selos)
+		b = VilaPecas.botao("Aceitar" if e.selos == 1 else "Aceitar com %d" % e.selos, "selo", Estilo.VERDE, 0, 28)
 		VilaPecas.acender(b, selo, Estilo.VERDE)
 		b.pressed.connect(_aceitar.bind(e, b))
 	else:
@@ -63,9 +63,9 @@ func _caixote(i: int) -> Control:
 func _aceitar(e: Dictionary, b: Button) -> void:
 	if not mundo.vila.aceitar(mundo.vila.encomendas.find(e)):
 		VilaPecas.negar(b)
-		avisou.emit("Falta um selo. %s deixa na banca quando janta." % mundo.ajustes.morador(quem).chama)
+		var falta: int = e.selos - mundo.economia.total("selo")
+		avisou.emit("%s %s deixa na banca quando janta." % ["Falta 1 selo." if falta == 1 else "Faltam %d selos." % falta, mundo.ajustes.morador(quem).chama])
 		return
-	Som.tocar("selo")
 	acenou.emit(&"gesto", {id = quem, gesto = &"comemorar"})
 	encher()
 
@@ -77,7 +77,6 @@ func _entregar(e: Dictionary, b: Button, f: Control) -> void:
 		VilaPecas.negar(b)
 		avisou.emit("%s %d %s." % ["Falta" if falta == 1 else "Faltam", falta, Falas.do_item(mundo.ajustes.itens()[e.item], falta)] if falta > 0 else "Essa encomenda já saiu.")
 		return
-	Som.tocar("pedido_feito")
 	VilaPecas.voar(voo, e.item, de, onde_ele_esta(), e.n, 100)
 	VilaPecas.voar(voo, "moeda", onde_ele_esta(), meio_de(_bolsa), 5, 60)
 	acenou.emit(&"gesto", {id = quem, gesto = &"presente", item = e.item})

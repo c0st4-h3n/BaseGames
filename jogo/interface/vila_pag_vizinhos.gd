@@ -73,16 +73,14 @@ func _todos() -> void:
 			proximo = false
 		else:
 			var falta: int = m.chega.get("amizade", 0) - vila.total()
-			v.add_child(VilaPecas.ao_meio(Estilo.rotulo("?", 27, Estilo.CLARO)))
-			var l := VilaPecas.linha(4, BoxContainer.ALIGNMENT_CENTER)
-			l.custom_minimum_size.y = 29
-			v.add_child(l)
 			if proximo:                         # so de quem vem agora: o resto e surpresa
+				var l := VilaPecas.linha(4, BoxContainer.ALIGNMENT_CENTER)
+				v.add_child(l)
 				if falta > 0:
-					l.add_child(Estilo.rotulo("faltam %d" % falta if falta > 1 else "falta 1", 23, Estilo.CLARO))
+					l.add_child(Estilo.rotulo("faltam %d" % falta if falta > 1 else "falta 1", 25, Estilo.CLARO))
 					l.add_child(Estilo.icone("vila_coracao", 28))
 				else:
-					l.add_child(Estilo.rotulo("está a caminho", 23, Estilo.CLARO))
+					l.add_child(Estilo.rotulo("está a caminho", 24, Estilo.CLARO))
 			b.pressed.connect(recado.bind(_quando_vem(falta, proximo)))
 			proximo = false
 		g.add_child(b)

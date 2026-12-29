@@ -117,7 +117,6 @@ func _reviver(id: String) -> void:
 		VilaPecas.negar(reviver)
 		recado(nao if nao != "" else "Agora não deu. Tente de novo.")
 		return
-	Som.tocar("terra_revive")
 	var frase := mundo.vila.narrar("terra", id)
 	VilaPecas.esvaziar(cabeca)
 	limpar()

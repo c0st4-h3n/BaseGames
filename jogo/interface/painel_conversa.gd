@@ -305,7 +305,6 @@ func _mostrar_amizade(devagar: bool) -> void:
 	var p := mundo.vila.para_subir(id)
 	_falta.text = "faltam %d" % p.falta if p.falta > 1 else ("falta 1" if p.falta == 1 else "amizade de verdade")
 	if devagar:
-		Som.tocar("coracao", -4.0)
 		VilaPecas.pular(_amizade, 1.1)
 
 
@@ -331,7 +330,8 @@ func _reagir(qual: StringName) -> void:
 	_some_depois(p, 1.5)
 	if qual != &"nao_curte":
 		VilaChuva.soltar(voo, ["vila_coracao"], _cabeca(), x[2])
-	Som.tocar("coracao" if qual in [&"ama", &"gosta"] else "presente")
+	if qual in [&"ama", &"gosta"]:
+		Som.tocar("coracao")
 
 
 func _some_depois(p: Control, segundos: float) -> void:
@@ -365,7 +365,8 @@ func ganhar(itens: Dictionary, moedas: int, titulo := "") -> void:
 	p.position = Vector2((voo.size.x - LADO - p.size.x) * 0.5, 40)
 	VilaPecas.entrar(p, 0.0, 0.5)
 	_some_depois(p, 2.0)
-	Som.tocar("moeda" if moedas > 0 else "pegar")
+	if moedas > 0:
+		Som.tocar("moeda")
 
 
 func _festejar(nivel: int) -> void:
@@ -454,7 +455,13 @@ func _bilhete(p: Dictionary) -> Control:
 	var l := VilaPecas.linha(14)
 	v.add_child(l)
 	var tenho: int = mini(mundo.economia.total(p.item), p.n)
-	l.add_child(VilaPecas.item(p.item, 116, "× %d" % p.n))
+	var f := VilaPecas.item(p.item, 116, "× %d" % p.n)
+	l.add_child(f)
+	var faz := mundo.ajustes.morador(mundo.ajustes.itens()[p.item].de)
+	if faz != null:                             # um precisa do que o outro faz: o rosto diz de quem sai
+		var r := VilaPecas.retrato(faz, 50)
+		r.position = Vector2(-8, -6)
+		f.add_child(r)
 	var d := VilaPecas.coluna(-2, BoxContainer.ALIGNMENT_CENTER)
 	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_child(d)
@@ -547,7 +554,6 @@ func _entregar(p: Dictionary, b: Button) -> void:
 	if not mundo.vila.entregar(i):
 		VilaPecas.negar(b)
 		return
-	Som.tocar("pedido_feito")
 	pediu.emit(&"heroi", {gesto = &"entregar"})
 	VilaPecas.voar(voo, p.item, de, _cabeca() + Vector2(0, 120), p.n)
 	ganhar(p.premio, p.moedas)

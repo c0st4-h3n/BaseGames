@@ -92,7 +92,6 @@ func _comprar(i: int, b: Button, f: Control, figura: String) -> void:
 		else:
 			avisou.emit("%s O Nico deixa na banca quando janta." % _faltam(o.cupons - mundo.economia.total("cupom"), "cupom", "cupons"))
 		return
-	Som.tocar("moeda")
 	VilaPecas.voar(voo, figura, meio_de(f), Vector2(global_position.x + 60, global_position.y + size.y - 40), 1, 110)
 	acenou.emit(&"gesto", {id = quem, gesto = &"comemorar"})
 	encher()

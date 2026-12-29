@@ -81,9 +81,10 @@ static func cheia(m: Mundo, nivel := 2) -> void:
 		v.banca[m.ajustes.morador(id).produz] = 2 + TODOS.find(id) % 3
 	pedido(m, "capivara", "suco_melancia", 5, 0, 148, {"pao": 1})
 	pedido(m, "tatu", "milho", 6, 2, 96)
-	pedido(m, "arara", "tecido", 2, 3, 210, {"linha": 1})
+	pedido(m, "arara", "palha", 4, 3, 90, {"linha": 1})
 	for x: Array in [["trigo", 24, 1200, false], ["queijo", 6, 640, true]]:
-		v.encomendas.append({item = x[0], n = x[1], moedas = x[2], ate = m.relogio.dia + 4, prazo = 4, aceita = x[3]})
+		v.encomendas.append({item = x[0], n = x[1], moedas = x[2], ate = m.relogio.dia + 4, prazo = 4, selos = ceili(x[1] / 10.0), aceita = x[3]})
+	m.economia.mochila["ferragem"] = 44         # tem de sobra: quem faz vai ajudar outro
 	v._nova_loja()
 	for c in m.ajustes.cultivos.slice(0, 7):
 		v.album.plantas[c.id] = 3

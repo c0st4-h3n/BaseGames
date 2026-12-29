@@ -100,7 +100,6 @@ func _dar() -> void:
 		avisou.emit("Isso já não está mais na mochila.")
 		encher()
 		return
-	Som.tocar("presente")
 	acenou.emit(&"heroi", {gesto = &"entregar"})
 	if r.reacao != &"":
 		VilaPecas.voar(voo, escolhido, meio_de(b), onde_ele_esta(), 1, 130)

@@ -15,6 +15,7 @@ const PULO := 0.2                               ## segundos do pulinho de entrar
 
 static var _massa: ShaderMaterial
 static var _redondo: ShaderMaterial
+static var _quente := false
 
 
 # ------------------------------------------------------------------ massa
@@ -208,6 +209,21 @@ static func ao_meio(l: Label) -> Label:
 
 
 # ------------------------------------------------------------------ figuras
+## Tudo que as telas da vila mostram fica na mao antes do primeiro toque: nada de ler arquivo no meio do jogo.
+static func aquecer(ajustes: Ajustes) -> void:
+	if _quente:
+		return
+	_quente = true
+	massa()
+	for id: String in ["coracao", "coracao_vazio", "gosta", "careta", "pergunta", "presente", "tchau", "prazo", "prato", "seta", "virar", "fechar", "loja", "feira",
+			"encomenda", "festa", "casa", "conversa", "hoje", "vizinhos", "carta", "terras", "ano", "album", "seca"]:
+		Acervo.figura("vila_" + id)
+	for m in ajustes.moradores:
+		Acervo.figura(m.id)
+	for id in ajustes.itens():
+		Acervo.figura(id)
+
+
 static func tem_figura(id: String) -> bool:
 	Acervo.figura(id)
 	return not Acervo.faltaram.has("figura:" + id)
