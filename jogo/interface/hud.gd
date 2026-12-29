@@ -51,7 +51,7 @@ var _mochila: Label
 var _rumo := Rumo.new()
 var _rumo_barra := Rumo.new()                   ## aponta o que tocar na barra
 var _chegou: PanelContainer                     ## a estacao virou hoje: o nome dela e as sementes novas
-var _avisos: VBoxContainer                      ## aviso e dica
+var _avisos: VBoxContainer                      ## a dica
 var _virou := false                             ## ainda falta mostrar
 var _dica: PanelContainer
 var _dica_texto: Label
@@ -59,6 +59,8 @@ var _frase_da_dica := ""
 var _recado: PanelContainer
 var _aviso: PanelContainer
 var _aviso_texto: Label
+var _fichas: HBoxContainer                      ## dia, moedas e mochila
+var _lugar_do_aviso := Vector3.ZERO             ## de onde, ate onde e que largura: so muda de lugar quando isto muda
 var _recado_texto: Label
 var _cortina := ColorRect.new()
 var _cortina_texto: Label
@@ -225,7 +227,26 @@ func dica(frase: String) -> void:
 ## Aviso que fica: o ataque de hoje a noite. Vazio esconde.
 func aviso(frase: String) -> void:
 	_aviso.visible = frase != ""
-	_aviso_texto.text = frase
+	if frase != "" and _aviso_texto.text != frase:
+		_aviso_texto.text = frase
+		pular(_aviso, 1.08)
+	_por_aviso()
+
+
+## Na linha de cima, entre as fichas e os botoes, se couber: assim a dica fica longe do rosto de quem joga.
+## Com muito dinheiro ou frase comprida ele desce, e a dica desce junto.
+func _por_aviso() -> void:
+	var de := _fichas.size.x + 14.0
+	var ate := _caderno.position.x - 14.0
+	var largo := _aviso.get_combined_minimum_size().x
+	var chave := Vector3(de, ate, largo if _aviso.visible else 0.0)
+	if chave == _lugar_do_aviso:
+		return
+	_lugar_do_aviso = chave
+	var cabe := largo <= ate - de
+	_aviso.size = _aviso.get_combined_minimum_size()
+	_aviso.position = Vector2(clampf((_area.size.x - largo) * 0.5, de, ate - largo) if cabe else (_area.size.x - largo) * 0.5, 0.0 if cabe else TOPO)
+	_avisos.offset_top = TOPO if cabe or not _aviso.visible else TOPO + _aviso.size.y + 10.0
 
 
 ## O alvo da dica saiu da tela: uma seta em volta do personagem diz para que lado ir. Tudo em pontos da tela.
@@ -321,12 +342,14 @@ func _mostrar_estacao() -> void:
 	v.add_child(VilaPecas.ao_meio(Estilo.rotulo("sementes novas no caixote", 23, Estilo.CLARO)))
 	_chegou.reset_size()
 	_avisos.modulate.a = 0.0                    # um de cada vez no mesmo lugar
+	_aviso.modulate.a = 0.0
 	VilaPecas.entrar(_chegou, 0.6, 0.7)
 	var some := _chegou.create_tween()
 	some.tween_interval(5.0)
 	some.tween_property(_chegou, "modulate:a", 0.0, 0.3)
 	some.tween_callback(_chegou.hide)
 	some.tween_property(_avisos, "modulate:a", 1.0, 0.2)
+	some.parallel().tween_property(_aviso, "modulate:a", 1.0, 0.2)
 
 
 ## Jogando, em cima da barra; com uma tela aberta, no alto, onde as telas nao tem botao.
@@ -386,6 +409,7 @@ func _fazer_topo() -> void:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_constant_override(&"separation", 12)
 	_area.add_child(l)
+	_fichas = l
 	_anel = Anel.new()
 	_dia = Estilo.rotulo("", 30)
 	_hoje = Estilo.icone("vila_festa", 50)
@@ -547,7 +571,7 @@ func _fazer_acao() -> void:
 
 
 func _fazer_avisos() -> void:
-	# aviso e dica, um embaixo do outro, no meio e abaixo dos botoes de cima: assim nunca encostam em nada
+	# a dica no meio, abaixo dos botoes de cima; o aviso na linha deles, ou em cima da dica: assim nunca encostam em nada
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override(&"separation", 10)
@@ -567,9 +591,10 @@ func _fazer_avisos() -> void:
 	_aviso_texto = Estilo.rotulo("", 27, Color.WHITE)
 	_aviso = _ficha([Estilo.icone("farelo", 54), _aviso_texto])
 	_aviso.add_theme_stylebox_override(&"panel", Estilo.caixa(Estilo.CORAL, 34, 6, 16))
-	_aviso.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_aviso.hide()
-	v.add_child(_aviso)
+	_area.add_child(_aviso)
+	for c: Control in [_fichas, _area, _aviso]: # o dinheiro cresceu, a tela mudou, ou a frase
+		c.resized.connect(_por_aviso)
 	_dica_texto = Estilo.rotulo("", 28)
 	_dica = _balao(_dica_texto, VilaPecas.PAPEL)
 	_dica.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

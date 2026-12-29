@@ -82,6 +82,18 @@ func teste_aviso_nunca_cobre_botao() -> void:
 		for x: Control in [h._aviso, h._dica, h._recado]:
 			_certo(x.visible and x.size.y < 150.0 and x.get_global_rect().position.x > 77.0, "balao do tamanho da frase: %s" % x.size)
 		_certo(not h._dica.get_global_rect().intersects(h._recado.get_global_rect()) and not h._dica.get_global_rect().intersects(h._aviso.get_global_rect()), "um nao cobre o outro: %s %s %s" % [h._aviso.get_global_rect(), h._dica.get_global_rect(), h._recado.get_global_rect()])
+		var rosto: Vector2 = jogo.get_viewport().get_camera_3d().unproject_position(jogo.heroi.global_position + Vector3.UP * 1.0)
+		for quanto: int in [0, 137, 12480, 9999999]:
+			jogo.mundo.economia.moedas = quanto
+			h.mostrar_bolsa(jogo.mundo.economia)
+			for frase: String in ["Hoje à noite, pela direita", "Hoje à noite, pela esquerda e pela direita"]:
+				h.aviso(frase)
+				await _quadros(20)
+				var r := h._aviso.get_global_rect()
+				for x: Control in [h._fichas, h._caderno, h._dica]:
+					_certo(not r.intersects(x.get_global_rect()), "o aviso cabe na linha de cima ou desce (%d moedas, recorte %d): %s e %s" % [quanto, lado, r, x.get_global_rect()])
+				if r.position.y < 90.0:
+					_certo(not h._dica.get_global_rect().has_point(rosto), "a dica nao tapa o rosto: %s e %s" % [h._dica.get_global_rect(), rosto])
 		_fechar()
 
 

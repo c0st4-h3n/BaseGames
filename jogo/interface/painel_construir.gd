@@ -288,11 +288,15 @@ func _cartao(id: String) -> void:
 	foto.position = Vector2((CARTAO.x - 98) * 0.5, 6)
 	foto.size = Vector2(98, 98)
 	var nome := VilaPecas.ao_meio(Estilo.rotulo(c.nome, 23))
-	_apertar(nome, CARTAO.x - 16)
 	b.add_child(nome)
 	nome.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	nome.offset_top = 102
 	nome.offset_bottom = 134
+	if _duas_linhas(nome, CARTAO.x - 14):       # a foto cede o lugar da outra linha
+		foto.position = Vector2((CARTAO.x - 78) * 0.5, 4)
+		foto.size = Vector2(78, 78)
+		nome.offset_top = 86
+		nome.offset_bottom = 132
 	var linha := VilaPecas.linha(4, BoxContainer.ALIGNMENT_CENTER)
 	b.add_child(linha)
 	linha.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -393,13 +397,17 @@ func _pintar_casa(id: String) -> void:
 	VilaPecas.pintar_cartao(_casas[id].botao, VilaPecas.MEL if id == _escolhido else (VilaPecas.TRIGO if presa else VilaPecas.PAPEL), 28, Estilo.CORAL if id == _escolhido else Color.TRANSPARENT)
 
 
-## Encolhe a letra ate o nome caber numa linha.
-static func _apertar(l: Label, largura: float) -> void:
-	for tamanho in range(23, 15, -1):
+## Encolhe a letra um pouco para o nome caber numa linha. Abaixo de 20 ninguem le no celular: ai vira duas linhas.
+static func _duas_linhas(l: Label, largura: float) -> bool:
+	var letra := l.get_theme_font(&"font")
+	for tamanho in [23, 22, 21, 20]:
 		l.add_theme_font_size_override(&"font_size", tamanho)
-		if l.get_theme_font(&"font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x <= largura:
-			return
-	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if letra.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x <= largura:
+			return false
+	Hud._caber(l, l.text, largura)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override(&"line_spacing", -9)
+	return true
 
 
 # ------------------------------------------------------------------ novidade
