@@ -26,6 +26,7 @@ static var _moldes: Dictionary[String, Dictionary] = {}
 var id := ""
 var ficha := {}
 var giro := 0.0
+var _recorte: Silhueta                          ## so em quem ja esperou no portao
 var chao := 0.0                                 ## altura de onde ele pisa ou senta
 var fila: Array[Dictionary] = []
 var sentado := false
@@ -410,12 +411,12 @@ func montar(quem: String) -> void:
 	add_child(_esqueleto)
 	_corpo.mesh = _molde.malha
 	_corpo.skin = _molde.pele
-	_corpo.material_override = Materiais.fresca()
+	_corpo.material_override = Materiais.marcada()
 	_corpo.custom_aabb = CAIXA
 	_corpo.set_instance_shader_parameter(&"vivo", 1.0)
 	_esqueleto.add_child(_corpo)
 	_corpo.skeleton = NodePath("..")
-	_item.material_override = Materiais.fresca()
+	_item.material_override = Materiais.marcada()
 	_item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_item.hide()
 	add_child(_item)
@@ -457,6 +458,17 @@ func frente() -> Vector2:
 
 func altura() -> float:
 	return float(ficha.altura)
+
+
+## O recorte claro de quem esta atras de uma casa (visual/silhueta.gd). `escondido` = Escondido.quanto, a cada pose.
+func recortar(escondido: float) -> void:
+	if _recorte == null:
+		_recorte = Silhueta.new(func(m: Material) -> void: _corpo.material_overlay = m)
+	_recorte.bateu(escondido)
+
+
+func recortado() -> bool:
+	return _recorte != null and _recorte.acesa()
 
 
 func raio() -> float:

@@ -40,6 +40,7 @@ var _conversa := ""
 var _chega: Tween
 var _quadro := []                               ## onde a camera da conversa parou: [onde, largura, inclinacao]
 var _aberta := false
+var _cenario: Cenario
 
 
 func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos) -> void:
@@ -51,6 +52,8 @@ func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos
 	_malhas.merge(Acervo.malhas())
 	_pecas.malhas = _malhas
 	_pecas.sombra = false
+	_pecas.material = Materiais.marcada()       # balao, seta e malinha passam na frente do recorte
+	_cenario = cenario
 	add_child(_pecas)
 	add_child(_sombra)
 	_sombra.montar(do_ambiente.sol)
@@ -264,6 +267,17 @@ func _chamar_gente(chegando := true) -> void:
 				roteiro.guardar(id)
 
 
+## Quem espera no portao e ficou atras de uma obra aparece em recorte, como a pessoa.
+func _recortar() -> void:
+	var camera := get_viewport().get_camera_3d()
+	for id in gente:
+		var v := gente[id]
+		if camera != null and id == mundo.vila.esperando:
+			v.recortar(_cenario.escondido.quanto(v.global_position, camera.global_position, v.altura() / 1.56))
+		elif v.recortado():                     # ganhou casa enquanto estava aceso: apaga
+			v.recortar(0.0)
+
+
 func _bateu(n: int) -> void:
 	_n = n
 	_resto += PASSO_FIXO / Compasso.por_segundo
@@ -303,6 +317,7 @@ func _bateu(n: int) -> void:
 			_desviar(id, v)
 		for i in passos:
 			v.passo(not s.longe)
+	_recortar()
 	_desenhar_pecas()
 	_sombrear()
 
