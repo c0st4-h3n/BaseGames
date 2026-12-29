@@ -96,7 +96,7 @@ func teste_ordem_da_chegada() -> void:
 			dias.append([r.chegou, m.relogio.dia, v.total()])
 			m.obras.por("casa_" + r.chegou, Vector2i(dias.size() % 8 * 4, dias.size() / 8 * 4), Vector2i(3, 3))
 			v.conferir()
-			v._ganhar(r.chegou, 40)              # nivel 3
+			v._ganhar(r.chegou, Vila.PONTOS[3])
 	_igual(dias.map(func(x: Array) -> String: return x[0]), TODOS, "todos, na ordem")
 	for i in dias.size():
 		_certo(dias[i][2] >= ajustes.morador(dias[i][0]).chega.get("amizade", 0), "%s veio antes da amizade" % dias[i][0])
@@ -295,8 +295,11 @@ func teste_encomendas() -> void:
 	var e: Dictionary = v.encomendas[0].duplicate()
 	m.economia.mochila.selo = 0
 	_certo(not v.aceitar(0) and not v.entregar_encomenda(0), "sem selo")
-	m.economia.mochila.merge({"selo": 2, e.item: e.n}, true)
-	_certo(not v.entregar_encomenda(0) and v.aceitar(0) and not v.aceitar(0) and m.economia.mochila.selo == 1, "um selo so")
+	_igual(e.selos, ceili(e.n / 10.0), "um selo a cada dez itens")
+	m.economia.mochila.merge({"selo": e.selos - 1, e.item: e.n}, true)
+	_certo(not v.aceitar(0) and m.economia.mochila.selo == e.selos - 1, "com selo de menos nao vai, e nao gasta")
+	m.economia.mochila.selo = e.selos + 1
+	_certo(not v.entregar_encomenda(0) and v.aceitar(0) and not v.aceitar(0) and m.economia.mochila.selo == 1, "gasta so os dela")
 	_igual(v.encomendas[0].ate, m.relogio.dia + e.prazo, "o prazo conta de quando aceitou")
 	var moedas := m.economia.moedas
 	_certo(v.entregar_encomenda(0) and m.economia.moedas == moedas + e.moedas and m.economia.mochila[e.item] == 0, "entregou")
@@ -322,10 +325,90 @@ func teste_encomendas() -> void:
 				return
 			if ajustes.itens()[x.item].grupo == "vila":
 				da_vila += 1
-				_certo(x.n <= x.prazo * Vila.rende(4, false), "a vila nao faz tantos: %s" % x)
+				_certo(x.n <= m.economia.total(x.item) or x.n <= x.prazo * Vila.rende(4, false), "a vila nao faz tantos: %s" % x)
 	vale.sort()
 	print("       %d encomendas em tres anos, %d de coisa da vila, valendo de %d a %d" % [vale.size(), da_vila, vale[0], vale[-1]])
 	_certo(vale.size() > 60 and da_vila > 10, "encomendas")
+	# com a prateleira cheia de palha, a cidade ouve falar da palha. Mas a roca continua sendo quase tudo
+	m = _vila(TODOS, 4)
+	m.economia.terra = 36
+	var quis := {}
+	for i in 168:
+		m.economia.mochila.merge({"palha": 90, "selo": 90, "cupom": 90}, true)
+		m.vila.encomendas.clear()
+		_virar(m)
+		for x in m.vila.encomendas:
+			quis[x.item] = quis.get(x.item, 0) + 1
+			_certo(x.item != "palha" or x.n in range(5, 16), "leva demais: %s" % x)
+	var tudo := 0
+	for id: String in quis:
+		tudo += quis[id]
+	_certo(quis.get("palha", 0) >= tudo / 10 and quis.get("palha", 0) <= tudo / 2 and not quis.has("selo") and not quis.has("cupom"), "%d de palha em %d" % [quis.get("palha", 0), tudo])
+
+
+## Um precisa do que o outro faz: a tabela fecha, e o pedido diz de quem e.
+func teste_um_precisa_do_outro() -> void:
+	var querem := {}
+	for m in ajustes.moradores:
+		_certo(Pedidos.PRECISA.has(m.id) and Pedidos.PRECISA[m.id].size() >= 3, "%s nao precisa de ninguem" % m.id)
+		for id: String in Pedidos.PRECISA[m.id]:
+			var i := ajustes.itens()[id]
+			_certo(i.grupo == "vila" and i.de != m.id and not m.nao_curte.has(id), "%s nao pediria %s" % [m.id, id])
+			querem[id] = true
+	_igual(querem.size(), 12, "todo produto tem quem precise")
+	var m := _vila(["arara", "preguica"], 2)
+	m.economia.mochila.palha = 30
+	var p := {}
+	for i in 60:
+		m.vila.pedidos.clear()
+		_virar(m)
+		for x in m.vila.pedidos:
+			if x.de == "arara" and x.item == "palha":
+				p = x.duplicate()
+				break
+		if not p.is_empty():
+			break
+	_certo(p.get("n", 0) in range(4, 7), "com 30 guardadas, a Aurora pede mais que uma: %s" % p)
+	_certo("da Mel" in m.vila._trocas_do_pedido(p).item, "e diz de quem e: %s" % m.vila._trocas_do_pedido(p))
+	_igual(m.vila._trocas_do_pedido({item = "pao", n = 2, moedas = 1}).item, "pães da Capivara", "este ja diz")
+	_igual(m.vila._trocas_do_pedido({item = "milho", n = 2, moedas = 1}).item, "milhos", "da roca, sem dono")
+	m = _vila(["arara"], 2)                     # sem a Mel na vila, ninguem fala em palha
+	for i in 60:
+		m.economia.mochila.palha = 30
+		m.vila.pedidos.clear()
+		_virar(m)
+		_certo(m.vila.pedidos.all(func(x: Dictionary) -> bool: return ajustes.itens()[x.item].grupo != "vila"), "pediu de quem nao chegou")
+
+
+## Quem ja encheu a prateleira ajuda quem esta em falta. Gastou, volta a fazer.
+func teste_quem_tem_bastante_ajuda() -> void:
+	var m := _vila(["arara", "preguica"], 5)    # linha e palha: um precisa do outro
+	var v := m.vila
+	var fez := func() -> Dictionary:
+		v.banca.clear()
+		m.economia.mochila.repolho = 9
+		v.por_na_mesa("repolho", 9 - v.porcoes_na_mesa())
+		var r := {}
+		for x: Dictionary in _virar(m).fizeram:
+			r[x.de] = [x.n, x.ajudou]
+		return r
+	v.estado.arara.jejum = 0
+	var normal: Dictionary = fez.call()
+	_igual([normal.arara, normal.preguica], [[3, ""], [4, ""]], "cada um no seu")
+	m.economia.mochila.palha = Vila.BASTANTE
+	_igual(fez.call(), {"arara": [4, ""], "preguica": [1, "arara"]}, "a Mel deixa uma e ajuda a Aurora")
+	_igual(v.banca, {"linha": 4, "palha": 1}, "e a banca mostra")
+	m.economia.mochila.palha = Vila.BASTANTE * 2
+	_igual(fez.call(), {"arara": [4, ""], "preguica": [0, "arara"]}, "com o dobro, so ajuda")
+	_igual(v.banca, {"linha": 4}, "sem item de zero na banca")
+	m.economia.mochila.linha = Vila.BASTANTE
+	_igual(fez.call(), {"arara": [1, ""], "preguica": [0, ""]}, "os dois cheios: ninguem para ajudar")
+	m.economia.mochila.palha = 3
+	_igual(fez.call().preguica, [5, ""], "gastou a palha, ela volta ao tear, e agora a Aurora e quem ajuda")
+	m = _vila(["capivara", "angola"], 5)        # so a Capitu usa a linha; pao e selo nao se cruzam
+	m.economia.mochila.merge({"pao": 60, "repolho": 9}, true)
+	m.vila.por_na_mesa("repolho", 9)
+	_certo(_virar(m).fizeram.all(func(x: Dictionary) -> bool: return x.ajudou == ""), "so ajuda quem tem o que fazer junto")
 	_certo(not v.aceitar(7) and not v.entregar_encomenda(-1), "fora da lista")
 
 
@@ -404,7 +487,7 @@ func teste_festas() -> void:
 		_certo(v.cartas.any(func(c: Dictionary) -> bool: return c.qual == "festa_" + f.id), "convite dois dias antes")
 		_virar(m)
 		_certo(v.festa.is_empty() and v.serve_na_festa("milho") == 0 and not v.entregar_na_festa("milho", 1), "na vespera nao")
-		v.estado.tatu.pontos = 40
+		v.estado.tatu.pontos = Vila.PONTOS[3]
 		v.niveis.tatu = 3
 		var r := _virar(m)
 		_igual([r.festa, v.festa.porcoes, v.festa.meta], [f.id, 1, int(f.pede.porcoes)], "o amigo de nivel 3 trouxe um prato")
@@ -651,6 +734,30 @@ func teste_equilibrio() -> void:
 		_certo(procura.get(x.id, 0) >= 12 or sempre.has(x.id), "%s quase nao serve para nada: %d" % [x.id, procura.get(x.id, 0)])
 
 
+## A Festa Junina so com o que se planta no inverno e o que se cria: bolsa vazia no primeiro dia, uma fazenda media e so a Capitu, nivel 2.
+func teste_junina_so_no_inverno() -> void:
+	for ano in [1, 2, 5]:
+		var m := _vila(["capivara"], 2, (ano - 1) * Calendario.ANO + Calendario.ESTACAO * 3)
+		m.economia.terra = 24
+		var maquinas := ["moinho", "forno", "galinheiro", "curral", "queijeira"]
+		for i in maquinas.size():
+			m.obras.por(maquinas[i], Vector2i(i * 3, 16), Vector2i(2, 2))
+		_igual(Calendario.dia_da_estacao(m.relogio.dia + 1), 1, "vespera do inverno")
+		while m.vila.festa.is_empty():
+			_virar(m)
+		var falta: int = m.vila.festa.meta - m.vila.festa.porcoes
+		var jeitos := {}
+		for id: String in ["milho", "fuba", "broa", "doce_batata", "bolo", "bolo_cenoura", "pao_de_queijo"]:
+			_certo(m.vila.serve_na_festa(id, "junina") > 0, "%s nao serve" % id)
+			var e: Vector3i = m.vila._pedidos.esforco(id, ceili(float(falta) / m.vila.serve_na_festa(id, "junina")), Calendario.INVERNO, m.vila.niveis) # x canteiros, y dias, z segundos
+			if e != Pedidos.NAO_DA:
+				jeitos[id] = e
+		_igual(jeitos.keys(), ["bolo", "bolo_cenoura", "pao_de_queijo"], "o que o inverno da")
+		var b: Vector3i = jeitos.bolo_cenoura
+		print("       junina do ano %d, %d porcoes: %s" % [ano, falta, jeitos])
+		_certo(b.x <= 24 * 3 and b.z <= 10 * ajustes.dia, "so de bolo de cenoura cabe em 24 canteiros e dez dias: %s" % b)
+
+
 # ------------------------------------------------------------------ um ano, tres anos
 ## Uma fazenda de mentira, que cresce no ritmo de uma pessoa: colhe o da estacao, faz o que as maquinas e as receitas permitem, vende o excesso.
 func _roca(m: Mundo, viz: Vizinhanca) -> void:
@@ -719,18 +826,21 @@ func teste_um_ano() -> void:
 		_igual(m.vila.estado.size(), 12, "os doze chegaram")
 		_certo(avisou.size() >= 9, "quase todos escrevem na vespera: %s" % [avisou])
 		_certo(niveis.filter(func(n: int) -> bool: return n > 3).size() >= 6, "metade passou do nivel 3: %s" % [niveis])
+		_certo(niveis.all(func(n: int) -> bool: return n >= 3) and niveis.count(5) in range(1, 5), "todos entre 3 e 5, e no maximo quatro no 5: %s" % [niveis])
 		_certo(m.vila.album.festas.size() >= 3, "festas: %s" % m.vila.album.festas)
 	# quem da atencao so a um terco dos vizinhos por dia
-	var o := _mundo(9)
-	var viz := Vizinhanca.new(o)
-	viz.atencao = 0.33
-	for ano in 3:
-		for i in 56:
-			_roca(o, viz)
-			viz.dia()
-			_virar(o)
-		print("       com um terco da atencao, fim do ano %d: niveis %s, %s" % [ano + 1, o.vila.niveis.values(), viz.conta])
-	_igual(o.vila.estado.size(), 12, "sem pressa, os doze tambem chegam")
+	for semente in [9, 2, 4]:
+		var o := _mundo(semente)
+		var viz := Vizinhanca.new(o)
+		viz.atencao = 0.33
+		for ano in (3 if semente == 9 else 1):
+			for i in 56:
+				_roca(o, viz)
+				viz.dia()
+				_virar(o)
+			if ano == 0:
+				_certo(o.vila.estado.has("lobo") and o.vila.estado.lobo.chegou <= 56, "o Ruda chega no primeiro ano: %s" % [o.vila.estado.keys()])
+			print("       com um terco da atencao, semente %d, fim do ano %d: niveis %s, %s" % [semente, ano + 1, o.vila.niveis.values(), viz.conta])
 
 
 func teste_tres_anos() -> void:
@@ -752,11 +862,28 @@ func teste_tres_anos() -> void:
 			or m.vila.estado.values().any(func(e: Dictionary) -> bool: return e.visto.size() > Falas.MEMORIA))
 	print("       ano 3: %s, album %s, festas %s" % [viz.conta, m.vila.progresso(), festas])
 	print("       sobrou na mochila: %s" % ", ".join(m.economia.mochila.keys().filter(func(x: String) -> bool: return ajustes.itens()[x].grupo == "vila").map(func(x: String) -> String: return "%s %d" % [x, m.economia.total(x)])))
+	for mo in ajustes.moradores:
+		_certo(m.economia.total(mo.produz) + m.vila.banca.get(mo.produz, 0) <= 120, "%d de %s parados" % [m.economia.total(mo.produz), mo.produz])
 	print("       a vila ocupa %d bytes guardada" % JSON.stringify(m.vila.para_dados()).length())
 	_igual(repetidas, 0, "lista maior andando do que guardada")
 	_certo(m.vila.niveis.values().all(func(n: int) -> bool: return n == 5), "depois de tres anos, todo mundo e amigo: %s" % [m.vila.niveis])
 	var p := m.vila.progresso()
 	_certo(p.plantas[0] == 12 and p.vizinhos[0] == 12 and p.festas[0] == 4 and p.segredos[0] == 4, "o album quase cheio: %s" % p)
+
+
+## Quem so da comida e guarda tudo, sem usar nada, tambem nao fica soterrado.
+func teste_quem_nao_usa_nada() -> void:
+	var m := _vila(TODOS, 5, 60)
+	for i in 168:
+		m.economia.mochila.queijo = 12
+		m.vila.por_na_mesa("queijo", 12)
+		_virar(m)
+		m.vila.pegar_da_banca()
+	var tem := {}
+	for mo in ajustes.moradores:
+		tem[mo.produz] = m.economia.total(mo.produz)
+	print("       tres anos sem usar nada: ", tem)
+	_certo(tem.values().all(func(n: int) -> bool: return n >= 40 and n <= 120), "parado demais: %s" % tem)
 
 
 ## As doze casas, a mesa e a banca cabem na fazenda de verdade, sem mexer na roca.

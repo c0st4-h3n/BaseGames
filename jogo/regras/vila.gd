@@ -7,7 +7,7 @@ extends RefCounted
 signal mudou                                    ## bolsa, banca, mesa, amizade ou pedidos
 signal fato(nome: StringName, dados: Dictionary)
 
-const PONTOS: Array[int] = [0, 8, 20, 36, 56, 80] ## para cada nivel de amizade
+const PONTOS: Array[int] = [0, 8, 24, 52, 100, 220] ## para cada nivel de amizade
 const CONVERSA := 1
 const PRESENTE := {&"ama": 6, &"gosta": 4, &"normal": 2, &"nao_curte": 1}
 const PEDIDO := 5
@@ -19,6 +19,7 @@ const PAPO := 3                                 ## falas diferentes por dia, com
 const PEDIDOS := 3                              ## abertos ao mesmo tempo, um por vizinho
 const ENCOMENDAS := 3
 const RECENTES := 6                             ## itens que nao se pede de novo tao cedo
+const BASTANTE := 40                            ## de um produto: dai em diante quem faz deixa um por dia e vai ajudar outro. Com o dobro, so ajuda
 const LOJA := 12                                ## ofertas, no maximo
 const CARTAS := 24                              ## guardadas
 const FEIRA := 10                               ## itens que a feira compra em cada sabado
@@ -38,7 +39,7 @@ var mesa: Dictionary[String, int] = {}          ## comida na mesa
 var abertas: Dictionary[String, int] = {}       ## porcoes ja comidas do prato que esta pela metade
 var banca: Dictionary[String, int] = {}         ## o que fizeram e ninguem pegou
 var pedidos: Array[Dictionary] = []             ## {de, item, n, ate, prazo, moedas, premio, texto, desde, dito}
-var encomendas: Array[Dictionary] = []          ## {item, n, moedas, ate, prazo, aceita}
+var encomendas: Array[Dictionary] = []          ## {item, n, moedas, selos, ate, prazo, aceita}
 var cartas: Array[Dictionary] = []              ## {de, qual: String, dia, lida, brinde}
 var loja: Array[Dictionary] = []                ## {tipo, id, moedas, cupons, resta}
 var festa: Dictionary = {}                      ## {id, porcoes, meta, venceu} no dia da festa
@@ -486,7 +487,12 @@ func _pedido_de(id: String) -> Dictionary:
 
 
 func _trocas_do_pedido(p: Dictionary) -> Dictionary:
-	return {item = Falas.do_item(_ajustes.itens()[p.item], p.n), n = p.n, moedas = p.moedas}
+	var i := _ajustes.itens()[p.item]
+	var nome := Falas.do_item(i, p.n)
+	var quem := _ajustes.morador(i.de)
+	if quem != null and not quem.nome in nome:  # "palhas trançadas da Mel": um precisa do outro, e a fala conta
+		nome += " %s %s" % [quem.de, quem.chama]
+	return {item = nome, n = p.n, moedas = p.moedas}
 
 
 ## Os baloes do pedido, para o bilhete da tela.
@@ -520,9 +526,9 @@ func _receber(itens: Dictionary) -> void:
 		_economia.mochila[id] += itens[id]
 
 
-## Encomenda grande da cidade: gasta um selo e o prazo comeca a contar.
+## Encomenda grande da cidade: gasta os `selos` dela (um a cada dez itens) e o prazo comeca a contar.
 func aceitar(i: int) -> bool:
-	if i < 0 or i >= encomendas.size() or encomendas[i].aceita or not _economia.gastar("selo", 1):
+	if i < 0 or i >= encomendas.size() or encomendas[i].aceita or not _economia.gastar("selo", encomendas[i].selos):
 		return false
 	encomendas[i].aceita = true
 	encomendas[i].ate = dia() + encomendas[i].prazo
@@ -795,7 +801,7 @@ func _semente_boa(sorte: RandomNumberGenerator) -> String:
 
 # ------------------------------------------------------------------ a virada
 ## Chamado uma vez por dia, com o relogio ja no dia novo. O que contar de manha:
-## {comeram: [{de, item, amou}], fizeram: [{de, item, n}], ajudas: [{de, tipo, ...}], chegou: quem esta no portao desde hoje, pediram: [ids],
+## {comeram: [{de, item, amou}], fizeram: [{de, item, n, ajudou: a quem, ou ""}], ajudas: [{de, tipo, ...}], chegou: quem esta no portao desde hoje, pediram: [ids],
 ## cartas: quantas novas, festa: id da festa de hoje, novidade}
 func virar(semente_da_partida: int) -> Dictionary:
 	conferir()
@@ -885,15 +891,41 @@ static func rende(n: int, amou: bool) -> int:
 	return 0 if n < 1 else [1, 1, 2, 2, 3][n - 1] + (1 if amou else 0)
 
 
+## Quem jantou trabalha. Quem ve que a pessoa ja tem bastante do que ele faz deixa so um (ou nada, se for demais), e passa o resto do dia ajudando
+## quem precisa do oficio dele e faz uma coisa que esta em falta: usar o que eles fazem e o que faz eles fazerem mais.
 func _trabalhar() -> Array[Dictionary]:
-	var r: Array[Dictionary] = []
+	var r: Dictionary[String, Dictionary] = {}
+	var folga: Array[String] = []
 	for id in estado:
 		var n := rende(nivel(id), estado[id].amou) if estado[id].comeu else 0
 		if n > 0:
-			var item := _ajustes.morador(id).produz
-			banca[item] = banca.get(item, 0) + n
-			r.append({de = id, item = item, n = n})
-	return r
+			if _guardado(id) >= BASTANTE:
+				n = 1 if _guardado(id) < BASTANTE * 2 else 0
+				folga.append(id)
+			r[id] = {de = id, item = _ajustes.morador(id).produz, n = n, ajudou = ""}
+	for id in folga:
+		var quem := ""
+		for x in r:
+			if x not in folga and not r.values().any(func(y: Dictionary) -> bool: return y.ajudou == x) \
+					and (Pedidos.PRECISA[x].has(r[id].item) or Pedidos.PRECISA[id].has(r[x].item)) \
+					and (quem == "" or _guardado(x) < _guardado(quem)):
+				quem = x
+		if quem != "":
+			r[id].ajudou = quem
+			r[quem].n += 1
+	for x: Dictionary in r.values():
+		if x.n == 0:
+			continue
+		banca[x.item] = banca.get(x.item, 0) + x.n
+	var lista: Array[Dictionary] = []
+	lista.assign(r.values())
+	return lista
+
+
+## Quanto a pessoa ja tem do que ele faz, contando o que ainda esta na banca.
+func _guardado(id: String) -> int:
+	var item := _ajustes.morador(id).produz
+	return _economia.total(item) + banca.get(item, 0)
 
 
 ## O que cada um faz alem do produto. `feito` = a Vila ja aplicou, e so contar; sem ele, quem aplica e o Mundo:
@@ -1176,7 +1208,7 @@ func de_dados(d: Variant) -> void:
 				ate = Mundo.numero(x.ate), premio = _itens(x.get("premio")), texto = Mundo.numero(x.get("texto"), -1), desde = Mundo.numero(x.get("desde")), dito = _sim(x.get("dito"))})
 	for x in _lista(d.get("encomendas"), ENCOMENDAS):
 		if _pede_direito(x):
-			encomendas.append({item = str(x.item), n = Mundo.numero(x.n), prazo = clampi(Mundo.numero(x.get("prazo")), 1, 9), moedas = maxi(0, Mundo.numero(x.get("moedas"))), ate = Mundo.numero(x.ate), aceita = _sim(x.get("aceita"))})
+			encomendas.append({item = str(x.item), n = Mundo.numero(x.n), prazo = clampi(Mundo.numero(x.get("prazo")), 1, 9), moedas = maxi(0, Mundo.numero(x.get("moedas"))), selos = clampi(Mundo.numero(x.get("selos"), 1), 1, 9), ate = Mundo.numero(x.ate), aceita = _sim(x.get("aceita"))})
 	if d.get("cartas") is Array:
 		cartas.clear()
 	for x in _lista(d.get("cartas"), CARTAS):
