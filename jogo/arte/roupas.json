@@ -84,7 +84,8 @@
     "Corpo_tronco",
     "Corpo_quadril"
    ],
-   "natural": "#F08FB0"
+   "natural": "#F08FB0",
+   "rodada": true
   },
   "capa_chuva": {
    "parte": "tronco",
@@ -93,7 +94,8 @@
     "Corpo_tronco",
     "Corpo_bracos"
    ],
-   "natural": "#F2B632"
+   "natural": "#F2B632",
+   "folga": 1.24
   },
   "jardineira": {
    "parte": "pernas",
@@ -118,7 +120,8 @@
    "esconde": [
     "Corpo_quadril"
    ],
-   "natural": "#9B6BC2"
+   "natural": "#9B6BC2",
+   "rodada": true
   },
   "botina": {
    "parte": "pes",
@@ -134,7 +137,8 @@
    "esconde": [
     "Corpo_pes"
    ],
-   "natural": "#3E8E5A"
+   "natural": "#3E8E5A",
+   "cano": true
   },
   "oculos": {
    "parte": "extra",
@@ -147,6 +151,160 @@
    "osso": "tronco",
    "esconde": [],
    "natural": "#C8472F"
+  },
+  "calca_oficina": {
+   "parte": "pernas",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_quadril",
+    "Corpo_pernas"
+   ],
+   "natural": "#5E7D96"
+  },
+  "bota_biqueira": {
+   "parte": "pes",
+   "osso": "pe_E",
+   "esconde": [
+    "Corpo_pes"
+   ],
+   "natural": "#A2452F",
+   "cano": true
+  },
+  "capacete_tatu": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#C98650"
+  },
+  "chinelo": {
+   "parte": "pes",
+   "osso": "pe_E",
+   "esconde": [],
+   "natural": "#F7C331"
+  },
+  "camisa_florida": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco"
+   ],
+   "natural": "#F08B3C",
+   "folga": 1.15
+  },
+  "chapeu_feira": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#D9417E"
+  },
+  "colete_croche": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_bracos"
+   ],
+   "natural": "#B9763A"
+  },
+  "calca_sino": {
+   "parte": "pernas",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_quadril",
+    "Corpo_pernas"
+   ],
+   "natural": "#2C8C86"
+  },
+  "casco_jabuti": {
+   "parte": "extra",
+   "osso": "tronco",
+   "esconde": [],
+   "natural": "#A8702F"
+  },
+  "colar_semente": {
+   "parte": "extra",
+   "osso": "tronco",
+   "esconde": [],
+   "natural": "#C8472F"
+  },
+  "casaco_bolsos": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_bracos"
+   ],
+   "natural": "#7F9150",
+   "folga": 1.22
+  },
+  "capa_guara": {
+   "parte": "extra",
+   "osso": "tronco",
+   "esconde": [],
+   "natural": "#DB6A2C"
+  },
+  "avental": {
+   "parte": "extra",
+   "osso": "tronco",
+   "esconde": [],
+   "natural": "#FBF0DC"
+  },
+  "tenis_asinha": {
+   "parte": "pes",
+   "osso": "pe_E",
+   "esconde": [
+    "Corpo_pes"
+   ],
+   "natural": "#4663A8"
+  },
+  "saia_petala": {
+   "parte": "pernas",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_quadril"
+   ],
+   "natural": "#EC5F92",
+   "rodada": true
+  },
+  "asas_arara": {
+   "parte": "extra",
+   "osso": "tronco",
+   "esconde": [],
+   "natural": "#2F7FD0"
+  },
+  "boina": {
+   "parte": "cabeca",
+   "osso": "chapeu",
+   "esconde": [],
+   "natural": "#5B62C4"
+  },
+  "calca_brejo": {
+   "parte": "pernas",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_quadril"
+   ],
+   "natural": "#6DAA3F"
+  },
+  "pantufa": {
+   "parte": "pes",
+   "osso": "pe_E",
+   "esconde": [
+    "Corpo_pes"
+   ],
+   "natural": "#B98F62"
+  },
+  "fantasia_onca": {
+   "parte": "tronco",
+   "osso": "tronco",
+   "esconde": [
+    "Corpo_tronco",
+    "Corpo_bracos",
+    "Corpo_quadril",
+    "Corpo_pernas"
+   ],
+   "natural": "#EBA23A",
+   "folga": 1.13
   }
  },
  "corpos": {
