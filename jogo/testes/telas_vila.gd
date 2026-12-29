@@ -597,6 +597,13 @@ func teste_caderno_terras() -> void:
 	_igual(p.escolhida, "sul", "escolheu")
 	await _apertar(p.reviver)
 	_certo(not m.terras.vivas.has("sul") and recados.size() == 1, "cara demais: diz por que nao: %s" % [recados])
+	await _apertar(p.pedacos["fazenda"])
+	await _apertar(p._lado.get_node(^"Construir"))
+	await _esperar(0.3)
+	_certo(jogo.construir.aberto and not c.visible, "construir numa terra viva")
+	jogo._fechar_paineis()
+	jogo._abrir_tela(&"caderno", {aba = &"terras", id = "sul"})
+	await _esperar(0.3)
 	if m.has_method(&"reviver"):
 		m.economia.moedas = 99999
 		p.escolher("sudeste")
@@ -611,6 +618,34 @@ func teste_caderno_terras() -> void:
 		_certo(p._momento != null, "e a tela comemora")
 		await _apertar(p._momento.botao_pronto())
 		_certo(p._momento == null and p.pedacos["sul"]._viva, "agora e verde")
+	_fechar()
+
+
+func teste_pintar() -> void:
+	var m := await _vila(["tucano", "capivara"])
+	if not VilaPintar.pode(m):                  # as regras de pintar ainda nao chegaram: o Teo nao oferece
+		await _conversar("tucano")
+		_certo(not _conversa().botoes.has(&"pintar"), "sem a regra, sem o botao")
+		_fechar()
+		return
+	E.dar(m, {"tinta": 0})
+	await _conversar("tucano")
+	var c := _conversa()
+	await _apertar(c.botoes[&"pintar"])
+	await _esperar(0.3)
+	var b: VilaPintar = c.bandejas[&"pintar"]
+	var q := m.vila.casa_de("capivara")
+	await _apertar(b.casas[q])
+	await _apertar(b.potes[2])
+	_certo(int(m.obras.em(q).get("cor", -1)) != 2 and "tinta" in recados[-1], "sem tinta nao pinta: %s" % [recados])
+	E.dar(m, {"tinta": 2})
+	b.encher()
+	await _quadros(3)
+	await _apertar(b.potes[2])
+	_igual([int(m.obras.em(q).cor), m.economia.total("tinta")], [2, 1], "pintou a casa escolhida, com uma tinta")
+	await _quadros(3)
+	await _apertar(b.potes[2])
+	_igual(m.economia.total("tinta"), 1, "da mesma cor nao gasta")
 	_fechar()
 
 

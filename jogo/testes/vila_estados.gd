@@ -198,6 +198,13 @@ static func cena(jogo: Node, nome: String) -> void:
 			jogo._abrir_tela(&"caderno", d)
 			if p.size() > 2 and p[2] == "abre":
 				(cad.paginas[&"cartas"] as VilaPagCartas).abrir_carta(1)
+			if p.size() > 2 and p[2] == "revive":   # precisa das regras de reviver; caderno-terras-revive-<quadros depois>
+				dar(m, {"muda": 99, "ferragem": 99, "palha": 99, "mapinha": 99}, 99999)
+				var g: VilaPagTerras = cad.paginas[&"terras"]
+				g.escolher("oeste")
+				g._reviver("oeste")
+				for i in int(p[3]) if p.size() > 3 else 0:
+					await t.process_frame
 
 
 ## Passa todos os baloes ate as escolhas.

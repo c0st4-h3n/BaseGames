@@ -82,7 +82,12 @@ func escolher(id: String) -> void:
 	_lado.add_child(f)
 	_lado.add_child(VilaPecas.ao_meio(Estilo.rotulo(d.get("nome", "A fazenda"), 42)))
 	if viva:
-		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto(_o_que_tem(id), 28, Estilo.CLARO, -1)))
+		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Onde tudo começou." if id == Terras.FAZENDA else "Viva de novo, e é sua.", 28, Estilo.CLARO, -1)))
+		var b := VilaPecas.botao("Construir aqui", "construir", VilaPecas.MEL, 330, 32)
+		b.name = "Construir"
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.pressed.connect(func() -> void: caderno.ir(&"construir", {onde = Grade.centro(t.area(id).get_center())}))
+		_lado.add_child(b)
 		return
 	if not t.alcanca(id):
 		var faltam: Array = (d.antes as Array).filter(func(x: String) -> bool: return not t.vivas.has(x)).map(func(x: String) -> String: return t.dados(x).nome)
@@ -98,12 +103,6 @@ func escolher(id: String) -> void:
 	VilaPecas.acender(reviver, _por_que_nao(id) == "", Estilo.VERDE)
 	reviver.pressed.connect(_reviver.bind(id))
 	_lado.add_child(reviver)
-
-
-func _o_que_tem(id: String) -> String:
-	if id == "fazenda":
-		return "Onde tudo começou."
-	return "Viva de novo, e é sua."
 
 
 ## As regras de reviver sao do mundo. Enquanto ele nao souber, a tela diz isso em vez de fingir.
@@ -126,23 +125,19 @@ func _reviver(id: String) -> void:
 	var p := pedacos[id]
 	p.brotar()
 	VilaChuva.soltar(caderno.voo, ["muda", "vila_coracao", "gota"], p.get_global_rect().get_center(), 18, 1.1, 54)
-	_momento = VilaMomento.new()
+	await get_tree().create_timer(Pedaco.BROTA + 0.35).timeout # primeiro se ve a terra ficar verde
+	if not is_visible_in_tree() or pedacos.get(id) != p:
+		return
 	var f := Estilo.icone("vila_terras", 270)
 	f.size = Vector2(270, 270)
-	var nome: String = mundo.terras.dados(id).nome
-	_momento.montar(f, nome + " voltou a viver!", [VilaPecas.ao_meio(VilaPecas.texto(frase, 31, Estilo.CLARO, 700))] if frase != "" else [], "Que bonito!")
-	var m := _momento
-	await get_tree().create_timer(Pedaco.BROTA + 0.35).timeout # primeiro se ve a terra ficar verde
-	if _momento != m or not is_visible_in_tree():
-		if is_instance_valid(m) and not m.is_inside_tree():
-			m.queue_free()
-		return
+	_momento = VilaMomento.new()
+	_momento.montar(f, "%s voltou a viver!" % mundo.terras.dados(id).nome, [VilaPecas.ao_meio(VilaPecas.texto(frase, 31, Estilo.CLARO, 700))] if frase != "" else [], "Que bonito!")
 	var fim := func() -> void:
 		if _momento != null and _momento.da_para_fechar():
 			_momento = null
 			VilaPecas.esvaziar(caderno.voo)
-	m.pronto.connect(fim)
-	caderno.por_cima(m, fim)
+	_momento.pronto.connect(fim)
+	caderno.por_cima(_momento, fim)
 	VilaChuva.soltar(caderno.voo, ["vila_coracao", "muda", "estrela"], caderno.size * Vector2(0.5, 0.42), 24, 1.3, 58)
 
 
@@ -234,8 +229,11 @@ class Pedaco extends Button:
 			draw_texture_rect(c, Rect2(size * 0.5 - Vector2.ONE * l * 0.5, Vector2.ONE * l), false)
 			return
 		var copa := _cor.darkened(0.28)
+		var k := clampf(_verde * 2.0 - 1.0, 0.0, 1.0) # as arvores nascem por ultimo
+		if k <= 0.0:
+			return
 		for i in 2 + int(size.x / 130.0):       # arvorezinhas
 			var p := Vector2(_sorte.randf_range(34, size.x - 34), _sorte.randf_range(44, size.y - 26))
-			draw_line(p, p + Vector2(0, -16), VilaPecas.MADEIRA_ESCURA, 8, true)
-			draw_circle(p + Vector2(0, -26), 17, copa.darkened(0.12), true, -1, true)
-			draw_circle(p + Vector2(-2, -29), 15, copa, true, -1, true)
+			draw_line(p, p + Vector2(0, -16 * k), VilaPecas.MADEIRA_ESCURA, 8, true)
+			draw_circle(p + Vector2(0, -26 * k), 17 * k, copa.darkened(0.12), true, -1, true)
+			draw_circle(p + Vector2(-2, -29 * k), 15 * k, copa, true, -1, true)
