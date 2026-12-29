@@ -416,8 +416,12 @@ func _desviar(id: String, v: Vizinho) -> void:
 			v.espera = 2
 	if v.desvio == Vector2.ZERO:
 		sei[id].travado = maxi(sei[id].travado - 1, 0)
-	elif not caminhos.livre(v.lugar() + v.desvio, 0.2) or not caminhos.livre(v.lugar() + v.desvio * 0.6 + f * 0.45, 0.2):
-		v.desvio = Vector2.ZERO
+	else:
+		v.desvio = v.desvio.limit_length(0.5)   # com gente dos dois lados, nao sai de vez do caminho
+		for x: Vector2 in [v.desvio, v.desvio * 0.6 + f * 0.45, v.desvio + f * 0.95]:
+			if not caminhos.livre(v.lugar() + x, 0.2):
+				v.desvio = Vector2.ZERO
+				break
 
 
 # ------------------------------------------------------------------ o que acontece em volta
