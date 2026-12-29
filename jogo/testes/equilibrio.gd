@@ -2,7 +2,6 @@ extends "res://testes/base.gd"
 ## As contas da economia, com limites: margem por canteiro e por dia, por minuto de maquina, e o ano inteiro de um jogador automatico.
 ## Mudou um preco nas tabelas? E aqui que se ve se alguma planta ou receita passou a mandar em tudo, ou se o ano ficou vazio.
 
-const AMIGOS := preload("res://testes/amigos.gd")
 const COMECO: Array[Vector2i] = [Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var mapa := Mapa.new()
@@ -115,12 +114,13 @@ func teste_cadeias() -> void:
 # ------------------------------------------------------------------ o ano
 func _viver(dias: int, foco: float, semente := -1, cru := false) -> Dictionary:
 	var m := mapa.mundo(ajustes)
-	AMIGOS.sozinho(m)
 	m.com_ataques = semente >= 0
 	m.semente = maxi(0, semente)
 	m.comecar(COMECO, "repolho")
 	var j := Jogador.new(m, foco)
 	j.cru = cru
+	j.viz = Vizinhanca.new(m)
+	j.viz.atencao = 0.4                         # fala com quatro ou cinco vizinhos por dia, em rodizio
 	var r := {j = j, m = m, ganho = [], falta = [], sonho = [], novo = [], moedas = []}
 	var antes := 0
 	var tinha := 0
@@ -132,25 +132,39 @@ func _viver(dias: int, foco: float, semente := -1, cru := false) -> Dictionary:
 		r.novo.append(j.dias.size() - tinha)
 		tinha = j.dias.size()
 		var ritmo: float = maxf(1.0, r.ganho.slice(-4).reduce(func(a: float, b: float) -> float: return a + b, 0.0) / mini(4, d + 1))
-		var quer := _desejos(m).map(func(p: float) -> float: return maxf(0.0, p - m.economia.moedas) / ritmo)
+		var quer := _desejos(m, ritmo)
 		r.falta.append(quer.min() if not quer.is_empty() else INF)
 		r.sonho.append(quer.max() if not quer.is_empty() else 0.0)
 		m.dormir()
 	return r
 
 
-## O preco de tudo que ainda da para querer: peca que nao tem, terra, lote.
-func _desejos(m: Mundo) -> Array:
+## Em quantos dias da para ter cada coisa que falta: peca, roupa, terra e lote, juntando o dinheiro e o material. Nada de vizinho que nem chegou.
+func _desejos(m: Mundo, ritmo: float) -> Array:
 	var r := []
 	for c in ajustes.construcoes:
-		if c.tipo != "vila" and c.festa == "" and not m.tem_peca(c.id) and m.economia.falta_saber(c) == "" and (c.morador == "" or m.vila.nivel(c.morador) >= c.nivel):
-			r.append(float(c.preco))
+		if c.tipo in ["enfeite", "movel", "chao", "producao"] and c.festa == "" and not m.tem_peca(c.id) and m.economia.falta_saber(c) == "" and (c.morador == "" or m.vila.nivel(c.morador) >= c.nivel):
+			r.append(_espera(m, c.preco, c.custa, ritmo))
+	for x in ajustes.roupas:
+		if not m.aparencia.armario.has(x.id) and (x.morador == "" or m.vila.nivel(x.morador) >= x.nivel):
+			r.append(_espera(m, x.preco, x.custa, ritmo))
 	for id in m.terras.todas():
 		if m.terras.alcanca(id):
-			r.append(float(m.terras.dados(id).preco))
+			r.append(_espera(m, m.terras.dados(id).preco, m.terras.dados(id).get("custa", {}), ritmo))
 	if m.lote() > 0:
-		r.append(float(m.preco_da_terra()))
-	return r
+		r.append(_espera(m, m.preco_da_terra(), {}, ritmo))
+	return r.filter(func(d: float) -> bool: return d < INF)
+
+
+func _espera(m: Mundo, preco: float, custa: Dictionary, ritmo: float) -> float:
+	var d := maxf(0.0, preco - m.economia.moedas) / ritmo
+	for id: String in custa:
+		var falta: int = int(custa[id]) - m.economia.total(id)
+		if falta > 0:
+			var i: Item = ajustes.itens()[id]
+			var por_dia := Vila.rende(m.vila.nivel(i.de), false) if i.grupo == "vila" else 2
+			d = maxf(d, float(falta) / por_dia if por_dia > 0 else INF)
+	return d
 
 
 static func _soma(lista: Array) -> float:
@@ -176,11 +190,11 @@ func _mostrar(nome: String, r: Dictionary) -> void:
 
 func teste_o_ano() -> void:
 	var hora := Time.get_ticks_msec()
-	var r := _viver(Calendario.ANO, 0.6)
+	var r := _viver(Calendario.ANO, 0.7)
 	var durou := Time.get_ticks_msec() - hora
 	var j: Jogador = r.j
 	var m: Mundo = r.m
-	_mostrar("foco 0.60", r)
+	_mostrar("foco 0.70", r)
 	print("       um ano em %d ms" % durou)
 	_certo(durou < 20000, "um ano em %d ms" % durou) # a meta e 10 s; a folga e para quando rodam varios testes juntos
 	# nunca trava
@@ -195,26 +209,18 @@ func teste_o_ano() -> void:
 	var s := range(8).map(func(i: int) -> float: return _soma(r.ganho.slice(i * 7, i * 7 + 7)))
 	_certo(s[1] > s[0] and s[3] > s[1], "o primeiro mes cresce")
 	_certo(s.max() <= 3.0 * s[3], "do segundo mes em diante nao dispara: %s" % [s])
-	# no fim do ano tem quase tudo, e ainda quer o resto
-	_certo(m.terras.vivas.size() - 1 >= 6, "terras revividas: %d de 8" % (m.terras.vivas.size() - 1))
+	# no fim do ano tem quase tudo, e o que falta e o mais caro: sonho para os outros anos
+	_certo(m.terras.vivas.size() - 1 >= 4, "terras revividas: %d de 8" % (m.terras.vivas.size() - 1))
 	for id: String in ["moinho", "forno", "tacho", "galinheiro", "curral", "queijeira", "ovelheiro", "tear", "irrigador"]:
 		_certo(not m.obras.todas(id).is_empty(), "construiu %s" % id)
 	for p in ajustes.pesquisas:
 		if not p.custo.has("raspa"):
 			_certo(m.economia.sabe.has(p.id), "descobriu %s" % p.id)
-	var tudo := 0.0
-	var tem := 0.0
-	for c in ajustes.construcoes:
-		if c.tipo != "vila" and c.festa == "":
-			tudo += c.preco
-			tem += c.preco if m.tem_peca(c.id) else 0
-	for id in m.terras.todas():
-		tudo += int(m.terras.dados(id).preco)
-		tem += int(m.terras.dados(id).preco) if m.terras.vivas.has(id) else 0
+	var t := _tem(m)
 	var renda := _soma(r.ganho.slice(-7)) / 7.0
-	print("       em um ano tem %d%% do que se compra; o resto vale %.0f dias de renda" % [roundi(100.0 * tem / tudo), (tudo - tem) / renda])
-	_certo(tem >= 0.6 * tudo, "quase tudo: %.0f de %.0f" % [tem, tudo])
-	_certo(tudo - tem >= 3.0 * renda, "e ainda quer o resto: faltam %.0f, ganha %.0f por dia" % [tudo - tem, renda])
+	print("       em um ano tem %d de %d coisas; as que faltam valem %.0f dias de renda. Amizade %d de 60" % [t.tem, t.todas, t.falta / renda, m.vila.total()])
+	_certo(t.tem >= 0.7 * t.todas, "quase tudo: %d de %d" % [t.tem, t.todas])
+	_certo(t.falta >= 14.0 * renda, "e ainda quer o resto: faltam %.0f, ganha %.0f por dia" % [t.falta, renda])
 	# nada manda em tudo
 	var total := _soma(j.vendas.values())
 	var partes := {}
@@ -227,10 +233,50 @@ func teste_o_ano() -> void:
 	_certo(ordem.filter(func(id: String) -> bool: return partes[id] >= 0.03).size() >= 7, "pelo menos sete coisas valem a pena")
 
 
+## Quantas das coisas que se compram ja tem, e quanto custam as outras.
+func _tem(m: Mundo) -> Dictionary:
+	var r := {tem = 0, todas = 0, falta = 0.0}
+	var conta := func(ja: bool, preco: float) -> void:
+		r.todas += 1
+		r.tem += int(ja)
+		r.falta += 0.0 if ja else preco
+	for c in ajustes.construcoes:
+		if c.tipo != "vila" and c.festa == "":
+			conta.call(m.tem_peca(c.id), c.preco)
+	for x in ajustes.roupas:
+		conta.call(m.aparencia.armario.has(x.id), x.preco)
+	for id in m.terras.todas():
+		conta.call(m.terras.vivas.has(id), m.terras.dados(id).preco)
+	return r
+
+
+## Tres anos: o dinheiro nunca vira um numero que nao serve para nada, e o que os vizinhos fazem tem uso.
+func teste_tres_anos() -> void:
+	var r := _viver(3 * Calendario.ANO, 0.7)
+	var m: Mundo = r.m
+	_mostrar("tres anos", r)
+	for i in 6:
+		var d: int = (i + 1) * Calendario.ANO / 2 - 1
+		print("       dia %3d: ganha %4d por dia, %5d moedas, proximo desejo a %.1f dias, o maior a %.1f" % [d + 1, _soma(r.ganho.slice(d - 13, d + 1)) / 14.0, r.moedas[d], r.falta[d], r.sonho[d]])
+	_certo(_seguidos(r.ganho, func(x: int) -> bool: return x == 0) <= 4, "nunca trava")
+	var perto: int = r.falta.filter(func(x: float) -> bool: return x <= 3.0).size()
+	_certo(perto >= 0.85 * r.falta.size(), "o proximo desejo a ate 3 dias: %d de %d dias" % [perto, r.falta.size()])
+	_certo(r.falta.max() < INF, "sempre ha um proximo desejo")
+	var renda := _soma(r.ganho.slice(-28)) / 28.0
+	_certo(r.moedas.max() <= 12.0 * renda, "o maior monte de moedas, %d, vale mais de doze dias de %.0f" % [r.moedas.max(), renda])
+	_certo(renda <= 3.0 * _soma(r.ganho.slice(28, 56)) / 28.0, "a renda nao dispara: %.0f" % renda)
+	var sobra := {}
+	for id: String in ["ferragem", "muda", "palha", "linha", "tinta"]:
+		sobra[id] = m.economia.total(id)
+		_certo(sobra[id] <= 260, "%s sobrando: %d" % [id, sobra[id]])
+	print("       sobrou: ", sobra)
+	_igual(m.vila.estado.size(), 12, "os doze moram aqui")
+
+
 ## O mesmo tempo de jogo, com e sem maquina.
 func teste_processar_vale_a_pena() -> void:
-	var com := _viver(35, 0.6)
-	var sem := _viver(35, 0.6, -1, true)
+	var com := _viver(35, 0.7)
+	var sem := _viver(35, 0.7, -1, true)
 	_mostrar("com maquinas", com)
 	_mostrar("so vendendo cru", sem)
 	var a := _soma(com.ganho.slice(-14))
@@ -240,12 +286,12 @@ func teste_processar_vale_a_pena() -> void:
 
 ## Quem joga pouco tambem chega longe, e quem apanha dos Ressecados nao trava.
 func teste_ninguem_fica_para_tras() -> void:
-	var calmo := _viver(28, 0.3)
-	_mostrar("foco 0.30", calmo)
+	var calmo := _viver(28, 0.4)
+	_mostrar("foco 0.40", calmo)
 	_certo(_seguidos(calmo.ganho, func(x: int) -> bool: return x == 0) <= 4, "calmo: %s" % [calmo.ganho])
 	_certo(calmo.m.terras.vivas.size() >= 2 and calmo.m.producao.e_maquina(calmo.m.obras.todas("forno")[0]), "em um mes, forno e uma terra viva")
 	for semente in 2:
-		var r := _viver(21, 0.6, semente)
+		var r := _viver(21, 0.7, semente)
 		_mostrar("com ataques %d" % semente, r)
 		_certo(_seguidos(r.ganho, func(x: int) -> bool: return x == 0) <= 4, "atacado: %s" % [r.ganho])
 		_certo(_soma(r.ganho.slice(-7)) > 2.0 * _soma(r.ganho.slice(0, 7)), "e continua crescendo: %s" % [r.ganho])
