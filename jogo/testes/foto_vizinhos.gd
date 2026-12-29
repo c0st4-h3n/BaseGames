@@ -22,7 +22,7 @@ static func povoar(jogo: Node3D, quem: Array, nivel := 2, dia := 20, coisas := C
 	for x in 7:
 		por(m, "caminho_pedra", Vector2(-0.5, 12.5 + x * 0.0) + Vector2(x - 3, 3.0))
 	for id: String in quem:
-		por(m, "casa_" + id, CASAS[id])
+		por(m, "casa_" + id, CASAS[id], jogo.cenario)
 	(load("res://testes/vila_estados.gd") as GDScript).morar(m, quem, nivel, dia)
 	for f: Array in Guia.PASSOS:
 		jogo.guia.feitos[f[0]] = 9
@@ -31,15 +31,25 @@ static func povoar(jogo: Node3D, quem: Array, nivel := 2, dia := 20, coisas := C
 
 
 ## Poe no lugar permitido mais perto do ponto.
-static func por(m: Mundo, id: String, onde: Vector2) -> void:
+## Casa procura onde nenhuma copa nem outra casa tampe a frente dela.
+static func por(m: Mundo, id: String, onde: Vector2, cenario: Cenario = null) -> void:
 	var lado := m.ajustes.construcao(id).lado
 	var melhor := Grade.NADA
 	var perto := INF
 	var q := Grade.quadrado(onde - Vector2.ONE * (lado - 1) * 0.5)
-	for y in range(-7, 8):
-		for x in range(-7, 8):
+	for y in range(-9, 10):
+		for x in range(-9, 10):
 			var p := q + Vector2i(x, y)
 			var d := Vector2(x, y).length()
+			if cenario != null and d < perto:
+				var c := Grade.centro(p) + Vector2.ONE * (lado - 1) * 0.5
+				for b in cenario.barreiras:
+					var e: Vector2 = b.centro - c
+					if absf(e.x) < 1.6 + b.meia.x and e.y > 0.5 and e.y < 5.0:
+						d += 2.5
+				for o: Dictionary in m.obras.feitas.values():
+					if o.lado.x == 3 and absf(Obras.meio(o).x - c.x) < 2.6 and absf(Obras.meio(o).y - c.y) < 5.5:
+						d += 3.0
 			if d < perto and m.impede(id, p) == "":
 				perto = d
 				melhor = p
@@ -83,6 +93,30 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 			batidas(int(a.get("espera", "200")))
 			if a.has("limpa"):
 				jogo.hud.hide()
+			if a.has("cada"):
+				await _cada(jogo, float(a.cada), a.saida)
+
+
+## Um retrato de cada vizinho, todos numa folha so. `metros` e a largura do que cabe em cada um.
+static func _cada(jogo: Node3D, metros: float, saida: String) -> void:
+	var ids: Array = jogo.vila_viva.gente.keys()
+	var folha := Image.create_empty(1600, 400 * ceili(ids.size() / 4.0), false, Image.FORMAT_RGB8)
+	for i in ids.size():
+		var v: Vizinho = jogo.vila_viva.gente[ids[i]]
+		camera(jogo, v.lugar(), metros * 2.2, 36.0)
+		for id: String in ids:
+			jogo.vila_viva._ver(id)
+		batidas(2)
+		for k in 3:
+			await jogo.get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var f := jogo.get_viewport().get_texture().get_image()
+		f.convert(Image.FORMAT_RGB8)
+		var lado := f.get_height()
+		f = f.get_region(Rect2i((f.get_width() - lado) / 2, 0, lado, lado))
+		f.resize(396, 396)
+		folha.blit_rect(f, Rect2i(0, 0, 396, 396), Vector2i(i % 4 * 400 + 2, i / 4 * 400 + 2))
+	folha.save_png(saida.replace(".png", "_cada.png"))
 
 
 static func _ponto(t: String) -> Vector2:

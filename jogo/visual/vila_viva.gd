@@ -388,8 +388,8 @@ func malha(nome: String) -> Mesh:
 
 
 func malha_do_item(id: String) -> Mesh:
-	var i: Dictionary = mundo.ajustes.itens().get(id, {})
-	return Acervo.malha(i.peca) if i.has("peca") else null
+	var i: Item = mundo.ajustes.itens().get(id)
+	return Acervo.malha(i.peca) if i != null and i.peca != "" else null
 
 
 func mudou_peca() -> void:
