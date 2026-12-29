@@ -103,9 +103,10 @@ func _conviver() -> void:
 	for id in DEPOIS:
 		if m.obras.todas(id).is_empty():
 			_guardar_para(m.ajustes.construcao(id).custa)
-	for id in m.terras.todas():
+	for id in m.terras.todas():                 # so a proxima terra, que e a mais barata
 		if not m.terras.vivas.has(id) and m.terras.alcanca(id):
 			_guardar_para(m.terras.dados(id).get("custa", {}))
+			break
 	viz.dia()
 	_gastar(minf(viz.segundos, _tempo))
 
@@ -323,6 +324,7 @@ func _cuidar_das_maquinas() -> bool:
 				m.carinho(o.q)
 			if m.acao_na_obra(o) in [&"pegar", &"abastecer"] and _vale_a_ida(o) and _gastar(PARADA):
 				m.pegar(o.q)
+				_pesquisar()                    # antes de a proxima maquina comer o queijo que a pesquisa pede
 				m.abastecer(o.q)
 				fez = true
 	if not fez and not m.producao.parada():
@@ -447,7 +449,7 @@ func _enfeitar() -> void:
 	for vez in 3:
 		var melhor: Construcao = null
 		for c in m.ajustes.construcoes:
-			if c.tipo in ["enfeite", "movel", "chao"] and not m.tem_peca(c.id) and m.falta_para(c.id) == "" and (melhor == null or c.preco < melhor.preco):
+			if c.tipo in ["enfeite", "movel", "chao"] and not m.tem_peca(c.id) and m.falta_para(c.id) == "" and _sobra_para(c.custa) >= 0 and (melhor == null or c.preco < melhor.preco):
 				melhor = c
 		if melhor == null or m.economia.moedas < melhor.preco + 60 + 4 * m.economia.terra or not m.comprar_peca(melhor.id):
 			break
@@ -458,6 +460,14 @@ func _enfeitar() -> void:
 	_enfeitou = m.relogio.dia
 
 
+## Quanto do material mais apertado sobra depois disto, sem contar o que esta guardado para maquina, pesquisa e terra.
+func _sobra_para(custa: Dictionary) -> int:
+	var n := 999
+	for id: String in custa:
+		n = mini(n, m.economia.total(id) - int(custa[id]) - (viz.guardar.get(id, 0) if viz != null else 0))
+	return n
+
+
 ## Quem ja tem um de cada continua enfeitando: por dia, ate dois a mais do que leva o material que esta sobrando, e uma mao de tinta.
 func _repetir() -> void:
 	for vez in 2:
@@ -466,8 +476,7 @@ func _repetir() -> void:
 		for c in m.ajustes.construcoes:
 			if c.unica or not c.tipo in ["enfeite", "movel", "chao"] or c.custa.is_empty() or not m.tem_peca(c.id) or m.falta_para(c.id) != "" or c.preco > (m.economia.moedas - 60 - 4 * m.economia.terra) / 8:
 				continue
-			var resta: int = c.custa.keys().map(func(x: String) -> int: return m.economia.total(x) - viz.guardar.get(x, 0) - int(c.custa[x])).min()
-			if resta >= 6 and repetidos.get(c.id, 0) < menos: # menos que isto nao e sobra
+			if _sobra_para(c.custa) >= 6 and repetidos.get(c.id, 0) < menos: # menos que isto nao e sobra
 				menos = repetidos.get(c.id, 0)
 				qual = c
 		if qual == null or not m.comprar_peca(qual.id):

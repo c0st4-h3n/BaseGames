@@ -1,7 +1,7 @@
 [
 {"id":"ovo","nome":"Ovo","plural":"ovos","grupo":"criacao","venda":14,"porcoes":1},
 {"id":"leite","nome":"Leite","plural":"garrafas de leite","grupo":"criacao","venda":24,"porcoes":1},
-{"id":"la","nome":"Lã","plural":"novelos de lã","grupo":"criacao","venda":36,"porcoes":0},
+{"id":"la","nome":"Lã","plural":"novelos de lã","grupo":"criacao","venda":33,"porcoes":0},
 {"id":"fuba","nome":"Fubá","plural":"sacos de fubá","grupo":"feito","venda":26,"porcoes":0},
 {"id":"farinha","nome":"Farinha","plural":"sacos de farinha","grupo":"feito","venda":32,"porcoes":0},
 {"id":"oleo","nome":"Óleo de girassol","plural":"garrafas de óleo","grupo":"feito","venda":34,"porcoes":0},
@@ -13,7 +13,7 @@
 {"id":"pizza","nome":"Pizza","plural":"pizzas","grupo":"feito","venda":260,"porcoes":4},
 {"id":"torta","nome":"Torta de morango","plural":"tortas de morango","grupo":"feito","venda":158,"porcoes":3},
 {"id":"queijo","nome":"Queijo","plural":"queijos","grupo":"feito","venda":72,"porcoes":2},
-{"id":"tecido","nome":"Tecido","plural":"rolos de tecido","grupo":"feito","venda":122,"porcoes":0},
+{"id":"tecido","nome":"Tecido","plural":"rolos de tecido","grupo":"feito","venda":104,"porcoes":0},
 {"id":"molho","nome":"Molho de tomate","plural":"potes de molho","grupo":"feito","venda":64,"porcoes":1},
 {"id":"geleia","nome":"Geleia de morango","plural":"potes de geleia","grupo":"feito","venda":66,"porcoes":2},
 {"id":"suco","nome":"Suco de uva","plural":"garrafas de suco de uva","grupo":"feito","venda":64,"porcoes":2},

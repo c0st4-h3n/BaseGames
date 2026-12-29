@@ -241,7 +241,7 @@ func _tem(m: Mundo) -> Dictionary:
 		r.tem += int(ja)
 		r.falta += 0.0 if ja else preco
 	for c in ajustes.construcoes:
-		if c.tipo != "vila" and c.festa == "":
+		if c.tipo not in ["vila", "defesa"] and c.festa == "": # aqui nao tem ataque: ninguem compra defesa
 			conta.call(m.tem_peca(c.id), c.preco)
 	for x in ajustes.roupas:
 		conta.call(m.aparencia.armario.has(x.id), x.preco)
