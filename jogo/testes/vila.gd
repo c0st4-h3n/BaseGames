@@ -2,7 +2,7 @@ extends "res://testes/base.gd"
 ## A vila so com as regras: quem chega, a amizade, a mesa, a banca, os pedidos, a loja, as festas, e um ano inteiro de vizinhanca.
 
 const TODOS := ["capivara", "tatu", "joao", "galinha", "angola", "vaca", "tamandua", "quati", "ovelha", "arara", "tucano", "sapo", "preguica", "onca", "jabuti", "lobo"]
-const SEM_ROUPA := ["joao", "galinha", "vaca", "ovelha"] ## ainda nao ha roupa de nivel 5 deles: em cada nivel vem enfeite ou movel
+const EM_TODO_NIVEL := ["joao", "galinha", "vaca", "ovelha"] ## estes trazem coisa nova em cada nivel; os outros pulam algum
 
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 
@@ -726,25 +726,23 @@ func teste_sempre_ha_novidade() -> void:
 
 
 # ------------------------------------------------------------------ o que a amizade libera
-## Cada um dos doze libera ao menos duas coisas ao longo dos niveis, e a sua roupa no nivel 5.
+## Cada um dos dezesseis libera ao menos duas coisas ao longo dos niveis, e a sua roupa no nivel 5.
 func teste_todo_vizinho_libera() -> void:
 	var m := _mundo(1)
 	var donos := {}
 	for mo in ajustes.moradores:
 		var tudo: Array = []
 		for n in range(1, Vila.PONTOS.size()):
-			_certo(mo.id not in SEM_ROUPA or not m.vila.libera(mo.id, n).is_empty(), "%s nivel %d nao libera nada" % [mo.id, n])
+			_certo(mo.id not in EM_TODO_NIVEL or not m.vila.libera(mo.id, n).is_empty(), "%s nivel %d nao libera nada" % [mo.id, n])
 			for x: Dictionary in m.vila.libera(mo.id, n):
 				_certo(x.nome != "" and x.id != "", "%s nivel %d: coisa sem nome" % [mo.id, n])
 				tudo.append(x)
 		_certo(tudo.size() >= 2, "%s libera so %d" % [mo.id, tudo.size()])
-		if mo.id in SEM_ROUPA:
-			continue
 		var no_5 := m.vila.libera(mo.id, 5).filter(func(x: Dictionary) -> bool: return x.tipo == "roupa")
 		_igual(no_5.size(), 1, "%s: roupa do nivel 5" % mo.id)
 		if not no_5.is_empty():
 			donos[no_5[0].id] = mo.id
-	_igual(donos.size(), 12, "uma roupa diferente para cada um")
+	_igual(donos.size(), 16, "uma roupa diferente para cada um")
 
 
 ## Nenhuma roupa pede coisa que nao existe, nem o que so um vizinho que ainda nem chegou sabe fazer.

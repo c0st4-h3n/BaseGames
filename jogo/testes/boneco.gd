@@ -42,10 +42,10 @@ func teste_tabelas_batem() -> void:
 		_certo(Boneco.pecas().has(f), "falta a ferramenta %s" % f)
 
 
-## Quarenta roupas, com as partes equilibradas; o que a tela le da ficha tem de existir.
-func teste_quarenta_roupas() -> void:
+## Quarenta e quatro roupas, com as partes equilibradas; o que a tela le da ficha tem de existir.
+func teste_quarenta_e_quatro_roupas() -> void:
 	var j := Boneco.dados()
-	_igual((j.roupas as Dictionary).size(), 40, "quantas roupas")
+	_igual((j.roupas as Dictionary).size(), 44, "quantas roupas")
 	var partes := {}
 	for id: String in j.roupas:
 		var r: Dictionary = j.roupas[id]

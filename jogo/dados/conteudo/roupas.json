@@ -40,7 +40,11 @@
 {"id":"boina","nome":"Boina de pintor","parte":"cabeca","preco":700,"custa":{"la":3,"linha":3,"tinta":5},"morador":"tucano","nivel":5,"cobre_cabelo":true},
 {"id":"calca_brejo","nome":"Calça pula-brejo","parte":"pernas","preco":740,"custa":{"tecido":3,"linha":4,"cancao":3},"morador":"sapo","nivel":5},
 {"id":"pantufa","nome":"Pantufa de preguiça","parte":"pes","preco":710,"custa":{"la":4,"linha":3,"palha":4},"morador":"preguica","nivel":5},
-{"id":"fantasia_onca","nome":"Fantasia de onça","parte":"tronco","preco":960,"custa":{"tecido":4,"la":2,"linha":5,"apito":3},"morador":"onca","nivel":5,"sem_pernas":true}
+{"id":"fantasia_onca","nome":"Fantasia de onça","parte":"tronco","preco":960,"custa":{"tecido":4,"la":2,"linha":5,"apito":3},"morador":"onca","nivel":5,"sem_pernas":true},
+{"id":"capacete_forno","nome":"Capacete de forno","parte":"cabeca","preco":800,"custa":{"tijolo":8,"la":2,"linha":2},"morador":"joao","nivel":5,"cobre_cabelo":true},
+{"id":"cesta_ovos","nome":"Mochila de ovos","parte":"extra","preco":860,"custa":{"ovo":8,"tecido":2,"linha":4},"morador":"galinha","nivel":5},
+{"id":"vestido_leiteria","nome":"Vestido de leiteria","parte":"tronco","preco":930,"custa":{"tecido":4,"linha":5,"leite":5},"morador":"vaca","nivel":5,"sem_pernas":true},
+{"id":"gorro_novelo","nome":"Gorro de novelo","parte":"cabeca","preco":790,"custa":{"la":8,"linha":3},"morador":"ovelha","nivel":5,"cobre_cabelo":true}
 ],
 "pele":["#FFE0C2","#F7C9A0","#E8AC7C","#CF8F5D","#B97A50","#8C5530","#683C22","#4A2A1A"],
 "cabelo":["raspado","curto","cacheado","black","trancas","coque","comprido","rabo"],

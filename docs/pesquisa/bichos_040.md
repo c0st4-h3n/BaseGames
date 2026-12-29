@@ -30,3 +30,10 @@ Quatro vizinhos novos (João, Filó, Mimosa e Dalva), os parentes e o golpe de m
 
 - Lido: a Godot guarda um valor por instância sem duplicar o material, até 16 por shader. [Godot 4.0](https://godotengine.org/article/godot-40-gets-global-and-instance-shader-uniforms)
 - Mudou: a família inteira usa uma malha e um material; só `tom` muda.
+
+**Roupa de amizade 5 dos quatro** (só resumos de busca, sem abrir as páginas)
+
+- Lido: o cesto cargueiro indígena vai nas costas, por alça. [Waturá](https://periodicos.usp.br/ra/article/download/46970/51327/57572)
+- Mudou: a mochila da Filó é um balaio trançado com alça, e os ovos aparecem por cima, que é de onde a câmera olha.
+- Lido: o chapéu de tricô do Kirby é o próprio novelo com as agulhas. [Knitting Needles](https://wikirby.com/wiki/Knitting_Needles). O vestido de leiteira tem manga bufante e avental. [Loja](https://www.anthropologie.com/milkmaid-dresses-curation)
+- Mudou: o gorro da Dalva é o novelo inteiro; no vestido da Mimosa, quem diz "vaca" é a barra malhada e o sino.
