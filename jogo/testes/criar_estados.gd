@@ -61,13 +61,56 @@ static func acoes(jogo: Node, quem: int) -> void:
 	jogo.hud.raiz.add_child(f)
 
 
-## criar=<cena>: acoes-<0..5>: folha das acoes · corpo, rosto, cabelo, roupa-<vaga>, nome, nome-teclado · gente-<0..5> · guarda-<vaga>, guarda-prova, guarda-pinta, guarda-pobre · loja-<vaga>, loja-prova, loja-tranca, loja-pobre · fim
+## O andar visto de tras, pose por pose, com roupa comprida e galocha: a barra nao pode deixar a bota furar.
+static func barra(jogo: Node) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1600, 720)
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	jogo.add_child(vp)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-50, 30, 0)
+	vp.add_child(sol)
+	var c := Camera3D.new()
+	c.projection = Camera3D.PROJECTION_ORTHOGONAL
+	c.size = 3.4
+	c.position = Vector3(3.6, 3.0, 10.0)
+	c.rotation_degrees = Vector3(-10, 0, 0)
+	c.environment = Environment.new()
+	c.environment.background_mode = Environment.BG_COLOR
+	c.environment.background_color = Color("cfe3b4")
+	c.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	c.environment.ambient_light_color = Color.WHITE
+	c.environment.ambient_light_energy = 0.6
+	vp.add_child(c)
+	for l in 2:
+		for i in 8:
+			var b := Boneco.new()
+			b.position = Vector3(i * 1.03, 1.7 - 1.6 * l, 0)
+			b.rotation.y = PI + 0.5
+			b.scale = Vector3.ONE * 0.95
+			vp.add_child(b)
+			b.montar()
+			b.vestir({corpo = 0 if i < 8 else 1, cabelo = 0, veste = {cabeca = "", tronco = "camiseta" if l == 0 else "vestido", pernas = "saia" if l == 0 else "", pes = "galocha", extra = ""}})
+			b.tocar(&"andar")
+			b.pose(i)
+	var f := TextureRect.new()
+	f.texture = vp.get_texture()
+	f.set_anchors_preset(Control.PRESET_FULL_RECT)
+	jogo.hud.raiz.add_child(f)
+
+
+## criar=<cena>: barra · acoes-<0..5>: folha das acoes · corpo, rosto, cabelo, roupa-<vaga>, nome, nome-teclado · gente-<0..5> · guarda-<vaga>, guarda-prova, guarda-pinta, guarda-pobre · loja-<vaga>, loja-prova, loja-tranca, loja-pobre · fim
 static func cena(jogo: Node, nome: String) -> void:
 	var m: Mundo = jogo.mundo
 	var a := m.aparencia
 	var p := nome.split("-")
 	var q := p[1] if p.size() > 1 else ""
 	var t := jogo.get_tree()
+	if p[0] == "barra":
+		barra(jogo)
+		return
 	if p[0] in ["acoes", "gestos"]:
 		jogo.set_meta(&"mais", p[0] == "gestos")
 		await acoes(jogo, int(q))

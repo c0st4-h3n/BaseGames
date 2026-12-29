@@ -12,6 +12,7 @@ const INICIAL := {
 const DO_CORPO: Array[String] = ["Corpo_cabeca", "Corpo_maos", "Corpo_bracos", "Corpo_tronco", "Corpo_quadril", "Corpo_pernas", "Corpo_pes"]
 const PARTES: Array[String] = ["cabeca", "tronco", "pernas", "pes", "extra"]
 const SOLTA := Vector3(0.0, 0.10, 0.08)         ## onde a peca do Acervo fica, a partir do osso da mao
+const BARRA := {1: "pe_D", 5: "pe_E"}           ## poses do andar em que o cano da galocha furaria a saia, e o pe que sobe
 const FERRAMENTAS: Array[String] = ["Enxada", "Regador", "Saquinho", "Lanterna", "Martelo", "Cesta"]
 
 static var _pecas: Dictionary[String, Array] = {}       ## nome -> [malha, amarracao]
@@ -23,6 +24,7 @@ var _player: AnimationPlayer
 var _vagas: Dictionary[String, MeshInstance3D] = {}     ## um no por lugar: trocar de roupa so troca a malha
 var _solta: MeshInstance3D                      ## peca do Acervo na mao; so nasce se alguem segurar uma
 var _escala: Dictionary[int, Vector3] = {}      ## osso -> quanto o tipo de corpo estica
+var _aperta := false                            ## galocha com saia ou vestido: o cano baixa um pouco nas poses de BARRA
 var _anim := &""
 var _pose := 0.0
 var _rosto := [false, false]
@@ -111,6 +113,7 @@ func vestir(a: Dictionary) -> void:
 	_por("Cabelo", "Cabelo_" + cabelo + ("_chapeu" if cobre else ""), fios)
 	_vagas["Olhos"].set_instance_shader_parameter(&"tom", fios)          # a sobrancelha vem junto
 	rosto(_rosto[0], _rosto[1])
+	_aperta = veste.pes == "galocha" and (veste.pernas == "saia" or sem_pernas)
 	# corpo e a folga do chapeu sao escala de osso, posta depois de cada pose
 	_escala.clear()
 	var corpo: Dictionary = dados().corpos[_nome(t.corpo, aparencia.corpo)]
@@ -173,6 +176,10 @@ func pose(n: float) -> void:
 	_player.seek((k + 0.5) / POSES_POR_SEGUNDO, true)
 	for b in _escala:
 		_esqueleto.set_bone_pose_scale(b, _esqueleto.get_bone_pose_scale(b) * _escala[b])
+	if _aperta:
+		for i: int in BARRA:
+			var pe := _esqueleto.find_bone(BARRA[i])
+			_esqueleto.set_bone_pose_scale(pe, _escala.get(pe, Vector3.ONE) * (0.78 if _anim == &"andar" and int(k) == i else 1.0))
 	if _olhar != Vector2.ZERO:
 		_esqueleto.set_bone_pose_rotation(_cabeca, _esqueleto.get_bone_pose_rotation(_cabeca) * Quaternion(Vector3.UP, _olhar.x) * Quaternion(Vector3.RIGHT, _olhar.y))
 
