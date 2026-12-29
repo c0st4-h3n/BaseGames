@@ -1,7 +1,7 @@
 extends Node
 ## Testes sem tela. Uso: godot --headless --fixed-fps 60 --path jogo res://testes/rodar.tscn [-- so=salvar]
 
-const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "dez_dias", "revisao", "folego", "da_prova", "textos", "pecas_da_roca"]
+const ARQUIVOS := ["regras", "fabrica", "partida", "ataque", "combate", "salvar", "jogo", "telas", "dez_dias", "revisao", "folego", "da_prova", "textos", "pecas_da_roca", "vila", "casa_e_roupa", "falas"]
 
 
 func _ready() -> void:
