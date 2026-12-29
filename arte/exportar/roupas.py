@@ -71,7 +71,7 @@ def dir_aro(x, y, z): return V(ARO[:3, :3] @ np.array([x, y, z], float))
 # ------------------------------------------------------------------ cabeca (osso chapeu)
 def chapeu_palha():
     out = lata(H_((.98, .0), (1.37, -.035), (1.555, .075), (1.535, .15), (1.35, .06), (1.0, .11)), 22, cor='palha', M=ARO, nome='aba')
-    return out + lata(H_((1.0, .075), (1.08, .095), (1.058, .325), (.978, .345), (.965, .50), (.82, .735), (.42, .81), (0, .775)), 22, cor=lambda i, j: 'tinge' if i < 3 else 'palha', M=ARO, nome='copa')
+    return out + lata(H_((1.0, .075), (1.08, .095), (1.058, .325), (.978, .345), (.965, .50), (.82, .735), (.42, .81), (0, .775)), 21, cor=lambda i, j: 'tinge' if i < 3 else 'palha', M=ARO, nome='copa')
 
 
 def bone():
@@ -155,8 +155,8 @@ def gola(cor='tinge2'): return lata(C_((.44, .485), (.52, .54), (.74, .493), (.7
 def camisa_xadrez():
     faixa = lambda cols, fil: lambda i, j: ('tinge', 'tinge3', 'tinge4')[(j % 4 == 1 if cols else False) + (i in fil)]
     out = lata(C_((0, .015), (.965, .015), (.98, .075), (1.0, .135), (1.0, .235), (.985, .30), (.90, .405), (.46, .505)), 16, (1, PROF, 1), faixa(True, (2, 4)), nome='xadrez') + gola()
-    out.append(placa(lambda u, v: (u * .021, -(CC * PROF * (1.005 if v < .6 else 1.005 - .22 * (v - .6) / .4)) , .02 + .42 * v), 1, 4, -.010, 'tinge2', 'carcela'))
-    return out + [botao((0, -CC * PROF * k - .012, z), (0, -1, q), .017, 'branco_pano', .5, 6) for z, k, q in ((.13, 1.005, 0), (.25, 1.005, 0), (.355, .93, .4))]
+    out.append(placa(lambda u, v: (u * .021, -CC * PROF * np.interp(v, (0, .3, .6, 1), (.965, .985, 1.005, .785)) , .02 + .42 * v), 1, 4, -.010, 'tinge2', 'carcela'))
+    return out + [botao((0, -CC * PROF * k - .012, z), (0, -1, q), .017, 'branco_pano', .5, 6) for z, k, q in ((.13, .945, 0), (.25, 1.005, 0), (.355, .93, .4))]
 
 
 def camiseta_listrada():
@@ -165,26 +165,26 @@ def camiseta_listrada():
 
 
 def sueter():
-    out = lata(C_((0, .02), (.99, .02), (1.02, .06), (1.0, .10), (1.0, .235), (1.005, .315), (.90, .425), (.46, .505)), 16, (1, PROF, 1), lambda i, j: ('tinge2' if j % 2 else 'tinge') if i in (1, 2) else ('branco_pano' if j % 2 else 'tinge2') if i == 4 else 'tinge', nome='trico')
+    out = lata(C_((0, .02), (.93, .02), (.97, .06), (1.0, .10), (1.0, .235), (1.005, .315), (.90, .425), (.46, .505)), 16, (1, PROF, 1), lambda i, j: ('tinge2' if j % 2 else 'tinge') if i in (1, 2) else ('branco_pano' if j % 2 else 'tinge2') if i == 4 else 'tinge', nome='trico')
     return out + lata(C_((.42, .47), (.70, .475), (.76, .52), (.66, .565), (.44, .56)), 14, (1, PROF, 1), lambda i, j: 'tinge2' if j % 2 else 'tinge', nome='gola')
 
 
 def calcola(cor, barra, n=8):
-    p = [(a_ * 1.0, -.085), (a_ * 1.42, -.055), (.185, .125), (.176, .157), (a_ * .9, .115)]; return lambda: lata(p, n, (1, .98, 1), lambda i, j: barra if i == 2 else cor, nome='calcola', suave=75)
+    p = [(0, -.110), (a_ * 1.0, -.085), (a_ * 1.42, -.055), (.185, .140), (.174, .174), (a_ * .9, .130)]; return lambda: lata(p, n, (1, .98, 1), lambda i, j: barra if i == 3 else cor, nome='calcola', suave=75)
 
 
 # Saia de verdade nao da para prender em osso: de pe ela e uma roda presa na cintura, com calcola por baixo; sentado ou agachado, o jogo troca pela
 # versao `_sentada`, em que cada metade vai deitada em cima da sua perna. Trocar a peca de massa entre uma pose e outra e truque antigo de stop motion.
-AGACHADOS = ('plantar', 'colher', 'sentar', 'carinho', 'consertar')
+AGACHADOS = ('plantar', 'colher', 'sentar', 'carinho')
 
 
-def sino(r=.262, z1=.125, barra='tinge2', cor='tinge', n=12, onda=.045):
+def sino(r=.262, z1=.125, barra='tinge2', cor='tinge', n=10, onda=.045):
     """Pano redondo em volta de uma perna: a calcola, ou metade da saia sentada."""
-    p = [(a_ * 1.0, -.085), (a_ * 1.42, -.055), (r * .82, .02), (r, z1 - .02), (r * 1.005, z1 + .008), (r * .90, z1 + .012), (a_ * .9, z1 - .03)]
-    return lambda: lata(p, n, (1, .98, 1), lambda i, j: barra if i in (3, 4) else cor, onda=lambda i, j: 1 if i < 2 or i > 5 else 1 + (onda if j % 2 else -onda) * min(1, i / 3), nome='sino', suave=75)
+    p = [(0, -.110), (a_ * 1.0, -.085), (a_ * 1.42, -.055), (r * .82, .02), (r, z1 - .02), (r * 1.005, z1 + .008), (r * .90, z1 + .012), (a_ * .9, z1 - .03)]
+    return lambda: lata(p, n, (1, .98, 1), lambda i, j: barra if i in (4, 5) else cor, onda=lambda i, j: 1 if i < 3 or i > 6 else 1 + (onda if j % 2 else -onda) * min(1, (i - 1) / 3), nome='sino', suave=75)
 
 
-def roda(barra='tinge2', topo=.105, n=20): return lata([(0, -.02), (CC * 1.44, -.052), (CC * 1.54, -.062), (CC * 1.52, -.028), (CC * 1.44, .045), (CC * 1.08, topo)], n, (1, .94, 1), lambda i, j: barra if i in (1, 2) else 'tinge', onda=lambda i, j: (1.04 if j % 2 else .95) if 0 < i < 4 else 1, nome='roda', suave=80)
+def roda(barra='tinge2', topo=.105, n=20): return lata([(0, -.02), (CC * 1.44, -.052), (CC * 1.54, -.062), (CC * 1.52, -.028), (CC * 1.44, .045), (CC * .94, topo + .010)], n, (1, .94, 1), lambda i, j: barra if i in (1, 2) else 'tinge', onda=lambda i, j: (1.04 if j % 2 else .95) if 0 < i < 4 else 1, nome='roda', suave=80)
 
 
 def vestido(sentada=False):
@@ -212,7 +212,7 @@ def jardineira():
 
 
 def perna_calca(r0, r1, z1, n=10, barra=0., cor_barra='tinge2'):
-    p = [(r0 * .74, -r0 * .62), (r0, 0), (r1, z1)] + ([(r1 + barra, z1), (r1 + barra, z1 + .035), (r1 * .78, z1 + .040)] if barra else [(r1 * .72, z1 + r1 * .5)]); return lambda: lata(p, n, cor=lambda i, j: cor_barra if barra and i >= 3 else 'tinge', nome='perna')
+    p = [(0, -r0 * .86), (r0 * .74, -r0 * .62), (r0, 0), (r1, z1)] + ([(r1 + barra, z1), (r1 + barra, z1 + .035), (r1 * .78, z1 + .040)] if barra else [(r1 * .72, z1 + r1 * .5)]); return lambda: lata(p, n, cor=lambda i, j: cor_barra if barra and i >= 4 else 'tinge', nome='perna')
 
 
 def bermuda():
@@ -222,7 +222,7 @@ def bermuda():
 
 
 def saia(sentada=False):
-    out = (lata(C_((0, -.06), (.84, -.056), (1.085, .055), (1.06, .10)), 16, (1, PROF, 1), nome='quadril') if sentada else roda()) + lata(C_((1.0, .095), (1.10, .10), (1.095, .148), (.97, .152)), 18, (1, PROF, 1), 'tinge2', nome='cos')
+    out = (lata(C_((0, -.06), (.84, -.056), (1.085, .055), (1.06, .10)), 14, (1, PROF, 1), nome='quadril') if sentada else roda()) + lata(C_((1.0, .095), (1.10, .10), (1.095, .148), (.97, .152)), 16, (1, PROF, 1), 'tinge2', nome='cos')
     return out + [botao((CC * .55, -CC * PROF * .95, .124), (.5, -1, 0), .022, 'branco_pano', .5, 7)]
 
 
@@ -249,7 +249,7 @@ def cabedal(): return bola_lisa(a_ * 1.35, (0, -a_ * .55, a_ * 1.02), (1, 1.5, .
 
 
 def botina():
-    out = [sola(), cabedal()] + lata([(a_ * 1.0, a_ * 1.50), (a_ * 1.11, a_ * 1.60), (a_ * 1.11, a_ * 1.86), (a_ * .95, a_ * 1.92)], 9, cor='tinge2', nome='cano')
+    out = [sola(), cabedal()] + lata([(a_ * 1.0, a_ * 1.50), (a_ * 1.11, a_ * 1.60), (a_ * 1.11, a_ * 1.86), (a_ * .95, a_ * 1.92)], 8, cor='tinge2', nome='cano')
     for k in range(2): y, z = -a_ * (1.02 + k * .46), a_ * (2.17 - k * .10); out.append(placa(lambda u, v, y=y, z=z: (u * a_ * .42, y - (v - .5) * .017, z - (v - .5) * .005 - .010 * u * u), 1, 1, -.016, 'branco_pano', 'cadarco'))
     return out
 

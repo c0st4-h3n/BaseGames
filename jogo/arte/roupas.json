@@ -373,7 +373,7 @@
    "laco": false,
    "na_mao": "Martelo",
    "boca_aberta": false,
-   "sentada": true
+   "sentada": false
   },
   "lanterna": {
    "poses": 10,

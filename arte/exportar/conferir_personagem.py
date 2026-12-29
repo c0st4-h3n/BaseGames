@@ -74,7 +74,8 @@ def crus():
     ruim(all(s['interpolation'] == 'STEP' for a in D['animations'] for s in a['samplers']), 'animacao sem degrau'); ruim(list(ANIM) == GESTOS, 'gestos', list(ANIM))
     por = {p: [i for i in PARTE if PARTE[i]['parte'] == p] for p in T['parte']}; pior = (0,)
     base = max(tri('Olhos_' + o) for o in T['olhos']) + max(tri(b) for b in ('Boca_sorriso', 'Boca_aberta')) + max(tri('Marca_' + m) for m in T['marca'] if m != 'nada') + max(map(tri, FERRAMENTAS)); extra = max(por['extra'], key=lambda i: tri('Roupa_' + i))
-    for ca, tr, pe, ps, cab in itertools.product(por['cabeca'] + [''], por['tronco'] + [''], por['pernas'] + [''], por['pes'] + [''], T['cabelo']): n = sum(tri(x) for x in visivel([ca, tr, pe, ps, extra], cab, rosto=())) + base; pior = max(pior, (n, ca, tr, pe, ps, extra, cab))
+    for ca, tr, pe, ps, cab in itertools.product(por['cabeca'] + [''], por['tronco'] + [''], por['pernas'] + [''], por['pes'] + [''], T['cabelo']):
+        for g in ('parado', 'sentar'): n = sum(tri(x) for x in visivel([ca, tr, pe, ps, extra], cab, rosto=(), gesto=g)) + base; pior = max(pior, (n, ca, tr, pe, ps, extra, cab, g))
     ini = sum(tri(x) for x in visivel(['chapeu_palha', 'camiseta', 'jardineira', 'botina'], 'curto', 'Enxada')) + tri('Marca_bochecha'); print(f'  vestido mais pesado de todos: {pior} de {LIMITE}; conjunto do comeco com a enxada: {ini}'); ruim(pior[0] <= LIMITE, 'vestido pesado', pior)
 
 
@@ -94,10 +95,26 @@ def malha(nomes, M):
 LADOS = [('braco_E', 'antebraco_E'), ('braco_D', 'antebraco_D')]
 
 
+def repartir(p, vezes=2):
+    """A mesma peca com cada triangulo em quatro: a perna tem poucos e compridos, e a barra corta no meio deles."""
+    v, j, t = p['v'], p['j'], p['t']
+    for _ in range(vezes):
+        m = [(v[t[:, a]] + v[t[:, b]]) / 2 for a, b in ((0, 1), (1, 2), (2, 0))]; n = len(t); k = len(v); i = np.arange(n); x, y, z = k + i, k + n + i, k + 2 * n + i
+        v = np.concatenate([v] + m); j = np.concatenate([j] + [j[t[:, 0]]] * 3); t = np.concatenate([np.stack(q, 1) for q in ((t[:, 0], x, z), (x, t[:, 1], y), (z, y, t[:, 2]), (x, y, z))])
+    return dict(p, v=v, j=j, t=t)
+
+
 def furos(veste, cabelo='curto', corpo='normal', gestos=GESTOS):
+    guarda = PECA['Corpo_pernas']; PECA['Corpo_pernas'] = repartir(guarda)
+    try: return _furos(veste, cabelo, corpo, gestos)
+    finally: PECA['Corpo_pernas'] = guarda
+
+
+def _furos(veste, cabelo, corpo, gestos):
     """A pele que fica por baixo do pano (braco na manga, perna na saia ou na calca) e, em alguma pose, passa para o lado de fora dele:
     da para ver a face, o pano que a tapava nao esta mais por cima e aparece logo embaixo. Devolve {parte: (cm2, gesto, pose)} do pior caso.
-    Braco encostado na barriga, queixo na gola e bota erguida encostando na calca ou na saia nao contam: e massa encostando em massa."""
+    Braco encostado na barriga, queixo na gola e bota erguida encostando na calca ou na saia nao contam: e massa encostando em massa.
+    Canela abaixo da barra tambem nao: por baixo da saia ou da bermuda ela aparece mesmo."""
     Dv = [V(d) for d in direcoes(40)]; pior = {}; nome_osso = [n for n, _ in sorted(OSSO.items(), key=lambda x: x[1])]; M0 = ossos('parado', corpo)[0]; prontos = {}
     def so(x, quero): return np.array([quero(nome_osso[j]) for j in PECA[x]['j'][PECA[x]['t'][:, 0]]])
     def da(x, *partes): i = x[6:].replace('_sentada', ''); return x.startswith('Roupa_') and PARTE[i]['parte'] in partes
@@ -114,7 +131,8 @@ def furos(veste, cabelo='curto', corpo='normal', gestos=GESTOS):
         for dentro, pano, longe in grupos:
             P = arvore(pano, M0)
             if P is None: continue
-            for x, m in dentro: c, fn, _ = faces(x, m, M0); out.append((x, m, [i for i in range(len(c)) if (lambda h: h[0] is not None and h[1].dot(V(fn[i])) > 0)(P.ray_cast(V(c[i] + fn[i] * 1e-3), V(fn[i]), longe))], pano, longe))
+            barra = min([vestir(r, M0)[np.unique(PECA[r]['t'][m & so(r, lambda o: o.startswith('perna'))]), 1].min() for r, m in pano if (m & so(r, lambda o: o.startswith('perna'))).any()] or [0]) if dentro and dentro[0][0] == 'Corpo_pernas' else -9
+            for x, m in dentro: c, fn, _ = faces(x, m, M0); out.append((x, m, [i for i in range(len(c)) if c[i][1] > barra + .015 and (lambda h: h[0] is not None and h[1].dot(V(fn[i])) > 0)(P.ray_cast(V(c[i] + fn[i] * 1e-3), V(fn[i]), longe))], pano, longe))
         return out
     for g in gestos:
         nomes = visivel(veste, cabelo, gesto=g); lista = prontos.setdefault(tuple(nomes), None) or preparar(nomes); prontos[tuple(nomes)] = lista
