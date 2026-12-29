@@ -64,7 +64,7 @@
 {"id":"lanterna_papel","nome":"Lanterna de papel","texto":"Leve como o vento.","tipo":"enfeite","preco":110,"morador":"ovelha","nivel":3,"custa":{"tinta":1,"linha":1},"peca":"Lanterna_papel","luz":true,"grupo":"luz","cores":true},
 {"id":"fogueira","nome":"Fogueira","texto":"Senta que lá vem história.","tipo":"enfeite","estacao":3,"preco":200,"peca":"Fogueira","luz":true,"grupo":"luz"},
 {"id":"vela_abobora","nome":"Abóbora de vela","texto":"Sorri de noite.","tipo":"enfeite","estacao":2,"preco":110,"peca":"Vela_abobora","luz":true,"grupo":"luz"},
-{"id":"fonte","nome":"Fonte","texto":"O barulhinho acalma.","tipo":"enfeite","preco":7650,"custa":{"pedra":24,"tijolo":8,"mapinha":5},"peca":"Fonte","lado":2,"grupo":"agua","cores":true},
+{"id":"fonte","nome":"Fonte","texto":"O barulhinho acalma.","tipo":"enfeite","preco":7650,"custa":{"pedra":24,"mapinha":5},"peca":"Fonte","lado":2,"grupo":"agua","cores":true},
 {"id":"poco","nome":"Poço","texto":"Faça um pedido.","tipo":"enfeite","preco":2750,"morador":"joao","nivel":5,"custa":{"pedra":20,"tijolo":6},"peca":"Poco","grupo":"agua","cores":true},
 {"id":"laguinho","nome":"Laguinho","texto":"O Sapo já marcou lugar.","tipo":"enfeite","preco":3650,"custa":{"pedra":12,"muda":8},"peca":"Laguinho","lado":2,"morador":"sapo","nivel":1,"grupo":"agua"},
 {"id":"espantalho","nome":"Espantalho","texto":"Faz companhia para a roça.","tipo":"enfeite","preco":20,"grupo":"bichos","peca":"Espantalho"},
