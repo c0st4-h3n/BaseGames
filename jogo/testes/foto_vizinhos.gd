@@ -82,6 +82,11 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 	match nome:
 		"poses": _poses(jogo, a)
 		"chegada": await _chegada(jogo, a)      # partida nova: ela vem de fora do portao, e a espera vista de varios lados
+		"pronta":                               # com amostra=0..3: a vila pronta, na hora `h`, com quem mora nela andando
+			hora(jogo, float(a.get("h", "0.5")))
+			camera(jogo, _ponto(a.get("em_vista", "3,18")), float(a.get("largura", "15.8")))
+			jogo.hud.hide()
+			batidas(int(a.get("espera", "240")))
 		"hora":                                 # hora=0.35 olha=x,y largura=15.8 espera=200 dia=20
 			var quem: Array = Array((a.quem as String).split(",")) if a.has("quem") else TODOS.duplicate()
 			quem.erase(a.get("porta", ""))
