@@ -1,18 +1,19 @@
 class_name Calendario
 extends RefCounted
-## Semana, estacao, ano, festa e feira, tudo a partir do numero do dia. O dia 1 e segunda, primeiro da primavera do ano 1.
+## Que dia e hoje: semana, estacao, ano, festa e feira. So contas, sem guardar nada. O dia 1 e uma segunda de primavera.
+
+enum { PRIMAVERA, VERAO, OUTONO, INVERNO }
 
 const SEMANA := 7
-const ESTACAO := 14                             ## dias em cada estacao
+const ESTACAO := 14                             ## dias
 const ANO := 56
+const SABADO := 5                               ## 0 = segunda
 
 
-## 0 = segunda, 6 = domingo.
 static func dia_da_semana(dia: int) -> int:
 	return posmod(dia - 1, SEMANA)
 
 
-## 0 = primavera, 1 = verao, 2 = outono, 3 = inverno.
 static func estacao(dia: int) -> int:
 	return posmod(dia - 1, ANO) / ESTACAO
 
@@ -23,10 +24,10 @@ static func dia_da_estacao(dia: int) -> int:
 
 
 static func ano(dia: int) -> int:
-	return maxi(0, dia - 1) / ANO + 1
+	return maxi(dia - 1, 0) / ANO + 1
 
 
-## A linha de calendario.json da festa de hoje, ou vazio.
+## A linha de calendario.json da festa deste dia, ou vazio. Nao mudar o que volta.
 static func festa(dia: int) -> Dictionary:
 	for f: Dictionary in Ajustes.calendario().festas:
 		if int(f.estacao) == estacao(dia) and int(f.dia) == dia_da_estacao(dia):
@@ -34,6 +35,19 @@ static func festa(dia: int) -> Dictionary:
 	return {}
 
 
-## Sabado tem feira.
 static func feira(dia: int) -> bool:
-	return dia_da_semana(dia) == 5
+	return dia_da_semana(dia) == SABADO
+
+
+## Quantos dias esta estacao ainda tem, contando hoje.
+static func restam(dia: int) -> int:
+	return ESTACAO - dia_da_estacao(dia) + 1
+
+
+## A linha de calendario.json desta estacao: nome, cores e o que cai do ceu.
+static func da_estacao(dia: int) -> Dictionary:
+	return Ajustes.calendario().estacoes[estacao(dia)]
+
+
+static func nome_do_dia(dia: int) -> String:
+	return Ajustes.calendario().dias_da_semana[dia_da_semana(dia)]
