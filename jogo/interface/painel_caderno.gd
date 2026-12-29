@@ -13,6 +13,7 @@ var paginas: Dictionary[StringName, VilaPagina] = {
 var fecha: Button
 var _folha := Control.new()
 var _cabeca := VilaPecas.linha(18)
+var _rosto := CriarRetrato.new()                ## de quem e a fazenda: a cara da pessoa, do jeito que ela esta hoje
 var _novas: PanelContainer                      ## quantas cartas por ler, na aba delas
 
 
@@ -57,6 +58,8 @@ func montar(de: Mundo) -> void:
 	var topo := VilaPecas.linha(16)
 	topo.custom_minimum_size.y = 96
 	v.add_child(topo)
+	_rosto.montar(de, 96.0)
+	topo.add_child(_rosto)
 	topo.add_child(VilaPecas.esticar(_cabeca))
 	fecha = VilaPecas.redondo("vila_fechar", Estilo.CORAL, 96, 0.46)
 	fecha.pressed.connect(sair)
@@ -84,6 +87,7 @@ func trocar(qual: StringName, id := "") -> void:
 	paginas[aba].hide()
 	VilaPecas.esvaziar(_cabeca)
 	aba = qual
+	_rosto.visible = qual == &"hoje"
 	for x: Array in ABAS:
 		var ligada: bool = x[0] == qual
 		var cor := Estilo.CREME if ligada else Color(x[3]).lerp(Estilo.CREME, 0.35)

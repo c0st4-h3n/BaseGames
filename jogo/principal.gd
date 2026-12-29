@@ -10,7 +10,7 @@ const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plant
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
 const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abastecer", &"pegar", &"consertar", Mira.FECHAR,
-	&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair", &"receitas"] ## segurar nao repete
+	&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair", &"receitas", &"usar"] ## segurar nao repete
 const SONS := {&"vendeu": "moeda", &"comprou": "comprar", &"comprou_terra": "comprar", &"comprou_peca": "comprar", &"pesquisou": "pesquisa", &"construiu": "construir",
 	&"moveu": "construir", &"retirou": "remover", &"girou": "girar", &"abasteceu": "abastecer", &"guardou": "abastecer", &"pegou": "pegar", &"consertou": "construir",
 	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher",
@@ -240,7 +240,7 @@ func _process(delta: float) -> void:
 	roca.chegou(heroi.lugar())
 	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
-	_guiar(solto)
+	_guiar(solto and not por_dentro.aberto)
 	_aliviar(delta)
 	# o ataque e para assistir: segue liso mesmo sem dedo na tela
 	folego.passar(delta, _dedo or _segurando or heroi.direcao != Vector2.ZERO or heroi.ocupado() or _dormindo or assistir.aberto)
@@ -287,14 +287,16 @@ func _mirar() -> void:
 	if not gente.is_empty():
 		_mira = {acao = &"conversar", q = Grade.NADA, id = gente.id}
 	if por_dentro.aberto:
-		_mira = {acao = por_dentro.perto(heroi.lugar(), heroi.frente()), q = Grade.NADA}
+		_mira = por_dentro.mirar(heroi.lugar(), heroi.frente())
 	_segunda = _outra_coisa()
-	hud.mostrar_acao(_icone(_mira.acao), NOMES.get(_mira.acao, ""))
+	hud.mostrar_acao(_mira.get("icone", _icone(_mira.acao)), _mira.get("nome", NOMES.get(_mira.acao, "")))
 	hud.mostrar_segunda(_icone(_segunda), NOMES.get(_segunda, ""))
 
 
 ## O botao pequeno: o que mais da para fazer com o que esta na mira.
 func _outra_coisa() -> StringName:
+	if por_dentro.aberto:
+		return &"arrumar" if _mira.acao != &"arrumar" else &""
 	match _mira.acao:
 		&"conversar": return &"presentear" if mundo.vila.chegou(_mira.id) else &""
 		&"dormir": return &"entrar" if not por_dentro.aberto else &""
@@ -369,7 +371,7 @@ func _agir(toque: bool) -> void:
 		&"guardar", &"abastecer", &"pegar", &"consertar":
 			_segurando = false
 			_mexer_na_obra(acao, q)
-		&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair", &"receitas":
+		&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair", &"receitas", &"usar":
 			_fazer(acao)
 		_:
 			_cavando = acao == Mira.ABRIR
@@ -401,6 +403,8 @@ func _fazer(acao: StringName) -> void:
 			por_dentro.entrar(heroi)
 		&"sair":
 			por_dentro.sair()
+		&"usar":
+			por_dentro.usar()
 
 
 func _agir_segunda() -> void:
@@ -455,7 +459,8 @@ func _mexer_na_obra(acao: StringName, q: Vector2i) -> void:
 	var o := mundo.obras.em(q) if acao != &"guardar" else mundo.obras.todas(Obras.CAIXOTE)[0]
 	var alvo := heroi.lugar().clamp(Obras.meio(o) - Vector2(o.lado) * 0.5, Obras.meio(o) + Vector2(o.lado) * 0.5)
 	var c := Obras.meio(o)
-	heroi.agir(&"colher" if acao == &"pegar" else &"plantar", alvo, "", _mexeu.bind(acao, q, Vector3(c.x, 0.7, c.y)))
+	var gesto: StringName = {&"pegar": &"colher", &"consertar": &"consertar"}.get(acao, &"entregar")
+	heroi.agir(gesto, alvo, {&"pegar": "", &"consertar": "Martelo"}.get(acao, "Cesta"), _mexeu.bind(acao, q, Vector3(c.x, 0.7, c.y)))
 
 
 func _mexeu(acao: StringName, q: Vector2i, dentro: Vector3) -> void:
@@ -811,7 +816,7 @@ func _escutar() -> void:
 	if assistir.aberto:
 		Som.musica("grandao" if assistir.mundo.ataque != null and assistir.mundo.ataque.onda.get("grandao", "") != "" else "ataque")
 	elif por_dentro.aberto:
-		Som.musica("dentro")
+		Som.musica(por_dentro.musica())
 	elif not Calendario.festa(dia).is_empty():
 		Som.musica("festa_%s" % Calendario.festa(dia).id)
 	else:
