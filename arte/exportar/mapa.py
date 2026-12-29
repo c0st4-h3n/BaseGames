@@ -345,10 +345,22 @@ def fechados(inst, so_chao=False, vaca=None):
     return F
 
 
+def tapar(L, vaca):
+    """Buraco no meio da mata aonde ninguem chega vira moita."""
+    F = fechados(L, True, vaca); chega = {(18, 13)}; fila = [(18, 13)]
+    while fila:
+        x, y = fila.pop()
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if -16 <= q[0] < 48 and -12 <= q[1] < 36 and q not in F and q not in chega: chega.add(q); fila.append(q)
+    for x, y in sorted((x, y) for x in range(-16, 48) for y in range(-12, 36) if (x, y) not in F and (x, y) not in chega and not (0 <= x < 32 and 0 <= y < 24)):
+        t = next(n for n, (a, b, l, h) in AREAS.items() if a <= x - 15.5 < a + l and b <= y - 11.5 < b + h)
+        L.append(dict(peca='Arbusto', x=x - 15.5, y=0, z=y - 11.5, giro=round((x * 7 + y * 13) % 63 / 10, 4), escala=.9, terra=t, quando='viva'))
+
+
 def montar():
     d = fazenda(); L = d['instancias']; na_fazenda = lambda i: abs(i['x']) <= 16 and abs(i['z']) <= 12; L2 = [i for i in L if na_fazenda(i)]
     beira = [i for i in L if not na_fazenda(i) and abs(i['x']) < 17 and abs(i['z']) < 13 and any(0 <= x < 32 and 0 <= y < 24 for x, y in fechados([dict(i, terra='x')]))]
-    terras(L2, beira); moldura(L2); return dict(instancias=L2, personagem=d['personagem'], vaca=d['vaca'], lugares=dict(praca=[0, 18], portao=[0, 11]))
+    terras(L2, beira); tapar(L2, d['vaca']); moldura(L2); return dict(instancias=L2, personagem=d['personagem'], vaca=d['vaca'], lugares=dict(praca=[0, 18], portao=[0, 11]))
 
 
 def principal():
