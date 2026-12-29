@@ -19,6 +19,7 @@
 {"maquina":"queijeira","entra":{"leite":2},"sai":"queijo","segundos":30},
 {"maquina":"tear","entra":{"la":2},"sai":"tecido","segundos":35},
 {"maquina":"galinheiro","entra":{"milho":1},"sai":"ovo","quantos_sai":2,"segundos":60},
+{"maquina":"galinheiro","entra":{"tomate":1},"sai":"ovo","quantos_sai":2,"segundos":60},
 {"maquina":"galinheiro","entra":{"girassol":1},"sai":"ovo","segundos":60},
 {"maquina":"galinheiro","entra":{"trigo":1},"sai":"ovo","segundos":60},
 {"maquina":"curral","entra":{"repolho":2},"sai":"leite","segundos":60},

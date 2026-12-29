@@ -6,13 +6,19 @@ const DIRECOES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT,
 const CAIXOTE := "caixote"
 const LABORATORIO := "laboratorio"
 
-## canto -> {id, q, lado: Vector2i, giro, rachada, entrada, saida, receita, falta, itens}
+## canto -> {id, q, lado: Vector2i, giro, cor (indice em roupas.json: cores, ou -1), rachada, entrada, saida, receita, falta, itens}
+## So quando existe: `so` (a unica receita que a maquina faz), `carinho` (dia do ultimo), `dobro` (a proxima sai em dobro),
+## `ultima` (receita que terminou por ultimo), `vez` (de qual saida e a vez) e `caida` (cerca ou enfeite, durante a noite).
 var feitas: Dictionary[Vector2i, Dictionary] = {}
 var _onde: Dictionary[Vector2i, Vector2i] = {}  ## quadrado -> canto
 
 
+static func nova(id: String, q: Vector2i, lado: Vector2i, giro := 0) -> Dictionary:
+	return {id = id, q = q, lado = lado, giro = giro, cor = -1, rachada = false, entrada = {}, saida = {}, receita = -1, falta = 0, itens = []}
+
+
 func por(id: String, q: Vector2i, lado: Vector2i, giro := 0) -> Dictionary:
-	var o := {id = id, q = q, lado = lado, giro = giro, rachada = false, entrada = {}, saida = {}, receita = -1, falta = 0, itens = []}
+	var o := nova(id, q, lado, giro)
 	feitas[q] = o
 	for s in quadrados(q, lado):
 		_onde[s] = q

@@ -265,7 +265,10 @@ func teste_guia() -> void:
 	m.abrir(Vector2i(19, 12))
 	_igual(g.dizer(m, Mira.ENXADA).barra, "repolho", "e ensina a voltar para a semente")
 	m.plantar(B, "milho")
-	_certo(g.basico() and "moinho" in g.dizer(m, "milho").frase, "acabou a roca, vem o moinho")
+	_certo(g.basico() and "Capivara" in g.dizer(m, "milho").frase, "acabou a roca: a Capivara esta no portao desde a manha")
+	for id: String in ["casa_capivara", "mesa", "banca"]:
+		_certo(m.construir(id, Vector2i(2 + 4 * m.obras.feitas.size(), 18)), "%s: %s" % [id, m.impede(id, Vector2i(2 + 4 * m.obras.feitas.size(), 18))])
+	_certo("moinho" in g.dizer(m, "milho").frase, "acabou a roca, vem o moinho")
 
 
 ## Joga ao acaso e confere que a dica nunca manda fazer o impossivel.
