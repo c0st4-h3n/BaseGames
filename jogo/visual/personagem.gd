@@ -23,6 +23,10 @@ var _ao_bater := Callable()
 var _ajeita := Vector2.ZERO                     ## onde ele quer estar quando a ferramenta encostar
 var _segurando := ""                            ## malha na mao
 var altura := Callable()                        ## altura do chao em cada ponto: esteira e cerca passam por baixo do pe
+var _rumo := Vector2.INF                        ## andando sozinho ate aqui: a porta, a cama
+var _chegou := Callable()
+var _pousado := false                           ## sentado ou parado num gesto, ate alguem empurrar o direcional
+var _volta := Vector2.ZERO                      ## onde estava em pe antes de sentar
 
 
 func montar(onde: Vector2) -> void:
@@ -40,8 +44,66 @@ func vestir(aparencia: Dictionary) -> void:
 	_corpo.vestir(aparencia)
 
 
+## Veste a aparencia da pessoa agora e toda vez que ela mudar.
+func usar(a: Aparencia) -> void:
+	var trocar := func() -> void: vestir(Boneco.de(a))
+	a.mudou.connect(trocar)
+	trocar.call()
+
+
+## O boneco sabe fazer este gesto?
+func tem(gesto: StringName) -> bool:
+	return _corpo.tem(gesto)
+
+
+## Anda sozinho, em linha reta e sem esbarrar, ate `para`. Quem esta passeando esta ocupado.
+func passear(para: Vector2, chegou := Callable()) -> void:
+	_acao = &""
+	_ao_bater = Callable()
+	_pousado = false
+	_rumo = para
+	_chegou = chegou
+	_mostrar_na_mao("")
+
+
+## Fica num gesto (sentar, comer, dancar) neste lugar, virado para `giro`. Empurrar o direcional levanta.
+func pousar(gesto: StringName, onde: Vector2, giro: float, alto := 0.0) -> void:
+	_rumo = Vector2.INF
+	_acao = &""
+	if not _pousado:
+		_volta = _lugar
+	_pousado = true
+	_lugar = onde
+	_giro = giro
+	_corpo.rotation.y = giro
+	_corpo.position.y = alto
+	position = Vector3(onde.x, 0, onde.y)
+	_mostrar_na_mao("")
+	_pose = 0.0
+	_corpo.tocar(gesto)
+
+
+func pousado() -> bool:
+	return _pousado
+
+
+## Sai de onde estava sentado e volta para o chao de antes.
+func levantar() -> void:
+	if not _pousado:
+		return
+	_pousado = false
+	_lugar = cenario.livre(_volta)
+	position = Vector3(_lugar.x, 0, _lugar.y)
+	_corpo.position.y = altura.call(_lugar) if altura.is_valid() else 0.0
+	_pose = 0.0
+	_mostrar_na_mao(_segurando)
+	_corpo.tocar(&"parado")
+
+
 ## Poe em outro lugar, olhando para a frente.
 func levar(onde: Vector2) -> void:
+	_rumo = Vector2.INF
+	_pousado = false
 	_lugar = cenario.livre(onde)
 	if cenario.dentro(_lugar):
 		_lugar = cenario.vaga(onde)
@@ -52,6 +114,7 @@ func levar(onde: Vector2) -> void:
 
 ## Faz uma acao virado para `alvo`. `ao_bater` roda na pose em que a enxada (ou a mao, ou a agua) encosta.
 func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable) -> void:
+	levantar()
 	_acao = acao if _corpo.tem(acao) else &"parado"
 	_ao_bater = ao_bater
 	_pose = 0.0
@@ -73,7 +136,7 @@ func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable) -
 
 
 func ocupado() -> bool:
-	return _acao != &""
+	return _acao != &"" or _rumo != Vector2.INF
 
 
 func acao() -> StringName:
@@ -91,7 +154,7 @@ func frente() -> Vector2:
 ## O que ele carrega quando nao esta agindo: Enxada, Regador, Saquinho ou nada.
 func segurar(malha: String) -> void:
 	_segurando = malha
-	if not ocupado():
+	if not ocupado() and not _pousado:
 		_mostrar_na_mao(malha)
 
 
@@ -100,10 +163,17 @@ func _mostrar_na_mao(malha: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _rumo != Vector2.INF:
+		_passear(delta)
+		return
+	if _pousado:
+		if direcao.length() > 0.12:
+			levantar()
+		return
 	if altura.is_valid():
 		_corpo.position.y = move_toward(_corpo.position.y, altura.call(_lugar), 4.5 * delta)
 	_forca = direcao.limit_length(1.0).length()
-	if ocupado():
+	if _acao != &"":
 		# depois que bateu, empurrar o direcional corta o resto da pose: ninguem espera a animacao acabar
 		if _forca > 0.12 and _pose >= CONTATO + 2.0:
 			_largar()
@@ -120,9 +190,33 @@ func _process(delta: float) -> void:
 		position = Vector3(_lugar.x, 0, _lugar.y)
 
 
+func _passear(delta: float) -> void:
+	var d := _rumo - _lugar
+	_forca = 0.72
+	_anda = d.length() > 0.04
+	if _anda:
+		direcao = d.normalized() * _forca
+		_lugar = _lugar.move_toward(_rumo, VELOCIDADE * _forca * delta)
+		if not em_passos:
+			position = Vector3(_lugar.x, 0, _lugar.y)
+		return
+	_rumo = Vector2.INF
+	direcao = Vector2.ZERO
+	_mostrar_na_mao(_segurando)
+	var pronto := _chegou
+	_chegou = Callable()
+	if pronto.is_valid():
+		pronto.call()
+
+
 func _bateu(_n: int) -> void:
 	var passo := POSES_POR_SEGUNDO / Compasso.por_segundo
-	if ocupado():
+	if _pousado:
+		_pose += passo
+		_corpo.pose(_pose)
+		_piscando()
+		return
+	if _acao != &"":
 		_pose += passo
 		if _pose >= CONTATO and _ao_bater.is_valid():
 			var bate := _ao_bater
@@ -151,6 +245,10 @@ func _bateu(_n: int) -> void:
 	_corpo.rotation.y = _giro
 	if em_passos:
 		position = Vector3(_lugar.x, 0, _lugar.y)
+	_piscando()
+
+
+func _piscando() -> void:
 	_piscar -= 1
 	if _piscar == 1:
 		_trocar_rosto(true)

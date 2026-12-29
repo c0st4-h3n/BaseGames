@@ -24,6 +24,8 @@ var _escala: Dictionary[int, Vector3] = {}      ## osso -> quanto o tipo de corp
 var _anim := &""
 var _pose := 0.0
 var _rosto := [false, false]
+var _olhar := Vector2.ZERO                      ## quanto a cabeca vira (para o lado, para baixo), por cima do gesto
+var _cabeca := -1
 
 
 static func dados() -> Dictionary:
@@ -65,6 +67,11 @@ func montar() -> void:
 		_vagas[n] = m
 	vestir(INICIAL)
 	tocar(&"parado")
+
+
+## Os campos que `vestir` espera, tirados da aparencia da pessoa.
+static func de(a: Aparencia) -> Dictionary:
+	return {corpo = a.corpo, pele = a.pele, olhos = a.olhos, marca = a.marca, cabelo = a.cabelo, cor_cabelo = a.cor_cabelo, veste = a.veste.duplicate(), cores = a.cores.duplicate()}
 
 
 func vestir(a: Dictionary) -> void:
@@ -164,6 +171,15 @@ func pose(n: float) -> void:
 	_player.seek((k + 0.5) / POSES_POR_SEGUNDO, true)
 	for b in _escala:
 		_esqueleto.set_bone_pose_scale(b, _esqueleto.get_bone_pose_scale(b) * _escala[b])
+	if _olhar != Vector2.ZERO:
+		_esqueleto.set_bone_pose_rotation(_cabeca, _esqueleto.get_bone_pose_rotation(_cabeca) * Quaternion(Vector3.UP, _olhar.x) * Quaternion(Vector3.RIGHT, _olhar.y))
+
+
+## Vira a cabeca por cima do gesto: radianos para o lado e para baixo. Vale ate chamar de novo com zero.
+func olhar(para: Vector2) -> void:
+	_cabeca = _esqueleto.find_bone("cabeca")
+	_olhar = para
+	pose(_pose)
 
 
 ## Anda no gesto. Falso quando um gesto que toca uma vez ja acabou.

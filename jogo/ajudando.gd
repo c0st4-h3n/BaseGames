@@ -7,9 +7,9 @@ const ALTO := 3.4                               ## a luz desce de cima da cabeca
 const BRILHO := 7.0
 const ANTES := 2.0                              ## poses do gesto ate encostar
 const ANDA := 2.7                               ## metros por segundo indo de uma ajuda a outra no replay
-## Tipo de ajuda -> [gesto, gesto se o personagem ainda nao tiver esse, o que leva na mao]
-const GESTOS := {&"levantar": [&"consertar", &"cavar", "Martelo"], &"recarregar": [&"consertar", &"plantar", "Martelo"],
-	&"lanterna": [&"lanterna", &"comemorar", "Lanterna"], &"apito": [&"acenar", &"comemorar", "Lanterna"]}
+## Tipo de ajuda -> [gesto, o que leva na mao]
+const GESTOS := {&"levantar": [&"consertar", "Martelo"], &"recarregar": [&"consertar", "Martelo"],
+	&"lanterna": [&"lanterna", "Lanterna"], &"apito": [&"acenar", "Lanterna"]}
 
 var heroi: Personagem
 var luz := SpotLight3D.new()
@@ -82,11 +82,10 @@ func _poeira() -> void:
 ## O gesto de uma ajuda. `ao_bater` roda na pose em que a mao encosta.
 func fazer(tipo: StringName, alvo: Vector2, ao_bater: Callable) -> void:
 	var g: Array = GESTOS[tipo]
-	var tem: bool = heroi._player.has_animation(g[0])
 	if tipo in [&"lanterna", &"apito"]:         # so se vira: o corpo nao sai do lugar
 		var d := alvo - heroi.lugar()
 		alvo = heroi.lugar() + (d.normalized() if d.length() > 0.2 else heroi.frente()) * 0.75
-	heroi.agir(g[0] if tem else g[1], alvo, g[2] if tem or tipo == &"lanterna" else "", ao_bater)
+	heroi.agir(g[0], alvo, g[1], ao_bater)
 
 
 ## Clareou: a luz pula e volta em meio segundo.
