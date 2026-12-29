@@ -2,7 +2,7 @@ extends "res://testes/base.gd"
 ## Milhares de comandos ao acaso, sempre os mesmos. Cada comando so pode mexer no que diz que mexe: a conta de moedas, itens,
 ## sementes e pecas fecha depois de cada um. De tempos em tempos a fazenda vai para o arquivo e e a que voltou que continua.
 
-const DUBLE := preload("res://testes/duble_vila.gd")
+const AMIGOS := preload("res://testes/amigos.gd")
 const TERRENO := Rect2i(9, 5, 14, 10)           ## apertado de proposito: tudo encosta em tudo
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var sorte := RandomNumberGenerator.new()
@@ -14,7 +14,7 @@ var fez := {}                                   ## quantas vezes cada comando de
 func _fazer() -> Mundo:
 	var n := Mundo.new(ajustes, Grade.new())
 	n.por_fixa(Obras.CAIXOTE, Vector2i(13, 8), Vector2i(2, 1))
-	DUBLE.por(n).set(&"produz", false)
+	AMIGOS.sozinho(n)
 	return n
 
 
@@ -22,6 +22,7 @@ func _assumir(n: Mundo) -> void:
 	m = n
 	m.producao.terminou.connect(_terminou)
 	m.fato.connect(_fato)
+	m.virou_dia.connect(_noite)
 
 
 func _terminou(o: Dictionary, id: String, quantos: int) -> void:
@@ -61,6 +62,25 @@ func _fato(nome: StringName, d: Dictionary) -> void:
 			livro.moedas -= int(m.terras.dados(d.terra).preco)
 			for x: String in m.terras.dados(d.terra).get("custa", {}):
 				livro.itens[x] -= int(m.terras.dados(d.terra).custa[x])
+
+
+## O que a noite traz so pode ser o que o resumo da manha conta.
+func _noite(r: Dictionary) -> void:
+	for a: Dictionary in r.vila.ajudas:
+		if a.tipo == &"trouxe":
+			for id: String in a.sementes:
+				livro.sementes[id] += a.sementes[id]
+		elif a.tipo == &"vendeu":
+			livro.itens[a.item] -= a.n
+			livro.moedas += a.moedas
+	if r.presente > 0:
+		var barata := m.da_estacao()[0]
+		for c in m.da_estacao():
+			barata = c if c.semente < barata.semente else barata
+		livro.sementes[barata.id] += r.presente
+	for c in ajustes.construcoes:               # casa, mesa e banca de quem mora aqui e perdeu a sua
+		if c.tipo == "vila" and livro.pecas[c.id] == 0 and m.obras.todas(c.id).is_empty() and (c.mora == "" or m.vila.estado.has(c.mora)):
+			livro.pecas[c.id] = m.economia.pecas[c.id]
 
 
 ## Tudo que existe de cada item, esteja onde estiver.
@@ -183,7 +203,7 @@ func _presente() -> void:
 		(e.mochila if sorte.randi() % 2 else e.caixote)[id] += n
 		livro.itens[id] += n
 	var p: Construcao = _um(ajustes.construcoes)
-	if not (p.unica and m.tem_peca(p.id)):
+	if p.tipo != "vila" and not (p.unica and m.tem_peca(p.id)): # casa, mesa e banca so vem com quem chega
 		e.pecas[p.id] += 1
 		livro.pecas[p.id] += 1
 	var ganhou := sorte.randi_range(0, 900)
@@ -192,8 +212,8 @@ func _presente() -> void:
 	var rachar := m.obras.feitas.values().filter(func(o: Dictionary) -> bool: return m.producao.e_maquina(o))
 	if not rachar.is_empty() and sorte.randi() % 3 == 0:
 		_um(rachar).rachada = true
-	if sorte.randi() % 4 == 0:                  # a amizade sobe
-		m.vila.call(&"ensinar", _um(ajustes.moradores).id, sorte.randi_range(1, 5))
+	if m.vila._ultima_chegada > 9999 and sorte.randi() % 4 == 0: # a amizade sobe. Quando podem vir pelo portao, ela sobe sozinha
+		AMIGOS.ensinar(m, _um(ajustes.moradores).id, sorte.randi_range(1, 5))
 
 
 func teste_cinco_mil_comandos() -> void:
@@ -219,11 +239,7 @@ func teste_cinco_mil_comandos() -> void:
 				m.producao.correr(sorte.randi_range(1, 400))
 				ruim = _fecha()
 			if i % 25 == 24:
-				var antes := m.economia.sementes.duplicate()
 				m.dormir()
-				for id in antes:                # o socorro so da semente
-					_certo(m.economia.sementes[id] >= antes[id], "a noite nao leva semente")
-					livro.sementes[id] = m.economia.sementes[id]
 				ruim = _fecha()
 			if ruim == "" and i % 40 == 39:
 				ruim = _ida_e_volta()
@@ -236,16 +252,19 @@ func teste_cinco_mil_comandos() -> void:
 		_certo(fez[nome] >= 5, "%s quase nunca deu certo: %d" % [nome, fez[nome]])
 
 
-static func _diferenca(a: Dictionary, b: Dictionary) -> String:
-	for k: String in a:
-		if JSON.stringify(a[k]) == JSON.stringify(b[k]):
-			continue
-		if a[k] is Array and a[k].size() == b[k].size():
-			for i in a[k].size():
-				if JSON.stringify(a[k][i]) != JSON.stringify(b[k][i]):
-					return "%s %d: %s e %s" % [k, i, a[k][i], b[k][i]]
-		return "%s: %s e %s" % [k, a[k], b[k]]
-	return ""
+## O primeiro lugar em que dois dados guardados deixam de ser iguais.
+static func _diferenca(a: Variant, b: Variant, onde := "") -> String:
+	if JSON.stringify(a) == JSON.stringify(b):
+		return ""
+	if a is Dictionary and b is Dictionary and a.keys() == b.keys():
+		for k: Variant in a:
+			if JSON.stringify(a[k]) != JSON.stringify(b[k]):
+				return _diferenca(a[k], b[k], "%s/%s" % [onde, k])
+	if a is Array and b is Array and a.size() == b.size():
+		for i in a.size():
+			if JSON.stringify(a[i]) != JSON.stringify(b[i]):
+				return _diferenca(a[i], b[i], "%s/%d" % [onde, i])
+	return "%s: %s e %s" % [onde, a, b]
 
 
 ## Guarda, abre, guarda de novo: o mesmo arquivo. E a copia, andando passo a passo, chega aonde a original chega de um pulo.
@@ -265,8 +284,47 @@ func _ida_e_volta() -> String:
 		return "%d passos de uma vez deram outra coisa: %s" % [passos, _diferenca(n.para_dados(), m.para_dados())]
 	m.fato.disconnect(_fato)
 	m.producao.terminou.disconnect(_terminou)
+	m.virou_dia.disconnect(_noite)
 	_assumir(n)                                 # quem continua e a que voltou do arquivo
 	return _fecha()
+
+
+## A fazenda ao acaso e a vila de verdade vivendo nela: ninguem deixa numero negativo, e guardar no meio da baderna devolve a mesma partida.
+func teste_caos_com_vizinhos() -> void:
+	for semente in 3:
+		sorte.seed = 500 + semente
+		m = _fazer()
+		m.vila._ultima_chegada = -99            # aqui podem vir
+		m.com_ataques = false
+		m.semente = semente
+		livro = {moedas = 0, itens = _itens(), sementes = {}, pecas = m.economia.pecas.duplicate()}
+		_comeco()
+		var viz := Vizinhanca.new(m)
+		viz.cofre = 100
+		viz.centro = Vector2i(6, 20)
+		viz.roca = TERRENO
+		for dia in 60:
+			for i in 12:
+				_comando()
+			_presente()
+			viz.dia()
+			for onde: Dictionary in [m.economia.mochila, m.economia.caixote, m.economia.sementes, m.economia.pecas, m.vila.mesa, m.vila.banca, {moedas = m.economia.moedas}]:
+				for id: String in onde:
+					if onde[id] < 0:
+						_certo(false, "semente %d, dia %d: %s negativo" % [semente, dia, id])
+						return
+			var texto := JSON.stringify(m.para_dados())
+			var n := _fazer()
+			n.com_ataques = false
+			_certo(n.de_dados(JSON.parse_string(texto)), "abre")
+			m.dormir()
+			n.dormir()
+			var ruim := _diferenca(n.para_dados(), m.para_dados())
+			if ruim != "":
+				_certo(false, "semente %d, dia %d: a copia acordou diferente em %s" % [semente, dia, ruim])
+				return
+		_certo(m.vila.estado.size() >= 5, "vieram: %s" % [m.vila.niveis])
+		print("       semente %d: %s %s" % [semente, m.vila.niveis, viz.conta])
 
 
 ## Agora com os Ressecados: so somem as coisas que o relatorio diz, e a partida guardada no meio da noite acorda igual.

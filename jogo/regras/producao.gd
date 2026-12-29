@@ -426,7 +426,10 @@ func _soltar(o: Dictionary) -> bool:
 	if not _puxa.has(o.q):
 		return false
 	var saidas: Array = _puxa[o.q]
-	var id: String = o.saida.keys()[0]
+	var id := ""                                # o que mais tem. No empate, o nome: o arquivo nao guarda em que ordem ficaram prontos
+	for x: String in o.saida:
+		if id == "" or o.saida[x] > o.saida[id] or (o.saida[x] == o.saida[id] and x < id):
+			id = x
 	var vez: int = o.get("vez", 0)
 	for k in saidas.size():
 		var i: int = (vez + k) % saidas.size()

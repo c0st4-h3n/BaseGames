@@ -54,16 +54,11 @@ func _init(regras: Ajustes, onde_construir: Grade, onde_pisar: Grade = null) -> 
 	casa = Casa.new(ajustes, economia)
 	aparencia = Aparencia.new(ajustes, economia)
 	fato.connect(_somar)
-	trocar_vila(Vila.new(ajustes, economia, relogio, obras, terras))
-
-
-## Os testes poem um duble no lugar da vila.
-func trocar_vila(outra: Vila) -> void:
-	vila = outra
+	vila = Vila.new(ajustes, economia, relogio, obras, terras)
+	vila.aparencia = aparencia
 	vila.mudou.connect(_mudou_vila)
 	vila.fato.connect(_fato_da_vila)
-	if vila.has_method(&"ouvir"):               # o album dela: o que ja se colheu e fez, e a casa que puseram
-		fato.connect(vila.ouvir)
+	fato.connect(vila.ouvir)                    # o album dela: o que ja se colheu e fez, e a casa que puseram
 	_aprender()
 
 
@@ -97,7 +92,7 @@ func _aprender() -> Array[Receita]:
 
 ## Alguem usou uma cancao do Sapo hoje? Quem sabe e a vila.
 func dia_de_cancao() -> bool:
-	return vila.has_method(&"dia_de_cancao") and vila.call(&"dia_de_cancao")
+	return vila.dia_de_cancao()
 
 
 func _fato_da_vila(nome: StringName, dados: Dictionary) -> void:
@@ -187,12 +182,11 @@ func _virar(na_cama: bool) -> void:
 	resumo.na_cama = na_cama
 	resumo.presente = _socorrer()
 	resumo.vila = vila.virar(semente)
-	_atender(resumo.vila.get("ajudas", []))
-	if not resumo.ataque.is_empty() and vila.has_method(&"depois_do_ataque"):
-		resumo.socorro = vila.call(&"depois_do_ataque", resumo.ataque)
-		_atender(resumo.socorro.get("ajudas", []))
-	if vila.has_method(&"saber_do_ataque"):
-		vila.call(&"saber_do_ataque", sinal())
+	_atender(resumo.vila.ajudas)
+	if not resumo.ataque.is_empty():
+		resumo.socorro = vila.depois_do_ataque(resumo.ataque)
+		_atender(resumo.socorro.ajudas)
+	vila.saber_do_ataque(sinal())
 	_mudou_vila()
 	fato.emit(&"dormiu", {dia = relogio.dia, na_cama = na_cama})
 	virou_dia.emit(resumo)
@@ -205,6 +199,7 @@ func _atender(feitas: Array) -> void:
 			&"consertar":
 				if obras.feitas.has(a.get("q")) and obras.feitas[a.q].rachada:
 					obras.feitas[a.q].rachada = false
+					producao.ligar()
 					mudou_obra.emit(a.q)
 			&"regar":
 				var n := int(a.get("n", 0))
@@ -241,16 +236,16 @@ func em_ataque() -> bool:
 	return ataque != null and not ataque.acabou
 
 
-## O que da para saber hoje: {quando: "hoje" | "amanha", lados, farelos, torroes, qual}. Vazio se a noite vai ser tranquila.
+## O que da para saber hoje: {quando: "hoje" | "amanha" | "depois" (so com a Onca na vila), lados, farelos, torroes, qual}. Vazio se a noite vai ser tranquila.
 func sinal() -> Dictionary:
-	var chave := [semente, relogio.dia, ataque != null, com_ataques]
+	var chave := [semente, relogio.dia, ataque != null, com_ataques, vila.antecedencia()]
 	if _sinal[0] != chave:                      # a tela pergunta todo quadro
 		_sinal = [chave, _calcular_sinal()]
 	return _sinal[1]
 
 
 func _calcular_sinal() -> Dictionary:
-	for x: Array in [["hoje", 0], ["amanha", 1]]:
+	for x: Array in [["hoje", 0], ["amanha", 1], ["depois", 2]].slice(0, vila.antecedencia() + 1):
 		var o := Ataque.do_dia(semente, relogio.dia + x[1]) if com_ataques else {}
 		if not o.is_empty() and not (x[1] == 0 and ataque != null):
 			o.quando = x[0]
@@ -428,15 +423,10 @@ func reserva(id: String) -> int:
 	for p in ajustes.pesquisas:
 		if not economia.sabe.get(p.id, false) and (p.antes == "" or economia.sabe.get(p.antes, false)):
 			n += custo(p.id).get(id, 0)
-	for p: Dictionary in _da_vila(&"pedidos") + _da_vila(&"encomendas").filter(func(e: Dictionary) -> bool: return e.get("aceita", false)):
-		if p.get("item") == id:
-			n += int(p.get("n", 0))
+	for p: Dictionary in vila.pedidos + vila.encomendas.filter(func(e: Dictionary) -> bool: return e.aceita):
+		if p.item == id:
+			n += p.n
 	return mini(n, economia.total(id))
-
-
-func _da_vila(qual: StringName) -> Array:
-	var v: Variant = vila.get(qual)
-	return v if v is Array else []
 
 
 ## Quanto "vender tudo" rende.
@@ -620,7 +610,7 @@ func falta_para(id: String) -> String:
 		return "É prêmio de festa: não se compra."
 	if c.tipo == "vila":
 		if c.mora != "":
-			return "" if str(vila.get(&"esperando")) == c.mora else "Ninguém está esperando por esta casa."
+			return "" if vila.esperando == c.mora else "Ninguém está esperando por esta casa."
 		return "" if _tem_vizinho() else "Vem com o primeiro vizinho."
 	var p := ajustes.pesquisa(economia.falta_saber(c))
 	if p != null:
@@ -633,9 +623,7 @@ func falta_para(id: String) -> String:
 
 ## Alguem ja mora aqui ou esta no portao?
 func _tem_vizinho() -> bool:
-	if str(vila.get(&"esperando")) not in ["", "<null>"]:
-		return true
-	return vila.has_method(&"presentes") and not (vila.call(&"presentes") as Array).is_empty()
+	return vila.esperando != "" or not vila.estado.is_empty()
 
 
 ## "Faltam 30 moedas e 2 mudas.", ou vazio se da para pagar.
@@ -712,7 +700,7 @@ func por_que_nao_retirar(q: Vector2i) -> String:
 	if c.tipo == "vila":
 		if c.mora == "" and _tem_vizinho():
 			return "A vila usa todo dia. Dá para mudar de lugar."
-		if c.mora != "" and vila.has_method(&"chegou") and vila.call(&"chegou", c.mora):
+		if c.mora != "" and vila.chegou(c.mora):
 			return "Tem gente morando. Dá para mudar de lugar."
 	return ""
 
@@ -753,6 +741,7 @@ func mover(de: Vector2i, para: Vector2i, giro := -1) -> bool:
 	obras.tirar(velho)
 	if impede(o.id, para) != "":
 		obras.devolver(o, velho)
+		producao.ligar()                        # voltou para o fim da lista, e a ordem decide quem recebe primeiro: igual ao arquivo
 		return false
 	obras.devolver(o, para)
 	if giro >= 0:

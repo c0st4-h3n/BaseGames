@@ -149,12 +149,10 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 		for id in mundo.ajustes.itens():
 			if mundo.ajustes.itens()[id].porcoes > 0 and mundo.economia.total(id) > 0:
 				return _dica(&"dica_comida", "Ponha comida na mesa da vila. Quem janta produz de manhã.", &"mesa")
-	var banca: Variant = mundo.vila.get(&"banca")
-	if banca is Dictionary and not banca.is_empty() and not mundo.obras.todas("banca").is_empty() and not feitos.has(&"pegou_da_banca") and not _cansou(&"dica_pegar"):
+	if not mundo.vila.banca.is_empty() and not mundo.obras.todas("banca").is_empty() and not feitos.has(&"pegou_da_banca") and not _cansou(&"dica_pegar"):
 		return _dica(&"dica_pegar", "Tem coisa nova na banca. É presente dos vizinhos: pegue!", &"banca")
-	var pedidos: Variant = mundo.vila.get(&"pedidos")
-	if pedidos is Array and not feitos.has(&"pedido_feito") and not _cansou(&"dica_pedido"):
-		for p: Dictionary in pedidos:
+	if not feitos.has(&"pedido_feito") and not _cansou(&"dica_pedido"):
+		for p in mundo.vila.pedidos:
 			if mundo.economia.total(p.item) >= p.n:
 				var m := mundo.ajustes.morador(p.de)
 				return _dica(&"dica_pedido", "Você já tem o que %s pediu: %s. Leve até lá." % [m.chama, mundo.quantia(p.item, p.n)], StringName("casa_" + p.de))

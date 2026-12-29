@@ -1,7 +1,7 @@
 extends "res://testes/base.gd"
 ## Reviver terra, mais canteiros, o que se pode construir e onde, cor, e a fazenda inteira indo e voltando do arquivo.
 
-const DUBLE := preload("res://testes/duble_vila.gd")
+const AMIGOS := preload("res://testes/amigos.gd")
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var mapa := Mapa.new()
 
@@ -78,8 +78,7 @@ func teste_canteiros() -> void:
 
 func teste_o_que_falta() -> void:
 	var m := _fazenda(0)
-	var vila := DUBLE.por(m)
-	vila.set(&"produz", false)
+	AMIGOS.sozinho(m)
 	_igual(m.falta_para("moinho"), "Faltam 60 moedas.", "dinheiro")
 	m.economia.moedas = 9999
 	_igual(m.falta_para("moinho"), "", "da")
@@ -94,9 +93,9 @@ func teste_o_que_falta() -> void:
 		if c.festa != "":
 			_certo("festa" in m.falta_para(c.id) and not m.comprar_peca(c.id), "%s so em festa" % c.id)
 		elif c.morador != "":
-			vila.set(&"fixo", {} as Dictionary[String, int])
+			AMIGOS.ensinar(m, c.morador, 0)
 			_certo("amizade %d" % c.nivel in m.falta_para(c.id) and not m.comprar_peca(c.id), "%s pede amizade: %s" % [c.id, m.falta_para(c.id)])
-			vila.call(&"ensinar", c.morador, c.nivel)
+			AMIGOS.ensinar(m, c.morador, c.nivel)
 			m.economia.moedas = 9999
 			for id: String in c.custa:
 				m.economia.mochila[id] = int(c.custa[id])
@@ -109,20 +108,15 @@ func teste_o_que_falta() -> void:
 ## Casa, mesa e banca: de graca, uma de cada, e nao se guardam com gente morando.
 func teste_obras_da_vila() -> void:
 	var m := _fazenda()
-	var vila := DUBLE.por(m)
-	vila.set(&"produz", false)
 	var q := _lugar(m, "casa_capivara", Rect2i(0, 0, 32, 24))
 	_certo(q != Grade.NADA, "cabe na fazenda")
 	_igual([m.falta_para("mesa"), m.falta_para("casa_capivara")], ["Vem com o primeiro vizinho.", "Ninguém está esperando por esta casa."], "antes de chegar gente")
 	_certo(not m.construir("mesa", q) and not m.construir("casa_capivara", q), "nao da")
-	vila.set(&"esperando", "capivara")
+	m.vila.esperando = "capivara"
 	_igual([m.falta_para("mesa"), m.falta_para("casa_capivara"), m.falta_para("casa_tatu")], ["", "", "Ninguém está esperando por esta casa."], "a Capivara no portao")
 	_certo(m.construir("casa_capivara", q) and m.economia.moedas == 99999, "de graca")
 	_certo(not m.construir("casa_capivara", _lugar(m, "casa_capivara", Rect2i(0, 0, 32, 24))), "uma so")
-	_certo(m.por_que_nao_retirar(q) == "" and m.retirar(q) and m.economia.pecas.casa_capivara == 1, "antes de morar ainda da para guardar")
-	_certo(m.construir("casa_capivara", q) and m.economia.pecas.casa_capivara == 0, "e por de novo")
-	vila.set(&"esperando", "")
-	vila.get(&"estado")["capivara"] = 1
+	_certo(m.vila.chegou("capivara") and m.vila.esperando == "", "por a casa e o convite: ela ja mora aqui")
 	_certo("Tem gente morando" in m.por_que_nao_retirar(q) and not m.retirar(q), "morando, nao se guarda")
 	_certo(m.girar(q), "mas gira")
 	var outro := _lugar(m, "casa_capivara", Rect2i(0, 14, 32, 10))
@@ -179,7 +173,7 @@ func teste_pintar() -> void:
 ## Guardar, voltar e guardar de novo da o mesmo arquivo, e a fazenda que voltou continua igual a que ficou.
 func teste_ida_e_volta() -> void:
 	var m := _fazenda()
-	DUBLE.por(m).call(&"ensinar", "capivara", 5)
+	AMIGOS.ensinar(m, "capivara", 5)
 	m.economia.mochila.ferragem = 9; m.economia.mochila.tinta = 3
 	for id: String in ["sul", "leste", "sudeste"]:
 		m.reviver(id)
@@ -199,7 +193,6 @@ func teste_ida_e_volta() -> void:
 	m.construir("caminho_terra", c)
 	var texto := JSON.stringify(m.para_dados())
 	var n := mapa.mundo(ajustes)
-	DUBLE.por(n)
 	n.com_ataques = false
 	_certo(n.de_dados(JSON.parse_string(texto)), "abre")
 	_igual(JSON.stringify(n.para_dados()), texto, "igual byte a byte")
@@ -250,7 +243,6 @@ func teste_partidas_antigas() -> void:
 func teste_desconfia_de_tudo() -> void:
 	var lixo: Array = [null, true, -5, 1e300, NAN, INF, "x", "", [], [1], [[1, 2]], {}, {milho = -4, x = 9}, {milho = "a"}, [null, {id = "forno"}, {id = "forno", q = "a"}, {id = "forno", q = [1e300, NAN]}, {id = "nada", q = [1, 1]}, {id = "cama", q = [18, 13]}]]
 	var m := _fazenda()
-	DUBLE.por(m)
 	m.economia.pecas.forno = 1; m.economia.pecas.galinheiro = 1; m.economia.pecas.esteira = 9
 	m.construir("forno", Vector2i(17, 13)); m.construir("galinheiro", Vector2i(20, 13)); m.construir("esteira", Vector2i(19, 13))
 	m.economia.mochila.milho = 5

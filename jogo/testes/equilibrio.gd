@@ -2,7 +2,7 @@ extends "res://testes/base.gd"
 ## As contas da economia, com limites: margem por canteiro e por dia, por minuto de maquina, e o ano inteiro de um jogador automatico.
 ## Mudou um preco nas tabelas? E aqui que se ve se alguma planta ou receita passou a mandar em tudo, ou se o ano ficou vazio.
 
-const DUBLE := preload("res://testes/duble_vila.gd")
+const AMIGOS := preload("res://testes/amigos.gd")
 const COMECO: Array[Vector2i] = [Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var mapa := Mapa.new()
@@ -115,7 +115,7 @@ func teste_cadeias() -> void:
 # ------------------------------------------------------------------ o ano
 func _viver(dias: int, foco: float, semente := -1, cru := false) -> Dictionary:
 	var m := mapa.mundo(ajustes)
-	DUBLE.por(m)
+	AMIGOS.sozinho(m)
 	m.com_ataques = semente >= 0
 	m.semente = maxi(0, semente)
 	m.comecar(COMECO, "repolho")

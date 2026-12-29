@@ -16,7 +16,6 @@ var gravacoes := 0
 var gravacoes_ruins := 0
 var pior_gravacao := 0.0                        ## milissegundos
 var noites: Array = []                          ## um por ataque: o estrago, se viu o replay e se mexeu na defesa no dia seguinte
-var resposta := ""                              ## "Se tivesse mais dez dias, voce jogaria agora?"
 var _fps := [0.0, 0, 0.0]                       ## durante o ataque ao vivo: tempo, quadros e o pior segundo
 var _ultima_acao := -100.0
 var _quadros := 0
@@ -70,7 +69,7 @@ func gravou(deu: bool, ms: float) -> void:
 
 
 func para_dados() -> Dictionary:
-	return {segundos = segundos, aberturas = aberturas, primeira = primeira, vezes = vezes, ritmo = ritmo, noites = noites, resposta = resposta}
+	return {segundos = segundos, aberturas = aberturas, primeira = primeira, vezes = vezes, ritmo = ritmo, noites = noites}
 
 
 func de_dados(d: Dictionary) -> void:
@@ -81,7 +80,6 @@ func de_dados(d: Dictionary) -> void:
 		vezes = d.vezes
 	if d.get("noites") is Array:
 		noites = (d.noites as Array).filter(func(x: Variant) -> bool: return x is Dictionary and x.has_all(["dia", "vieram", "cairam", "plantas", "maquinas", "replay", "defesa", "fps"]))
-	resposta = str(d.get("resposta", ""))
 	var r: Variant = d.get("ritmo")
 	if r is Array and r.size() == 2 and r[0] is float and r[1] is float:
 		ritmo = [r[0], int(r[1])]
@@ -105,8 +103,6 @@ func texto(mundo: Mundo) -> String:
 		l.append("Noite %d: %d de %d caíram, perdeu %s e %s, %s o replay, %s na defesa%s" % [n.dia, n.cairam, n.vieram,
 			PainelManha._quantas(n.plantas, "planta", "plantas"), PainelManha._quantas(n.maquinas, "máquina", "máquinas"),
 			"viu" if n.replay else "não viu", "mexeu" if n.defesa else "não mexeu", ", pior segundo com %d quadros" % n.fps if n.fps > 0 else ", dormindo"])
-	if resposta != "":
-		l.append("Mais dez dias, jogaria agora? " + resposta)
 	if ritmo[1] > 0:
 		l.append("Ritmo na roça: %.2f s por ação" % (ritmo[0] / ritmo[1]))
 	l.append("Quadros lentos nesta vez: %.2f%% | pior %.0f ms" % [100.0 * _lentos / maxi(1, _quadros), pior_ms])

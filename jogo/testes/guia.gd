@@ -1,7 +1,7 @@
 extends "res://testes/base.gd"
 ## A dica depois do comeco: vizinhos, processar, bicho e terra. Curta, na hora certa, e nunca manda fazer o que nao da.
 
-const DUBLE := preload("res://testes/duble_vila.gd")
+const AMIGOS := preload("res://testes/amigos.gd")
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var mapa := Mapa.new()
 
@@ -9,7 +9,7 @@ var mapa := Mapa.new()
 func _mundo() -> Mundo:
 	var m := mapa.mundo(ajustes)
 	m.com_ataques = false
-	DUBLE.por(m).set(&"produz", false)
+	AMIGOS.sozinho(m)
 	return m
 
 
@@ -41,8 +41,6 @@ func teste_vizinhos() -> void:
 		m.dormir()
 	_certo("casa da Capivara" in g.dizer(m, "repolho").frase, "essa nao cansa: tem gente esperando")
 	m.construir("casa_capivara", _lugar(m, "casa_capivara"))
-	m.vila.estado["capivara"] = m.relogio.dia
-	m.vila.esperando = ""
 	_certo("mesa" in g.dizer(m, "repolho").frase, "depois a mesa")
 	m.construir("mesa", _lugar(m, "mesa"))
 	_certo("banca" in g.dizer(m, "repolho").frase, "a banca")
@@ -52,7 +50,7 @@ func teste_vizinhos() -> void:
 	d = g.dizer(m, "repolho")
 	_certo("comida na mesa" in d.frase and d.alvo == &"mesa", "a comida: %s" % d)
 	m.fato.emit(&"pos_na_mesa", {item = "milho", n = 1})
-	m.vila.pedidos.append({de = "capivara", item = "milho", n = 3, ate = 99})
+	m.vila.pedidos.append({de = "capivara", item = "milho", n = 3, ate = 99, prazo = 9, moedas = 30, premio = {}, texto = 0, desde = 1, dito = true})
 	d = g.dizer(m, "repolho")
 	_certo("Dona Capitu" in d.frase and "3 milhos" in d.frase and d.alvo == &"casa_capivara", "o pedido que ja da para entregar: %s" % d)
 	m.economia.mochila.milho = 2
@@ -110,14 +108,15 @@ func teste_processar_e_criar() -> void:
 ## Um ano ao lado do jogador automatico: toda dica cabe em duas linhas, aponta para o que existe e nao se repete por semanas.
 func teste_um_ano_de_dicas() -> void:
 	var m := mapa.mundo(ajustes)
-	DUBLE.por(m)
 	m.com_ataques = false
 	var g := Guia.new()
 	m.fato.connect(g.ouvir)
 	m.comecar([Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12)], "repolho")
 	var j := Jogador.new(m, 0.6)
+	var viz := Vizinhanca.new(m)
 	var vezes := {}
 	for dia in Calendario.ANO:
+		viz.dia()
 		j.viver_o_dia()
 		for mao: String in ["repolho", Mira.ENXADA, m.da_estacao()[0].id]:
 			var d := g.dizer(m, mao)

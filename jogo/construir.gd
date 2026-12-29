@@ -74,14 +74,14 @@ func montar(de: Mundo, amb: Ambiente, ofi: Oficina, passeio: Rect2) -> void:
 	hide()
 
 
-func abrir(onde: Vector2, aba := "") -> void:
+func abrir(onde: Vector2, aba := "", ja := "") -> void:
 	aberto = true
 	_camera = onde
 	_dedos.clear()
 	_pintar_chao()
 	show()
 	painel.abrir(aba)
-	_escolher("")
+	_escolher(ja)
 
 
 func fechar() -> void:

@@ -2,10 +2,9 @@ extends "res://testes/base.gd"
 ## Receitas de varios ingredientes, bichos, carinho e o dia da cancao.
 
 const CX := Vector2i(13, 8)
-const DUBLE := preload("res://testes/duble_vila.gd")
+const AMIGOS := preload("res://testes/amigos.gd")
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
 var m: Mundo
-var vila: Vila
 
 
 func _novo() -> Mundo:
@@ -14,8 +13,7 @@ func _novo() -> Mundo:
 	m.por_fixa(Obras.CAIXOTE, CX, Vector2i(2, 1))
 	for id in m.economia.pecas:
 		m.economia.pecas[id] = 99
-	vila = DUBLE.por(m)
-	vila.set(&"produz", false)
+	AMIGOS.sozinho(m)
 	return m
 
 
@@ -78,12 +76,12 @@ func teste_so_o_que_aprendeu() -> void:
 	_igual(m.abastecer(Vector2i(16, 7)), 0, "nem a mao")
 	var fatos := []
 	m.fato.connect(func(n: StringName, d: Dictionary) -> void: if n == &"aprendeu": fatos.append(d.item))
-	vila.call(&"ensinar", "capivara", 1)
+	AMIGOS.ensinar(m, "capivara", 1)
 	_igual(fatos, ["bolo"], "amizade 1: aprendeu bolo, e so ele")
 	_certo(m.aprendeu(bolo), "agora sabe")
 	m.producao.correr(6000)
 	_igual([m.economia.caixote.farinha, m.economia.caixote.bolo], [0, 6], "e as esteiras fazem sozinhas")
-	vila.call(&"ensinar", "capivara", 5)
+	AMIGOS.ensinar(m, "capivara", 5)
 	fatos.sort()
 	_igual(fatos, ["bolo", "bolo_cenoura", "pao_de_queijo", "pizza", "torta"], "as cinco da Capivara, cada uma avisa uma vez")
 
@@ -91,7 +89,7 @@ func teste_so_o_que_aprendeu() -> void:
 ## Falta um ingrediente: a linha nao se enche do que sobra, e quando ele chega tudo anda.
 func teste_ingrediente_que_falta_nao_entope() -> void:
 	_novo()
-	vila.call(&"ensinar", "capivara", 5)
+	AMIGOS.ensinar(m, "capivara", 5)
 	_volta(["moinho", "forno"])
 	m.economia.caixote.farinha = 50
 	m.economia.caixote.leite = 50
@@ -113,7 +111,7 @@ func teste_ingrediente_que_falta_nao_entope() -> void:
 ## Forno sem esteira para sair: junta o que da, separa o que nao fecha, e nunca trava.
 func teste_forno_no_fim_da_linha() -> void:
 	_novo()
-	vila.call(&"ensinar", "capivara", 5)
+	AMIGOS.ensinar(m, "capivara", 5)
 	m.construir("forno", Vector2i(17, 7))
 	_linha([Vector2i(15, 8), Vector2i(16, 8)], 0)
 	for id: String in ["farinha", "ovo", "leite", "queijo", "cenoura", "molho", "geleia", "fuba", "abobora"]:
@@ -157,7 +155,7 @@ func teste_revezamento_e_escolha() -> void:
 ## O que sai em mais de um, e a cadeia inteira de um milho ate o pao de queijo, sem ninguem carregar nada.
 func teste_do_milho_ao_pao_de_queijo() -> void:
 	_novo()
-	vila.call(&"ensinar", "capivara", 2)
+	AMIGOS.ensinar(m, "capivara", 2)
 	m.construir("forno", Vector2i(20, 15))
 	m.economia.mochila.queijo = 1; m.economia.mochila.ovo = 1
 	_igual(m.abastecer(Vector2i(20, 15)), 2, "a mao, um de cada")
@@ -188,8 +186,9 @@ func teste_carinho() -> void:
 	_igual(m.obras.em(q).saida, {"ovo": 8}, "a seguinte em dobro, e so ela")
 	m.dormir()
 	_certo(m.carinho(q), "no outro dia, de novo")
-	vila.set(&"cancao", true)
-	m._mudou_vila()
+	m.economia.mochila.cancao = 1
+	AMIGOS.ensinar(m, "sapo", 1)
+	m.vila.usar("cancao")
 	_certo(m.dia_de_cancao(), "o Sapo cantou")
 	m.pegar(q)
 	m.economia.mochila.milho = 2
@@ -228,7 +227,7 @@ func teste_fome() -> void:
 ## A mao vai so o que fecha receita, a que mais rende primeiro, e o que ficou sozinho volta.
 func teste_a_mao() -> void:
 	_novo()
-	vila.call(&"ensinar", "capivara", 5)
+	AMIGOS.ensinar(m, "capivara", 5)
 	var q := Vector2i(17, 7)
 	m.construir("forno", q)
 	m.economia.mochila.farinha = 9; m.economia.mochila.ovo = 2; m.economia.mochila.leite = 2
