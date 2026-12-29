@@ -3,7 +3,7 @@
 "roupas":[
 {"id":"chapeu_palha","nome":"Chapéu de palha","parte":"cabeca","comeca":true,"cobre_cabelo":true},
 {"id":"bone","nome":"Boné","parte":"cabeca","comeca":true,"cobre_cabelo":true},
-{"id":"lenco","nome":"Lenço","parte":"cabeca","preco":45,"custa":{"tecido":1,"linha":1}},
+{"id":"lenco","nome":"Lenço","parte":"cabeca","preco":45,"custa":{"tecido":1}},
 {"id":"gorro","nome":"Gorro de lã","parte":"cabeca","preco":70,"custa":{"la":1,"linha":2},"morador":"arara","nivel":1,"cobre_cabelo":true},
 {"id":"coroa_flor","nome":"Coroa de flor","parte":"cabeca","preco":100,"custa":{"muda":4,"linha":1},"morador":"tamandua","nivel":2},
 {"id":"chapeu_cangaceiro","nome":"Chapéu de cangaceiro","parte":"cabeca","preco":500,"custa":{"tecido":2,"linha":5},"morador":"arara","nivel":3,"cobre_cabelo":true},

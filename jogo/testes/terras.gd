@@ -36,9 +36,11 @@ func teste_reviver() -> void:
 	_certo(m.reviver("sul") and m.reviver("leste"), "reviveu")
 	_igual(m.economia.moedas, 99999 - 400 - 900, "pagou")
 	_certo("já está viva" in m.por_que_nao_reviver("sul") and not m.reviver("sul"), "duas vezes nao")
-	_igual(m.por_que_nao_reviver("sudeste"), "Faltam 4 ferragens.", "agora so falta o que o Tatu faz")
-	m.economia.mochila.ferragem = 4
-	_certo(m.reviver("sudeste") and m.economia.mochila.ferragem == 0, "canto")
+	var custa: Dictionary = m.terras.dados("sudeste").custa
+	_igual(m.por_que_nao_reviver("sudeste"), "Faltam %s." % m.lista(custa), "agora so falta o que os vizinhos fazem")
+	for id: String in custa:
+		m.economia.mochila[id] = int(custa[id])
+	_certo(m.reviver("sudeste") and custa.keys().all(func(id: String) -> bool: return m.economia.mochila[id] == 0), "canto, e gastou tudo")
 	_igual(fatos, ["sul", "leste", "sudeste"], "avisou")
 	_certo(_lugar(m, "vaso", m.terras.area("sul")) != Grade.NADA and _lugar(m, "vaso", m.terras.area("sudeste")) != Grade.NADA, "e agora cabe")
 
@@ -53,8 +55,9 @@ func teste_canteiros() -> void:
 		m.comprar_terra()
 	_igual([m.economia.terra, precos, m.lote()], [36, [20, 20, 20, 20], 0], "a fazenda do comeco")
 	_certo(not m.comprar_terra(), "acabou o lugar")
-	m.economia.mochila.ferragem = 9; m.economia.mochila.muda = 9; m.economia.mochila.mapinha = 9
 	for id in m.terras.todas():
+		for x: String in m.terras.dados(id).get("custa", {}):
+			m.economia.mochila[x] = int(m.terras.dados(id).custa[x])
 		_igual(m.por_que_nao_reviver(id), "", "%s na ordem da tabela" % id)
 		_certo(m.reviver(id), id)
 	_igual(m.maximo(), 96, "tudo vivo")
@@ -96,7 +99,7 @@ func teste_o_que_falta() -> void:
 			AMIGOS.ensinar(m, c.morador, 0)
 			_certo("amizade %d" % c.nivel in m.falta_para(c.id) and not m.comprar_peca(c.id), "%s pede amizade: %s" % [c.id, m.falta_para(c.id)])
 			AMIGOS.ensinar(m, c.morador, c.nivel)
-			m.economia.moedas = 9999
+			m.economia.moedas = c.preco
 			for id: String in c.custa:
 				m.economia.mochila[id] = int(c.custa[id])
 			_igual(m.falta_para(c.id), "", "com amizade e material da: %s" % c.id)
@@ -174,7 +177,7 @@ func teste_pintar() -> void:
 func teste_ida_e_volta() -> void:
 	var m := _fazenda()
 	AMIGOS.ensinar(m, "capivara", 5)
-	m.economia.mochila.ferragem = 9; m.economia.mochila.tinta = 3
+	m.economia.mochila.ferragem = 9; m.economia.mochila.muda = 9; m.economia.mochila.tinta = 3
 	for id: String in ["sul", "leste", "sudeste"]:
 		m.reviver(id)
 	while m.pode_comprar_terra():

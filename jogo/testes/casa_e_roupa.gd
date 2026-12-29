@@ -125,10 +125,11 @@ func teste_comprar() -> void:
 	e.moedas = 1000
 	_igual(a.falta_para("vestido"), "Precisa de amizade 2 com a Arara.", "amizade")
 	a.niveis["arara"] = 2
-	_certo("Faltam 2 rolos de tecido e 1 carretel" in a.falta_para("vestido") or "Faltam 2 rolos de tecido e 1 linha" in a.falta_para("vestido"), "material: %s" % a.falta_para("vestido"))
-	e.mochila.tecido = 1                        # vale o que esta no caixote tambem
+	var custa := ajustes.roupa("vestido").custa
+	_certo("Faltam %d rolos de tecido e %d carretéis de linha" % [custa.tecido, custa.linha] in a.falta_para("vestido"), "material: %s" % a.falta_para("vestido"))
+	e.mochila.tecido = custa.tecido - 1         # vale o que esta no caixote tambem
 	e.caixote.tecido = 1
-	e.mochila.linha = 1
+	e.mochila.linha = custa.linha
 	_certo(a.comprar("vestido") and e.caixote.tecido == 0, "vestido")
 
 
