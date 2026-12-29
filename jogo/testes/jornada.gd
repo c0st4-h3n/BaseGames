@@ -144,3 +144,19 @@ func _soma() -> int:
 	for id in jogo.mundo.economia.mochila:
 		n += jogo.mundo.economia.total(id)
 	return n
+
+
+## O dedo escorrega em cima da semente (a barra "rola" sem ter para onde): o toque seguinte nela ainda vale.
+func teste_escorregar_na_semente() -> void:
+	await _comecar(11)
+	await _escolher("enxada")
+	var b: Button = jogo.hud._casas["repolho"]
+	var p := _visto(b).get_center()
+	await _riscar([p, p + Vector2(60, 0)], 8)
+	await _quadros(20)
+	await _toque(_visto(jogo.hud._casas["enxada"]).get_center())
+	_igual(jogo.na_mao, "enxada", "a enxada volta para a mão")
+	await _quadros(10)
+	await _toque(p)
+	_igual(jogo.na_mao, "repolho", "e o primeiro toque no repolho, depois de escorregar nele, escolhe o repolho")
+	await _terminar()

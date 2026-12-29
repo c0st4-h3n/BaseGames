@@ -477,6 +477,10 @@ func _fazer_barra() -> void:
 	_rola.clip_contents = false
 	_rola.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_area.add_child(_rola)
+	# rolar tira o dedo do botao sem avisar, e a Godot engoliria o proximo `button_down` dele
+	_rola.scroll_started.connect(func() -> void:
+		for b: Button in _barra.get_children():
+			b.notification(Control.NOTIFICATION_FOCUS_EXIT))
 	_barra.add_theme_constant_override(&"separation", JUNTO)
 	_barra.mouse_filter = Control.MOUSE_FILTER_PASS
 	_rola.add_child(_barra)

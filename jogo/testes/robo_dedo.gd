@@ -402,7 +402,7 @@ func _trazer(c: Control) -> void:
 	for vez in 14:
 		var r := c.get_global_rect()
 		var lista := s.get_global_rect().intersection(_tela())
-		if lista.has_area() and lista.grow(-2.0).abs().encloses(r) or (_visto(c).get_area() > r.get_area() * 0.72 and vez > 0):
+		if _visto(c).get_area() > r.get_area() * 0.98 or (_visto(c).get_area() > r.get_area() * 0.72 and vez > 0):
 			return
 		var falta := r.get_center() - lista.get_center()
 		var antes := r.position
@@ -754,11 +754,6 @@ func _desenho(c: Control) -> String:
 		if t.texture != null and t.is_visible_in_tree():
 			return t.texture.resource_path.get_file().get_basename()
 	return ""
-
-
-func _voltar_do_celular() -> void:
-	jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
-	await _quadros(12)
 
 
 func _abrir_caixote(aba := "") -> bool:
@@ -1614,6 +1609,37 @@ func _ajudar_na_rua(em: Dictionary, limite := 5400) -> Dictionary:
 ## Espera anoitecer do lado de fora, sem fazer nada. Verdade quando eles chegaram.
 func _esperar_a_noite() -> bool:
 	return await _ate(func() -> bool: return jogo.assistir.aberto, 20000) or _falhou("esperei anoitecer e o ataque não começou")
+
+
+# ------------------------------------------------------------------ o celular em volta do jogo
+## Alguem ligou: o app sai da frente e volta. `dedos`: ainda tinha dedo na tela, e o sistema nunca conta que ele saiu.
+func _ligacao(quadros := 30) -> void:
+	for o_que: int in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		get_tree().root.propagate_notification(o_que)
+	await _quadros(quadros)
+	for o_que: int in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		get_tree().root.propagate_notification(o_que)
+	await _quadros(10)
+
+
+## A janela muda de tamanho com o jogo aberto: girou, abriu a dobra, dividiu a tela.
+func _girar(tamanho: Vector2i) -> void:
+	get_window().size = tamanho
+	await _quadros(25)
+
+
+## Dedo nervoso: toca `vezes` no mesmo lugar, sem esperar a tela responder. Se outra coisa aparecer embaixo do dedo, leva o toque.
+func _martelar(p: Vector2, vezes := 8, folga := 3) -> void:
+	for i in vezes:
+		_desce(p)
+		await _quadros(3)
+		_sobe(p)
+		await _quadros(folga)
+
+
+func _voltar_do_celular() -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _quadros(12)
 
 
 # ------------------------------------------------------------------ o conferidor
