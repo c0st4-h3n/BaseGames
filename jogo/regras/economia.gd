@@ -51,6 +51,23 @@ func gastar(id: String, n: int) -> bool:
 	return true
 
 
+## Tem tudo desta lista? {item: quantos}
+func tem_itens(lista: Dictionary) -> bool:
+	for id: String in lista:
+		if total(id) < int(lista[id]):
+			return false
+	return true
+
+
+## Tira tudo desta lista, ou nada.
+func gastar_itens(lista: Dictionary) -> bool:
+	if not tem_itens(lista):
+		return false
+	for id: String in lista:
+		gastar(id, int(lista[id]))
+	return true
+
+
 ## Quanto vale tudo que da para vender agora.
 func valor() -> int:
 	var v := 0
@@ -64,7 +81,7 @@ func falta_saber(c: Construcao) -> String:
 	return c.pesquisa if c.pesquisa != "" and not sabe.get(c.pesquisa, false) else ""
 
 
-static func soma(lista: Dictionary[String, int]) -> int:
+static func soma(lista: Dictionary) -> int:
 	var n := 0
 	for id in lista:
 		n += lista[id]

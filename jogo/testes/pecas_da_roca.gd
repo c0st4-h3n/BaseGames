@@ -82,6 +82,7 @@ func teste_as_doze_crescem_na_roca() -> void:
 		var c := ajustes.cultivos[k]
 		onde[c.id] = Vector2i(17 + k % 6, 12 + k / 6)
 		m.economia.sementes[c.id] = 1
+		m.relogio.dia = 1 + c.estacao * Calendario.ESTACAO # semente so na estacao dela; quem ja esta na terra continua
 		_certo(m.abrir(onde[c.id]) and m.plantar(onde[c.id], c.id), "nao plantou %s" % c.id)
 	for dia in 6:
 		roca._desenhar()
