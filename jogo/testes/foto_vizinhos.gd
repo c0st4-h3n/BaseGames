@@ -196,11 +196,12 @@ static func _tira(jogo: Node3D, a: Dictionary, id: String) -> void:
 		await arvore.process_frame
 	jogo._mira = {acao = &"conversar", q = Grade.NADA, id = id}
 	jogo._fazer(&"conversar")
-	for k in 130:
-		await arvore.process_frame
-	jogo.vila_viva._fato(&"presenteou", {morador = id, item = "bolo", reacao = StringName(a.reacao)})
-	jogo.vila_viva.reagir(id, &"presente", "bolo")
-	if a.reacao == "subiu":
+	if a.has("reacao"):                         # sem reacao: a chegada dele, desde o primeiro quadro
+		for k in 130:
+			await arvore.process_frame
+		jogo.vila_viva._fato(&"presenteou", {morador = id, item = "bolo", reacao = StringName(a.reacao)})
+		jogo.vila_viva.reagir(id, &"presente", "bolo")
+	if a.get("reacao", "") == "subiu":
 		jogo.vila_viva._fato(&"subiu", {morador = id})
 		jogo.vila_viva.reagir(id, &"comemorar")
 	for i in n:

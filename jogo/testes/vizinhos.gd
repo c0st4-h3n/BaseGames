@@ -272,6 +272,17 @@ func teste_conversa() -> void:
 		vv.encarar("", Vector2.INF)
 		_certo(not vv.sei[id].conversa, "soltou")
 		_batidas(20)
+	for id: String in ["quati", "sapo", "capivara", "jabuti"]:      # quem esta na janela pula para fora: quem joga tamparia ela
+		vv.roteiro.por_na_janela(id)
+		var janela := vv.gente[id].lugar()
+		var heroi := vv.caminhos.perto_de(janela + Vector2(0, 1.2), 0.24)
+		vv.encarar(id, heroi)
+		_batidas(24)
+		var v := vv.gente[id]
+		_certo(not vv.sei[id].janela and v.chao == 0.0 and v.inclina == 0.0 and v.lugar().y > janela.y + 0.4, "%s: saiu da janela para conversar, %s" % [id, v.lugar()])
+		_certo(absf(v.lugar().x - heroi.x) > 0.6, "%s: do lado da pessoa, %s e %s" % [id, v.lugar(), heroi])
+		_igual(_dentro_de_algo(vv, id), "", "%s: fora das paredes" % id)
+		vv.encarar("", Vector2.INF)
 	_certo(vv.vista._fora.is_empty() or vv.vista._volta, "a vista ficou aberta")
 	_fechar()
 

@@ -121,7 +121,7 @@ func chegar_perto(onde: Vector2, largura: float) -> void:
 		return
 	var v := gente[_conversa]
 	var incl := deg_to_rad(vista.graus((sei[_conversa].fim + heroi) * 0.5))
-	var no_banco := v.chao if v.sentado and v.lugar().distance_to(sei[_conversa].fim) < 0.1 or sei[_conversa].janela else 0.0
+	var no_banco := v.chao if v.sentado and v.lugar().distance_to(sei[_conversa].fim) < 0.1 else 0.0
 	onde.y -= (no_banco + maxf(v.altura() - 1.2, 0.0) * 0.6) / tan(incl)   # sentado no alto, ou alto mesmo: a camera sobe junto
 	largura *= clampf(v.altura() / 1.25, 1.0, 1.15)
 	if _chega != null:
@@ -455,6 +455,6 @@ func _desenhar_pecas() -> void:
 		var e := 0.55 if k == 0 or falta <= 1 else (1.18 if k == 1 else (0.94 if k == 2 else 1.0))
 		var torto := 0.06 if k / 4 % 2 == 0 else -0.05
 		var lado := -0.75 if s.conversa and heroi.x > gente[id].lugar().x else 0.75      # do lado de fora da conversa, sem tampar o rosto
-		_pecas.por("Balao_" + String(s.balao), Transform3D(Basis(Vector3.BACK, torto).scaled(Vector3.ONE * e * 0.92), gente[id].topo() + Vector3(lado * gente[id].raio(), 0.1, 0.0)))
+		_pecas.por("Balao_" + String(s.balao), Transform3D(Basis(Vector3.BACK, torto).scaled(Vector3.ONE * e * 0.92), gente[id].topo() + (Vector3(lado * gente[id].raio(), 0.1, 0.0) if not s.janela else Vector3(lado * 0.6, 0.3, 0.1))))
 	roteiro.desenhar(_pecas, _n)
 	_pecas.terminar()

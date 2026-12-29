@@ -45,6 +45,7 @@ var _molde := {}
 var _esqueleto := Skeleton3D.new()
 var _corpo := MeshInstance3D.new()
 var _item: MeshInstance3D
+var _chegou := 0.001
 var _na_mao := &"maos"
 var _nome := &""                                ## o clipe de agora e a pose
 var _c := {}
@@ -443,6 +444,7 @@ func segurar(malha: Mesh, como := &"maos") -> void:
 		_item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_item)
 	_item.mesh = malha
+	_chegou = 0.001
 	_na_mao = como
 	_item.show()
 
@@ -668,10 +670,13 @@ func _pular(a: Dictionary) -> bool:
 		_salto = float(a.pico) * 4.0 * f * (1.0 - f)
 		_solto = 2
 		_achata = 1.07
+		if a.t > 3:
+			inclina *= 0.4                      # sai da janela de cabeca, por baixo do toldo, e endireita no ar
 		if a.t == 1:
 			_no_ar()
 		return false
 	if a.t == a.ar + 1:
+		inclina = 0.0
 		_lugar = a.p
 		giro = a.giro
 		chao = a.alto
@@ -999,8 +1004,8 @@ func _levar_item(ix: Dictionary) -> void:
 		var m := (_esqueleto.get_bone_pose_position(ix.mao_E) + _esqueleto.get_bone_pose_position(ix.mao_D)) * 0.5
 		var p := c * m
 		var a: Array = ficha.abraco
-		var chega := clampf((p.z - 0.08) / 0.1, 0.001, 1.0)     # so aparece quando as maos ja vieram para a frente
-		_item.transform = Transform3D(Basis.from_scale(Vector3.ONE * chega), Vector3(p.x, maxf(p.y, a[1] + 0.02), maxf(p.z + 0.1, a[2])))
+		_chegou = maxf(_chegou, clampf((p.z - 0.08) / 0.1, 0.001, 1.0))     # so aparece quando as maos ja vieram para a frente, e nao some mais
+		_item.transform = Transform3D(Basis.from_scale(Vector3.ONE * _chegou), Vector3(p.x, maxf(p.y, a[1] + 0.02), maxf(p.z + 0.1, a[2])))
 
 
 ## Onde o balao encosta: em cima da cabeca, no mundo.
