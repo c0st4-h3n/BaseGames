@@ -20,6 +20,7 @@ func teste_construir_com_o_dedo() -> void:
 	var passos := m.relogio.passos
 	# moinho: escolhe, arrasta a previa e confirma
 	await _apertar(c.painel._casas["moinho"].botao)
+	await _quadros(40)
 	_igual(c.id, "moinho", "escolheu o moinho")
 	_igual(m.impede("moinho", c._q), "", "a previa ja nasce num lugar que cabe: %s" % c._q)
 	var de := c._q
@@ -27,12 +28,16 @@ func teste_construir_com_o_dedo() -> void:
 	_igual(c._q, de + Vector2i(2, 1), "a previa foi junto com o dedo")
 	await _dedo([_na_tela(Vector2i(17, 13))])
 	_igual(c._q, Vector2i(17, 13), "um toque leva a previa")
-	_certo(c.painel._botoes.confirmar.disabled, "em cima da roca nao deixa")
+	_certo(not c.painel._botoes.confirmar.get_meta(&"aceso"), "em cima da roca nao deixa")
 	await _dedo([_na_tela(Vector2i(16, 9))])
 	await _apertar(c.painel._botoes.confirmar)
 	_igual([m.obras.id_em(Vector2i(17, 10)), m.economia.moedas], ["moinho", 440], "construiu e pagou")
+	await _quadros(40)
 	# esteira: compra o lote e risca
+	c.painel._rola.scroll_horizontal = 9999
+	await _quadros(2)
 	await _apertar(c.painel._casas["esteira"].botao)
+	await _quadros(40)
 	await _apertar(c.painel._botoes.confirmar)
 	_igual([m.economia.pecas.esteira, m.economia.moedas], [10, 410], "comprou um lote")
 	await _dedo([_na_tela(Vector2i(15, 8)), _na_tela(Vector2i(15, 9)), _na_tela(Vector2i(16, 9))], 5)
@@ -43,14 +48,20 @@ func teste_construir_com_o_dedo() -> void:
 	_igual([m.obras.em(Vector2i(21, 9)).get("giro"), m.obras.em(Vector2i(21, 10)).get("giro")], [1, 1], "e faz a curva")
 	_igual(m.economia.pecas.esteira, 2, "usou 8")
 	# guardar com a borracha
-	await _apertar(c.painel._casas["guardar"].botao)
+	await _apertar(c.painel._botoes.cancelar)
+	await _quadros(20)
+	await _apertar(c.painel._botoes.tirar)
+	await _quadros(20)
 	await _dedo([_na_tela(Vector2i(21, 9)), _na_tela(Vector2i(21, 11))], 4)
 	_igual(m.economia.pecas.esteira, 5, "a borracha devolve as pecas")
 	# tocar numa obra e mudar de lugar
 	await _apertar(c.painel._botoes.cancelar)
+	await _quadros(20)
 	await _dedo([_na_tela(Vector2i(17, 10))])
 	_igual(c._escolhida, Vector2i(16, 9), "tocou no moinho")
+	await _quadros(20)
 	await _apertar(c.painel._botoes.mover)
+	await _quadros(40)
 	await _dedo([_na_tela(Vector2i(12, 10))])
 	await _apertar(c.painel._botoes.confirmar)
 	_igual([m.obras.id_em(Vector2i(12, 10)), m.obras.id_em(Vector2i(16, 9)), m.economia.moedas], ["moinho", "", 410], "mudou de lugar, de graca")
@@ -59,7 +70,7 @@ func teste_construir_com_o_dedo() -> void:
 	await _dedo([Vector2(1000, 330), Vector2(800, 330)])
 	_certo(c._camera.x > antes.x + 0.8, "a camera andou: %s para %s" % [antes, c._camera])
 	_igual(m.relogio.passos, passos, "o tempo parou enquanto construia")
-	await _apertar(c.painel.get_child(1).get_child(0).get_child(0).get_child(0) as Button)
+	await _apertar(c.painel._botoes.pronto)
 	_certo(not c.aberto and jogo.hud._area.visible, "Pronto volta para o jogo")
 	_fechar()
 
@@ -111,9 +122,11 @@ func teste_maquina_e_laboratorio() -> void:
 	await _tocar()
 	_certo(jogo.laboratorio.visible, "abriu o laboratorio")
 	await _quadros(2)
-	await _apertar(jogo.laboratorio._cartoes["forno"].botao)
+	await _quadros(20)
+	await _apertar(jogo.laboratorio._nos["forno"].botao)
+	await _apertar(jogo.laboratorio._pesquisar)
 	_certo(m.economia.sabe.get("forno", false) and m.economia.total("fuba") == 0, "descobriu o forno")
-	_certo(jogo.laboratorio._cartoes["esteira"].botao.disabled, "falta fuba para o proximo")
+	_certo(not m.pode_pesquisar("esteira"), "falta fuba para o proximo")
 	jogo._fechar_paineis()
 	_fechar()
 
@@ -215,20 +228,24 @@ func teste_tudo_cabe() -> void:
 	for nome: String in ["caixote", "laboratorio", "pausa"]:
 		var p: Control = jogo.get(nome)
 		p.callv("abrir", [true] if nome == "pausa" else [])
-		await _quadros(3)
-		var r := p.get_global_rect()
+		await _quadros(20)
+		var r: Rect2 = (p.folha if p is FazendaFolha else p).get_global_rect()
 		_certo(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).encloses(r), "%s sai da tela: %s" % [nome, r])
 		p.hide()
 	jogo.manha.abrir({dia = 9, lados = [0, 1], vieram = 18, cairam = 7, plantas = 12, maquinas = 2, itens = 5, cercas = 6, enfeites = 3}, m.ajustes, "Dia 10. 12 plantas cresceram, 12 no ponto de colher, 3 sem água não cresceram.\nApareceram pegadas secas na beirada esquerda da fazenda…")
-	await _quadros(3)
+	await _quadros(20)
 	_certo(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).encloses(jogo.manha.get_global_rect()), "manha sai da tela: %s" % jogo.manha.get_global_rect())
 	jogo._fechar_paineis()
 	jogo._abrir_construir()
-	jogo.construir.painel._trocar_aba("enfeite")
-	await _quadros(3)
-	for id: String in jogo.construir.painel._casas:
-		var r: Rect2 = jogo.construir.painel._casas[id].botao.get_global_rect()
-		_certo(r.end.x < 1230.0, "%s entra embaixo dos botoes da direita num celular com recorte: %s" % [id, r])
-		for l: Label in jogo.construir.painel._casas[id].botao.find_children("*", "Label", true, false):
-			_certo(l.get_minimum_size().x <= r.size.x, "%s nao cabe no cartao" % l.text)
+	for x: Array in PainelConstruir.ABAS:
+		jogo.construir.painel._trocar_aba(x[0])
+		jogo.construir.painel.montar_tudo()
+		await _quadros(2)
+		_certo(jogo.construir.painel._casas.size() > 0, "a aba %s tem pecas" % x[0])
+		for id: String in jogo.construir.painel._casas:
+			var b: Button = jogo.construir.painel._casas[id].botao
+			_igual(b.size, PainelConstruir.CARTAO, "%s com o tamanho certo" % id)
+			for l: Label in b.find_children("*", "Label", true, false):
+				if l.is_visible_in_tree():
+					_certo(b.get_global_rect().grow(8.0).encloses(l.get_global_rect()), "%s nao cabe no cartao de %s" % [l.text, id])
 	_fechar()

@@ -7,6 +7,7 @@ extends Node3D
 signal fechou
 
 const PEGA := 1.6                               ## metros: perto disso o dedo pega a previa
+const LINHAS := 8                               ## do quadriculado, por quadro
 const TOQUE := 16.0                             ## pontos da tela: menos que isso foi toque, e nao arrasto
 
 var painel := PainelConstruir.new()
@@ -36,6 +37,7 @@ var _aneis := Lotes.new()
 var _chao := MeshInstance3D.new()
 var _ocupado := Image.create_empty(Grade.TAMANHO.x, Grade.TAMANHO.y, false, Image.FORMAT_L8)
 var _textura: ImageTexture
+var _linha := 9999                              ## a proxima do quadriculado a pintar
 var _tinta := ShaderMaterial.new()              ## da previa
 var _piso := MeshInstance3D.new()               ## o quadrado embaixo do que esta escolhido
 var _cor_piso := ShaderMaterial.new()
@@ -91,7 +93,7 @@ func montar(de: Mundo, amb: Ambiente, ofi: Oficina, cenario: Cenario) -> void:
 	m.set_shader_parameter(&"tamanho", Vector2(Grade.TAMANHO))
 	_chao.material_override = m
 	add_child(_chao)
-	mundo.mudou_obra.connect(func(_x: Vector2i) -> void: if aberto: _pintar_chao())
+	mundo.mudou_obra.connect(func(q: Vector2i) -> void: if aberto: _repintar_perto(q))
 	hide()
 
 
@@ -99,7 +101,7 @@ func abrir(onde: Vector2, aba := "", ja := "") -> void:
 	aberto = true
 	_camera = onde
 	_dedos.clear()
-	_pintar_chao()
+	_linha = 0
 	show()
 	painel.abrir(aba)
 	_escolher(ja)
@@ -109,13 +111,18 @@ func fechar() -> void:
 	_escolher("")
 	aberto = false
 	hide()
-	painel.hide()
+	painel.largar()
 	fechou.emit()
 
 
 func _process(delta: float) -> void:
 	if not aberto:
 		return
+	if _linha < Grade.TAMANHO.y:
+		for i in LINHAS:
+			_pintar_linha(_linha + i)
+		_linha += LINHAS
+		_textura.update(_ocupado)
 	# com a peca na mao, olha um pouco para baixo: a previa sobe e a barra nao a esconde
 	ambiente.olhar(_camera + (Vector2(0, 1.0) if _com_previa() else Vector2.ZERO), delta)
 	if _arrasta in [&"riscar", &"tirar"] and _dedos.size() == 1:
@@ -300,11 +307,23 @@ func _mostrar_alcances() -> void:
 	_aneis.terminar()
 
 
-func _pintar_chao() -> void:
-	for y in Grade.TAMANHO.y:
-		for x in Grade.TAMANHO.x:
-			var q := Vector2i(x, y) + Grade.ORIGEM
-			_ocupado.set_pixel(x, y, Color.WHITE if not mundo.cabe(q) or mundo.obras.tem(q) or mundo.cultivos.tem(q) else Color.BLACK)
+## O quadriculado inteiro sao 3072 quadrados: ao abrir vai um pedaco por quadro, e ate la vale o da ultima vez.
+func _pintar_linha(y: int) -> void:
+	for x in Grade.TAMANHO.x if y < Grade.TAMANHO.y else 0:
+		_pintar_quadrado(Vector2i(x, y))
+
+
+func _pintar_quadrado(p: Vector2i) -> void:
+	var q := p + Grade.ORIGEM
+	_ocupado.set_pixelv(p, Color.WHITE if not mundo.cabe(q) or mundo.obras.tem(q) or mundo.cultivos.tem(q) else Color.BLACK)
+
+
+## Uma obra entrou, saiu ou mudou: so o pedaco dela.
+func _repintar_perto(q: Vector2i) -> void:
+	var r := Rect2i(q - Grade.ORIGEM - Vector2i.ONE, Vector2i.ONE * 6).intersection(Rect2i(Vector2i.ZERO, Grade.TAMANHO))
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			_pintar_quadrado(Vector2i(x, y))
 	_textura.update(_ocupado)
 
 

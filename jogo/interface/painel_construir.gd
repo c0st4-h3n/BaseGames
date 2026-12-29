@@ -19,7 +19,7 @@ const ABAS := [["producao", "Máquinas", "moinho"], ["defesa", "Defesa", "besta"
 	["sentar", "Sentar", "banco"], ["luz", "Luz", "lampiao"], ["agua", "Água", "fonte"], ["bichos", "Jardim", "anao"], ["brincar", "Brincar", "balanco"],
 	["placas", "Cercas", "cerquinha_branca"], ["festa", "Festa", "mastro_sao_joao"], ["casa", "Casa", "sofa"]]
 const CARTAO := Vector2(182, 184)
-const NA_HORA := 6                              ## cartoes no primeiro quadro; os outros chegam um pouco por quadro
+const NA_HORA := 4                              ## cartoes no primeiro quadro; os outros chegam um pouco por quadro
 const POR_QUADRO := 2
 const VISTOS := "vistos.cfg"
 
@@ -38,6 +38,7 @@ var _casas: Dictionary[String, Dictionary] = {}
 var _fila: Array[String] = []                   ## cartoes que faltam montar
 var _moedas: Label
 var _frase: Label
+var _dita := ""                                 ## a frase inteira, sem as quebras
 var _botoes: Dictionary[String, Button] = {}
 var _mao_foto: TextureRect
 var _mao_nome: Label
@@ -72,11 +73,15 @@ func montar(de: Mundo) -> void:
 	_fazer_mao()
 	_fazer_cores()
 	set_process(false)
+	var fotos: Array[String] = []
+	fotos.assign(mundo.ajustes.itens().keys() + mundo.ajustes.construcoes.map(func(c: Construcao) -> String: return c.id))
+	add_child(FazendaAquece.new(fotos))
 	mundo.mudou_bolsa.connect(func() -> void: if visible: atualizar())
 
 
 func abrir(qual := "") -> void:
 	show()
+	_casas.clear()                              # os cartoes sao de outra visita: nao contam como vistos agora
 	_ler_novos()
 	if qual != "":
 		aba = "plantas" if qual == "enfeite" else qual
@@ -169,7 +174,8 @@ func sem_tinta() -> void:
 func _por_frase(frase: String, chama := false) -> void:
 	var p := _frase.get_parent() as Control
 	p.visible = frase != ""
-	if frase != "" and _frase.text != frase:
+	if frase != "" and _dita != frase:
+		_dita = frase
 		Hud._caber(_frase, frase)
 		p.reset_size()
 		_frase.add_theme_color_override(&"font_color", Estilo.CORAL.darkened(0.2) if chama else Estilo.TINTA)
@@ -214,9 +220,18 @@ func _trocar_faixa(com_mao: bool) -> void:
 
 
 func escolher(id: String) -> void:
+	var antes := _escolhido
 	_escolhido = id
-	for k in _casas:
-		_pintar_casa(k)
+	for k: String in [antes, id]:
+		if _casas.has(k):
+			_pintar_casa(k)
+
+
+## A tela fechou, por aqui ou pelo botao de voltar.
+func largar() -> void:
+	_guardar_vistos()
+	_fila.clear()
+	hide()
 
 
 # ------------------------------------------------------------------ cartoes
@@ -230,12 +245,14 @@ func _trocar_aba(qual: String) -> void:
 	if not _abas.has(qual):
 		qual = "producao"
 	_guardar_vistos()
+	var antes := aba
 	aba = qual
 	for k in _abas:
-		_pintar_aba(k)
+		_pintar_aba(k, k in [antes, qual] or not _abas[k].has_meta(&"pintada"))
 	_rola_abas.ensure_control_visible.call_deferred(_abas[qual])
 	VilaPecas.esvaziar(_cartoes)
 	_casas.clear()
+	_escolhido = ""
 	_fila.clear()
 	var presas: Array[String] = []
 	for c in mundo.ajustes.construcoes:
@@ -247,7 +264,7 @@ func _trocar_aba(qual: String) -> void:
 		_cartao(_fila.pop_front())
 	set_process(not _fila.is_empty())
 	_moedas.text = FazendaFolha.milhar(mundo.economia.moedas)
-	_escolhido = ""
+
 
 
 func _process(_delta: float) -> void:
@@ -429,9 +446,7 @@ func _fazer_topo() -> void:
 	_area.add_child(l)
 	var sair := VilaPecas.botao("Pronto", "confirmar", Estilo.VERDE, 190, 32)
 	sair.name = "Pronto"
-	sair.pressed.connect(func() -> void:
-		_guardar_vistos()
-		saiu.emit())
+	sair.pressed.connect(saiu.emit)
 	l.add_child(sair)
 	_botoes.pronto = sair
 	var p := VilaPecas.painel(Estilo.CREME, 14, 34, 6)
@@ -514,8 +529,10 @@ func _aba(x: Array) -> Button:
 	return b
 
 
-func _pintar_aba(k: String) -> void:
-	VilaPecas.pintar_cartao(_abas[k], VilaPecas.MEL if k == aba else Estilo.CREME, 26, Estilo.CORAL if k == aba else Color.TRANSPARENT)
+func _pintar_aba(k: String, tudo: bool) -> void:
+	_abas[k].set_meta(&"pintada", true)
+	if tudo:
+		VilaPecas.pintar_cartao(_abas[k], VilaPecas.MEL if k == aba else Estilo.CREME, 26, Estilo.CORAL if k == aba else Color.TRANSPARENT)
 	(_abas[k].get_node(^"P") as Control).visible = k != aba and _novos.keys().any(func(id: String) -> bool: return aba_de(mundo.ajustes.construcao(id)) == k)
 
 

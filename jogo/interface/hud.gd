@@ -16,7 +16,7 @@ const CASA := 108.0                             ## cada lugar da barra
 const JUNTO := 10
 const CABEM := 4                                ## sementes a mostra; mais que isso, a barra rola
 const SEGUNDA := 118.0
-const LARGO := 620.0                            ## o texto mais largo de dica e recado
+const LARGO := 700.0                            ## o texto mais largo de dica e recado
 const DA_ESTACAO := ["da Primavera", "do Verão", "do Outono", "do Inverno"]
 const CHEGOU := ["Chegou a primavera!", "Chegou o verão!", "Chegou o outono!", "Chegou o inverno!"]
 const TOPO := 104.0                             ## embaixo dos botoes de cima: aqui comeca aviso e dica
@@ -55,6 +55,7 @@ var _avisos: VBoxContainer                      ## aviso e dica
 var _virou := false                             ## ainda falta mostrar
 var _dica: PanelContainer
 var _dica_texto: Label
+var _frase_da_dica := ""
 var _recado: PanelContainer
 var _aviso: PanelContainer
 var _aviso_texto: Label
@@ -120,7 +121,7 @@ func mostrar_acao(icone: String, nome: String) -> void:
 
 ## O que mais da para fazer com o mesmo alvo. Nome vazio esconde.
 func mostrar_segunda(icone: String, nome: String) -> void:
-	_segunda.visible = nome != ""
+	_segunda.visible = nome != "" and nome != _acao_atual[1]    # o grande ja faz isso
 	if nome != "" and _segunda_nome.text != nome:
 		_segunda_nome.text = nome
 		_segunda_icone.texture = Acervo.figura(icone)
@@ -168,10 +169,13 @@ func mostrar_escolha(id: String) -> void:
 
 ## A estacao virou com uma semente dela na mao: pega a primeira que serve agora, ou a enxada.
 func _sem_estacao() -> void:
-	if _casas.has(_escolha) or mundo == null:
+	if mundo == null:
+		return
+	_encher_barra()                             # o dia pode ter virado antes de a barra saber
+	if _casas.has(_escolha):
 		return
 	for c in mundo.da_estacao():
-		if mundo.economia.sementes[c.id] > 0:
+		if mundo.economia.sementes[c.id] > 0 and _casas.has(c.id):
 			escolheu.emit(c.id)
 			return
 	escolheu.emit(Mira.ENXADA)
@@ -212,7 +216,8 @@ func _abriu_caderno() -> void:
 ## Frase da dica do comeco. Vazia esconde.
 func dica(frase: String) -> void:
 	_dica.visible = frase != ""
-	if frase != "" and _dica_texto.text != frase:
+	if frase != "" and _frase_da_dica != frase:
+		_frase_da_dica = frase
 		_caber(_dica_texto, frase)
 		pular(_dica)
 
@@ -336,13 +341,34 @@ func _por_recado() -> void:
 	_recado.reset_size()
 
 
-## Frase curta fica numa linha so; a comprida quebra, e nunca passa de LARGO.
-static func _caber(l: Label, frase: String) -> void:
-	l.text = frase
+## Quebra a frase em linhas parecidas, para nao sobrar uma palavra sozinha no fim. Quem quebra e o jogo, e nao o Label:
+## o Label que quebra sozinho so sabe a propria altura depois de desenhado, e o balao abria enorme.
+static func _caber(l: Label, frase: String, largo := LARGO) -> void:
 	var letra := l.get_theme_font(&"font")
-	var tem := letra.get_multiline_string_size(frase, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size(&"font_size")).x
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF if tem <= LARGO else TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 0.0 if tem <= LARGO else LARGO
+	var tamanho := l.get_theme_font_size(&"font_size")
+	var pronto: Array[String] = []
+	for parte in frase.split("\n"):
+		var linhas := _quebrar(parte, letra, tamanho, largo)
+		var aperta := largo
+		while linhas.size() > 1 and aperta > largo * 0.5:       # a menor largura que ainda da as mesmas linhas
+			aperta -= 20.0
+			var x := _quebrar(parte, letra, tamanho, aperta)
+			if x.size() > linhas.size():
+				break
+			linhas = x
+		pronto.append_array(linhas)
+	l.text = "\n".join(pronto)
+
+
+static func _quebrar(frase: String, letra: Font, tamanho: int, largo: float) -> Array[String]:
+	var linhas: Array[String] = [""]
+	for palavra in frase.split(" "):
+		var junto := palavra if linhas[-1] == "" else linhas[-1] + " " + palavra
+		if linhas[-1] != "" and letra.get_string_size(junto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x > largo:
+			linhas.append(palavra)
+		else:
+			linhas[-1] = junto
+	return linhas
 
 
 func pular(c: Control, quanto := 1.22) -> void:
