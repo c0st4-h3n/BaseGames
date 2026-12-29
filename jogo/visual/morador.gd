@@ -159,6 +159,8 @@ static func _juntar(m: Dictionary, cena: Node, quem: String) -> void:
 				for k in 4:
 					juntas[i + k] = troca[j]
 		osso.append_array(juntas)
+		if nome == "Corpo" or nome == "Oficio":
+			_contornar(m, a, juntas, pele, RenderingServer.mesh_get_surface(no.mesh.get_rid(), 0).get("lods", []), 200 if nome == "Corpo" else 60)
 		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		if nome == "Corpo":
 			ordem.append_array(ix)
@@ -188,6 +190,50 @@ static func _juntar(m: Dictionary, cena: Node, quem: String) -> void:
 	malha.resource_name = quem
 	m.malha = malha
 	m.pele = pele
+	_fechar_contorno(m)
+
+
+## A silhueta que faz a sombra: a versao mais simples da malha, com cada ponto entregue ao osso que mais manda nele.
+static func _contornar(m: Dictionary, a: Array, juntas: PackedInt32Array, pele: Skin, versoes: Array, minimo: int) -> void:
+	var ordem: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var peso: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	for l: Dictionary in versoes:
+		var x := _indices(l.index_data, v.size())
+		if x.size() < ordem.size() and x.size() >= minimo * 3:
+			ordem = x
+	var porossos: Dictionary = m.get_or_add("contorno", {})     # osso -> pontos, no espaco do osso
+	var cantos: Array = m.get_or_add("cantos", [])              # [osso, qual ponto], tres por triangulo
+	var feitos := {}
+	for i in ordem:
+		if not feitos.has(i):
+			var maior := 0
+			for k in 4:
+				if peso[i * 4 + k] > peso[i * 4 + maior]:
+					maior = k
+			var liga := juntas[i * 4 + maior]
+			var o := m.ossos.find(String(pele.get_bind_name(liga))) as int
+			if not porossos.has(o):
+				porossos[o] = PackedVector3Array()
+			var lista: PackedVector3Array = porossos[o]
+			feitos[i] = [o, lista.size()]
+			lista.append(pele.get_bind_pose(liga) * v[i])
+			porossos[o] = lista
+		cantos.append(feitos[i])
+
+
+static func _fechar_contorno(m: Dictionary) -> void:
+	var comeca := {}
+	var n := 0
+	for o: int in m.contorno:
+		comeca[o] = n
+		n += (m.contorno[o] as PackedVector3Array).size()
+	var ordem := PackedInt32Array()
+	for c: Array in m.cantos:
+		ordem.append(comeca[c[0]] + c[1])
+	m.erase("cantos")
+	m.ordem_do_contorno = ordem
+	m.pontos_do_contorno = n
 
 
 static func _indices(b: PackedByteArray, vertices: int) -> PackedInt32Array:
@@ -379,6 +425,22 @@ func montar(quem: String) -> void:
 	_mostrar_oficio(false)
 	_vestir_pose()
 	_ver_os_pes()
+
+
+## Os pontos da sombra na pose de agora, no mundo da vila: ver `VizinhoSombra`.
+func silhueta() -> PackedVector3Array:
+	var r := PackedVector3Array()
+	for o: int in _molde.contorno:
+		r.append_array(transform * _esqueleto.get_bone_global_pose(o) * (_molde.contorno[o] as PackedVector3Array))
+	return r
+
+
+func ordem_da_silhueta() -> PackedInt32Array:
+	return _molde.ordem_do_contorno
+
+
+func pontos_da_silhueta() -> int:
+	return _molde.pontos_do_contorno
 
 
 func sombra(sim: bool) -> void:

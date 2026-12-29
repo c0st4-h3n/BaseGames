@@ -523,6 +523,25 @@ func teste_terra_revive() -> void:
 	_fechar()
 
 
+## As sombras de todos saem num desenho so, no lugar de cada um, e so de quem esta a vista.
+func teste_sombra_de_todos() -> void:
+	var vv := await _vila(TODOS, 0.6, 22)
+	Fotos.camera(jogo, Vector2(0, 17), 60.0)
+	_batidas(30)
+	_igual(vv._sombra._malha.get_surface_count(), 1, "uma malha")
+	_certo(vv._sombra._quem.size() >= 9, "sombra de quem esta na rua: %d" % vv._sombra._quem.size())
+	for v in vv._sombra._quem:
+		_igual(v._corpo.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: o corpo nao faz outra" % v.id)
+		var caixa := AABB(v.silhueta()[0], Vector3.ZERO)
+		for p in v.silhueta():
+			caixa = caixa.expand(p)
+		_certo(caixa.size.y > 0.6 and caixa.size.y < 2.6 and absf(caixa.get_center().x - v.lugar().x) < 0.6 and absf(caixa.get_center().z - v.lugar().y) < 0.7, "%s: a silhueta cai fora do corpo, %s" % [v.id, caixa])
+	Fotos.camera(jogo, Vector2(-20, -8), 4.0)
+	_batidas(8)
+	_certo(not vv._sombra.visible or vv._sombra._quem.size() < 4, "longe da vista nao faz sombra")
+	_fechar()
+
+
 ## Quem senta no balanco, na rede ou na cadeira vai junto com a peca, que quem mexe e a oficina.
 func teste_balanco_leva_junto() -> void:
 	var vv := await _vila(["quati", "sapo"], 0.55, 22)

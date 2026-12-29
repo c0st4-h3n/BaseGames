@@ -29,6 +29,7 @@ var heroi := Vector2.INF                        ## a ultima vez que perguntaram 
 var ambiente: Ambiente
 var _efeitos: Efeitos
 var _malhas: Dictionary[String, Mesh]
+var _sombra := VizinhoSombra.new()
 var _pecas := Lotes.new()                       ## balao, seta, malinha e toquinho
 var _mudou_peca := true
 var _resto := 0.0
@@ -49,6 +50,8 @@ func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos
 	_pecas.malhas = _malhas
 	_pecas.sombra = false
 	add_child(_pecas)
+	add_child(_sombra)
+	_sombra.montar(do_ambiente.sol)
 	_pecas.preparar(Materiais.malhas("res://arte/vizinhos.glb").keys().filter(func(p: String) -> bool: return p != "Martelo") + ["Seta"])      # nada nasce no meio da conversa
 	roteiro.montar(self, cenario)
 	vista.montar(de, cenario)
@@ -219,6 +222,7 @@ func _chamar_gente() -> void:
 			var v := Vizinho.new()
 			add_child(v)
 			v.montar(id)
+			v.sombra(false)                     # a de todos sai num desenho so
 			gente[id] = v
 			sei[id] = _novo()
 
@@ -235,6 +239,7 @@ func _bateu(n: int) -> void:
 		_chamar_gente()
 	if gente.is_empty():
 		_desenhar_pecas()
+		_sombrear()
 		return
 	_pensar()
 	for id in gente:
@@ -260,6 +265,16 @@ func _bateu(n: int) -> void:
 		for i in passos:
 			v.passo(not s.longe)
 	_desenhar_pecas()
+	_sombrear()
+
+
+## So quem esta a vista, e na rua.
+func _sombrear() -> void:
+	var quem: Array[Vizinho] = []
+	for id in gente:
+		if gente[id].visible and not sei[id].longe and not sei[id].janela:
+			quem.append(gente[id])
+	_sombra.fazer(quem)
 
 
 ## Uma cabeca por batida: o que mudou na rotina, e o que fazer agora que acabou a fila.
@@ -301,7 +316,6 @@ func _ver(id: String) -> void:
 		or c.is_position_in_frustum(p + Vector3(0, 0.6, -1)) or c.is_position_in_frustum(p + Vector3(0, 0, 1.6))
 	if sei[id].longe == ve:
 		sei[id].longe = not ve
-		v.sombra(ve)
 
 
 ## A pessoa chegou perto: olha, acena uma vez, e quem estava andando espera um pouco.
