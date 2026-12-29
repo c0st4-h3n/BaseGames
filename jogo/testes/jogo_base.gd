@@ -11,6 +11,7 @@ func _abrir(do_zero := true) -> void:
 	(load("res://principal.gd") as GDScript).set("_ja_abriu", false)
 	jogo = load("res://principal.tscn").instantiate()
 	add_child(jogo)
+	jogo.mundo.aparencia.feito = true           # a tela de criar o personagem tem o teste dela (criar.gd)
 	await _quadros(3)
 
 
@@ -85,3 +86,15 @@ func _apertar(c: Control) -> void:
 	_certo(c.is_visible_in_tree() and Rect2(Vector2.ZERO, Vector2(1600, 720)).encloses(c.get_global_rect()), "%s tem que estar inteiro na tela: %s" % [c.get("text"), c.get_global_rect()])
 	_certo(not (c is Button and c.disabled), "%s tem que estar ligado" % c.get("text"))
 	await _dedo([c.get_global_rect().get_center()])
+
+
+## Dedo nervoso: toca `vezes` no mesmo lugar, dez vezes por segundo. O que aparecer embaixo do dedo no meio leva o toque.
+func _nervoso(c: Control, vezes := 6) -> void:
+	await _nervoso_em(c.get_global_rect().get_center(), vezes)
+
+
+func _nervoso_em(p: Vector2, vezes := 6) -> void:
+	for i in vezes:
+		await _dedo([p])
+		await _quadros(1)
+	await _quadros(40)

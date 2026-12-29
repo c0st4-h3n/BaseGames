@@ -820,6 +820,7 @@ func teste_casa_por_dentro() -> void:
 	_certo(p.visible, "a tela de arrumar abriu")
 	await _foto("2 arrumar")
 	var cartao: Button = p._cartoes["cama"]
+	await _trazer(cartao)                       # com as abas de parede e piso a lista fica mais curta, e ele nasce fora da vista
 	var preco := _ultimo_numero(" ".join(_textos_de(cartao)))
 	var antes := m.economia.moedas
 	await _aperte_este(cartao)

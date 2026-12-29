@@ -5,7 +5,9 @@ extends RefCounted
 ## A fileira 0 e a da parede do fundo. As pecas vem de `economia.pecas`, como as de fora.
 
 const TAMANHO := Vector2i(8, 6)
-const ENTRADA: Array[Vector2i] = [Vector2i(3, 5), Vector2i(4, 5)] ## por onde se entra: so tapete
+const ENTRADA: Array[Vector2i] = [Vector2i(6, 0)] ## embaixo da porta, que fica na parede do fundo: so tapete
+const PAPEIS := 6                               ## desenhos de papel de parede
+const PISOS := 6
 const NADA := Vector2i(-1, -1)
 
 signal mudou
@@ -14,6 +16,9 @@ signal mudou
 var moveis: Dictionary[Vector2i, Dictionary] = {}
 var tapetes: Dictionary[Vector2i, Dictionary] = {} ## embaixo de tudo
 var paredes: Dictionary[Vector2i, Dictionary] = {} ## na parede do fundo
+var papel := 0: set = _por_papel                ## desenho da parede, de 0 a PAPEIS - 1. Trocar e de graca
+var cor := -1: set = _por_cor                   ## da parede: indice em `cores`, ou -1 = a de fabrica
+var piso := 0: set = _por_piso
 var _ajustes: Ajustes
 var _economia: Economia
 
@@ -21,6 +26,18 @@ var _economia: Economia
 func _init(ajustes: Ajustes, economia: Economia) -> void:
 	_ajustes = ajustes
 	_economia = economia
+
+
+func _por_papel(v: int) -> void:
+	papel = clampi(v, 0, PAPEIS - 1)
+
+
+func _por_cor(v: int) -> void:
+	cor = clampi(v, -1, Ajustes.aparencias().cores.size() - 1)
+
+
+func _por_piso(v: int) -> void:
+	piso = clampi(v, 0, PISOS - 1)
 
 
 ## Todas as pecas, do chao para a parede: e a ordem de desenhar.
@@ -133,7 +150,7 @@ func pintar(q: Vector2i, cor: int) -> bool:
 
 
 func para_dados() -> Dictionary:
-	return {moveis = todos().map(func(m: Dictionary) -> Dictionary: return {id = m.id, q = [m.q.x, m.q.y], giro = m.giro, cor = m.cor})}
+	return {papel = papel, cor = cor, piso = piso, moveis = todos().map(func(m: Dictionary) -> Dictionary: return {id = m.id, q = [m.q.x, m.q.y], giro = m.giro, cor = m.cor})}
 
 
 ## O que nao couber mais volta para a mao, e nao some.
@@ -141,6 +158,9 @@ func de_dados(d: Variant) -> void:
 	moveis.clear()
 	tapetes.clear()
 	paredes.clear()
+	papel = Mundo.numero(d.get("papel")) if d is Dictionary else 0
+	cor = Mundo.numero(d.get("cor"), -1) if d is Dictionary else -1
+	piso = Mundo.numero(d.get("piso")) if d is Dictionary else 0
 	if not d is Dictionary or not d.get("moveis") is Array:
 		return
 	for x: Variant in d.moveis:
