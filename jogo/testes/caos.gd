@@ -115,6 +115,9 @@ func _fecha() -> String:
 				return "%s de %s: era para ter %d, tem %d" % [k, id, livro[k][id], tem[k][id]]
 	if m.cultivos.canteiros.size() > m.economia.terra or m.economia.terra > m.maximo():
 		return "canteiros demais"
+	for c in ajustes.construcoes:               # tudo que a pessoa tem, venha de onde vier, esta no album
+		if c.tipo == "enfeite" and (m.economia.pecas[c.id] > 0 or not m.obras.todas(c.id).is_empty()) and not m.vila.album.enfeites.has(c.id):
+			return "%s fora do album" % c.id
 	return ""
 
 
@@ -206,6 +209,7 @@ func _presente() -> void:
 	if p.tipo != "vila" and not (p.unica and m.tem_peca(p.id)): # casa, mesa e banca so vem com quem chega
 		e.pecas[p.id] += 1
 		livro.pecas[p.id] += 1
+		m.mudou_bolsa.emit()                    # como faz toda regra que da alguma coisa
 	var ganhou := sorte.randi_range(0, 900)
 	e.moedas += ganhou
 	livro.moedas += ganhou

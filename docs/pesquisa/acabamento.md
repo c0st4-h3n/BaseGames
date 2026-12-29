@@ -14,6 +14,11 @@
   https://docs.godotengine.org/en/4.8/tutorials/performance/pipeline_compilations.html
 - **O contador engana**: "desenhos" da Godot no Mobile conta objetos, não passadas; os triângulos do que vai por cima aparecem também na conta da sombra, onde não são desenhados. Medi contando os nós: 12 desenhos a mais, só enquanto está escondida.
 
+## Álbum e enfeite de estação
+- **Foto de cada roupa** (`interface/fotos/<id>.png`): roupa vazia mostra o avesso, que no jogo não se desenha; a foto usa a mesma massa com `cull_disabled`. A gola da camisa xadrez e da listrada tem triângulos soltos que a cabeça esconde: na foto eles saem.
+- **Roupa nova na tabela pede foto nova**: `testes/telas_vila.gd` falha e diz o comando.
+- **Página grande chega aos poucos**: 18 figurinhas no primeiro quadro (9 ms) e 4 por quadro depois, como os cartões de construir.
+
 ## Tropeços
 - Quina dura na malha abre fresta na beirada engordada (a sola do sapato). Engordar menos perto do chão resolve.
 - Branco sem luz sai cinza, porque a exposição (AgX) baixa tudo. As cores do dia passam de 1.
