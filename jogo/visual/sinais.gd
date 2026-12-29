@@ -1,15 +1,17 @@
 class_name Sinais
 extends Node3D
-## O que avisa antes do ataque: pegadas secas na beirada na vespera, e a vaca inquieta no dia.
+## O que avisa antes do ataque: pegadas secas na beirada e o cata-vento, que balanca na vespera e no dia aponta de onde eles vem.
+
+const ALTO := 3.85                              ## metros: em cima do galo
 
 var _pegadas := Lotes.new()
 var _alerta := Sprite3D.new()
-var _vaca: Vaca
+var _catavento: Catavento
 var _n := 0
 
 
-func montar(vaca: Vaca) -> void:
-	_vaca = vaca
+func montar(catavento: Catavento) -> void:
+	_catavento = catavento
 	_pegadas.malhas = Materiais.malhas("res://arte/maquinas.glb")
 	_pegadas.sombra = false
 	add_child(_pegadas)
@@ -17,12 +19,12 @@ func montar(vaca: Vaca) -> void:
 	_alerta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_alerta.pixel_size = 0.9 / _alerta.texture.get_width()
 	_alerta.no_depth_test = true
-	_alerta.position = _vaca.position + Vector3(0, 2.3, 0)
+	_alerta.position = _catavento.position + Vector3(0, ALTO, 0)
 	_alerta.hide()
 	add_child(_alerta)
 	Compasso.bateu.connect(func(n: int) -> void:
 		_n = n
-		_alerta.position.y = 2.3 + (0.1 if n / 4 % 2 == 0 else 0.0))
+		_alerta.position.y = ALTO + (0.1 if n / 4 % 2 == 0 else 0.0))
 
 
 func mostrar(sinal: Dictionary, terras: Terras = null) -> void:
@@ -42,4 +44,4 @@ func mostrar(sinal: Dictionary, terras: Terras = null) -> void:
 	_pegadas.terminar()
 	var hoje: bool = sinal.get("quando", "") == "hoje"
 	_alerta.visible = hoje
-	_vaca.inquieta(Mapa.RUMO[sinal.lados[0]] if hoje else Vector2.ZERO)
+	_catavento.avisar(sinal.get("quando", ""), sinal.get("lados", []))
