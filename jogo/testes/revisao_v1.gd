@@ -93,3 +93,17 @@ func teste_um_carinho_por_dia() -> void:
 		_certo(n.construir("galinheiro", outro) and n.pode_carinho(outro), "a segunda ainda nao")
 		n.dormir()
 		_certo(n.pode_carinho(q), "e amanha todas podem")
+
+
+## O que a tela diz que cada item faz tem de ser verdade: quem le "conserta" e tem ferragem na mao espera consertar.
+func teste_ferragem_faz_o_que_diz() -> void:
+	var m := _novo()
+	var q := Vizinhanca.new(m).lote(ajustes.construcao("moinho").lado)
+	m.economia.pecas.moinho = 1
+	m.construir("moinho", q)
+	m.obras.em(q).rachada = true
+	m.economia.moedas = 0
+	m.economia.mochila.ferragem = 5
+	var conserta := m.consertar(q)
+	_igual("conserta" in ajustes.itens().ferragem.para, conserta, "o texto fala em consertar so se a ferragem conserta")
+	_certo(ajustes.construcoes.any(func(c: Construcao) -> bool: return c.tipo == "producao" and c.custa.has("ferragem")), "e maquina pede ferragem")
