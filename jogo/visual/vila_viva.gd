@@ -38,6 +38,8 @@ var _n := 0
 var _recolhidos := false
 var _conversa := ""
 var _chega: Tween
+var _quadro := []                               ## onde a camera da conversa parou: [onde, largura, inclinacao]
+var _aberta := false
 
 
 func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos) -> void:
@@ -118,6 +120,10 @@ func _soltar(id: String) -> void:
 	gente[id].segurar(null)
 	if _conversa == id:
 		_conversa = ""
+		_quadro = []
+		_aberta = false
+		if _chega != null:                      # a camera do jogo volta a mandar
+			_chega.kill()
 		vista.fechar()
 
 
@@ -131,6 +137,23 @@ func chegar_perto(onde: Vector2, largura: float) -> void:
 	var no_banco := v.chao if v.sentado and v.lugar().distance_to(sei[_conversa].fim) < 0.1 else 0.0
 	onde.y -= (no_banco + maxf(v.altura() - 1.2, 0.0) * 0.6) / tan(incl)   # sentado no alto, ou alto mesmo: a camera sobe junto
 	largura *= clampf(v.altura() / 1.25, 1.0, 1.15)
+	_quadro = [onde, largura, incl]
+	_aberta = false
+	_levar_camera(onde, largura, incl)
+
+
+## Quem pula de alegria precisa de ceu: a camera abre e sobe enquanto dura, e depois volta para o rosto.
+func dar_espaco(sim: bool) -> void:
+	if _aberta == sim or _conversa == "" or _quadro.is_empty():
+		return
+	_aberta = sim
+	if sim:
+		_levar_camera(_quadro[0] - Vector2(0, 0.28 / sin(_quadro[2])), _quadro[1] * 1.32, _quadro[2])
+	else:
+		_levar_camera(_quadro[0], _quadro[1], _quadro[2])
+
+
+func _levar_camera(onde: Vector2, largura: float, incl: float) -> void:
 	if _chega != null:
 		_chega.kill()
 	_chega = create_tween()
@@ -256,6 +279,8 @@ func _bateu(n: int) -> void:
 			_festejam.erase(id)
 		_notar(id, v, s)
 		v.fala = s.conversa and Som.falando()
+		if _aberta and s.conversa and not v.em_gesto() and s.gestos.is_empty():
+			dar_espaco(false)
 		if v.sentado and not s.longe:
 			roteiro.embalar(id, n)
 		elif v.embalo != Transform3D.IDENTITY:

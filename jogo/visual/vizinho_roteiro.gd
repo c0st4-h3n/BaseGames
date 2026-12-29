@@ -1183,6 +1183,8 @@ func reagir(id: String, gesto: StringName, item: String) -> void:
 func _um_gesto(id: String, g: Array) -> void:
 	var v := vv.gente[id]
 	v.segurar(null)
+	if vv.sei[id].conversa and g[0] in [&"subiu", &"ama", &"gosta", &"comemorar"]:
+		vv.dar_espaco(true)
 	match g[0]:
 		&"presente":
 			if g[1] != "":

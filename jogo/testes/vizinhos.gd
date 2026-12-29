@@ -339,6 +339,38 @@ func teste_conversa_com_o_dedo() -> void:
 	_fechar()
 
 
+## Subiu de nivel: o pulo mais alto de cada um cabe na tela, e o pe nao entra no balao da fala.
+func teste_pulo_cabe_na_tela() -> void:
+	var vv := await _vila(TODOS, 0.35, 22)
+	jogo._por_lugar(false)
+	var cam: Camera3D = jogo.ambiente.camera
+	var c: PainelConversa = jogo.telas[&"conversa"]
+	for id: String in TODOS:
+		var v := vv.gente[id]
+		if vv.sei[id].dentro:
+			continue
+		jogo.heroi.levar(vv.caminhos.perto_de(v.lugar() + v.frente() * 1.05, 0.24))
+		await _quadros(4)
+		jogo._mira = {acao = &"conversar", q = Grade.NADA, id = id}
+		jogo._fazer(&"conversar")
+		await _quadros(130)
+		_certo(c.visible, "%s: abriu a conversa" % id)
+		vv._fato(&"subiu", {morador = id})
+		vv.reagir(id, &"comemorar")
+		var alto := INF
+		var baixo := -INF
+		for i in 150:
+			await _quadros(1)
+			alto = minf(alto, cam.unproject_position(v.topo()).y)
+			baixo = maxf(baixo, cam.unproject_position(Vector3(v.lugar().x, 0, v.lugar().y)).y)
+		print("     pulo ", id, " alto ", roundi(alto), " baixo ", roundi(baixo), " balao ", roundi(c._balao.get_global_rect().position.y))
+		_certo(alto > 0.0, "%s: a cabeca saiu da tela, %.0f" % [id, alto])
+		_certo(baixo < c._balao.get_global_rect().position.y + 12.0, "%s: o pe entrou no balao, %.0f" % [id, baixo])
+		jogo._fechar_paineis()
+		await _quadros(20)
+	_fechar()
+
+
 ## Um aceno por encontro: chegou perto, acena; ficou ali, nao acena de novo; saiu e voltou, acena.
 func teste_um_aceno_por_encontro() -> void:
 	var vv := await _vila(["capivara"], 0.3, 22)
