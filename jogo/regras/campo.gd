@@ -12,6 +12,7 @@ const L := Grade.TAMANHO.x
 const A := Grade.TAMANHO.y
 const F := L + 2                                ## as listas tem uma moldura fechada em volta: assim ninguem precisa conferir a beirada
 const TODOS := F * (A + 2)
+const MUITOS := TODOS / 8                       ## se mais que isto perdeu o caminho, sai mais barato refazer o mapa inteiro
 const EM_VOLTA: Array[int] = [1, F, -1, -F, F + 1, F - 1, -F - 1, 1 - F] ## os VIZINHOS, na mesma ordem
 const DE_LADO: Array[int] = [0, 0, 0, 0, 1, -1, -1, 1] ## na diagonal, os dois cantos em que ela raspa: i + este e j - este
 
@@ -90,11 +91,7 @@ func mirar(novos: Dictionary[int, int]) -> void:
 		elif _pai[i] < 0:                       # o lugar era dele mesmo; se nao, ja pertencia a outro alvo
 			sairam.append(i)
 	_alvos = novos.duplicate()
-	if not ficou:
-		dist.fill(LONGE)
-		_pai.fill(-1)
-		sairam.clear()
-	var fila := _soltar(sairam)
+	var fila := _soltar(sairam) if ficou else _do_zero()
 	for i in _alvos:
 		if _alvos[i] < dist[i] and _peso[i] > 0:
 			dist[i] = _alvos[i]
@@ -123,6 +120,18 @@ func pesar(i: int, peso: int) -> void:
 	_espalhar(fila)
 
 
+## Esquece tudo e recomeca dos alvos.
+func _do_zero() -> PackedInt32Array:
+	dist.fill(LONGE)
+	_pai.fill(-1)
+	var fila := PackedInt32Array()
+	for i in _alvos:
+		if _peso[i] > 0:
+			dist[i] = _alvos[i]
+			fila.append(i)
+	return fila
+
+
 ## Esquece a distancia destes e de todos que dependiam deles. Devolve quem, na beirada do buraco, ja sabe recomecar.
 func _soltar(raizes: PackedInt32Array) -> PackedInt32Array:
 	var mortos := raizes.duplicate()
@@ -138,6 +147,8 @@ func _soltar(raizes: PackedInt32Array) -> PackedInt32Array:
 				_pai[c + v] = -1
 				dist[c + v] = LONGE
 				mortos.append(c + v)
+		if mortos.size() > MUITOS:
+			return _do_zero()
 	var fila := PackedInt32Array()
 	for c in mortos:
 		var menor: int = _alvos.get(c, LONGE)
