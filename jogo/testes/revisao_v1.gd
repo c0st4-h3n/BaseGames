@@ -55,3 +55,26 @@ func teste_prato_pela_metade_devolvido() -> void:
 	m._estragar({nome = &"soltou", quem = 0})
 	m._amanhecer()
 	_igual([m.vila.mesa.get("torta", 0), m.vila.abertas.get("torta", 0)], [1, 1], "a mesma torta, com a mesma fatia a menos")
+
+
+## Entre dois pratos que custam o mesmo, a ordem em que a pessoa os pos nao decide: ela se perde no arquivo, e fechar o jogo mudaria o jantar.
+func teste_jantar_nao_depende_da_ordem() -> void:
+	var itens := ajustes.itens()
+	var comida := itens.keys().filter(func(id: String) -> bool: return itens[id].porcoes > 0)
+	var ruins := []
+	for quem in ajustes.moradores:
+		var m := _novo({quem.id: 2})
+		for a: String in comida:
+			for b: String in comida:
+				if a >= b:
+					continue
+				var comeu := []
+				for ordem: Array in [[a, b], [b, a]]:
+					m.vila.abertas.clear()
+					m.vila.mesa.clear()
+					for x: String in ordem:
+						m.vila.mesa[x] = 1
+					comeu.append(m.vila._jantar()[0].item)
+				if comeu[0] != comeu[1]:
+					ruins.append("%s: %s ou %s" % [quem.id, a, b])
+	_igual(ruins, [], "jantares em que a ordem decide")
