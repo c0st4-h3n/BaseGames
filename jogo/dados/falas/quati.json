@@ -103,5 +103,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Fiz leilão do meu jantar! Só eu dei lance! Arrematei caro, freguesia!"], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem jantei entre quem me deve e quem eu devo! Ninguém tocou no assunto! Que noite!"], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Embrulha para viagem! Não, espera! A viagem é daqui até a minha boca!"], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["Vai para a prateleira de cima, freguesia! A das coisas que eu finjo que estão à venda!"], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["Vai para a prateleira de cima, freguesia! A das coisas que eu finjo que estão à venda!"], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["Tijolo do Mestre João! Tijolo de castelo! Qual castelo? O próximo, freguesia!"], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["Dúzia da Filó: leve treze, pague doze! Promoção minha!", "Está bem. É a conta dela que é assim."], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["Vendi um relógio para a Mimosa! Só levou uma semana!", "Está bem. Eu dei o relógio. E comprei um queijo."], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["Luva da Dalva, edição solitária! Serve em uma mão! A outra vai no bolso, de graça!"], "gesto": "conversar"}
 ]

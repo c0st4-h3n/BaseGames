@@ -3,11 +3,11 @@
   "O dia começou sem fazer barulho. Já tem fumaça em alguma chaminé.",
   "Orvalho em tudo. Até no chapéu que ficou para fora.",
   "Um passarinho testou o telhado e aprovou.",
-  "A Mimosa acordou antes de todo mundo e não contou o motivo.",
+  "O moinho acordou antes de todo mundo e não contou o motivo.",
   "Manhã de céu limpo, com uma nuvem só, meio perdida.",
   "A cama ficou desarrumada e o sol entrou assim mesmo.",
   "Tem marca de dedo no horizonte. Alguém ajeitou o morro de noite.",
-  "O galo cantou, errou e começou de novo.",
+  "O sino da praça bateu seis, pensou e bateu mais uma.",
   "A terra molhada de ontem ainda tem o seu passo.",
   "Cheira a café. De quem, não se sabe ainda.",
   "Hoje a sombra da mangueira chegou cedo e pegou o melhor lugar.",
@@ -58,7 +58,7 @@
   ],
   "junina": [
    "Festa Junina! As bandeirinhas passaram a noite cochichando.",
-   "Hoje a sanfona acorda antes do galo, e o galo já sabe."
+   "Hoje a sanfona acorda antes do sol, e o sol já sabe."
   ]
  },
  "festa_ganha": {
@@ -77,7 +77,7 @@
    "A água alcançou a margem de novo. Fez ploc, de contente."
   ],
   "oeste": [
-   "O campo do pasto está verde. A Mimosa ainda não acredita.",
+   "O campo do oeste está verde. A vista vai longe e demora para voltar.",
    "Capim novo até onde a vista alcança, balançando para um lado só."
   ],
   "norte": [
@@ -111,7 +111,7 @@
  ],
  "vespera": [
   "Tem pegada seca na estrada. Fina, esfarelada, vindo para cá.",
-  "A Mimosa parou de mastigar e olhou para longe.",
+  "O cata-vento do quintal balançou a noite toda. Não tinha vento.",
   "O vento trouxe um punhado de pó e deixou na soleira.",
   "Os passarinhos foram dormir cedo hoje. Todos do mesmo lado."
  ],
@@ -128,12 +128,54 @@
   "outono": "Um passo pesado, um tropeço, outro passo. Vem vindo o Grandão.",
   "inverno": "Tem um chapéu de lã aparecendo por trás do morro. O resto é maior."
  },
+ "catavento": {
+  "vespera": [
+   "O cata-vento balança para lá e para cá. Os secos vêm amanhã.",
+   "Não venta, e o cata-vento não sossega. É amanhã.",
+   "O cata-vento rangeu baixinho o dia todo. Boa hora de olhar a cerca."
+  ],
+  "dia": [
+   "O cata-vento girou e parou. É daquele lado que eles vêm.",
+   "O cata-vento já escolheu um lado. Vale ir olhar a cerca de lá.",
+   "Hoje o cata-vento aponta e não disfarça. Eles vêm por ali."
+  ]
+ },
+ "terra_em_obra": [
+  "Tem tronco andando para o lado. O Mestre João vem atrás, empurrando.",
+  "A terra nova está com pó no ar e assobio no meio do pó.",
+  "Já dá para andar em linha reta num pedaço da terra. Pequeno, mas reto.",
+  "A pilha de madeira cresceu mais que a sombra dela.",
+  "Uma borboleta sentou no cabo do machado e o serviço esperou por ela.",
+  "Falta menos do que ontem. A terra ainda dorme, mas já se mexeu."
+ ],
+ "terra_pronta": [
+  "A terra está aberta. A grama entrou sem bater na porta.",
+  "O último tronco saiu e apareceu um horizonte que ninguém lembrava.",
+  "Obra pronta. O Mestre João bateu o pó do chapéu e fez outra nuvem.",
+  "O chão ficou liso, fofo e com muita vontade de semente."
+ ],
+ "casa_aumentada": [
+  "Tem uma janela acesa onde ontem não tinha nem parede.",
+  "A casa cresceu de um dia para o outro. Ela diz que foi o feijão.",
+  "O telhado novo ainda está mais claro que o resto. Ele se acostuma.",
+  "Parede nova, cheiro de barro e uma cama a mais no quarto."
+ ],
+ "parente_novo": [
+  "Tem mala nova no corredor e um chinelo que ninguém conhece.",
+  "Chegou gente da família. O abraço no portão segurou a fila.",
+  "Hoje tem uma voz a mais na janela, e ela ainda está perguntando tudo.",
+  "Puseram mais um prato na mesa. Ele não ficou vazio nem um minuto."
+ ],
  "portao": {
   "capivara": "Tem uma capivara no portão. Sentada, servindo café.",
   "tatu": "Alguém está no portão, apertando as dobradiças sem pedir.",
+  "joao": "Tem alguém medindo o portão no olho. Assobiou. Deve ter dado certo.",
+  "galinha": "Alguém está contando as tábuas do portão. Levou um susto na sete.",
   "angola": "Uma galinha-d'angola já deu cinco voltas no portão. Seis.",
+  "vaca": "Tem uma vaca de mala no portão. Está pensando se bate.",
   "tamandua": "Onze vasos amanheceram no portão. Atrás deles tem um tamanduá.",
   "quati": "Uma carroça parou no portão. Está em promoção, ao que parece.",
+  "ovelha": "Um novelo rolou até o portão. Na outra ponta do fio vem uma ovelha.",
   "arara": "Chegaram nove baús ao portão. A dona está esperando os aplausos.",
   "tucano": "Um tucano está parado no portão tentando lembrar por que veio.",
   "sapo": "O portão está rangendo no tom. Tem um sapo ensinando.",
@@ -147,7 +189,12 @@
   "colheita": "A primeira colheita! Saiu da terra com um estalinho.",
   "venda": "As primeiras moedas. Fazem um barulho diferente quando são suas.",
   "dormir": "Primeira noite. O travesseiro ainda não conhece ninguém.",
-  "carinho": "O primeiro carinho. Alguém abanou o rabo e disfarçou.",
+  "moita": "A primeira moita saiu do chão. Tinha um grilo morando. Ele se mudou.",
+  "arvore": "A primeira árvore no chão. Agora dá para ver o morro inteiro.",
+  "obra": "A primeira terra em obra. Tem assobio vindo de lá desde cedo.",
+  "aumento": "A primeira casa aumentada. A chaminé ficou se achando pequena.",
+  "parente": "O primeiro parente que chega. A mesa já pediu mais um prato.",
+  "machado": "O machado de ferro. Pesa o tanto certo e já quer trabalhar.",
   "conversa": "Primeira conversa na vila. Rendeu mais do que parecia.",
   "presente": "O primeiro presente. Foi aberto com muito cuidado, para guardar o papel.",
   "pedido": "Primeiro pedido entregue. Alguém vai jantar falando disso.",
@@ -178,9 +225,12 @@
   "trigo": "Primeiro trigo. O feixe fez cócega no braço inteiro.",
   "cenoura": "Primeira cenoura. Saiu num puxão só, com cara de surpresa.",
   "morango": "Primeiro morango. Quase não chegou ao cesto.",
-  "ovo": "O primeiro ovo. Morninho, com uma peninha grudada.",
-  "leite": "O primeiro leite. Espumou até a borda e parou bem ali.",
-  "la": "A primeira lã. A ovelha saiu mais leve e meio envergonhada.",
+  "ovo": "O primeiro ovo da granja. Veio na palha, com recomendação e tudo.",
+  "leite": "O primeiro leite da leiteria. Espumou até a borda e parou bem ali.",
+  "la": "A primeira lã. O novelo rolou pela sala antes de dizer bom dia.",
+  "madeira": "A primeira madeira. Ainda cheira a mato e a serviço.",
+  "pedra": "A primeira pedra. Quieta, pesada e muito segura do que quer.",
+  "tijolo": "O primeiro tijolo. Tem um polegar marcado, feito assinatura.",
   "fuba": "Primeiro fubá. O moinho espirrou amarelo.",
   "farinha": "Primeira farinha. Tem um dedo desenhando na poeira branca.",
   "oleo": "Primeiro óleo. Parece sol guardado em garrafa.",

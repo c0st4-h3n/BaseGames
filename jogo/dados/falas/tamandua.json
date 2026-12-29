@@ -103,5 +103,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Fiquei no meu quintal fazendo nada, bem devagar. As mudas me copiaram."], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem alguém riu de boca cheia na mesa, e eu pensei: isto aqui pegou."], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Vou esperar ficar com mais fome, que é para caber melhor. Pronto. Já ficou."], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["Obrigado. Vou pôr na sombra, que ele tem cara de quem chegou de viagem."], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["Obrigado. Vou pôr na sombra, que ele tem cara de quem chegou de viagem."], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["O Mestre João me chama antes de tirar uma árvore. Eu pergunto a ela se pode.", "Na semana passada não podia. Ele mudou a parede de lugar."], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["A Filó contou as minhas plantas e deu vinte e três. Eu só tinha vinte e duas.", "Fui olhar de perto. Tinha nascido uma."], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["Eu e a Mimosa ficamos vendo uma semente. Ninguém disse nada. Nem a semente. Foi bom."], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["A Dalva fez um cachecol para a Eulália. Samambaia não sente frio. Mas ela não tirou mais."], "gesto": "conversar"}
 ]

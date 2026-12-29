@@ -57,7 +57,7 @@
 {"quando": {"sobre": "onca"}, "texto": ["Perguntei se a Iara deixava eu contar as manchas dela. Ela contou até três.", "Entendi que era para eu sair no três."], "gesto": "conversar"},
 {"quando": {"sobre": "jabuti"}, "texto": ["O Vô Tomé disse que o céu já foi de outra cor. Eu não dormi. Qual? Ele esqueceu de dizer."], "gesto": "conversar"},
 {"quando": {"sobre": "lobo"}, "texto": ["O Rudá é da cor da estrada às seis da tarde.", "Passei por ele duas vezes e disse oi para a estrada."], "gesto": "conversar"},
-{"quando": {"terra": "oeste"}, "texto": ["O campo do pasto está de um verde tão novo que pus o dedo para ver se manchava. Manchou."], "gesto": "conversar"},
+{"quando": {"terra": "oeste"}, "texto": ["O campo do oeste está de um verde tão novo que pus o dedo para ver se manchava. Manchou."], "gesto": "conversar"},
 {"quando": {"terra": "nordeste"}, "texto": ["Tem uma pedra na Pedreira que só é rosa por baixo. Virei. Desvirei. É assunto dela."], "gesto": "conversar"},
 {"quando": {"evento": "presente_ama"}, "texto": ["Isso eu já pintei umas nove vezes. Nunca terminei, porque eu como o modelo."], "gesto": "presente"},
 {"quando": {"evento": "presente_ama"}, "texto": ["Isso é {item}! Eu estava justamente... não estava. Mas agora estou!"], "gesto": "comemorar"},
@@ -103,5 +103,9 @@
 {"quando": {"evento": "sem_comida"}, "texto": ["Fiquei em casa e esqueci do jantar. Aí a barriga lembrou por mim. Ela é laranja, sabia?"], "gesto": "conversar"},
 {"quando": {"evento": "comeu"}, "texto": ["Ontem na mesa cada prato era de uma cor. Eu olhei. Aí comi. Aí fiquei olhando o branco."], "gesto": "comer"},
 {"quando": {"evento": "presente_gosta"}, "texto": ["Espera, deixa eu ver contra a luz. Ah! Por dentro é mais ainda da cor que ele é."], "gesto": "presente"},
-{"quando": {"evento": "presente_normal"}, "texto": ["Gostei da sombra que ele faz. O resto eu vou aprendendo a gostar até domingo."], "gesto": "presente"}
+{"quando": {"evento": "presente_normal"}, "texto": ["Gostei da sombra que ele faz. O resto eu vou aprendendo a gostar até domingo."], "gesto": "presente"},
+{"quando": {"sobre": "joao"}, "texto": ["Pintei a parede nova, o andaime e um pedaço do Mestre João. Ele ficou bem de verde."], "gesto": "conversar"},
+{"quando": {"sobre": "galinha"}, "texto": ["A Filó me pediu doze ovos pintados. Fiz treze, sem querer. Ela disse que era o certo."], "gesto": "conversar"},
+{"quando": {"sobre": "vaca"}, "texto": ["Pintei a Mimosa em um minuto. Ela posou a tarde toda. Aproveitei e pintei o banco."], "gesto": "conversar"},
+{"quando": {"sobre": "ovelha"}, "texto": ["Pedi à Dalva lã da cor de quando a gente chega. Ela fez. Agora quero a de quando fica."], "gesto": "conversar"}
 ]
