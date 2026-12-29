@@ -71,6 +71,8 @@ func segurando() -> bool:
 func _process(delta: float) -> void:
 	# a lista que comeca a rolar solta o botao sem avisar: por isso olha todo quadro
 	if not is_instance_valid(_botao) or not _botao.is_pressed() or not _botao.is_visible_in_tree():
+		if is_instance_valid(_botao):           # sem isto ele engole o proximo `button_down`, e segurar de novo venderia um so
+			_botao.notification(Control.NOTIFICATION_FOCUS_EXIT)
 		parar()
 		return
 	_espera -= delta

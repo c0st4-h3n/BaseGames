@@ -19,6 +19,7 @@ var ligado := true                              ## o conferidor da tela
 var tolerar: Array[String] = []                 ## pedacos de frase de defeito ja relatado, de arquivo de outra frente
 var conhecidos: Dictionary[String, int] = {}    ## os tolerados que apareceram: vao para o registro, sem falhar
 var marcos: Dictionary[String, Array] = {}      ## fato -> [segundos, dia, toques] da primeira vez
+var _dedo_em := {}                              ## dedo -> onde ele estava, em pixels da janela
 var caderneta := 0                              ## a conta de quem joga: moedas do comeco, mais e menos os precos lidos na tela
 var sem_ordem := 0                              ## vezes em que a dica nao disse o que fazer
 var parte := ""                                 ## so esta parte da jornada longa
@@ -145,6 +146,7 @@ func _tela() -> Rect2:
 
 
 func _desce(p: Vector2, dedo := 1) -> void:
+	_dedo_em[dedo] = _na_janela(p)
 	toques += 1
 	_encostar(_na_janela(p), true, dedo)
 
@@ -157,6 +159,9 @@ func _arrasta(p: Vector2, dedo := 1) -> void:
 	var e := InputEventScreenDrag.new()
 	e.index = dedo
 	e.position = _na_janela(p)
+	e.relative = e.position - _dedo_em.get(dedo, e.position)      # sem isto a lista nao rola: e ele que o ScrollContainer soma
+	e.screen_relative = e.relative
+	_dedo_em[dedo] = e.position
 	Input.parse_input_event(e)
 
 
