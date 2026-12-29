@@ -49,7 +49,7 @@ var _batendo := false
 var _cima := &""                                ## o gesto da cintura para cima
 var _kc := 0
 var _cima_vezes := 0
-var _pe := -1                                   ## o pe que esta cravado: 0 esquerdo, 1 direito
+var _pe := -1                                   ## o pe que esta cravado: 0 esquerdo, 1 direito, 2 os dois
 var _cravo := Vector2.ZERO                      ## e onde
 var _solto := -1                                ## o pe que esta no ar por conta de virar
 var _achata := 1.0                              ## 1 = normal, menos = achatado
@@ -59,7 +59,7 @@ var _alvo := Vector2.INF
 var _alto_do_alvo := 0.9
 var _balanca := &""                             ## sim ou nao com a cabeca
 var _kb := 0
-var _vez := 0
+var _no_alto := -1                              ## o pe que ficou no ar na ultima pose de virar
 var _pisca := 20
 var _olhos := -1
 var _boca := -1
@@ -248,6 +248,7 @@ static func _medir_passo(c: Dictionary, passada: float) -> void:
 	var apoio := PackedInt32Array()
 	var soma := 0.0
 	var no_ar := 0
+	var vira := PackedByteArray()               # com os dois pes no chao (o sapo caindo do pulo), ninguem vira
 	for k: int in c.n:
 		var l: int = (k + 1) % int(c.n)
 		var qual := -1
@@ -259,11 +260,16 @@ static func _medir_passo(c: Dictionary, passada: float) -> void:
 				melhor = alto
 				qual = pe
 		apoio.append(qual)
+		var outro := baixo + NO_CHAO
+		if qual >= 0:
+			outro = maxf(c.pes[k * 2 + 1 - qual].y, c.pes[l * 2 + 1 - qual].y)
+		vira.append(1 if outro >= baixo + NO_CHAO else 0)
 		if qual < 0:
 			no_ar += 1
 		else:
 			soma += c.pes[k * 2 + qual].z - c.pes[l * 2 + qual].z
 	c.apoio = apoio
+	c.vira = vira
 	c.no_ar = maxf(passada * c.n / 12.0 - soma, 0.0) / maxi(no_ar, 1)
 	c.volta = soma + c.no_ar * no_ar
 
@@ -480,24 +486,20 @@ func _andar(a: Dictionary) -> bool:
 			return false
 		_virar(quer)
 		return false
-	var antes := giro
-	giro = wrapf(giro + clampf(dif, -GIRA, GIRA), -PI, PI)
 	if _nome != &"andar":
 		_por(&"andar")
+		giro = wrapf(giro + clampf(dif, -GIRA, GIRA), -PI, PI)
 		return false
 	if _segura:
 		_segura = false
 		return false
 	var pe: int = _c.apoio[_k]
-	var k := (_k + 1) % int(_c.n)
-	if pe < 0:                                  # no ar: vai com o embalo
-		_pe = -1
-		_lugar += frente() * float(_c.no_ar)
-	else:
-		giro = antes                            # o cravo e de antes de virar
-		_cravar(pe)
+	_cravar(pe if _c.vira[_k] == 1 else 2)      # onde ele esta agora, antes de virar
+	if _c.vira[_k] == 1:
 		giro = wrapf(giro + clampf(dif, -GIRA, GIRA), -PI, PI)
-	_k = k
+	if pe < 0:                                  # no ar: vai com o embalo
+		_lugar += frente() * float(_c.no_ar)
+	_k = (_k + 1) % int(_c.n)
 	return false
 
 
@@ -529,19 +531,33 @@ func _andar_longe(a: Dictionary) -> bool:
 	return false
 
 
-## Vira no lugar: um pe de cada vez sai do chao, e a ultima pose junta os dois.
+## Vira no lugar, um pe de cada vez: o que fica no chao segura o corpo, o outro sai. A ultima pose junta os dois.
 func _virar(para: float) -> bool:
-	if _nome == &"andar" or (_nome != &"parado" and not sentado and _nome != &"sentar"):
-		_por(&"parado")
+	if _segura or _nome not in [&"parado", &"sentar"]:
+		if _segura:
+			_segura = false
+		else:
+			_por(&"parado")
 		return false
 	var dif := angle_difference(giro, para)
+	var virando := _no_alto >= 0
 	if absf(dif) < 0.04:
+		if virando and not sentado:
+			_cravar(1 - _no_alto)
+			_no_alto = -1
+			return false
 		_seguir()
 		return true
-	_pe = -1
+	if sentado:
+		_pe = -1
+	elif virando:                               # o pe que estava no ar desce ja no lugar novo
+		_pe = -1
+		_no_alto = 1 - _no_alto
+	else:
+		_no_alto = 1 if dif > 0.0 else 0
+		_cravar(1 - _no_alto)
 	giro = wrapf(giro + clampf(dif, -RODA, RODA), -PI, PI)
-	_vez += 1
-	_solto = -1 if sentado else _vez % 2
+	_solto = _no_alto
 	_achata = 1.02
 	return false
 
@@ -554,7 +570,7 @@ func _pular(a: Dictionary) -> bool:
 		a.de = _lugar
 		a.de_giro = giro
 		a.de_alto = chao
-		var longe := _lugar.distance_to(a.p)
+		var longe: float = _lugar.distance_to(a.p)
 		a.ar = clampi(roundi(longe / 0.3), 2, 5)
 		a.pico = maxf(maxf(chao, a.alto) - chao, 0.0) + 0.16 + longe * 0.12 + float(a.get("por_cima", 0.0))
 		if _nome != &"sentar":
@@ -563,7 +579,7 @@ func _pular(a: Dictionary) -> bool:
 		_achata = 0.86
 		return false
 	if a.t <= a.ar:
-		var f := float(a.t) / (a.ar + 1.0)
+		var f: float = float(a.t) / (a.ar + 1.0)
 		_lugar = (a.de as Vector2).lerp(a.p, f)
 		giro = lerp_angle(a.de_giro, a.giro, f)
 		chao = lerpf(a.de_alto, a.alto, f)
@@ -610,9 +626,10 @@ func _por(nome: StringName, de := 0) -> void:
 	if _nome != &"":
 		_guardar_pose()
 		if _pousado and nome != &"sentar" and _nome != &"sentar":
-			_cravar(_mais_baixo())
+			_cravar(1 - _no_alto if _no_alto >= 0 else _mais_baixo())
 		else:
 			_pe = -1
+	_no_alto = -1
 	_nome = nome
 	_c = clipe(_molde, id, nome)
 	_k = de % int(_c.n)
@@ -690,6 +707,8 @@ func _guardar_pose() -> void:
 func _pe_em(qual: int) -> Vector3:
 	if _c.is_empty():
 		return Vector3.ZERO
+	if qual == 2:
+		return (_pe_em(0) + _pe_em(1)) * 0.5
 	var p: Vector3 = _c.pes[_k * 2 + qual]
 	if _passagem == 1 and _de.size() == 5:
 		p = p.lerp(_de[3 + qual], 0.5)
@@ -775,7 +794,7 @@ func _vestir_pose() -> void:
 		_esqueleto.set_bone_pose_scale(ix.corpo, _esqueleto.get_bone_pose_scale(ix.corpo) * Vector3(l, a, l))
 	if _solto >= 0 or (_passagem == 1 and _pe >= 0):
 		for pe in 2:
-			if _solto == pe or _solto == 2 or (_solto < 0 and _pe != pe):
+			if _solto == pe or _solto == 2 or (_solto < 0 and _pe != pe and _pe != 2):
 				for x: Array in ([["pe_E", 0.05], ["perna_E", 0.025]] if pe == 0 else [["pe_D", 0.05], ["perna_D", 0.025]]):
 					_esqueleto.set_bone_pose_position(ix[x[0]], _esqueleto.get_bone_pose_position(ix[x[0]]) + Vector3(0, x[1], 0))
 	_pisca -= 1

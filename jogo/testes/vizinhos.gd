@@ -47,10 +47,11 @@ func teste_o_pe_nao_escorrega() -> void:
 						var d := Vector2(agora[pe].x - antes[pe].x, agora[pe].z - antes[pe].z).length()
 						if d > pior:
 							pior = d
-							onde = "%s pe %d pose %d k %d" % [v.fazendo(), pe, poses, v._k]
+							onde = "%s pe %d pose %d k %d pe %d passagem %d fila %s de %s para %s" % [v.fazendo(), pe, poses, v._k, v._pe, v._passagem, v.fila[0].faz, antes[pe], agora[pe]]
 			antes = agora
 		_certo(v.livre(), "%s: nao chegou, parou em %s" % [id, v.lugar()])
 		_certo(pior < 0.02, "%s: o pe escorregou %.1f cm em %s" % [id, pior * 100, onde])
 		var passada := float(v.ficha.passada)
 		print("     %-9s %4d poses, %.2f m, pior %.1f cm, volta %.3f de %.3f" % [id, poses, andou, pior * 100, Vizinho.clipe(v._molde, id, &"andar").volta, passada * Vizinho.clipe(v._molde, id, &"andar").n / 12.0])
 		v.free()
+
