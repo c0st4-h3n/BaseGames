@@ -169,9 +169,9 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 	if not mundo.obras.todas("mesa").is_empty() and not feitos.has(&"pos_na_mesa") and not _cansou(&"dica_comida"):
 		for id in mundo.ajustes.itens():
 			if mundo.ajustes.itens()[id].porcoes > 0 and mundo.economia.total(id) > 0:
-				return _dica(&"dica_comida", "Ponha comida na mesa da vila. Quem janta produz de manhã.", &"mesa")
-	# a banca so depois da comida: casa, mesa, banca e moinho de enfiada sao quatro obras sem nada para ver
-	if pecas.get("banca", 0) > 0 and mundo.obras.todas("banca").is_empty() and (feitos.has(&"pos_na_mesa") or _cansou(&"dica_comida") or _cansou(&"dica_mesa")) and not _cansou(&"dica_banca"):
+				return _dica(&"dica_comida", "Ponha comida na mesa da vila. Com 1 coração, quem janta deixa algo na banca.", &"mesa")
+	# a banca so quando alguem ja tem coracao para deixar coisa nela: antes disso ela passa dias vazia
+	if pecas.get("banca", 0) > 0 and mundo.obras.todas("banca").is_empty() and mundo.vila.presentes().any(func(id: String) -> bool: return mundo.vila.nivel(id) > 0) and not _cansou(&"dica_banca"):
 		return _dica(&"dica_banca", "Ponha a banca: ali os vizinhos deixam o que fazem.", &"", "construir")
 	if not mundo.vila.banca.is_empty() and not mundo.obras.todas("banca").is_empty() and not feitos.has(&"pegou_da_banca") and not _cansou(&"dica_pegar"):
 		return _dica(&"dica_pegar", "Tem coisa nova na banca. É presente dos vizinhos: pegue!", &"banca")
