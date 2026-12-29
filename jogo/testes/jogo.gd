@@ -252,20 +252,20 @@ func teste_dedo_grudado() -> void:
 	var tela := get_viewport().get_visible_rect().size
 	var joy := Vector2(tela.x * 0.12, tela.y * 0.75)
 	var no_botao: Vector2 = jogo.hud._acao.get_global_rect().get_center()
-	_dedo(0, joy, true)
+	_um_dedo(0, joy, true)
 	await _quadros(2)
 	_arrastar(0, joy, joy + Vector2(90, 0))
-	_dedo(1, no_botao, true)
+	_um_dedo(1, no_botao, true)
 	await _quadros(6)
 	_certo(jogo._segurando and jogo.heroi.direcao.x > 0.3, "os dois dedos valem")
 	jogo.notification(NOTIFICATION_APPLICATION_PAUSED)
 	jogo.notification(NOTIFICATION_APPLICATION_RESUMED)
 	await _quadros(4)
 	_certo(not jogo._segurando and jogo.heroi.direcao == Vector2.ZERO, "na volta, nada ficou apertado: %s %s" % [jogo._segurando, jogo.heroi.direcao])
-	_dedo(2, no_botao, true)
+	_um_dedo(2, no_botao, true)
 	await _quadros(2)
 	_certo(jogo._segurando, "e o botao responde a um dedo novo")
-	_dedo(2, no_botao, false)
+	_um_dedo(2, no_botao, false)
 	await _quadros(2)
 	_fechar()
 
@@ -292,25 +292,25 @@ func teste_dois_dedos() -> void:
 	var joy := Vector2(tela.x * 0.12, tela.y * 0.75)
 	var botao: Button = jogo.hud._acao
 	var no_botao := botao.get_global_rect().get_center()
-	_dedo(0, joy, true)
+	_um_dedo(0, joy, true)
 	await _quadros(2)
 	_arrastar(0, joy, joy + Vector2(90, 0))
 	await _quadros(6)
 	var x: float = jogo.heroi.lugar().x
 	await _quadros(6)
 	_certo(jogo.heroi.lugar().x > x + 0.1, "o direcional nao andou")
-	_dedo(1, no_botao, true)
+	_um_dedo(1, no_botao, true)
 	await _quadros(2)
 	_certo(jogo._segurando, "o segundo dedo nao apertou o botao")
 	await _quadros(90)
 	_certo(jogo.mundo.economia.mochila.repolho > 0, "andar segurando os dois tem que colher")
-	_dedo(1, no_botao, false)
+	_um_dedo(1, no_botao, false)
 	await _quadros(2)
 	_certo(not jogo._segurando, "soltar o segundo dedo solta o botao")
 	x = jogo.heroi.lugar().x
 	await _quadros(20)
 	_certo(jogo.heroi.lugar().x > x + 0.1, "o primeiro dedo continua andando")
-	_dedo(0, joy + Vector2(90, 0), false)
+	_um_dedo(0, joy + Vector2(90, 0), false)
 	await _quadros(4)
 	x = jogo.heroi.lugar().x
 	await _quadros(10)
@@ -318,7 +318,7 @@ func teste_dois_dedos() -> void:
 	_fechar()
 
 
-func _dedo(qual: int, onde: Vector2, desceu: bool) -> void:
+func _um_dedo(qual: int, onde: Vector2, desceu: bool) -> void:
 	var e := InputEventScreenTouch.new()
 	e.index = qual
 	e.position = get_viewport().get_screen_transform() * onde
