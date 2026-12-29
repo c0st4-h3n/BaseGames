@@ -26,6 +26,8 @@ cd web && python3 -m http.server 8000
 
 No celular aparecem botões na tela. O progresso fica salvo no navegador.
 
+Versão jogável: https://claude.ai/artifact/M99TuYMP3nXfRNWPtycdei (só quem é dono abre, até compartilhar).
+
 ## Pastas
 
 - `DESIGN.md`: história, poder, inimigos, números e fontes da pesquisa.
