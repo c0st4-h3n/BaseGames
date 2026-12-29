@@ -44,7 +44,7 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 | `ressecados.py` | Casca, Poeira e Grandão com os 4 chapéus; e `poeira.json`, `grandao.json`. `conferir_criacao.py` confere os três |
 | `casas.py`, `estacoes.py` | As 12 casas, a praça, o quarto, as árvores por estação e a terra seca; `conferir_casas.py` confere |
 | `enfeites.py`, `moveis.py` | Os 57 enfeites e caminhos e os 18 móveis; e `enfeites.json` com cor de fábrica, luz e o que se mexe. `conferir_enfeites.py` confere |
-| `moradores.py` (com `moradores_corpos.py` e `moradores_gestos.py`) | Os 12 vizinhos animados, um `.glb` cada, e `moradores/moradores.json` com passada, altura e pontos. `conferir_moradores.py` confere |
+| `moradores.py` (com `moradores_corpos.py` e `moradores_gestos.py`) | Os 16 vizinhos animados, um `.glb` cada, e `moradores/moradores.json` com passada, altura, pontos e, nas três famílias, `roupa`. Exporte tudo numa chamada só: duas ao mesmo tempo brigam pelo `.json`. `conferir_moradores.py` confere |
 | `plantas.py`, `itens.py` | As 9 plantas novas em todas as idades, o que se colhe e os itens da esteira; `conferir_plantas.py` confere os dois |
 | `mapa.py` | O mapa jogável de 32 x 24 m, `fazenda.json`. Não precisa do Blender e roda na hora |
 | `icone.py` | Os quatro ícones em `jogo/icone*.png`, renderizados no Blender com o modelo cheio, não com a malha do jogo |
@@ -57,6 +57,7 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 - A densidade de cada peça desce sozinha até caber no limite de triângulos.
 
 - **Cor trocável:** modele a parte com a cor `tinge` (branco puro). Ela sai com UV2.x = 1 e o jogo multiplica pela cor escolhida.
+- **Roupa das famílias:** o vestido da galinha e da vaca e o suéter da ovelha são cor trocável e saem **brancos**. A cor de fábrica é o campo `roupa` da ficha; quem mostra a malha põe `tom` com ela, ou com a cor do parente. Parente a 0,65 da altura pede o osso `cabeca` a 1,25, senão parece adulto em miniatura.
 
 ## Peças da fazenda
 
@@ -92,6 +93,7 @@ Tocam uma vez. O contato é sempre na **pose 2**, contando de 0, e o essencial c
 | `regar` | 6 | `Regador` | começa a sair água (até a 4), do bico a 0,54 m na frente, 0,14 m para a esquerda e 0,95 m de altura |
 | `colher` | 6 | nada | arranca; nas poses 4 e 5 as mãos seguram algo a uns 2 m de altura |
 | `comemorar` | 10 | nada | no alto do primeiro pulinho |
+| `cortar` | 7 | `Machado` ou `Picareta` | a lâmina bate de 0,65 (picareta) a 0,73 m (machado) na frente e de 0,3 a 0,4 m do chão; armado na 0 e na 1, presa na 3 e na 4 |
 
 **O chapéu não pode subir mais de 3 cm:** o cabelo embaixo dele é cortado, e o buraco aparece.
 

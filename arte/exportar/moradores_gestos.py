@@ -1,7 +1,7 @@
 """As animacoes dos moradores: 12 poses por segundo, uma chave por pose, sem nada no meio.
 
 Cada gesto e uma lista de poses fortes, `chaves(b, quantas, (pose, {parametros}), ...)`: o que nao for dito continua como na anterior, e
-entre duas o corpo acelera e freia. O mesmo gesto serve para os 12; o jeito de cada um vem de `b.jeito`:
+entre duas o corpo acelera e freia. O mesmo gesto serve para os 16; o jeito de cada um vem de `b.jeito`:
 
   tempo   multiplica o numero de poses (preguica 2, angola 0.8)       vivo  tamanho dos pulos e dos bracos
   peso    quanto amassa ao pisar e cair                               solta onde a mao fica parada
@@ -294,7 +294,36 @@ def t_lobo(b):
                   (19, dict(giro=0, tomba=0, sz=1.05, quadril=.02, mao_e=(.62, .42, -.08), ferr=(0, 0, 0), incl=0, cab=(0, 0, 0), boca=0)), (20, dict(finca, sz=.91, quadril=-.05, cab=(6, 0, 0), olho=1, obra=(0, 0, .02, 1.15, 1.15, .8))), (21, dict(sz=.97, quadril=-.02, obra=(0, 0, 0, 1, 1, 1))), (22, dict(mapa, olho=0, sz=1., quadril=0, cab=(10, 0, -4))), laco=True)
 
 
-TRABALHOS = dict(sapo=t_sapo, preguica=t_preguica, onca=t_onca, jabuti=t_jabuti, lobo=t_lobo, capivara=t_capivara, tatu=t_tatu, angola=t_angola, tamandua=t_tamandua, quati=t_quati, arara=t_arara, tucano=t_tucano)
+def t_joao(b):
+    """Passa o barro, poe o tijolo, tres batidinhas, e recua para conferir o prumo com um olho so."""
+    z = b.alto_mesa; pa = lambda x, h=.0, a=0: dict(mao_d=('chao', x, .45, z - .045 + h), ferr_d=(a, 0, 0)); some = (0, 0, .10, .01, .01, .01); alto_ = dict(mao_e=(.62, .10, .72), ferr=(-25, 0, 0), sz=1.06, quadril=.01, incl=-2, olho=0); bate = dict(mao_e=('chao', .04, .38, z + .055), ferr=(88, 0, 8), sz=.92, quadril=-.05, incl=12, cab=(2, 0, -4))
+    return chaves(b, 26, (0, dict(mao_d=('chao', .27, .30, .11), ferr_d=(14, 0, 0), mao_e=(.55, .30, -.30), ferr=(30, 0, 0), banca=1., obra=some, incl=14, quadril=-.05, sz=.95, giro=-8, cab=(6, 0, -14))), (2, dict(pa(.16, .16, -16), incl=2, quadril=0, sz=1.04, giro=0, cab=(4, 0, -4))), (4, dict(pa(.16, 0, 8), incl=11, sz=.96, quadril=-.03, cab=(4, 0, -8))), (6, dict(pa(-.14, 0, 8), giro=10, cab=(4, 0, 10))), (8, dict(pa(.12, 0, 8), giro=-4, cab=(4, 0, -8))),
+                  (9, dict(obra=(.01, 0, .16, 1, 1, 1), giro_obra=16, mao_d=(.60, .40, -.05), ferr_d=(0, 0, 0), sz=1.06, incl=-2, giro=0, cab=(-2, 0, 0))), (10, dict(obra=(.01, 0, .02, 1.05, 1.05, .9), sz=.95, incl=8, cab=(6, 0, 0))), (11, dict(alto_, obra=(.01, 0, .025, 1, 1, 1))), (12, dict(bate, obra=(.006, 0, .012, 1.04, 1.04, .9), giro_obra=8, olho=1)), (13, dict(alto_, mao_e=(.60, .30, .35), ferr=(20, 0, 0))), (14, dict(bate, obra=(.002, 0, .006, 1.04, 1.04, .92), giro_obra=3, olho=1)), (15, dict(alto_, mao_e=(.60, .30, .35), ferr=(20, 0, 0))), (16, dict(bate, obra=(0, 0, 0, 1.03, 1.03, .95), giro_obra=0, olho=1)),
+                  (18, dict(vai=-.08, incl=-8, quadril=0, sz=1.04, olho=0, obra=(0, 0, 0, 1, 1, 1), mao_e=(.55, .20, -.62), ferr=(35, 0, 0), mao_d=('boca', .02, .24, .06), ferr_d=(-90, 0, 0), cab=(-2, 14, 8))), (20, dict(cab=(-2, 18, 10), sz=1.02))) + chaves(b, 6, (0, dict(vai=-.08, incl=-8, sz=1.02, banca=1., obra=(0, 0, 0, 1, 1, 1), mao_e=(.55, .20, -.62), ferr=(35, 0, 0), mao_d=('boca', .02, .24, .06), ferr_d=(-90, 0, 0), cab=(-2, -16, -8))), (2, dict(cab=(-10, 0, 0), vai=-.02, incl=-4, sz=1.08, pulo=.03, boca=1, mao_d=(.75, .45, .30), ferr_d=(-20, 0, 0))), (3, dict(pulo=0, sz=.95)), (5, dict(boca=0, sz=1., incl=8, mao_d=('chao', .24, .34, .20), ferr_d=(0, 0, 0), obra=(0, 0, 0, 1, 1, 1), cab=(4, 0, -8))))
+
+
+def t_galinha(b):
+    """Tira o ovo do ninho, olha de um lado, olha do outro, guarda na cesta e conta todos de novo."""
+    z = b.alto_mesa; cesta = dict(mao_e=('chao', .33, .34, .47), ferr=(0, 0, 0)); ovo = lambda x, f, h, k=1.: (x, f, h, k, k, k)
+    return chaves(b, 26, (0, dict(cesta, banca=1., obra=ovo(0, 0, 0), mao_d=('chao', .20, .42, z + .20), incl=8, quadril=-.02, cab=(12, 0, 0))), (2, dict(mao_d=('chao', .0, .47, z + .0), incl=16, quadril=-.05, sz=.95, cab=(8, 0, 4))), (3, dict(sz=.93)), (5, dict(mao_d=('chao', .02, .40, .58), obra=ovo(-.105, -.19, .48), incl=-3, quadril=.01, sz=1.05, cab=(-2, 0, 0))), (7, dict(cab=(0, 14, 26), sz=1.)), (9, dict(cab=(0, 14, 28))), (10, dict(cab=(0, -14, -26), olho=1)), (11, dict(olho=0)), (13, dict(cab=(0, -14, -28))), (14, dict(cab=(-8, 0, 0), boca=1, sz=1.07, incl=-6)),
+                  (16, dict(mao_d=('chao', -.24, .36, .52), obra=ovo(.09, -.23, .40), giro=14, incl=6, boca=0, sz=.98, cab=(10, 0, 14))), (17, dict(obra=ovo(.29, -.24, .22))), (18, dict(obra=ovo(.29, -.24, .16, .01), mao_d=None, giro=8, cab=(-2, 0, 24))), (19, dict(cab=(16, 0, 24))), (20, dict(cab=(-2, 0, 18))), (21, dict(cab=(16, 0, 18), obra=ovo(0, 0, -.05, .01))), (22, dict(cab=(-2, 0, 12))), (23, dict(cab=(14, 0, 12), obra=ovo(0, 0, .02, 1.1))), (24, dict(giro=0, cab=(-6, 0, 0), sz=1.08, incl=-5, olho=1, obra=ovo(0, 0, 0))), (25, dict(olho=0, sz=1., incl=2)), laco=True)
+
+
+def t_vaca(b):
+    """Bate manteiga: sobe e desce o pau sem pressa, com o corpo junto; para, cheira a tampa e se da por satisfeita."""
+    pau = lambda h, **k: dict(mao_d=('chao', .062, .46, .53 + h), obra=(0, 0, h * b.u, 1, 1, 1), **k); sobe = lambda v: pau(.16, sz=1.05, quadril=.01, incl=0, cab=(4, v, 0), tomba=-2); desce = lambda v: pau(0, sz=.95, quadril=-.035, incl=9, cab=(2, v, 0), tomba=1)
+    return chaves(b, 24, (0, dict(sobe(0), banca=1., mao_e=(.55, .34, -.50), ferr=(0, 0, 0))), (2, desce(3)), (3, desce(4)), (5, sobe(2)), (7, desce(-2)), (8, desce(-3)), (10, sobe(-2)), (12, desce(3)), (13, desce(4)), (15, dict(pau(.02), sz=1.03, incl=0, quadril=0, tomba=0, cab=(4, 0, 0))),
+                  (17, dict(pau(.02), incl=15, quadril=-.03, sz=.96, vai=.02, pesc=(.05, 0), cab=(4, 0, 6), olho=1)), (19, dict(sz=1., cab=(1, 0, 6))), (21, dict(vai=0, pesc=(0, 0), incl=-5, quadril=.01, sz=1.06, cab=(-8, -8, -4), boca=1)), (22, dict(cab=(-8, 8, 4))), (23, dict(olho=0, boca=0, sz=1.02, incl=-1, cab=(0, 0, 0)) | pau(.10)), laco=True)
+
+
+def t_ovelha(b):
+    """Roda a dobadoura e enrola o novelo; a linha engancha, ela se assusta e ri escondida atras da la."""
+    enrola = lambda f: dict(mao_d=('peito', .05, .16, .04), ferr_d=(0, 0, 0), mao_e=('chao', .12 + .07 * math.cos(f), .36 + .05 * math.sin(f), .60 + .07 * math.sin(f)), ferr=(70, 0, 20)); ks = [(t, dict(enrola(t * math.pi / 2.), giro_obra=t * 24., tomba=2.5 * (1 if t % 4 < 2 else -1), sz=1.02 if t % 2 else .98, cab=(12, 0, 6 if t % 4 < 2 else -2))) for t in range(1, 13)]
+    ri = dict(mao_d=('boca', -.05, .07, -.01), mao_e=('peito', .05, .06, .0), ferr=(20, 0, 0), incl=4, quadril=-.03, giro=8, tomba=0)
+    return chaves(b, 24, (0, dict(enrola(0), banca=1., incl=5, obra=(0, 0, 0, 1, 1, 1), cab=(12, 0, 4))), *ks, (13, dict(enrola(0), giro_obra=300., mao_e=('chao', .30, .30, .78), sz=1.08, incl=-7, tomba=0, cab=(-4, 0, 0), boca=1)), (14, dict(giro_obra=292., sz=.95)), (16, dict(ri, boca=0, olho=1, sz=.94, cab=(12, 8, 10), giro_obra=300.)), (17, dict(sz=.99)), (18, dict(sz=.94)), (19, dict(sz=.99)), (20, dict(olho=0, sz=.97, cab=(4, 12, 14))), (22, dict(sz=1., cab=(4, 10, 10), giro_obra=316.)), (23, dict(enrola(0), giro=0, incl=5, quadril=0, cab=(12, 0, 4), giro_obra=342.)), laco=True)
+
+
+TRABALHOS = dict(joao=t_joao, galinha=t_galinha, vaca=t_vaca, ovelha=t_ovelha, sapo=t_sapo, preguica=t_preguica, onca=t_onca, jabuti=t_jabuti, lobo=t_lobo, capivara=t_capivara, tatu=t_tatu, angola=t_angola, tamandua=t_tamandua, quati=t_quati, arara=t_arara, tucano=t_tucano)
 
 
 # ------------------------------------------------------------------ o que so um deles faz
@@ -320,11 +349,22 @@ def mania_tatu(b, qs):
     return qs
 
 
+def mania_maos(ini, fim, e, d):
+    """No meio da olhada as maos vao para um lugar conhecido e voltam."""
+    def f(b, qs):
+        n = len(qs); a, z = round(n * ini), round(n * fim)
+        for k, q in enumerate(qs):
+            u = min(1., max(0., min(k - a, z - k) / 2)); q['mao_e'], q['mao_d'] = misturar(q['mao_e'], e, u), misturar(q['mao_d'], d, u)
+        return qs
+    return f
+
+
+MANIAS = dict(tatu=mania_tatu, joao=mania_maos(.30, .95, ('peito', .175, -.05, -.16), ('peito', .175, -.05, -.16)), galinha=mania_maos(.55, .98, ('peito', .06, .05, -.06), ('peito', .06, .05, -.06)), ovelha=mania_maos(.36, .92, ('peito', .02, .05, .0), ('peito', .0, .035, -.045)))
 PROPRIOS = dict(tatu=dict(assustar=susto_tatu), jabuti=dict(assustar=susto_jabuti))
 
 
 def do_bicho(b):
-    if b.id == 'tatu': b.jeito['mania'] = mania_tatu
+    if b.id in MANIAS: b.jeito['mania'] = MANIAS[b.id]
     out = {}
     for n in NOMES:
         f = PROPRIOS.get(b.id, {}).get(n) or (TRABALHOS[b.id] if n == 'trabalhar' else globals()[n]); out[n] = sobras(b, f(b), n in LACOS)

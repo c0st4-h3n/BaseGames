@@ -548,6 +548,13 @@
    "na_mao": "Lanterna",
    "boca_aberta": false,
    "sentada": false
+  },
+  "cortar": {
+   "poses": 7,
+   "laco": false,
+   "na_mao": "Machado",
+   "boca_aberta": false,
+   "sentada": false
   }
  }
 }

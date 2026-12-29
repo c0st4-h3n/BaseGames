@@ -98,7 +98,7 @@ def main():
         arm = next(o for o in obs if o.type == 'ARMATURE'); sc = bpy.context.scene; esconder = set(op(a, '--sem', 'Olhos_fechados,Boca_aberta').split(','))
         anim, poses = op(a, '--anim', 'andar'), op(a, '--poses', None); ac = next(x for x in bpy.data.actions if x.name.startswith(anim)); arm.animation_data.action = ac
         for t in arm.animation_data.nla_tracks: t.mute = True
-        n = dict(parado=24, andar=8, plantar=5, comemorar=10).get(anim, 6); import bmesh; ferr = op(a, '--ferramenta', dict(plantar='Saquinho', regar='Regador', colher='nada', comemorar='nada').get(anim, 'Enxada'))
+        n = dict(parado=24, andar=8, plantar=5, comemorar=10, cortar=7).get(anim, 6); import bmesh; ferr = op(a, '--ferramenta', dict(plantar='Saquinho', regar='Regador', colher='nada', comemorar='nada', cortar='Machado').get(anim, 'Enxada'))
         for f in ([int(x) for x in poses.split(',')] if poses else range(n)):
             t = f / 12 * sc.render.fps + .01; sc.frame_set(int(t), subframe=t - int(t)); dg = bpy.context.evaluated_depsgraph_get(); bm = bmesh.new()
             for o in obs:
