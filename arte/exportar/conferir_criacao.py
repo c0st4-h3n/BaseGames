@@ -1,4 +1,4 @@
-"""Confere criacao.glb, defesas.glb e os tres Ressecados novos: nomes, triangulos, tamanho, chao, superficie, encaixes e KB.
+"""Confere criacao.glb, trabalho.glb, defesas.glb e os tres Ressecados novos: nomes, triangulos, tamanho, chao, superficie, encaixes e KB.
 
 Le os .glb crus, sem Blender e sem Godot. Uso: python conferir_criacao.py [--pasta PASTA_DOS_GLB]      (sai com erro se algo falhar)
 """
@@ -6,20 +6,19 @@ import json, os, struct, sys
 import numpy as np
 AQUI = os.path.dirname(os.path.abspath(__file__)); ARTE = sys.argv[sys.argv.index('--pasta') + 1] if '--pasta' in sys.argv else os.path.normpath(os.path.join(AQUI, '..', '..', 'jogo', 'arte'))
 ciclo = lambda n, k, lim: {f'{n}_{i}': lim for i in range(k)}
-bicho = lambda n, lim: {**ciclo(n, 8, lim), **ciclo(n + '_feliz', 4, lim), **ciclo(n + '_anda', 4, lim)}
 CHAPEUS = {f'Grandao_chapeu_{e}': l for e, l in dict(primavera=650, verao=650, outono=900, inverno=900).items()}
 ESPERA = dict(
-    criacao={**{n: 1500 for n in ('Galinheiro', 'Galinheiro_rachado', 'Curral', 'Curral_rachado', 'Ovelheiro', 'Ovelheiro_rachado')}, **{n: 2000 for n in ('Tacho', 'Tacho_rachado', 'Queijeira', 'Queijeira_rachada', 'Tear', 'Tear_rachado')},
-             'Tacho_colher': 260, 'Queijeira_prensa': 500, 'Tear_pente': 420, **bicho('Galinha', 800), **bicho('Ovelha', 1200), **bicho('Vaquinha', 1500)},
+    criacao={**{n: 2000 for n in ('Tacho', 'Tacho_rachado', 'Queijeira', 'Queijeira_rachada', 'Tear', 'Tear_rachado')}, 'Tacho_colher': 260, 'Queijeira_prensa': 500, 'Tear_pente': 420},
+    trabalho=dict(Granja=2000, Granja_rachada=2000, Granja_prato=300, Leiteria=2800, Leiteria_rachada=2800, Leiteria_batedeira=420, Fiacao=2800, Fiacao_rachada=2800, Fiacao_roda=520),
     defesas=dict(Isca=1200, Isca_comida=1300, Esguicho_base=550, Esguicho_topo=900, Esguicho=1400, Jato=60),
     casca={**ciclo('andar', 8, 1500), **ciclo('quebra', 4, 1500), **ciclo('nua', 6, 1500), **ciclo('bater', 3, 1500), **ciclo('bater_nua', 3, 1500), **ciclo('cair', 5, 1500)},
     poeira={**ciclo('voar', 6, 1500), **ciclo('levar', 6, 1500), **ciclo('cair', 5, 1500)},
     grandao={**ciclo('andar', 8, 4000), **ciclo('bater', 6, 4000), **ciclo('cair', 8, 4000), **CHAPEUS})
-KB = dict(criacao=6200, defesas=400, casca=2900, poeira=2000, grandao=6000)      # teto do arquivo
+KB = dict(criacao=1000, trabalho=1400, defesas=400, casca=2900, poeira=2000, grandao=6000)      # teto do arquivo
 # meia largura do lote, com uma folga para nao encostar no vizinho
-CABE = {**{n: 1. for n in ('Galinheiro', 'Galinheiro_rachado', 'Tacho', 'Tacho_rachado', 'Queijeira', 'Queijeira_rachada', 'Tear', 'Tear_rachado')}, **{n: 1.5 for n in ('Curral', 'Curral_rachado', 'Ovelheiro', 'Ovelheiro_rachado')}, **{n: .5 for n in ('Isca', 'Isca_comida', 'Esguicho_base')}, 'Esguicho_topo': .72, 'Esguicho': .72}
-NO_EIXO = {'Tacho_colher', 'Queijeira_prensa', 'Tear_pente', 'Esguicho_topo', 'Jato', *CHAPEUS}      # origem no eixo, nao no chao
-NO_AR = ('voar', 'levar', 'feliz_1', 'feliz_2', 'andar_', 'nua_', 'quebra_', 'bater_', 'cair_0', 'cair_1', 'cair_2', 'Galinha_', 'Ovelha_', 'Vaquinha_')       # pose que pode tirar o pe do chao
+CABE = {**{n: 1. for n in ('Granja', 'Granja_rachada', 'Tacho', 'Tacho_rachado', 'Queijeira', 'Queijeira_rachada', 'Tear', 'Tear_rachado')}, **{n: 1.5 for n in ('Leiteria', 'Leiteria_rachada', 'Fiacao', 'Fiacao_rachada')}, **{n: .5 for n in ('Isca', 'Isca_comida', 'Esguicho_base')}, 'Esguicho_topo': .72, 'Esguicho': .72}
+NO_EIXO = {'Tacho_colher', 'Queijeira_prensa', 'Tear_pente', 'Granja_prato', 'Leiteria_batedeira', 'Fiacao_roda', 'Esguicho_topo', 'Jato', *CHAPEUS}      # origem no eixo, nao no chao
+NO_AR = ('voar', 'levar', 'andar_', 'nua_', 'quebra_', 'bater_', 'cair_0', 'cair_1', 'cair_2')       # pose que pode tirar o pe do chao
 ERROS, MALHAS = [], {}
 
 
@@ -80,21 +79,30 @@ def encaixes():
         if not os.path.exists(arq): ruim(False, n + '.json nao existe'); return {}
         return json.load(open(arq))
     c, d, g, o = j('criacao'), j('defesas'), j('grandao'), j('poeira'); tri = lambda x: isinstance(x, list) and len(x) == 3 and all(isinstance(k, (int, float)) and abs(k) < 5 for k in x)
-    PEDE = dict(Galinheiro=('anda', 'anda_meia', 'come', 'cocho', 'dorme', 'pronto', 'fumaca'), Curral=('anda', 'anda_meia', 'come', 'cocho', 'dorme', 'pronto', 'fumaca'), Ovelheiro=('anda', 'anda_meia', 'come', 'cocho', 'dorme', 'pronto', 'fumaca'), Tacho=('colher', 'fumaca', 'pronto'), Queijeira=('prensa', 'prensa_ate', 'fumaca', 'pronto'), Tear=('pente', 'pente_ate', 'fumaca', 'pronto'))
+    PEDE = dict(Tacho=('colher', 'fumaca', 'pronto'), Queijeira=('prensa', 'prensa_ate', 'fumaca', 'pronto'), Tear=('pente', 'pente_ate', 'fumaca', 'pronto'))
     for n, ks in PEDE.items():
         for k in ks: ruim(tri(c.get(n, {}).get(k)), 'criacao.json', n, k, c.get(n, {}).get(k))
+    ruim(set(c) == set(PEDE), 'criacao.json com ponto de quem nao existe', sorted(set(c) ^ set(PEDE)))
+    trabalho(j('trabalho'), tri)
     ruim(tri(d.get('Esguicho', {}).get('topo')) and tri(d.get('Esguicho_topo', {}).get('bico')), 'defesas.json incompleto')
-    # o bicho cabe no lugar onde anda: em nenhum canto do retangulo, virado para qualquer lado, ele sai do lote
-    for lote, b, meia in (('Galinheiro', 'Galinha', 1.), ('Curral', 'Vaquinha', 1.5), ('Ovelheiro', 'Ovelha', 1.5)):
-        q = [MALHAS['criacao', f'{b}_anda_{i}'] for i in range(4) if ('criacao', f'{b}_anda_{i}') in MALHAS]
-        if not q or lote not in c: continue
-        raio = max(np.hypot(x[3][:, 0], x[3][:, 2]).max() for x in q); m, e = c[lote]['anda'], c[lote]['anda_meia']; ruim(abs(m[0]) + e[0] + raio <= meia + .02 and abs(m[2]) + e[2] + raio <= meia + .02, lote, 'virando na beirada, o bicho sai do lote', round(float(raio), 2)); print(f'  {lote}: o meio da {b} anda em {2 * e[0]:.2f} x {2 * e[2]:.2f} m; do meio a ponta ela tem {raio:.2f} m')
     # chapeu: todas as poses, giro unitario, e o ponto encosta no alto da cabeca
     for n in ESPERA['grandao']:
         if n.startswith('Grandao_'): continue
         x = g.get(n); ok = x and tri(x.get('cabeca')) and len(x.get('giro', ())) == 4 and abs(np.linalg.norm(x['giro']) - 1) < .01; ruim(ok, 'grandao.json', n, x)
         if ok and ('grandao', n) in MALHAS: p = MALHAS['grandao', n][3]; q = np.linalg.norm(p - x['cabeca'], axis=1).min(); ruim(q < .22, 'grandao.json', n, 'chapeu solto da cabeca', round(float(q), 2))
     for i in range(6): ruim(tri(o.get(f'levar_{i}', {}).get('carga')), 'poeira.json', f'levar_{i}')
+
+
+def trabalho(w, tri):
+    """Quem trabalha cabe no lote, nao pisa no outro nem em cima da mesa, e a parte que mexe fica dentro do lote em toda volta."""
+    for n, (parte, eixo) in dict(Granja=('prato', 'y'), Leiteria=('batedeira', 'x'), Fiacao=('roda', 'z')).items():
+        x = w.get(n, {}); L = x.get('lugares', []); meia = CABE[n]; ruim(all(tri(x.get(k)) for k in (parte, 'pronto', 'fumaca')) and x.get('gira') == eixo and all(tri(q) for q in x.get('luz', [])), 'trabalho.json', n, 'incompleto'); ruim(len(L) == 4 and all(tri(q.get('onde')) and abs(q.get('giro', 99)) <= 6.3 for q in L), 'trabalho.json', n, 'sem os quatro lugares')
+        if len(L) != 4 or ('trabalho', n) not in MALHAS or not tri(x.get(parte)): continue
+        for a in range(4):
+            q = L[a]['onde']; ruim(max(abs(q[0]), abs(q[2])) <= meia - .18, n, 'lugar', a, 'na beirada do lote', q)
+            for b in range(a): ruim(np.hypot(q[0] - L[b]['onde'][0], q[2] - L[b]['onde'][2]) > (.5 if meia < 1.2 else .8), n, 'lugares', b, a, 'um em cima do outro')
+            p = MALHAS['trabalho', n][3]; pe = (np.hypot(p[:, 0] - q[0], p[:, 2] - q[2]) < .14) & (p[:, 1] > .12) & (p[:, 1] < 1.); ruim(not pe.any(), n, 'lugar', a, 'com coisa em cima do pe')
+        p = MALHAS['trabalho', f'{n}_{parte}'][3]; e = 'xyz'.index(eixo); o = [k for k in range(3) if k != e]; raio = np.hypot(p[:, o[0]], p[:, o[1]]).max(); c = np.array(x[parte]); alc = np.array([raio] * 3); alc[e] = abs(p[:, e]).max(); ruim((abs(c[[0, 2]]) + alc[[0, 2]] <= meia + .002).all(), n, parte, 'sai do lote quando gira', (abs(c) + alc).round(2)); ruim(c[1] - alc[1] > 0, n, parte, 'bate no chao quando gira', round(float(c[1] - alc[1]), 2))
 
 
 for nome, esp in ESPERA.items(): crus(nome, esp)
