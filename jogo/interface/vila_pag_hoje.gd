@@ -17,7 +17,7 @@ func encher() -> void:
 	l.add_child(VilaPecas.rolagem(g))
 	if vila.esperando != "":
 		var m := mundo.ajustes.morador(vila.esperando)
-		_bilhete(g, "portao", VilaPecas.retrato(m, 100), "%s está no portão" % m.chama, "Escolher o lugar da casa", caderno.ir.bind(&"construir", {aba = "vila", id = "casa_" + m.id}), VilaPecas.MEL)
+		_bilhete(g, "portao", VilaPecas.retrato(m, 100), "%s chegou para ficar" % m.chama, "Escolher o lugar da casa", caderno.ir.bind(&"construir", {aba = "vila", id = "casa_" + m.id}), VilaPecas.MEL)
 	var f := vila.festa
 	if not f.is_empty():
 		_bilhete(g, "festa", _fig("vila_festa"), Vila._da_tabela(f.id).nome, "A mesa encheu!" if f.venceu else "Falta encher a mesa: %d de %d" % [f.porcoes, f.meta], caderno.ir.bind(&"tela", {qual = &"mesa", aba = &"festa"}), VilaPecas.MEL)
@@ -41,7 +41,7 @@ func encher() -> void:
 		var n := vila.presentes().size()
 		var janta := mini(vila.porcoes_na_mesa(), n)
 		if janta < n:
-			_bilhete(g, "mesa", _fig("mesa", "vila_prato"), "A mesa está vazia" if janta == 0 else "Faltam %d pratos na mesa" % (n - janta) if n - janta > 1 else "Falta 1 prato na mesa", "Quem janta, trabalha amanhã", caderno.ir.bind(&"tela", {qual = &"mesa", aba = &"mesa"}))
+			_bilhete(g, "mesa", _fig("mesa", "vila_prato"), "A mesa está vazia" if janta == 0 else "Faltam %d pratos na mesa" % (n - janta) if n - janta > 1 else "Falta 1 prato na mesa", "Quem janta gosta mais de você", caderno.ir.bind(&"tela", {qual = &"mesa", aba = &"mesa"}))
 	if bilhetes.is_empty():
 		g.columns = 1
 		var v := VilaPecas.coluna(10, BoxContainer.ALIGNMENT_CENTER)

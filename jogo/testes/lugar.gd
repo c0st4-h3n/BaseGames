@@ -847,3 +847,24 @@ func teste_a_malha_simples_so_na_distancia_do_jogo() -> void:
 	_igual(s.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "quem faz e a gemea dela")
 	_igual(s.multimesh, no.multimesh, "com as mesmas copias")
 	no.free()
+
+
+## A arvore na frente de quem joga se abaixa: todo lote de arvore sabe disso, o resto nao, e a posicao so anda na batida da pose.
+func teste_arvore_se_abaixa() -> void:
+	await _comecar()
+	var altas := 0
+	for no: MultiMeshInstance3D in jogo.cenario.find_children("*", "MultiMeshInstance3D", true, false):
+		var cede: Variant = no.get_instance_shader_parameter(&"cede")
+		if String(no.name).rstrip("0123456789") in Cenario.ALTAS:
+			altas += 1
+			_igual(cede, 1.0, "%s se abaixa" % no.name)
+		else:
+			_certo(cede == null or cede == 0.0, "%s fica como esta" % no.name)
+	_certo(altas > 0, "ha arvore no cenario")
+	var antes: Vector2 = jogo.cenario._quem_estava
+	jogo.heroi.levar(Vector2(1.0, 3.0))
+	await _quadros(3)
+	_igual(jogo.cenario._quem_estava, antes, "entre uma pose e outra nada muda")
+	_bater(1)
+	_certo(jogo.cenario._quem_estava.distance_to(Vector2(1.0, 3.0)) < 0.05, "na batida, a arvore sabe onde a pessoa esta")
+	_acabar()

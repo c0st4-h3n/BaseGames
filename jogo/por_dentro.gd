@@ -587,7 +587,6 @@ func _process(_delta: float) -> void:
 	var hud: Hud = _jogo.hud
 	hud.apontar_fora(Vector2.ZERO, Vector2.ZERO, false)
 	hud.apontar_barra("")
-	hud.dica("")
 	if pecas.tocando and Som._qual.musica != "musica_" + musica():
 		Som.musica(musica(), 0.6)
 

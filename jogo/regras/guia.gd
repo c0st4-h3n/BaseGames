@@ -49,17 +49,19 @@ func basico() -> bool:
 	return true
 
 
-## O que mostrar agora: {frase, alvo: &"" | pronto | vazio | sede | porta | nome de uma obra, barra: "" ou o que tocar na barra}
+## O que mostrar agora: {frase, alvo: &"" | pronto | vazio | sede | porta | visita (quem espera no portao) | nome de uma obra, barra: "" ou o que tocar na barra}
 func dizer(mundo: Mundo, na_mao: String) -> Dictionary:
 	_dizendo = &""
 	if not mundo.livre():                       # no ataque ninguem manda em nada
 		return _fala("")
 	if mundo.economia.pecas.get("besta", 0) > 0 and not feitos.has(&"construiu_besta") and not mundo.sinal().is_empty():
 		var lado: String = Mapa.NOMES[mundo.sinal().lados[0]]
-		return _fala("Vem ataque %s! Você já tem uma besta: toque no martelo e ponha perto da roça, desse lado." % lado, &"", "construir")
-	if basico():
-		if not feitos.has(&"colheu_de_novo") and _tem(mundo, &"pronto"): # a primeira manha: dormir valeu a pena, e isso vem antes dos recados
-			return _fala("As plantas cresceram! Colha o que está no ponto.", &"pronto")
+		return _fala("Você tem uma besta guardada. Toque no martelo e ponha perto da roça, %s." % lado, &"", "construir")
+	if feitos.has(&"dormiu") and not feitos.has(&"colheu_de_novo") and _tem(mundo, &"pronto"): # a primeira manha: dormir valeu a pena, e isso vem antes dos recados
+		return _fala("As plantas cresceram! Colha o que está no ponto.", &"pronto")
+	if mundo.vila.esperando != "" and mundo.vila.a_vista():
+		return _fala("Chegou gente nova! Vá até lá e converse.", &"visita")
+	if basico() or atual() == &"dormiu":        # antes de dormir pela primeira vez tambem ha o que fazer pela vila
 		var v := _vizinhos(mundo)
 		if v.frase != "":
 			return v
@@ -115,6 +117,8 @@ func _maquinas(mundo: Mundo, na_mao: String) -> Dictionary:
 		&"pesquisou_esteira": return _pesquisa(mundo, "esteira")
 		&"construiu_esteira": return _obra(mundo, "esteira", "Com esteiras, a fazenda trabalha sozinha.", "Toque no martelo e risque esteiras com o dedo.")
 		&"entregou":
+			if mundo.economia.pecas.get("esteira", 0) == 0 and mundo.falta_para("esteira") != "": # nao manda ligar sem ter com que
+				return _desejos(mundo)
 			if not _cansou(&"dica_volta"):
 				return _dica(&"dica_volta", "Ligue em volta: caixote, moinho, forno e de volta ao caixote.")
 			return _desejos(mundo)
@@ -163,7 +167,7 @@ func _vizinhos(mundo: Mundo) -> Dictionary:
 	for m in mundo.ajustes.moradores:
 		var casa := "casa_" + m.id
 		if pecas.get(casa, 0) > 0 and mundo.obras.todas(casa).is_empty():
-			return _fala("Tem gente no portão! Toque no martelo e escolha o lugar da casa %s %s." % [m.de, m.nome], &"", "construir")
+			return _fala("Falta escolher o lugar da casa %s %s. Toque no martelo." % [m.de, m.nome], &"", "construir")
 	if pecas.get("mesa", 0) > 0 and mundo.obras.todas("mesa").is_empty() and not _cansou(&"dica_mesa"):
 		return _dica(&"dica_mesa", "Falta a mesa da vila, onde todos jantam. Ela está no martelo.", &"", "construir")
 	if not mundo.obras.todas("mesa").is_empty() and not feitos.has(&"pos_na_mesa") and not _cansou(&"dica_comida"):

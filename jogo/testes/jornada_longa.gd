@@ -144,7 +144,7 @@ func teste_vila() -> void:
 	_ouvir_marcos()
 	var m: Mundo = jogo.mundo
 	await _rotina("repolho")
-	_igual(m.vila.esperando, "capivara", "no dia 2 a Capivara está no portão")
+	_igual(m.vila.esperando, "capivara", "no fim do dia 1 a Capivara já está na estrada")
 	await _arrumar_a_vila()
 	await _rotina("repolho")
 	_certo(m.vila.chegou("capivara"), "no outro dia ela mora aqui")
@@ -276,23 +276,6 @@ func _obra_em(p: Vector2) -> String:
 func _certo_so_se(vale: bool, aviso: String) -> void:
 	if not vale:
 		_certo(false, aviso)
-
-
-## Alguem no portao: com a rua viva, vai la conversar e escolhe o lugar pela conversa. Sem ela, pelo martelo, como a dica manda.
-func _receber(id: String, perto: Vector2i) -> void:
-	var c: PainelConversa = jogo.telas[&"conversa"]
-	var casa := "casa_" + id
-	var q := _vaga(casa, perto)
-	if _tem_rua() and await _chamar(id):
-		_certo(not (await _ouvir_falas()).is_empty(), "%s se apresenta no portão" % id)
-		_certo(c.botoes.has(&"lugar"), "a conversa no portão oferece escolher o lugar")
-		if not c.botoes.has(&"lugar"):
-			return
-		await _aperte_este(c.botoes[&"lugar"])
-		await _quadros(30)
-		_certo(jogo.construir.aberto and jogo.construir.id == casa, "o botão abre o chão já com a casa na mão")
-	await _construir(casa, q)
-	await _fechar_tela()
 
 
 ## De manha cedo quem mora aqui esta perto da casa dele.

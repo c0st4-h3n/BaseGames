@@ -194,7 +194,7 @@ func _falar() -> void:
 		painel.mostrar(&"melhoria" if c.lado == 0 else &"movel", c.texto, mundo.falta_para(id) == "", id)
 	elif c.riscar or _fila:
 		var n: int = mundo.economia.pecas[id]
-		var frase := "Arraste o dedo no chão para pôr."
+		var frase := "Arraste um dedo no chão para pôr. Com dois dedos você move o mapa."
 		if n == 0:
 			frase = mundo.falta_para(id) if not _tem_mais(id) else ("Arraste o dedo no chão: vêm %d por vez." % c.lote if c.lote > 1 else "Arraste o dedo no chão para pôr várias.")
 		painel.mostrar(&"riscar" if c.riscar else &"fila", frase, mundo.falta_para(id) == "", id, _gira(id) and not c.riscar, _pinta(c), _cor)

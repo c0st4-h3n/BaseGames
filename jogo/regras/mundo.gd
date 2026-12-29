@@ -521,6 +521,7 @@ func vender(id: String, quantos: int) -> bool:
 	economia.moedas += ganho
 	mudou_bolsa.emit()
 	fato.emit(&"vendeu", {cultivo = id, quantos = n, ganho = ganho})
+	vila.vendeu()
 	return true
 
 

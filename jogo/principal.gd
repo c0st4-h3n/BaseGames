@@ -238,9 +238,10 @@ func _process(delta: float) -> void:
 	elif not construir.aberto and not assistir.aberto and not _camera_da_tela:
 		ambiente.seguir(heroi.position, delta)
 	roca.chegou(heroi.lugar())
+	cenario.abrir_para(heroi.lugar())
 	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
 	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
-	_guiar(solto and not por_dentro.aberto)
+	_guiar(solto)
 	_aliviar(delta)
 	# o ataque e para assistir: segue liso mesmo sem dedo na tela
 	folego.passar(delta, _dedo or _segurando or heroi.direcao != Vector2.ZERO or heroi.ocupado() or _dormindo or assistir.aberto)
@@ -561,17 +562,25 @@ func _escolher(id: String) -> void:
 
 
 func _guiar(solto: bool) -> void:
-	var fala := guia.dizer(mundo, na_mao) if solto else {frase = "", alvo = &"", barra = ""}
+	var fala := {frase = "", alvo = &"", barra = ""}
+	if por_dentro.aberto:                       # la dentro so uma coisa se aprende: como dormir
+		if solto and guia.atual() == &"dormiu":
+			fala.frase = "Deite na cama para dormir." if mundo.casa.moveis.values().any(func(m: Dictionary) -> bool: return m.id == "cama") else "Deite no colchonete para dormir."
+	elif solto:
+		fala = guia.dizer(mundo, na_mao)
 	hud.dica(fala.frase)
 	hud.apontar_barra(fala.barra)
 	var a := {}
 	match fala.alvo:
 		&"": pass
 		&"porta": a = {onde = _lugar_porta + Vector2(0, -0.6), altura = 1.9}
+		&"visita": a = {onde = vila_viva.onde(mundo.vila.esperando), altura = 1.9}
 		_:
 			a = Guia.mais_perto(mundo, fala.alvo, heroi.lugar())
 			for o in mundo.obras.todas(fala.alvo):
 				a = {onde = Obras.meio(o), altura = 1.5 if o.id == Obras.CAIXOTE else 2.5}
+	if a.get("onde", Vector2.ZERO) == Vector2.INF:  # o vizinho ainda nao apareceu na tela
+		a = {}
 	var onde: Vector2 = a.get("onde", Vector2.ZERO)
 	var cam := ambiente.camera
 	hud.apontar_fora(cam.unproject_position(Vector3(onde.x, 0.5, onde.y)), cam.unproject_position(heroi.position + Vector3(0, 0.8, 0)), not a.is_empty())
@@ -705,6 +714,8 @@ func _virou_dia(r: Dictionary) -> void:
 	if r.presente > 0:
 		partes.append("deixaram %d sementes de repolho na sua porta" % r.presente)
 	var frase := "Dia %d. %s." % [r.dia, ", ".join(partes) if not partes.is_empty() else "A roça está esperando você"]
+	if Calendario.estacao(r.dia) != Calendario.estacao(maxi(r.dia - 1, 1)) and mundo.economia.sementes.keys().any(func(id: String) -> bool: return mundo.economia.sementes[id] > 0 and not mundo.na_estacao(id)):
+		frase += "\nAs sementes que sobraram ficam guardadas até a estação delas voltar."
 	var sinal := mundo.sinal()
 	if sinal.get("quando") in ["amanha", "depois"]:
 		var lado: String = ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][sinal.lados[0]]

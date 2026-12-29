@@ -36,10 +36,14 @@ func teste_vizinhos() -> void:
 	m.vila.esperando = "capivara"
 	m.economia.pecas.casa_capivara = 1; m.economia.pecas.mesa = 1; m.economia.pecas.banca = 1
 	var d := g.dizer(m, "repolho")
-	_certo("casa da Capivara" in d.frase and d.barra == "construir", "a primeira casa: %s" % d)
+	_certo("converse" in d.frase and d.alvo == &"visita", "chegou alguem: vai la conversar (%s)" % d)
 	for i in 5:
 		m.dormir()
-	_certo("casa da Capivara" in g.dizer(m, "repolho").frase, "essa nao cansa: tem gente esperando")
+	_igual(g.dizer(m, "repolho").alvo, &"visita", "essa nao cansa: tem gente esperando")
+	m.relogio.passos = m.relogio.duracao_dia + 50
+	d = g.dizer(m, "repolho")
+	_certo("casa da Capivara" in d.frase and d.barra == "construir", "de noite ela dorme fora: a casa sai pelo martelo (%s)" % d)
+	m.relogio.passos = 10
 	m.construir("casa_capivara", _lugar(m, "casa_capivara"))
 	_certo("mesa" in g.dizer(m, "repolho").frase, "depois a mesa")
 	m.construir("mesa", _lugar(m, "mesa"))
@@ -64,6 +68,47 @@ func teste_vizinhos() -> void:
 	_certo("Capitu" not in g.dizer(m, "repolho").frase, "tres dias dizendo a mesma coisa: ja leu")
 
 
+## O dia 1 nao acaba na primeira venda: ela traz a Capivara, a dica manda conversar, e antes de dormir ha a mesa para por.
+func teste_a_primeira_venda_traz_gente() -> void:
+	var m := _mundo()
+	var g := Guia.new()
+	m.fato.connect(g.ouvir)
+	m.comecar([Vector2i(17, 12), Vector2i(18, 12)], "repolho")
+	var veio := []
+	m.fato.connect(func(nome: StringName, d: Dictionary) -> void:
+		if nome == &"no_portao": veio.append(d.morador))
+	m.economia.mochila.repolho = 4
+	_igual(m.vila.esperando, "", "antes de vender, ninguem")
+	m.vender("repolho", 2)
+	_igual(m.vila.esperando, "capivara", "vendeu: ela aparece na estrada")
+	_igual([m.economia.pecas.casa_capivara, m.economia.pecas.mesa, m.economia.pecas.banca], [1, 1, 1], "com a casa, a mesa e a banca")
+	m.vender("repolho", 1)
+	_igual(veio, ["capivara"], "uma vez so")
+	_igual(g.dizer(m, "repolho").alvo, &"visita", "e a dica manda ir falar com ela")
+	m.construir("casa_capivara", _lugar(m, "casa_capivara"))
+	_certo(g.dizer(m, "repolho").alvo != &"visita", "ja mora aqui: a dica volta para a roca")
+	for f: StringName in [&"colheu", &"colheu", &"plantou", &"regou", &"comprou", &"abriu", &"plantou"]:
+		g.ouvir(f)
+	_certo("mesa" in g.dizer(m, "repolho").frase, "antes de dormir, a mesa da vila: %s" % g.dizer(m, "repolho"))
+	m.dormir()
+	m.dormir()
+	_igual(m.vila.esperando, "", "o segundo vizinho continua vindo no dia 4")
+	m.dormir()
+	_igual(m.vila.esperando, "tatu", "e vem")
+	# quem so vende no fim do dia recebe a visita de manha, como antes
+	m = mapa.mundo(ajustes)
+	m.com_ataques = false
+	m.economia.mochila.repolho = 4
+	m.relogio.passos = m.relogio.duracao_dia + 50
+	m.vender("repolho", 1)
+	_igual(m.vila.esperando, "", "de noite ninguem chega")
+	m.dormir()
+	_igual(m.vila.esperando, "capivara", "vem de manha")
+	m.vila.esperando = ""
+	m.vender("repolho", 1)
+	_igual(m.vila.esperando, "", "e so no primeiro dia")
+
+
 ## Os dois primeiros dias: acordou, colhe antes de qualquer recado; e quando so resta esperar, a tela diz que pode dormir.
 func teste_o_dia_tem_fim() -> void:
 	var m := _mundo()
@@ -75,7 +120,7 @@ func teste_o_dia_tem_fim() -> void:
 	_certo("no ponto" in d.frase and d.alvo == &"pronto", "de manha, o que cresceu vem antes de quem chegou: %s" % d)
 	for q: Vector2i in m.cultivos.canteiros:
 		m.colher(q)
-	_certo("portão" in g.dizer(m, "repolho").frase, "colheu: agora sim o recado (%s)" % g.dizer(m, "repolho").frase)
+	_certo("converse" in g.dizer(m, "repolho").frase, "colheu: agora sim o recado (%s)" % g.dizer(m, "repolho").frase)
 	m.construir("casa_capivara", _lugar(m, "casa_capivara"))
 	m.economia.pecas.moinho = 1
 	m.construir("moinho", _lugar(m, "moinho"))
@@ -209,7 +254,7 @@ func teste_um_ano_de_dicas() -> void:
 				ruim = "comprida"
 			elif d.alvo in [&"vazio", &"sede", &"pronto"] and Guia.mais_perto(m, d.alvo, Vector2.ZERO).is_empty() and not "Colha alguma" in d.frase:
 				ruim = "aponta planta que nao existe"
-			elif not d.alvo in [&"", &"porta", &"vazio", &"sede", &"pronto"] and m.obras.todas(d.alvo).is_empty():
+			elif not d.alvo in [&"", &"visita", &"porta", &"vazio", &"sede", &"pronto"] and m.obras.todas(d.alvo).is_empty():
 				ruim = "aponta obra que nao existe"
 			elif d.barra == "construir" and not "Toque no martelo" in d.frase and not "martelo" in d.frase and m.economia.pecas.values().max() == 0:
 				ruim = "manda construir sem peca"

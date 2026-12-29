@@ -47,6 +47,10 @@ pose={
 "type": "float",
 "value": 0.0
 }
+quem={
+"type": "vec2",
+"value": Vector2(-1000, -1000)
+}
 massa_mexida={
 "type": "float",
 "value": 1.0

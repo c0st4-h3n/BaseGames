@@ -379,7 +379,7 @@ func _mostrar_banca() -> void:
 	bolsa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lado.add_child(bolsa)
 	if fantasma:
-		lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Quem janta hoje trabalha amanhã e deixa aqui o que fez.", 27, Estilo.CLARO, 320)))
+		lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Com 1 coração, quem janta hoje deixa aqui amanhã o que fez.", 27, Estilo.CLARO, 320)))
 	pegar = VilaPecas.botao("Pegar tudo" if not fantasma else "Pôr a mesa", "" if not fantasma else "vila_prato", Estilo.VERDE, 330, 38)
 	pegar.custom_minimum_size.y = 116
 	pegar.pressed.connect(_pegar if not fantasma else trocar.bind(&"mesa"))

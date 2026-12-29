@@ -57,5 +57,8 @@ func _ready() -> void:
 		feitos += t.feitos
 		t.queue_free()
 	OS.remove_logger(ouvido)
+	if feitos == 0 and falhas == 0:             # nome errado, ou a parte nao conferiu nada: verde aqui seria mentira
+		falhas = 1
+		print("   falhou: nada foi conferido em \"%s\"" % (so + (":" + parte if parte != "" else "")))
 	print("%d conferencias, %d falhas" % [feitos, falhas])
-	get_tree().quit(1 if falhas > 0 or feitos == 0 else 0)
+	get_tree().quit(1 if falhas > 0 else 0)

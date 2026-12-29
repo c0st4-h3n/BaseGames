@@ -294,6 +294,11 @@ func novidade_do_dia() -> Dictionary:
 
 
 # ------------------------------------------------------------------ chegar
+## Quem espera no portao esta la agora, para a pessoa ir conversar? De noite, e na tarde do ataque, nao.
+func a_vista() -> bool:
+	return not de_noite() and not (ataque_em == 0 and periodo() == &"casa")
+
+
 ## Puseram a casa de quem esperava no portao? Entao ele mora aqui. Barato: pode chamar sempre que uma obra mudar.
 func conferir() -> void:
 	if esperando == "" or casa_de(esperando) == Grade.NADA:
@@ -992,13 +997,30 @@ func _vender_sobra() -> Dictionary:
 	return {de = "quati", tipo = &"vendeu", item = item, n = n, moedas = ganho, feito = true}
 
 
+## No primeiro dia ninguem espera a manha: vendeu a primeira colheita, o primeiro vizinho aparece na estrada. Assim o dia nao acaba cedo.
+func vendeu() -> void:
+	if dia() == 1 and esperando == "" and estado.is_empty() and not de_noite():
+		_vem_ao_portao(_ajustes.moradores[0].id)
+		_trazer_pecas()
+		mudou.emit()
+
+
+func _vem_ao_portao(id: String) -> void:
+	esperando = id
+	_ultima_chegada = dia()
+	fato.emit(&"no_portao", {morador = id})
+
+
 ## Chega de manha, espera no portao, e so mora aqui depois que a pessoa poe a casa. O primeiro traz a mesa e a banca.
 func _alguem_no_portao() -> String:
 	var novo := _quem_chega(dia())
 	if novo != "":
-		esperando = novo
-		_ultima_chegada = dia()
-		fato.emit(&"no_portao", {morador = novo})
+		_vem_ao_portao(novo)
+	_trazer_pecas()
+	return novo
+
+
+func _trazer_pecas() -> void:
 	# as pecas de graca: se alguma sumiu, volta
 	var quer: Array[String] = []
 	quer.assign(estado.keys().filter(func(id: String) -> bool: return casa_de(id) == Grade.NADA).map(func(id: String) -> String: return "casa_" + id))
@@ -1011,7 +1033,6 @@ func _alguem_no_portao() -> String:
 	if esperando != "" or not estado.is_empty():
 		for id in quer:
 			_economia.pecas[id] = maxi(1, _economia.pecas.get(id, 0))
-	return novo
 
 
 ## Quem chegaria neste dia, com a amizade de agora. Um de cada vez, na ordem da tabela.

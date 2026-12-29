@@ -31,6 +31,7 @@ const ENXUTO: Dictionary[String, float] = {     ## peca grande -> erro que ja da
 	Arvore = 0.11, Mangueira = 0.11, Ipe = 0.12, Casa = 0.14, Laboratorio = 0.14, Caixote = 0.2, Cerca = 0.1, Barranco = 0.6, Barranco_capa = 0.33,
 }
 const SAZONAIS: Array[String] = ["Arvore", "Mangueira", "Ipe", "Arbusto", "Tufo"]
+const ALTAS: Array[String] = ["Arvore", "Mangueira", "Ipe"] ## se abaixam na frente de quem joga
 const COM_FLOR: Array[float] = [1.0, 0.75, 0.35, 0.12]      ## quanta flor do chao aparece em cada estacao
 const COM_CAPIM: Array[float] = [1.0, 1.0, 0.85, 0.55]      ## e quanto capim
 const DAS_TERRAS: Array[String] = ["estacoes", "terra_seca", "praca"]
@@ -56,6 +57,8 @@ var maquinas := PackedVector2Array()
 var lampioes := PackedVector3Array()
 var barreiras: Array[Dictionary] = []           ## {centro, meia, giro, peca}
 var rasteiro: Array[GeometryInstance3D] = []    ## da para esconder para aliviar
+var _quem := Vector2(-1000, -1000)
+var _quem_estava := Vector2(-1000, -1000)
 var vivas: Dictionary[String, bool] = {}        ## id da terra -> true. Vazio quando o mapa nao tem terras
 var _casas: Dictionary[Vector2i, Array] = {}    ## barreiras por pedaco de 2 m, para nao conferir o mapa inteiro a cada passo
 var _mato: Dictionary[Vector2i, Array] = {}     ## quadrado -> [[lote, indice]], para tirar o mato onde abre canteiro
@@ -346,7 +349,15 @@ func _espirrar() -> void:
 			efeitos.soltar(["Lasca", "Petala", "Folha_cai", "Bolinha"][i % 4], Vector3(p.x, 0.25, p.y), 2, 1.1)
 
 
+## Onde esta quem joga: a arvore na frente dele se abaixa. So muda na batida da pose, como tudo o que e massa.
+func abrir_para(p: Vector2) -> void:
+	_quem = p
+
+
 func _bateu(_n: int) -> void:
+	if _quem != _quem_estava:
+		_quem_estava = _quem
+		RenderingServer.global_shader_parameter_set(&"quem", _quem)
 	if not _virada.is_empty():
 		_virar_mais_um_pouco()
 	if not _festa.is_empty() and _festa.pose >= 0:
@@ -792,6 +803,8 @@ func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
 	no.multimesh = mm
 	no.lod_bias = Lotes.folga(ENXUTO.get(peca, 0.0))
 	no.material_override = Materiais.seca() if seca and peca != "Largo" else Materiais.fresca()      # a estrada e terra batida: continua lisa
+	if peca in ALTAS:
+		no.set_instance_shader_parameter(&"cede", 1.0)
 	var mato := peca.begins_with("Tufo") or peca.begins_with("Flor")
 	if mato or peca in RASTEIRAS:
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
