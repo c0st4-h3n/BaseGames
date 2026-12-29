@@ -422,15 +422,15 @@ def medidas(b, corpo, M_, quadros):
                 rosto={k: dict(olhos=''.join(str(int(q.get('olho', 0))) for q in x), boca=''.join(str(int(q.get('boca', 0))) for q in x)) for k, x in quadros.items() if any(q.get('olho') or q.get('boca') for q in x)}, poses={k: len(x) for k, x in quadros.items()})
 
 
-IMPORTAR = {'animation/fps': '12', 'animation/remove_immutable_tracks': 'false'}      # sem a segunda, osso parado perde a faixa e fica com a pose da animacao anterior
+IMPORTAR = {'animation/fps': '12', 'animation/remove_immutable_tracks': 'false',      # sem a segunda, osso parado perde a faixa e fica com a pose da animacao anterior
+            'import_script/path': '"res://arte/moradores/laco.gd"'}
 
 
-def acertar_import(gestos):
+def acertar_import():
     """Acerta os .glb.import que a Godot ja criou: 12 poses por segundo, nenhuma faixa jogada fora e laco onde e laco. Depois, `godot --import` de novo."""
-    lacos = '_subresources={"animations": {' + ', '.join('"%s": {"settings/loop_mode": 1}' % n for n in gestos.LACOS) + '}}'
     for a in sorted(glob.glob(os.path.join(PASTA, '*.glb.import'))):
-        velho = open(a).read(); novo = re.sub(r'_subresources=\{.*?\}(?=\n[a-z]+/|\n*\Z)', lambda m: lacos, velho, flags=re.S)
-        for k, v in IMPORTAR.items(): novo = re.sub(r'(?m)^' + re.escape(k) + '=.*$', f'{k}={v}', novo)
+        velho = open(a).read(); novo = re.sub(r'(?ms)^_subresources=\{.*?(?=^gltf/)', '_subresources={}\n', velho)
+        for k, v in IMPORTAR.items(): novo = re.sub(r'(?m)^' + re.escape(k) + '=.*$', lambda m: f'{k}={v}', novo)
         if novo != velho: open(a, 'w').write(novo); print('import acertado:', os.path.basename(a))
 
 
@@ -440,7 +440,7 @@ def principal(ids=()):
     for i in ids or tabela:
         if i not in C_.BICHOS: print(i, 'ainda nao existe'); continue
         fichas[i] = exportar(C_.BICHOS[i], C_.CORPOS, Ge)
-    fichas = {i: fichas[i] for i in tabela if i in fichas}; os.makedirs(PASTA, exist_ok=True); open(arq, 'w').write('{\n' + ',\n'.join(f'"{i}": {json.dumps(x, separators=(",", ":"))}' for i, x in fichas.items()) + '\n}\n'); acertar_import(Ge)
+    fichas = {i: fichas[i] for i in tabela if i in fichas}; os.makedirs(PASTA, exist_ok=True); open(arq, 'w').write('{\n' + ',\n'.join(f'"{i}": {json.dumps(x, separators=(",", ":"))}' for i, x in fichas.items()) + '\n}\n'); acertar_import()
 
 
 if __name__ == '__main__':
