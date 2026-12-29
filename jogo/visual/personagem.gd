@@ -23,6 +23,7 @@ var _acao := &""                                ## o que esta fazendo: cavar, pl
 var _ao_bater := Callable()
 var _ajeita := Vector2.ZERO                     ## onde ele quer estar quando a ferramenta encostar
 var _segurando := ""                            ## malha na mao
+var _conversando := false
 var altura := Callable()                        ## altura do chao em cada ponto: esteira e cerca passam por baixo do pe
 var _rumo := Vector2.INF                        ## andando sozinho ate aqui: a porta, a cama
 var _chegou := Callable()
@@ -184,7 +185,16 @@ func segurar(malha: String) -> void:
 
 
 func _mostrar_na_mao(malha: String) -> void:
-	_corpo.na_mao(malha)
+	_corpo.na_mao("" if _conversando and _acao == &"" else malha)
+
+
+## Conversa olhando para o vizinho, meio de lado para a camera, e com a enxada guardada. `Vector2.INF` = acabou a conversa.
+func conversar(com: Vector2) -> void:
+	_conversando = com != Vector2.INF
+	if _conversando:
+		_giro = clampf(atan2(com.x - _lugar.x, com.y - _lugar.y) * 0.75, -1.4, 1.4) # nunca de costas para quem joga
+	if not ocupado() and not _pousado:
+		_mostrar_na_mao(_segurando)
 
 
 func _process(delta: float) -> void:

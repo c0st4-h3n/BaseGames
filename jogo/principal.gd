@@ -409,6 +409,8 @@ func _fazer(acao: StringName) -> void:
 	match acao:
 		&"conversar", &"presentear":
 			vila_viva.encarar(_mira.id, heroi.lugar())
+			if vila_viva.sei.has(_mira.id):
+				heroi.conversar(vila_viva.sei[_mira.id].fim)
 			_abrir_tela(&"conversa", {id = _mira.id, presente = acao == &"presentear", onde = vila_viva.onde(_mira.id)})
 		&"mesa", &"banca":
 			_abrir_tela(&"mesa", {aba = acao})
@@ -811,6 +813,7 @@ func _fechar_paineis() -> void:
 		p.hide()
 	_camera_da_tela = false
 	vila_viva.encarar("", Vector2.INF)
+	heroi.conversar(Vector2.INF)
 	heroi.show()
 	sinais.show()
 	ambiente.noite = mundo.relogio.escuro()

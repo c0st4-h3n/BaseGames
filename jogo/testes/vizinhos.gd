@@ -324,6 +324,10 @@ func teste_conversa() -> void:
 
 
 ## Do jeito que a pessoa faz: anda ate ele, aperta o botao grande, le, da um presente e diz tchau.
+func _na_mao_dela() -> bool:
+	return jogo.heroi._corpo._vagas["Mao"].visible or jogo.heroi._corpo._solta != null and jogo.heroi._corpo._solta.visible
+
+
 func teste_conversa_com_o_dedo() -> void:
 	await _abrir()
 	Fotos.povoar(jogo, ["tatu", "capivara"], 1, 20)
@@ -338,6 +342,8 @@ func teste_conversa_com_o_dedo() -> void:
 	await _quadros(90)                          # a camera chega
 	await _ir(v.lugar() + Vector2(0.2, 1.1))
 	await _quadros(6)
+	jogo._escolher(Mira.ENXADA)
+	_certo(_na_mao_dela(), "chegou com a enxada na mao")
 	await _dedo([jogo.hud._acao.get_global_rect().get_center()])
 	var c: PainelConversa = jogo.telas[&"conversa"]
 	_certo(c.visible and vv.sei["tatu"].conversa, "o botao grande abre a conversa, %s, ela em %s, ele em %s, %s" % [jogo.hud._acao_atual, jogo.heroi.lugar(), v.lugar(), v.fazendo()])
@@ -350,6 +356,8 @@ func teste_conversa_com_o_dedo() -> void:
 	var cabeca := cam.unproject_position(v.topo())
 	_certo(cabeca.y > 0.0 and pe.y < c._balao.get_global_rect().position.y + 12.0, "inteiro em cima do balao: da cabeca %s ao pe %s, balao em %s" % [cabeca, pe, c._balao.get_global_rect()])
 	_certo(absf(v.giro) < 0.75, "olha para a camera, %.2f, %s em %s, ela em %s" % [v.giro, v.fila, v.lugar(), jogo.heroi.lugar()])
+	var ate: Vector2 = v.lugar() - jogo.heroi.lugar()
+	_certo(not _na_mao_dela() and absf(jogo.heroi._giro) <= 1.4 and signf(jogo.heroi._giro) == signf(ate.x), "ela guarda a enxada e vira para ele: giro %.2f, ele a %s" % [jogo.heroi._giro, ate])
 	for i in 30:
 		if not c.escrevendo() and not c._mais.visible and c.botoes.has(&"presentear"):
 			break
@@ -371,6 +379,7 @@ func teste_conversa_com_o_dedo() -> void:
 	jogo._fechar_paineis()
 	await _quadros(40)
 	_certo(not vv.sei["tatu"].conversa and vv.vista._fora.is_empty() or vv.vista._volta, "voltou para a rotina")
+	_certo(_na_mao_dela(), "e a enxada volta para a mao")
 	_fechar()
 
 
