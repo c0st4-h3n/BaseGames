@@ -13,7 +13,11 @@ const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abast
 	&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair"] ## segurar nao repete
 const SONS := {&"vendeu": "moeda", &"comprou": "comprar", &"comprou_terra": "comprar", &"comprou_peca": "comprar", &"pesquisou": "pesquisa", &"construiu": "construir",
 	&"moveu": "construir", &"retirou": "remover", &"girou": "girar", &"abasteceu": "abastecer", &"guardou": "abastecer", &"pegou": "pegar", &"consertou": "construir",
-	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher"}
+	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher",
+	&"chegou": "conquista", &"no_portao": "morador_chegou", &"conversou": "coracao", &"subiu": "subiu_nivel", &"presenteou": "presente", &"pedido_feito": "pedido_feito",
+	&"aceitou_encomenda": "selo", &"encomenda_feita": "pedido_feito", &"pos_na_mesa": "mesa", &"pegou_da_banca": "banca", &"comprou_na_loja": "comprar", &"levou_na_festa": "mesa",
+	&"festa_ganha": "bater_palma", &"leu_carta": "carta", &"segredo": "conquista", &"reviveu": "terra_revive", &"pintou": "tingir", &"carinho": "carinho"}
+const ESTACOES := ["primavera", "verao", "outono", "inverno"]
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
 const PERTO_DA_OBRA := 0.85                     ## metros ate a beirada de uma maquina
 const ESPERA := 0.5                             ## segundos entre mudar alguma coisa e gravar
@@ -747,13 +751,19 @@ func _aliviar(delta: float) -> void:
 ## Musica, passarinho, moinho girando e forno aceso: acompanham a hora do dia e a distancia.
 func _escutar() -> void:
 	var noite := ambiente.noite > 0.5
-	Som.ambiente("noite" if noite else "dia")
+	var dia := mundo.relogio.dia
+	var estacao: String = ESTACOES[Calendario.estacao(dia)]
+	Som.ambiente("noite" if noite else "dia_" + estacao)
 	if assistir.aberto:
-		Som.musica("ataque")
+		Som.musica("grandao" if assistir.mundo.ataque != null and assistir.mundo.ataque.onda.get("grandao", "") != "" else "ataque")
+	elif por_dentro.aberto:
+		Som.musica("dentro")
+	elif not Calendario.festa(dia).is_empty():
+		Som.musica("festa_" + str(Calendario.festa(dia).id))
 	else:
-		Som.musica("noite" if noite else "dia")
+		Som.musica("noite" if noite else ("feira" if Calendario.feira(dia) else "dia_" + estacao))
 	var onde := ambiente.alvo()
-	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"]]:
+	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"], ["tacho", "tacho_laco"], ["queijeira", "queijeira_laco"], ["tear", "tear_laco"]]:
 		var perto := 99.0
 		for o in oficina.mundo.obras.todas(x[0]):
 			if o.receita >= 0 and not o.rachada:
