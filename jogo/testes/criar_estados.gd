@@ -115,6 +115,16 @@ static func cena(jogo: Node, nome: String) -> void:
 		var g: Array = [[&"cavar", "Enxada"], [&"regar", "Regador"], [&"plantar", "Saquinho"], [&"consertar", "Martelo"], [&"colher", ""], [&"regar", "Regador"]][int(q)]
 		jogo.heroi.agir(g[0], jogo.heroi.lugar() + Vector2(0.3, -0.2 if int(q) == 4 else 0.7), g[1], Callable())
 		return
+	if p[0] == "noite":                         # a mesma pessoa na rua, com a lanterna, num ataque
+		virar(a, int(q))
+		var mundo: Mundo = jogo.mundo
+		mundo.relogio.dia = 12
+		mundo.relogio.passos = mundo.relogio.duracao_dia
+		mundo._vir({dia = 12, semente = 11, qual = 3, lados = [1], farelos = 6, torroes = 2, cascas = 1, poeiras = 0, grandao = "", vida_grandao = 0})
+		jogo.ambiente.noite = 1.0
+		for i in 150:
+			mundo.passo()
+		return
 	if p[0] == "barra":
 		barra(jogo)
 		return
