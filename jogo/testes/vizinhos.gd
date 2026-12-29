@@ -91,7 +91,8 @@ func _dentro_de_algo(vv: VilaViva, id: String) -> String:
 	if not p.is_finite():
 		return "sumiu do mapa"
 	if vv.roteiro._no_lote(id, p) and str(jogo.mundo.obras.em(Grade.quadrado(p)).get("id", "")) == "casa_" + id:              # no proprio quintal pode, so nao na parede
-		return "na parede de casa" if (p - vv.roteiro.da_casa(id, Vector2.ZERO)).rotated(vv.roteiro.frente_da_casa(id)).y < 0.4 and p.distance_to(vv.roteiro.porta(id)) > 0.4 else ""
+		var l := (p - vv.roteiro.da_casa(id, Vector2.ZERO)).rotated(vv.roteiro.frente_da_casa(id))
+		return "na parede de casa" if l.y < 0.4 and maxf(absf(l.x), absf(l.y)) < 1.3 and p.distance_to(vv.roteiro.porta(id)) > 0.4 else ""      # a parede vai ate 1,36
 	var obra := ""
 	for x: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:         # com folga de um palmo: a quina de um lote e gramado
 		var o: Dictionary = jogo.mundo.obras.em(Grade.quadrado(p + x * 0.35))
@@ -626,6 +627,32 @@ func teste_espera_ocupada() -> void:
 	_fechar()
 
 
+## Atras da propria casa: da a volta, e nao atravessa a parede.
+func teste_sai_pelos_fundos() -> void:
+	var vv := await _vila(TODOS, 0.35, 22)
+	Fotos.camera(jogo, Vector2(0, 17), 60.0)
+	for id: String in TODOS:
+		var v := vv.gente[id]
+		if not vv.roteiro.tem_casa(id) or int(jogo.mundo.obras.em(jogo.mundo.vila.casa_de(id)).giro) != 0:
+			continue
+		vv.sei[id].dentro = false
+		vv.sei[id].janela = false
+		v.assentar(&"parado")
+		v.show()
+		v.levar(vv.roteiro.da_casa(id, Vector2(-1.2, -1.45)), 0.0)
+		v.mandar(vv.roteiro._ir(id, vv.roteiro._calcada(id, 0.0, 2.4)))
+		vv.sei[id].parte_em = Compasso.n + 9999
+	var atravessou := {}
+	for n in 160:
+		_batidas(1)
+		for id in vv.gente:
+			var l := vv.gente[id].lugar() - vv.roteiro.da_casa(id, Vector2.ZERO)
+			if vv.sei[id].parte_em > Compasso.n + 5000 and absf(l.x) < 1.15 and absf(l.y) < 1.1:
+				atravessou[id] = l
+	_igual(atravessou, {}, "ninguem atravessa a propria casa")
+	_fechar()
+
+
 ## A tarde do ataque alguem reforca a cerca; a noite estao todos dentro, espiando; de manha quem ajuda bate martelo ao lado da obra.
 func teste_ataque() -> void:
 	var vv := await _vila(TODOS, 0.5, 22, false)
@@ -672,6 +699,27 @@ func teste_ataque() -> void:
 	jogo.mundo.relogio.passos = 1200
 	vv.recolher(false)
 	_certo(vv.gente.values().any(func(v: Vizinho) -> bool: return v.visible), "voltaram")
+	_fechar()
+
+
+## Sentado, o gesto vai ate o fim mesmo quando a hora de comer ou de descer do banco chega no meio dele.
+func teste_gesto_sentado_nao_corta() -> void:
+	var vv := await _vila(["sapo"], 0.35, 22)
+	Fotos.camera(jogo, vv.gente.sapo.lugar(), 30.0)
+	vv.sei.sapo.parte_em = Compasso.n + 9999
+	var v := vv.gente["sapo"]
+	var inteiro: int = v.clipe(v._molde, v.id, &"comemorar").n * 2
+	for x: Array in [["comer", {faz = &"ficar", nome = &"sentar", cima = &"comer", poses = 40}], ["sentar", {faz = &"ficar", nome = &"sentar", poses = 40}], ["descer", {faz = &"pular", p = v.lugar(), giro = 0.0, alto = 0.0}]]:
+		v.mandar([])
+		v.assentar(&"sentar")
+		v.mandar([{faz = &"ficar", nome = &"sentar", cima = &"palma", fase_cima = func() -> float: return 0.5, poses = 6}, x[1]] as Array[Dictionary])
+		_batidas(5)
+		v.gesto(&"comemorar", 2)
+		var durou := 0
+		for n in 80:
+			_batidas(1)
+			durou += int(v._cima == &"comemorar")
+		_certo(absi(durou - inteiro) <= 2, "%s: a comemoracao durou %d poses, de %d" % [x[0], durou, inteiro])
 	_fechar()
 
 

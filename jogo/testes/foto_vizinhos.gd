@@ -221,6 +221,10 @@ static func _chegada(jogo: Node3D, a: Dictionary) -> void:
 		jogo.vila_viva.heroi = fotos[i][0]
 		jogo.ambiente.seguir(jogo.heroi.position, -1.0)
 		batidas(fotos[i][1])
+		for k in 160 if i in [3, 7] else 0:     # espera o balao dela: a exclamacao tem de ser vista junto com a seta
+			if jogo.vila_viva.sei.capivara.balao_ate > jogo.vila_viva.batidas() + 14 and jogo.vila_viva.batidas() > jogo.vila_viva.sei.capivara.balao_em + 5:
+				break
+			batidas(1)
 		for k in 4:
 			await jogo.get_tree().process_frame
 		jogo.ambiente.seguir(jogo.heroi.position, -1.0)

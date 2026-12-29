@@ -536,7 +536,7 @@ func passo(ve := true) -> void:
 			if _agir(a, ve) and not fila.is_empty() and is_same(fila[0], a):   # quem chamou pode ter trocado a fila
 				fila.pop_front()
 	if _cima != &"":
-		_kc = (_kc + 1) if not _fase_cima.is_valid() else int(_fase_cima.call() * int(clipe(_molde, id, _cima).n))
+		_kc = (_kc + 1) if not _fase_cima.is_valid() or _cima_vezes > 0 else int(_fase_cima.call() * int(clipe(_molde, id, _cima).n))
 		var n: int = clipe(_molde, id, _cima).n
 		if _kc >= n:
 			_kc = 0
@@ -567,6 +567,10 @@ func _seguir() -> void:
 ## Uma pose da acao. Verdadeiro quando ela acabou.
 func _agir(a: Dictionary, ve: bool) -> bool:
 	a.t = int(a.get("t", -1)) + 1
+	if a.t == 0 and _cima != &"" and _cima_vezes > 0 and (a.faz == &"pular" or a.faz == &"ficar" and sentado):
+		a.t = -1                                # sentado, comemorando: acaba o gesto antes de comer ou de descer do banco
+		_seguir()
+		return false
 	match a.faz:
 		&"ir":
 			if espera > 0:
@@ -581,6 +585,13 @@ func _agir(a: Dictionary, ve: bool) -> bool:
 			return _virar(a.giro)
 		&"pular":
 			return _pular(a)
+		&"pisar":                               # o corpo ainda vai um pouco para a frente ate o pe assentar
+			_seguir()
+			if a.t < 2:
+				return false
+			if _lugar.distance_to(a.p) > 0.12:  # parou fora do lugar: um passinho miudo acerta
+				fila.insert(1, {faz = &"pular", p = a.p, giro = giro, alto = 0.0, miudo = true, ar = 2} as Dictionary)
+			return true
 		&"clipe":                               # uma vez, ou `vezes`
 			if a.t == 0:
 				_por(a.nome)
@@ -604,7 +615,7 @@ func _agir(a: Dictionary, ve: bool) -> bool:
 				_seguir()
 			dorme = a.get("dorme", false)
 			if int(a.get("poses", -1)) >= 0 and a.t >= int(a.poses):
-				if a.has("cima"):
+				if a.has("cima") and _cima_vezes < 0:
 					_cima = &""
 				return true
 			return false
@@ -633,8 +644,8 @@ func _andar(a: Dictionary) -> bool:
 	if i == pts.size() - 1 and (d.length() < passada * 0.75 or (a.t > 0 and _nome == &"andar" and d.dot(frente()) <= passada * 0.5 and d.length() < 0.5)):
 		if _nome == &"andar":
 			_por(&"parado")
-		if d.length() > 0.12 and chao == 0.0:   # parou fora do lugar: um passinho miudo acerta
-			fila.insert(1, {faz = &"pular", p = pts[i], giro = giro, alto = 0.0, miudo = true, ar = 2} as Dictionary)
+		if chao == 0.0:
+			fila.insert(1, {faz = &"pisar", p = pts[i]} as Dictionary)
 		return true
 	# mira um pouco adiante na linha do caminho, e nao no fim dela: assim nao corta canto
 	var vem: Vector2 = pts[i - 1] if i > 0 else a.de
@@ -848,7 +859,7 @@ func gesto(nome: StringName, vezes := 1) -> void:
 		return
 	if not resto.is_empty() and resto[0].get("gesto", false):
 		resto.pop_front()
-	elif resto.is_empty() or resto[0].faz not in [&"ir", &"virar", &"ficar", &"pular"]:
+	elif resto.is_empty() or resto[0].faz not in [&"ir", &"virar", &"ficar", &"pular", &"pisar"]:
 		if resto.is_empty():
 			resto = [{faz = &"ficar", nome = _nome if _nome not in [&"andar", nome] else &"parado"}]
 	elif resto[0].faz == &"ficar":

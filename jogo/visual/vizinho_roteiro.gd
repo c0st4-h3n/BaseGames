@@ -240,13 +240,18 @@ func portao(id := "") -> Vector2:
 	return _espera[id]
 
 
+## A terra de fora do portao ja reviveu: da para andar e construir nela. Vale tambem para a beira, que nao e de terra nenhuma.
+func _sul_vivo() -> bool:
+	return mundo.terras.viva(Grade.quadrado(PORTAO + Vector2(0, 1.6)))
+
+
 ## Na estrada, do lado de fora, onde a camera nao ve: e dali que se chega, e para la que vai quem nao tem casa.
 func _la_fora() -> Vector2:
 	var c := vv.ambiente.camera
 	var r := Vector2(0, 12.6)
 	for y: float in [12.6, 13.9, 15.2, 17.0, 19.0, 21.0, 23.3]:
 		var p := Vector2(0, y)
-		if mundo.pisa(Grade.quadrado(p)):       # o sul ja reviveu: pode ter obra na estrada
+		if _sul_vivo():                         # pode ter obra na estrada
 			p = vv.caminhos.perto_de(p)
 			if p == Vector2.INF:
 				continue
@@ -423,11 +428,16 @@ func _ir(id: String, p: Vector2) -> Array[Dictionary]:
 		r.append({faz = &"pular", p = fora, giro = atan2(fora.x - de.x, fora.y - de.y), alto = 0.0})
 		r.append({faz = &"chamar", f = _largar_toco.bind(id)})
 		de = fora
-	if _no_lote(id, de):
+	if _nos_fundos(id, de):                     # atras da propria casa: sai por tras, e da a volta pela rua
+		var tras := vv.caminhos.perto_de(de, 0.24)
+		if tras != Vector2.INF:
+			r.append({faz = &"ir", pontos = PackedVector2Array([tras])})
+			de = tras
+	elif _no_lote(id, de):
 		var l := (de - da_casa(id, Vector2.ZERO)).rotated(frente_da_casa(id))
 		de = _calcada(id, l.x)
 		r.append({faz = &"ir", pontos = _saida(id, l.x, de)})
-	if de.y > PORTAO.y + 0.4 and not mundo.pisa(Grade.quadrado(de)):      # vem de fora, onde a terra ainda e seca: pela estrada
+	if de.y > PORTAO.y + 0.4 and not _sul_vivo():      # vem de fora, onde a terra ainda e seca: pela estrada
 		var c := _passou_o_portao()
 		r.append({faz = &"ir", pontos = PackedVector2Array([PORTAO + Vector2(0, 0.9), c])})
 		de = c
@@ -435,7 +445,12 @@ func _ir(id: String, p: Vector2) -> Array[Dictionary]:
 	if anda.is_empty():                         # nao tem como chegar: some numa fumacinha e aparece la
 		r.append({faz = &"levar", p = p})
 	r.append_array(anda)
-	return _emendar(r)
+	r = _emendar(r)
+	if not v.sentado and v.chao < 0.1 and not v.andando() and r[0].faz == &"ir" and not vv.caminhos.livre(v.lugar(), 0.5):
+		var d: Vector2 = r[0].pontos[0] - v.lugar()      # de costas para o caminho e rente a uma coisa: vira num pulinho, sem pisar nela
+		if d.length() > 0.45 and absf(angle_difference(v.giro, atan2(d.x, d.y))) > 1.6:
+			r.push_front({faz = &"pular", p = v.lugar(), giro = atan2(d.x, d.y), alto = 0.0, miudo = true, ar = 3})
+	return r
 
 
 ## Dois "ir" seguidos viram um so: ele nao para no meio.
@@ -460,8 +475,12 @@ func _ao_lote(id: String, ponto: Vector2) -> Array[Dictionary]:
 
 
 ## Ate um ponto do proprio lote: direto, se ja esta nele; senao, pela calcada.
+func _nos_fundos(id: String, p: Vector2) -> bool:
+	return _no_lote(id, p) and (p - da_casa(id, Vector2.ZERO)).rotated(frente_da_casa(id)).y < minf(_da_ficha(id, "porta").y - 0.55, 0.4) and vv.gente[id].chao < 0.1
+
+
 func _pelo_lote(id: String, x: float, p: Vector2) -> Array[Dictionary]:
-	if _no_lote(id, vv.gente[id].lugar()) and not vv.gente[id].sentado:
+	if _no_lote(id, vv.gente[id].lugar()) and not _nos_fundos(id, vv.gente[id].lugar()) and not vv.gente[id].sentado:
 		return [{faz = &"ir", pontos = PackedVector2Array([p])}]
 	var c := _calcada(id, x)
 	var r := _ir(id, c)
@@ -621,7 +640,7 @@ func _entrar(id: String) -> Array[Dictionary]:
 		r = _pelo_lote(id, _da_ficha(id, "porta").x, porta(id))
 	else:                                       # ainda nao tem casa: dorme do lado de fora do portao
 		var fora := _la_fora()
-		if mundo.pisa(Grade.quadrado(fora)):
+		if _sul_vivo():
 			r = _ir(id, fora)
 		else:
 			r = _ir(id, _passou_o_portao())
