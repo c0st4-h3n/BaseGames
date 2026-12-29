@@ -60,6 +60,7 @@ var _alvo := {}                                 ## o movel ao alcance: {id, q, .
 var _gente: Array[MovelVisita] = []
 var _quem_visita: Array[String] = []
 var _toque := Vector2.INF
+var _calma := CriarCalma.new()
 var _falou := {}
 var _deitado := false
 var _barra: Control                             ## a barra de sementes: aqui dentro nao se planta
@@ -70,6 +71,7 @@ func montar(de: Mundo, amb: Ambiente, efeitos: Efeitos, jogo: Node = null) -> vo
 	ambiente = amb
 	_efeitos = efeitos
 	_jogo = jogo
+	add_child(_calma)
 	painel = MovelPainel.new()
 	mundo.casa.mudou.connect(func() -> void:
 		if visible:
@@ -125,6 +127,7 @@ func _fazer_quarto() -> void:
 func entrar(heroi: Personagem) -> void:
 	if aberto or passando():
 		return
+	_calma.comecar()
 	_heroi = heroi
 	_fazer_quarto()
 	Som.tocar("porta")
@@ -150,6 +153,7 @@ func sair() -> void:
 		_cortina.parar()
 		_fechar()
 		return
+	_calma.comecar()                            # do lado de fora, o mesmo botao e o Dormir
 	Som.tocar("porta")
 	_heroi.passear(chao.origem + MovelQuarto.PORTA + Vector2(0, -0.35))
 	_cortina.passar(func() -> Vector2: return _na_tela(quarto.camera, _heroi), _fechar)

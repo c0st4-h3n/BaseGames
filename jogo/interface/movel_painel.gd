@@ -29,6 +29,8 @@ var _comeco := Vector2.INF
 var _dedo := -1
 var _arrastou := false
 var _pega := Vector2.ZERO
+var _calma := CriarCalma.new()                  ## o que mudou embaixo do dedo
+var _calma_botoes := CriarCalma.new()           ## tocou num movel do quarto: so os botoes que apareceram esperam
 
 
 func casa_de(d: PorDentro) -> void:
@@ -37,6 +39,8 @@ func casa_de(d: PorDentro) -> void:
 
 func montar(de: Mundo) -> void:
 	super(de)
+	add_child(_calma)
+	add_child(_calma_botoes)
 	arrumar_casa = MovelArrumar.new(de)
 	_painel = VilaPecas.painel(Estilo.CREME, 16)
 	_painel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
@@ -92,6 +96,7 @@ func montar(de: Mundo) -> void:
 		b.mouse_filter = Control.MOUSE_FILTER_STOP # senao o toque tambem vai para o quarto, que esta atras
 		_botoes.add_child(b)
 		_acoes[x[0]] = b
+	_calma_botoes.so_em = _botoes
 	gui_input.connect(_encostou)
 
 
@@ -102,6 +107,7 @@ func sobra() -> float:
 
 func abrir(dados := {}) -> void:
 	super(dados)
+	_calma.comecar()
 	arrumar_casa.esquecer()
 	largar()
 	Som.tocar("abrir", -4.0)
@@ -110,6 +116,12 @@ func abrir(dados := {}) -> void:
 	_ver(&"moveis")
 	VilaPecas.entrar(_painel)
 	_dizer("Toque num móvel da lista, ou arraste os do quarto.")
+
+
+## Embaixo do "Pronto" fica o botao grande da fazenda.
+func sair(o_que: Control = area) -> void:
+	_calma.comecar()
+	super(o_que)
 
 
 func limpar() -> void:
@@ -346,6 +358,8 @@ func _mostrar_acoes() -> void:
 
 
 func _apertou(o_que: StringName) -> void:
+	if o_que in [&"cor", &"guardar", &"deixar"]:
+		_calma.comecar()
 	match o_que:
 		&"girar":
 			if not na_mao.is_empty():
@@ -394,6 +408,7 @@ func _por_na_casa() -> void:
 			return
 	var q: Vector2i = na_mao.q
 	if arrumar_casa.por(id, q, na_mao.giro):
+		_calma.comecar()                        # no lugar deste botao aparece o Guardar
 		Som.tocar("movel")
 		largar()
 		_escolher(arrumar_casa.em(id, q))
@@ -496,6 +511,7 @@ func _desceu(p: Vector2) -> void:
 		largar()
 		_dizer("")
 	else:
+		_calma_botoes.comecar()
 		_escolher(m)
 		Som.tocar("escolher", -8.0)
 		casa.pecas.pular(m)

@@ -17,10 +17,14 @@
 
 ## Dois mundos 3D
 - **Criar**: `SubViewport` com `own_world_3d` e o 3D da tela principal desligado (`disable_3d`) enquanto a tela cobre tudo. Nunca dois mundos desenhando juntos.
-- **Miniaturas de cabelo e de roupa**: um `SubViewport` só, em fileira, desenhado uma vez a cada mudança (`UPDATE_ONCE`), e cada botão mostra um pedaço da mesma textura. Nada volta da GPU para a CPU.
+- **Miniaturas de cabelo e de roupa**: oito `SubViewport` pequenos num mundo só, cada um desenhado uma vez a cada mudança (`UPDATE_ONCE`). Os bonecos deles nascem com a tela aberta e somem quando ela fecha. Nada volta da GPU para a CPU.
 - **Casa por dentro**: mesmo mundo, sem `SubViewport`. O que é de fora fica escondido e com o processo desligado; a câmera do quarto tem o próprio `Environment`. Sai mais barato que um segundo alvo do tamanho da tela.
 - https://docs.godotengine.org/en/4.8/tutorials/rendering/viewports.html
 - https://docs.godotengine.org/en/4.5/classes/class_viewport.html
+
+## Tropeços da Godot 4.8 vistos aqui
+- **Mobile perde o sol de uma malha conforme a ordem de desenho**: o quarto ficou sem luz do sol e sem sombra só porque outro shader mudou. Desenhar o quarto antes de tudo (`render_priority = -1`) resolve. Visto no Vulkan por software; no celular, não sei.
+- **Botão escondido com o dedo em cima perde o próximo toque** (`button_down` não sai). Desligar e ligar o `disabled` ao esconder resolve.
 
 ## Não confirmado
 - Quanto custa o `SubViewport` num Android de verdade: aqui só há Vulkan por software. Medi número de desenhos e de triângulos, não milissegundos de celular.

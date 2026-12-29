@@ -22,6 +22,7 @@ var prova := {}                                 ## o que esta sendo experimentad
 var palco := CriarPalco.new()
 var teclado := func() -> int: return DisplayServer.virtual_keyboard_get_height() ## em pontos da tela do celular
 var _vitrine := CriarVitrine.new()
+var _calma := CriarCalma.new()
 var _painel: PanelContainer
 var _tira := VilaPecas.coluna(8)
 var _abas: Dictionary[StringName, Button] = {}
@@ -55,6 +56,7 @@ func montar(de: Mundo) -> void:
 	move_child(palco, 0)
 	palco.montar()
 	add_child(_vitrine)
+	add_child(_calma)
 	_vitrine.montar()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	gui_input.connect(_encostou)
@@ -146,6 +148,7 @@ func _na_esquerda(c: Control, em_cima: bool) -> Control:
 
 func abrir(dados := {}) -> void:
 	super(dados)
+	_calma.comecar()                            # o "Pronto" nasce embaixo do dedo que apertou o botao grande
 	primeira = dados.get("primeira", false)
 	loja = dados.has("qual") and not primeira
 	prova = {}
@@ -163,6 +166,12 @@ func abrir(dados := {}) -> void:
 		_dizer(("Escolha o molde. A linha é comigo." if loja else "O que vai ser hoje?"), 2.8)
 	VilaPecas.entrar(_painel)
 	Som.tocar("abrir", -4.0)
+
+
+## E embaixo do "Pronto" fica o botao grande.
+func sair(o_que: Control = area) -> void:
+	_calma.comecar()
+	super(o_que)
 
 
 func limpar() -> void:
@@ -188,6 +197,8 @@ func arrumar() -> void:
 
 
 func voltar() -> bool:
+	if _so_o_boneco:                            # a festa de quem chegou ja vai acabar
+		return true
 	if _campo != null:
 		_largar_campo()
 	elif not prova.is_empty():
@@ -211,6 +222,7 @@ func _qual_aba() -> int:
 ## O botao verde: na primeira vez leva a proxima aba; na ultima, ou no guarda-roupa, acaba.
 func _avancar() -> void:
 	_sorteio = []
+	_calma.comecar()
 	if primeira and _qual_aba() < ABAS.size() - 1:
 		ver(ABAS[_qual_aba() + 1][0])
 		return
@@ -552,7 +564,9 @@ func _mostrar_cartao() -> void:
 			VilaPecas.acender(b, falta == "", Estilo.VERDE)
 			b.pressed.connect(_costurar)
 		else:
-			b.pressed.connect(_provar.bind({}))
+			b.pressed.connect(func() -> void:
+				_calma.comecar()                # o cartao some de baixo do dedo
+				_provar({}))
 	b.name = "Sim"
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.add_child(v)
@@ -621,6 +635,7 @@ func _pintar(cor: int) -> void:
 
 func _pintou() -> void:
 	if tingir(prova.pinta, prova.cor):
+		_calma.comecar()
 		VilaPecas.voar(voo, "tinta", _cartao.get_global_rect().get_center(), Vector2((size.x - palco.sobra) * 0.5, size.y * 0.45), 3)
 	else:
 		VilaPecas.negar(_cartao)
@@ -664,6 +679,7 @@ func _costurar() -> void:
 	prova = {}
 	if not mundo.aparencia.comprar(id):
 		return
+	_calma.comecar()
 	mundo.mudou_bolsa.emit()
 	mundo.aparencia.vestir(id)
 	ver(&"roupa")
@@ -745,6 +761,7 @@ func _bateu(_n: int) -> void:
 func _voltar_como_estava() -> void:
 	var a := mundo.aparencia
 	_sorteio = []
+	_calma.comecar()
 	for campo: String in Aparencia.CAMPOS:
 		a.set(campo, _antes[campo])
 	a.veste.assign(_antes.veste)

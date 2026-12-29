@@ -161,7 +161,7 @@ func _abrir_arrumar() -> MovelPainel:
 
 ## Espera o pulinho do botao acabar, como quem olha antes de tocar.
 func _tocar_em(c: Control) -> void:
-	await _quadros(16)
+	await _quadros(24)
 	for s: Node in c.get_tree().root.find_children("*", "ScrollContainer", true, false):
 		if s.is_ancestor_of(c):                 # rola a lista ate ele aparecer
 			(s as ScrollContainer).ensure_control_visible(c)
@@ -557,4 +557,129 @@ func teste_jornada() -> void:
 	_igual(m.aparencia.veste, veste, "a mesma roupa")
 	_igual(jogo.heroi._corpo.aparencia.veste, veste, "vestida nela")
 	_igual([JSON.stringify(m.casa.para_dados()), m.relogio.dia], [casa, dia + 1], "a mesma casa, no dia seguinte")
+	_fechar()
+
+
+# ------------------------------------------------------------------ o dedo nervoso
+func _quantos(id: String) -> int:
+	return jogo.mundo.casa.todos().filter(func(x: Dictionary) -> bool: return x.id == id).size()
+
+
+## Cada botao de arrumar, seis vezes seguidas no mesmo lugar: vale uma, e o que aparece embaixo do dedo nao leva o resto.
+func teste_pressa_ao_arrumar() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	var e := m.economia
+	e.pecas["cadeira"] = 2
+	e.moedas = 1000
+	e.mochila["tinta"] = 3
+	await _entrar()
+	await _quadros(60)
+	# o martelo e o botao grande abrem, e a tela fica
+	await _nervoso(jogo.hud._construir)
+	var p := _dentro().painel
+	_certo(p.visible, "seis toques no martelo abrem e nao fecham")
+	_igual(p.aba, &"moveis", "nem trocam de aba")
+	await _nervoso(p._pronto)
+	_certo(not p.visible and not jogo._com_painel() and _dentro().aberto, "seis toques em Pronto fecham, e nada abre por baixo")
+	await _ir(_dentro().chao.origem + MovelPecas.meio(Vector2i(4, 4)))
+	await _quadros(4)
+	_igual(jogo._mira.acao, &"arrumar", "o botao grande esta em Arrumar")
+	await _nervoso(jogo.hud._acao)
+	_certo(p.visible, "seis toques em Arrumar abrem e nao fecham")
+	# comprar
+	await _tocar_em(p._cartoes["cama"])
+	await _quadros(20)
+	await _nervoso(p._acoes[&"por"])
+	_igual([_quantos("cama"), e.pecas.get("cama", 0)], [1, 0], "comprou uma cama, e ela ficou no quarto")
+	_igual(e.moedas, 1000 - m.ajustes.construcao("cama").preco, "pagou uma vez")
+	# por o que ja e da pessoa
+	await _tocar_em(p._cartoes["cadeira"])
+	await _quadros(20)
+	await _nervoso(p._acoes[&"por"], 8)
+	_igual([_quantos("cadeira"), e.pecas["cadeira"]], [1, 1], "pos uma cadeira so")
+	# um toque no movel escolhe; os outros nao caem no botao que apareceu
+	var antes := JSON.stringify(m.casa.para_dados())
+	for id: String in ["cama", "cadeira"]:
+		var x: Dictionary = m.casa.todos().filter(func(y: Dictionary) -> bool: return y.id == id)[0]
+		await _nervoso_em(_ponto(x.q, id) - Vector2(0, 24))
+		_igual(p.escolhido.get("id"), id, "tocar com pressa escolhe")
+	_igual(JSON.stringify(m.casa.para_dados()), antes, "e nao mexe em nada")
+	# cor: abre e fica; a bolota gasta uma tinta
+	await _nervoso(p._acoes[&"cor"])
+	_igual(p.aba, &"cor", "seis toques em Cor abrem as cores")
+	await _nervoso(p._bolotas[4])
+	_igual(e.total("tinta"), 2, "pintar com pressa gasta uma tinta")
+	await _nervoso(p._acoes[&"cor"])
+	_igual(p.aba, &"moveis", "e seis em Cor voltam")
+	# deixar
+	await _tocar_em(p._cartoes["cadeira"])
+	await _quadros(20)
+	await _nervoso(p._acoes[&"deixar"])
+	_certo(p.na_mao.is_empty() and p.escolhido.is_empty() and m.casa.todos().size() == 2, "deixar com pressa so deixa")
+	# guardar, com a casa cheia embaixo do dedo
+	for x: Dictionary in m.casa.todos():
+		m.casa.tirar(x.q)
+	C.mobiliar(m)
+	await _quadros(4)
+	for id: String in ["sofa", "mesa_jantar", "cama"]:
+		var x: Dictionary = m.casa.todos().filter(func(y: Dictionary) -> bool: return y.id == id)[0]
+		p._escolher(x)
+		await _quadros(20)
+		var n := m.casa.todos().size()
+		await _nervoso(p._acoes[&"guardar"], 8)
+		_igual([_quantos(id), m.casa.todos().size()], [0, n - 1], "guardou so o que estava escolhido: " + id)
+	# desfazer volta um passo por toque, sem criar nem gastar
+	var moedas := e.moedas
+	await _nervoso(p._desfazer, 2)
+	_igual([_quantos("sofa"), _quantos("mesa_jantar"), _quantos("cama")], [0, 1, 1], "dois toques em Desfazer voltam dois passos")
+	_igual(e.moedas, moedas, "sem mexer nas moedas")
+	await _nervoso(p._pronto, 8)
+	_certo(not p.visible and not jogo._com_painel() and _dentro().aberto, "fechou, e a pessoa segue em casa")
+	_fechar()
+
+
+## A porta, a cama e o guarda-roupa com pressa: um toque, uma coisa.
+func teste_pressa_na_casa() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	jogo.heroi.levar(jogo._lugar_porta + Vector2(0, 0.5))
+	await _ir(jogo._lugar_porta + Vector2(0, 0.1))
+	await _quadros(4)
+	await _nervoso(jogo.hud._segunda, 8)
+	await _quadros(60)
+	var d := _dentro()
+	_certo(d.aberto and not d.passando() and not jogo._com_painel(), "oito toques em Entrar entram, e so")
+	var dia: int = m.relogio.dia
+	await _ir(d.chao.origem + MovelPecas.meio(Vector2i(7, 1)) + Vector2(0.1, -0.35))
+	_empurrar(Vector2(0, -0.5))
+	await _quadros(3)
+	_empurrar(Vector2.ZERO)
+	await _quadros(3)
+	if jogo._mira.acao == &"vestir":
+		await _nervoso(jogo.hud._acao)
+		_certo(jogo.telas[&"criar"].visible, "seis toques em Vestir abrem e nao fecham")
+		await _nervoso(jogo.telas[&"criar"]._pronto)
+		_certo(not jogo._com_painel(), "e seis em Pronto fecham sem abrir de novo")
+	else:
+		_certo(false, "perto do cabideiro o botao tinha que ser Vestir: %s" % jogo._mira.acao)
+	await _ir(d.chao.origem + MovelQuarto.PORTA + Vector2(0, 0.55))
+	await _quadros(10)
+	_igual(jogo._mira.acao, &"sair", "na porta")
+	await _nervoso(jogo.hud._acao, 8)
+	await _quadros(90)
+	_certo(not d.aberto and not d.passando() and not jogo._com_painel(), "oito toques em Sair saem, e so")
+	_igual(m.relogio.dia, dia, "sem dormir sem querer")
+	# dormir com pressa e uma noite so
+	await _entrar()
+	await _ir(d.chao.origem + MovelPecas.meio(d.chao.cama_no_chao) + Vector2(0.9, 0.0))
+	_empurrar(Vector2(-0.5, 0))
+	await _quadros(3)
+	_empurrar(Vector2.ZERO)
+	await _quadros(3)
+	_igual(jogo._mira.acao, &"dormir", "no colchonete")
+	await _nervoso(jogo.hud._acao, 10)
+	await _quadros(400)
+	_certo(m.relogio.dia - dia <= 1, "dez toques em Dormir passam no maximo uma noite: %d" % (m.relogio.dia - dia))
+	print("       dormiu %d, pergunta %s" % [m.relogio.dia - dia, jogo.pergunta.visible])
 	_fechar()

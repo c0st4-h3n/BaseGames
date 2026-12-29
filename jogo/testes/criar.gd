@@ -323,3 +323,72 @@ func teste_abrir_e_fechar() -> void:
 	_igual(Compasso.bateu.get_connections().size(), ouvintes, "ouvintes do Compasso")
 	_certo(not get_viewport().disable_3d, "o mundo desenha")
 	_fechar()
+
+
+# ------------------------------------------------------------------ o dedo nervoso
+## Seis toques em "Próximo" passam uma pagina, e o ultimo botao comeca o jogo uma vez so, com a festa inteira.
+func teste_pressa_na_primeira_vez() -> void:
+	await _abrir_novo()
+	var t := _tela()
+	for qual: StringName in [&"rosto", &"cabelo", &"roupa", &"nome"]:
+		await _nervoso(t._pronto)
+		_igual(t.aba, qual, "seis toques rapidos passam uma pagina so")
+	var passo: int = jogo.mundo.economia.moedas
+	await _nervoso(t._pronto)
+	_certo(t.visible and t._so_o_boneco and jogo.mundo.aparencia.feito, "comecou, e a festa nao foi cortada")
+	jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _quadros(90)
+	_certo(not t.visible and not jogo._com_painel(), "e caiu na fazenda, sem tela nenhuma aberta")
+	_igual(jogo.mundo.economia.moedas, passo, "sem gastar nada")
+	jogo._abrir_tela(&"criar", {primeira = false})
+	await _quadros(30)
+	_certo(Rect2(0, 0, 1600, 720).encloses(t._painel.get_global_rect()), "e o painel volta para o lugar dele")
+	_fechar()
+
+
+func teste_pressa_no_guarda_roupa() -> void:
+	var t: PainelCriar = await _guarda_roupa()
+	var a: Aparencia = jogo.mundo.aparencia
+	var e: Economia = jogo.mundo.economia
+	await _apertar(_vaga(t, "tronco"))
+	var moedas := e.moedas
+	# experimentar uma que falta, seis vezes: nao compra
+	await _nervoso(_cela(t, "capa_chuva"))
+	_certo(t.prova.get("roupa") == "capa_chuva" and not a.tem("capa_chuva") and e.moedas == moedas, "experimentar com pressa nao compra")
+	await _nervoso(t._cartao.find_child("Sim", true, false))
+	_certo(t.prova.is_empty() and a.veste.tronco == "camiseta", "tirar com pressa so tira")
+	# pintar
+	await _nervoso(t._bolotas[3])
+	_igual(e.total("tinta"), 2, "tocar na cor com pressa nao gasta")
+	await _nervoso(t._cartao.find_child("Sim", true, false))
+	_igual([e.total("tinta"), a.cores.get("camiseta")], [1, 2], "pintar com pressa gasta uma tinta so")
+	# sortear e voltar atras
+	await _nervoso(t._sorteia)
+	await _quadros(150)
+	_certo(t.visible and t._sorteio.is_empty() and t._volta.visible, "sortear com pressa sorteia, e da para voltar")
+	await _nervoso(t._volta)
+	_igual([a.veste.tronco, e.total("tinta"), a.cores.get("camiseta")], ["camiseta", 1, 2], "voltar com pressa so volta")
+	_certo(t._sorteio.is_empty(), "e nao sorteia de novo")
+	await _nervoso(t._pronto)
+	_certo(not t.visible and not jogo._com_painel(), "seis toques em Pronto fecham, e nada abre por baixo")
+	_fechar()
+
+
+func teste_pressa_na_costura() -> void:
+	var t: PainelCriar = await _guarda_roupa(true)
+	var a: Aparencia = jogo.mundo.aparencia
+	var e: Economia = jogo.mundo.economia
+	await _apertar(_vaga(t, "tronco"))
+	var r: Roupa = jogo.mundo.ajustes.roupa("sueter")
+	for i: String in r.custa:
+		e.mochila[i] = r.custa[i] * 3
+		e.caixote[i] = 0
+	var moedas := e.moedas
+	var tinha := a.armario.size()
+	await _nervoso(_cela(t, "sueter"))
+	_igual([e.moedas, a.armario.size()], [moedas, tinha], "escolher com pressa nao compra")
+	await _nervoso(t._cartao.find_child("Sim", true, false), 8)
+	_igual([a.tem("sueter"), a.armario.size(), a.veste.tronco], [true, tinha + 1, "sueter"], "costurou uma so")
+	_igual(e.moedas, moedas - r.preco, "e pagou uma vez")
+	_certo(r.custa.keys().all(func(i: String) -> bool: return e.total(i) == r.custa[i] * 2), "tambem nos itens")
+	_fechar()
