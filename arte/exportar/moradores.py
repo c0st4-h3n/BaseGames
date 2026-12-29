@@ -115,16 +115,18 @@ def globais(M):
 
 
 # ------------------------------------------------------------------ modelar: cada pedaco sabe em que osso e em que malha entra
+FINURA = dict(cabeca=1.35, orelha=1.25, chapeu=1.2, braco=.95, antebraco=1., perna=.7, pe=.75, Oficio=.85)      # a conversa mostra o rosto de perto: o triangulo vai para a cabeca
 PECAS, CTX = [], dict(junta='tronco', malha='Corpo', piv=(0, 0, 0), b=None)
 
 
 @contextlib.contextmanager
 def no(junta, malha='Corpo', piv=None):
     """Tudo que for modelado aqui dentro fica preso no osso. Com `piv`, modela no espaco do pai e gira em volta dele."""
-    velho = dict(CTX); CTX.update(junta=junta, malha=malha, piv=piv or CTX['b'].piv.get(junta, (0, 0, 0)))
+    velho, dens = dict(CTX), Q.dens; CTX.update(junta=junta, malha=malha, piv=piv or CTX['b'].piv.get(junta, (0, 0, 0)))
     if piv: CTX['b'].piv[junta] = tuple(piv)
+    Q.dens = Q.base * (FINURA['Oficio'] if malha == 'Oficio' else FINURA.get(junta.split('_')[0], 1.))
     yield
-    CTX.clear(); CTX.update(velho)
+    Q.dens = dens; CTX.clear(); CTX.update(velho)
 
 
 def cor(c):
@@ -343,10 +345,11 @@ class GlbLeve(glb.Glb):
 
 def exportar(b, corpos, gestos, salvar=True):
     comecar(); Q.minimo, Q.bisel, Q.torto, Q.aresta = 5, 1, .010, 9.
-    for d in range(b.dens, 9, -1):
-        Q.dens = d; ps = modelar_bicho(b, corpos); n = contar(ps)
+    d = b.dens
+    while d > 8:
+        Q.dens = Q.base = d; ps = modelar_bicho(b, corpos); n = contar(ps)
         if n <= LIMITE: break
-        print('  ', b.id, 'densidade', d, '->', n, flush=True)
+        print('  ', b.id, 'densidade', d, '->', n, flush=True); d = min(d - .25, round(d * (LIMITE / n) ** .7 * 4) / 4)      # chega perto num pulo so
     if os.environ.get('ONDE'):       # onde foram parar os triangulos
         q = {}
         for p in ps: k = (OSSOS[p.junta][0].replace('_D', '_E'), p.malha[:9], p.nomecor); q[k] = q.get(k, 0) + len(p.t)

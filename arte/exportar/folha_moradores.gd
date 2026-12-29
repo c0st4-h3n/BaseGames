@@ -43,7 +43,7 @@ func _montar() -> void:
 	else:
 		meio = _poses(cel, incl)
 	ambiente._levar(meio, float(a.get("largura", "12")), incl, -1.0, 1.0)
-	if not a.has("grupo"):                       # folha de estudo: sem perspectiva, todos do mesmo tamanho
+	if not a.has("grupo") or a.has("orto"):      # folha de estudo: sem perspectiva, todos do mesmo tamanho
 		ambiente.camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		ambiente.camera.size = float(a.get("largura", "12"))
 	ambiente.camera.near = 1.0
@@ -97,6 +97,7 @@ func _letra(t: String, onde: Vector3) -> void:
 	l.pixel_size = 0.0032
 	l.modulate = Color(0.1, 0.1, 0.1)
 	l.outline_size = 0
+	l.no_depth_test = true
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.position = onde
 	root.add_child(l)

@@ -42,18 +42,18 @@ def membros(b, pele_, r1=.075, r2=.066, mao=.082, manga=None, luva=None, perna=N
                 g.fim()
 
 
-def olhos(pele, x, z, r, esc=(.78, 1.2, .5), brilho=.36, palpebra=None, corte=.12, cai=0, aro=None, iris=None, fecha=1., grosso=.28, n=10):
+def olhos(pele, x, z, r, esc=(.78, 1.2, .5), brilho=.36, palpebra=None, corte=.12, cai=0, aro=None, iris=None, fecha=1., grosso=.28, n=12, cor_fecha=PRETO, luz=.44):
     """Olhos preto-brilhantes com um brilho em cima; fechados, viram um arco. `palpebra` cobre a parte de cima (sono, serenidade); aro e iris = (cor, tamanho)."""
     with no('cabeca', 'Olhos_abertos'), redondo(n):
-        for q, k, f in ((aro, 1, .30), (iris, 1.05, .20)):
+        for q, k, f in ((aro, 1, .15), (iris, 1.05, .20)):
             if q: w = G(q[0], POLIDA if q is iris else None); [grudar(w, r * q[1], pele.frente(s * x, z), (esc[0] * 1.1 * k, esc[1], f)) for s in (-1, 1)]; w.fim()
         o = G(PRETO); [grudar(o, r, pele.frente(s * x, z), esc, gira=s * cai) for s in (-1, 1)]; o.fim(); Q.minimo = 6; h = G(BRANCO)
         for s in (-1, 1):
-            pm = pele.frente(s * x, z); M = base_em(*pm); h.bola(r * brilho, M @ V((-r * .26, r * (.40 if not palpebra else corte * r - .05), r * esc[2] * .80)), irr=0)
+            pm = pele.frente(s * x, z); M = base_em(*pm); h.bola(r * brilho, M @ V((-r * .26, r * (luz if not palpebra else min(luz, corte - .20)), r * esc[2] * .80)), irr=0)
             if palpebra: Q.minimo = n; tampa(r * 1.16, base_em(*pm, gira=s * cai), corte, palpebra, (esc[0] * 1.06, esc[1] * .98, esc[2] * 1.18)); Q.minimo = 6
         h.fim()
     with no('cabeca', 'Olhos_fechados'):
-        o = G(PRETO)
+        o = G(cor_fecha)
         for s in (-1, 1): o.fio([pele.frente(s * x + dx * r, z - r * .15 * fecha - (1 - dx * dx) * r * .42 * fecha + r * .1)[0] for dx in (-1, -.4, .4, 1)], r * grosso)
         o.fim()
 
@@ -71,6 +71,14 @@ def bocas(pele, z, larg, r=.011, sobe=.35, aberta=(1., .8), dente=False):
     if dente:
         for m in ('Boca_sorriso', 'Boca_aberta'):
             with no('cabeca', m): g = G('#FFF6E4'); M = base_em(*pele.frente(0, z - (larg * .25 if m == 'Boca_sorriso' else -larg * .28))); g.caixa((larg * .62, larg * .5, larg * .24), (0, 0, larg * .12), M=M); g.fim(bevel=.008)
+
+
+def sorriso_lado(pele, pts, r=.011, c=PRETO):
+    """Focinho comprido esconde a boca de quem olha de cima: o sorriso vai pelos lados e sobe na bochecha. pts = (frente, altura)."""
+    with no('cabeca', 'Boca_sorriso'):
+        g = G(c)
+        for s in (-1, 1): g.fio([p - m * r * .2 for p, m in (pele.raio((0, -f, z), (s, 0, 0)) for f, z in pts)], r)
+        g.fim()
 
 
 def bochechas(pele, x, z, r, c='bochecha'):
@@ -132,7 +140,7 @@ def capivara(b):
         n = G(escuro, .72); M = base_em(*Pele(cab, incl=28, centro=(0, -.24, .2)).frente(0, .085))
         with redondo(10): n.bola(.100, (0, 0, -.004), (1.15, .66, .34), M=M, quad=.85); n.fim()
         g = G(PRETO); [g.bola(.019, (s * .050, -.012, .032), (1, .8, .5), M=M, irr=0) for s in (-1, 1)]; g.fim()
-    olhos(pele, .195, .085, .064, palpebra=pelo, corte=.22, cai=-17); bocas(foc, -.130, .085, .013, .32, (1., .85), dente=True); bochechas(foc, .215, -.070, .040, '#CF7F58')
+    olhos(pele, .195, .085, .064, palpebra=pelo, corte=.50, cai=-17); bocas(foc, -.112, .105, .014, .42, (1., .85), dente=True); bochechas(foc, .185, -.045, .042, '#DB8660')
     orelhas(b, pelo, (escuro, lambda g, s: g.bola(.040, (s * .235, .048, .560), (.9, .5, 1), (12, s * 18, 0))), (.225, .08, .50), lambda g, s: g.bola(.068, (s * .235, .085, .555), (1, .6, 1.1), (0, s * 18, 0)))
     with no('chapeu', piv=(0, .10, .54)):
         M = Matrix.Translation((0, .11, .545)) @ Matrix.Rotation(R(-10), 4, 'X'); f = G('azul'); f.torno([(.138, -.04), (.152, -.03), (.150, .045), (.138, .05)], M=M); f.fim()
@@ -171,9 +179,9 @@ def tatu(b):
         g = G(claro); cp = Pele(cab, 0, (0, .02, .25)); grudar(g, .100, cp.polar(0, 56, (0, .02, .25)), (1.35, .95, .30)); [grudar(g, .072, cp.polar(s * 60, 48, (0, .02, .25)), (1.0, 1.05, .30)) for s in (-1, 1)]; g.fim()
         g = G('#F7EFE0')       # bigode e sobrancelha
         for s in (-1, 1): p = foc.frente(s * .040, -.085)[0]; g.fio([p + V((0, -.006, 0)), p + V((s * .080, .0, -.010)), p + V((s * .150, .045, .035))], .042, .016)
-        for s in (-1, 1): g.fio([p + m * .016 for p, m in (pele.frente(s * x, z) for x, z in ((.060, .092), (.120, .124), (.185, .106)))], .027, .017)
+        for s in (-1, 1): g.fio([p + m * .016 for p, m in (pele.frente(s * x, z) for x, z in ((.058, .130), (.122, .134), (.185, .096)))], .027, .017)
         g.fim()
-    olhos(pele, .122, .030, .052, esc=(.82, 1.1, .5)); bocas(Pele(cab, -15, (0, 0, .25)), -.135, .050, .012, .2, (1.1, .9))
+    olhos(pele, .122, .030, .056, esc=(.86, 1.12, .5)); bochechas(pele, .165, -.055, .034, '#E0A48C'); bocas(Pele(cab, -15, (0, 0, .25)), -.135, .050, .012, .2, (1.1, .9))
     ov = lambda k: lambda g, s: g.bola(.125, (s * .165, .050 - (1 - k) * .070, .600), (.56 * k, .26 * k, 1.02 * k), (8, s * 16, s * 14))
     orelhas(b, '#B79A86', ('#E8B8A6', ov(.72)), (.140, .06, .49), ov(1))
     with no('mao_E', 'Oficio'):
@@ -271,7 +279,7 @@ def tamandua(b):
         for a, c_, r1, r2 in (((0, -.08, .195), (0, -.26, .160), .150, .108), ((0, -.26, .160), (0, -.44, .105), .108, .076), ((0, -.44, .105), (0, -.58, .060), .076, .056)): g.membro(a, c_, r1, r2)
         cab = g.fim(alvo=620, voxel=.021, manchas=[(lambda v: v[:, 1] * 1.0 + (v[:, 2] - .20) * .5 - .015, pelo, .008)]); pele = Pele(cab, 24, (0, 0, .2))
         with redondo(8): g = G(PRETO); g.bola(.050, (0, -.612, .066), (1.05, .72, .85)); g.fim()
-    olhos(pele, .118, .058, .044, esc=(.85, 1.15, .5), palpebra=cara, corte=.45, cai=-10); bochechas(pele, .128, -.030, .030, '#C98F7C')
+    olhos(pele, .118, .058, .044, esc=(.90, 1.15, .5), palpebra=cara, corte=.66, cai=-14); bochechas(pele, .128, -.030, .032, '#D9937C'); sorriso_lado(pele, ((.53, .062), (.42, .092), (.31, .118), (.235, .165)))
     orelhas(b, pelo, ('#C39C8C', lambda g, s: g.bola(.040, (s * .185, .000, .345), (.8, .45, 1), (8, s * 34, 0))), (.155, .04, .30), lambda g, s: g.bola(.064, (s * .185, .030, .345), (.95, .5, 1.05), (0, s * 34, 0)))
     with no('cabeca', 'Boca_sorriso'): g = G(PRETO); q = Pele(cab, -30, (0, -.4, .08)); g.fio([q.raio((x * .3, -.50, .08), (x, -.55, -.55 + abs(x) * .5))[0] for x in (-.9, -.5, 0, .5, .9)], .010); g.fim()
     with no('cabeca', 'Boca_aberta'):
@@ -280,11 +288,11 @@ def tamandua(b):
     lenco(b, ps, '#6DBB4A', .94, .030)
     with no('mao_E', 'Oficio'): regador_verde()
     z = b.alto_mesa
-    with no('bancada', 'Oficio', piv=(0, -.72, 0)):
-        g = G('telha'); g.torno([(0, 0), (.105, 0), (.140, z - .03), (.162, z - .03), (.162, z + .015), (.130, z + .015), (.125, z - .01), (0, z - .01)], pos=(0, -.72, 0), segs=12); g.fim(bevel=.008); g = G('terra'); g.bola(.125, (0, -.72, z - .015), (1, 1, .28)); g.fim()
-    with no('obra', 'Oficio', piv=(0, -.72, z)):
-        g = G('verde_folha'); g.membro((0, -.72, z - .02), (.01, -.72, z + .20), .017); [g.bola(.052, (s * .062, -.725, z + .075 + .03 * s), (1.2, .6, .30), (0, s * -28, 0), irr=0) for s in (-1, 1)]; g.fim()
-        g = G('#F27FA5'); [g.bola(.044, (.01 + .062 * math.cos(R(a)), -.75, z + .235 + .062 * math.sin(R(a))), (1, .5, 1), irr=0) for a in range(18, 378, 72)]; g.fim(); g = G('amarelo'); g.bola(.036, (.01, -.775, z + .235), (1, .6, 1), irr=0); g.fim()
+    with no('bancada', 'Oficio', piv=(0, -.64, 0)):
+        g = G('telha'); g.torno([(0, 0), (.105, 0), (.140, z - .03), (.162, z - .03), (.162, z + .015), (.130, z + .015), (.125, z - .01), (0, z - .01)], pos=(0, -.64, 0), segs=12); g.fim(bevel=.008); g = G('terra'); g.bola(.125, (0, -.64, z - .015), (1, 1, .28)); g.fim()
+    with no('obra', 'Oficio', piv=(0, -.64, z)):
+        g = G('verde_folha'); g.membro((0, -.64, z - .02), (.01, -.64, z + .20), .017); [g.bola(.052, (s * .062, -.645, z + .075 + .03 * s), (1.2, .6, .30), (0, s * -28, 0), irr=0) for s in (-1, 1)]; g.fim()
+        g = G('#F27FA5'); [g.bola(.044, (.01 + .062 * math.cos(R(a)), -.67, z + .235 + .062 * math.sin(R(a))), (1, .5, 1), irr=0) for a in range(18, 378, 72)]; g.fim(); g = G('amarelo'); g.bola(.036, (.01, -.695, z + .235), (1, .6, 1), irr=0); g.fim()
 
 
 def chapeu_palha(b, piv, r, fita, flor=None, incl=-12, aba=1.62):
@@ -316,15 +324,15 @@ def quati(b):
     with no('tronco'): ps = corpo(b, pelo, [(0, -.18), (.62, -.14), (.95, .02), (1.0, .27), (.94, .54), (.80, .80), (.54, 1.0), (0, 1.08)], manchas=avental(b, '#3F9A58', '#F7EFDD', ang=58, topo=33, z1=.74)); p0 = Pele(ps); laco(b, p0, '#3F9A58', .42, .040)
     membros(b, pelo, .070, .062, .074, perna=pelo, rp=.080, luva=escuro, pe=escuro, pe_r=(.080, .120, .055))
     with no('rabo', piv=(0, .19, .02)): loft([(0, .16, .0), (0, .31, .0), (0, .42, .13), (0, .45, .28)], [.062, .076, .084, .086], pelo, k=3, n=8, ponta=(.3, 1), faixas=(escuro, lambda u: u * 3.0 % 1 > .60))
-    with no('rabo2', piv=(0, .45, .28)): loft([(0, .45, .28), (0, .45, .47), (0, .40, .66), (0, .30, .80), (0, .19, .84)], [.086, .087, .078, .062, .036], pelo, k=2, n=8, faixas=(escuro, lambda u: (u * 4 + .1) % 1 > .5 or u > .95))
+    with no('rabo2', piv=(0, .45, .28)): loft([(0, .45, .28), (0, .47, .50), (0, .47, .72), (0, .42, .92), (0, .31, 1.02)], [.086, .087, .078, .062, .036], pelo, k=2, n=8, faixas=(escuro, lambda u: (u * 4 + .1) % 1 > .5 or u > .95))
     with no('cabeca'):
         g = G(pelo); g.bola(.255, (0, .02, .225), (1.06, .96, .94)); g.membro((0, -.13, .165), (0, -.30, .175), .135, .085); g.membro((0, -.30, .175), (0, -.42, .225), .085, .054)
-        masc = lambda v: -.02 + .20 - np.hypot((np.abs(v[:, 0]) - .112) * 1.05, (v[:, 2] - .235) * 1.25) - np.maximum(0, v[:, 1] + .10) * 2.0 - .06
-        clara = lambda v: .115 - np.hypot(v[:, 0] * .8, (v[:, 2] - .105) * 1.1) - np.maximum(0, v[:, 1] + .16) * 1.5
+        masc = lambda v: np.maximum(.108 - np.hypot((np.abs(v[:, 0]) - .118) * .95, (v[:, 2] - .238 + (np.abs(v[:, 0]) - .118) * .55) * 1.12), .085 - np.hypot(v[:, 0] * .95, np.maximum(0, np.abs(v[:, 2] - .205) - .035))) - np.maximum(0, v[:, 1] + .10) * 2.0
+        clara = lambda v: .128 - np.hypot(v[:, 0] * .74, (v[:, 2] - .105) * 1.1) - np.maximum(0, v[:, 1] + .16) * 1.5
         cab = g.fim(alvo=640, voxel=.022, manchas=[(masc, escuro, .007), (clara, creme, .007)]); pele = Pele(cab, 16, (0, 0, .22)); foc = Pele(cab, 0, (0, 0, .22))
         with redondo(9): n = G(PRETO); n.bola(.052, (0, -.445, .245), (1.05, .85, .82)); n.fim()
-        g = G(creme); [grudar(g, .034, pele.frente(s * .098, .108), (1.25, .60, .35), gira=s * -14) for s in (-1, 1)]; g.fim()
-    olhos(pele, .118, .038, .050, esc=(.82, 1.15, .55)); bocas(foc, -.130, .060, .012, .35, (1.05, .85))
+        g = G(creme); [grudar(g, .036, pele.frente(s * .108, .132), (1.25, .62, .35), gira=s * -22) for s in (-1, 1)]; g.fim()
+    bochechas(pele, .172, -.040, .030, '#E59A6E'); sorriso_lado(foc, ((.38, .196), (.31, .172), (.24, .150), (.185, .172))); olhos(pele, .118, .038, .054, esc=(.82, 1.15, .55), cor_fecha=creme); bocas(foc, -.130, .060, .012, .35, (1.05, .85))
     orelhas(b, pelo, (creme, lambda g, s: g.bola(.046, (s * .205, .020, .430), (.9, .5, 1), (8, s * 26, 0))), (.180, .06, .385), lambda g, s: g.bola(.074, (s * .205, .055, .425), (.95, .5, 1.05), (0, s * 26, 0)))
     with no('chapeu', piv=(0, .07, .40)), redondo(10):
         M = Matrix.Translation((0, .065, .375)) @ Matrix.Rotation(R(10), 4, 'X'); g = G('#F2B233'); g.torno([(.172, -.02), (.176, .02), (.150, .085), (.090, .125), (0, .138)], M=M, segs=14); g.fim(); g = G('#D98E1F'); g.bola(.110, (0, .165, .000), (1.15, 1.0, .16), (-14, 0, 0), M=M, irr=0); g.bola(.022, (0, 0, .140), M=M, irr=0); g.fim()
@@ -365,14 +373,14 @@ def arara(b):
     asas(b, azul_, '#2456A0', .088); pes_ave(b, '#4A4650', .034)
     with no('cabeca'):
         g = G(azul_); g.bola(.262, (0, .01, .215), (1.02, .98, .98)); g.membro((0, 0, -.06), (0, 0, .1), .165, .19)
-        face = lambda v: .150 - np.hypot((np.abs(v[:, 0]) - .165) * .95, (v[:, 2] - .190) * 1.0) - np.maximum(0, v[:, 1] + .06) * 1.8; testa = lambda v: .105 - np.hypot(v[:, 0] * .55, (v[:, 2] - .405)) - np.maximum(0, v[:, 1] + .03) * .8
+        face = lambda v: .176 - np.hypot(np.maximum(0, np.abs(v[:, 0]) - .125) * .95, (v[:, 2] - .215) * 1.0) - np.maximum(0, v[:, 1] + .06) * 1.8; testa = lambda v: .100 - np.hypot(v[:, 0] * .62, (v[:, 2] - .502)) - np.maximum(0, v[:, 1] - .04) * .8
         cab = g.fim(alvo=560, voxel=.025, manchas=[(face, branca, .007), (testa, verde, .007)]); pele = Pele(cab, 14, (0, 0, .21))
         loft([(0, -.19, .235), (0, -.29, .255), (0, -.385, .215), (0, -.425, .120)], [(.084, .078), (.076, .070), (.056, .052), (.018, .018)], '#2B2A33', k=2, n=10, alfa=.72)
-        g = G(PRETO)
+        g = G('#D9CDBF')
         for s in (-1, 1): [g.fio([pele.frente(s * x, z)[0] for x, z in q], .0055) for q in (((.135, -.055), (.175, -.075), (.205, -.070)), ((.140, -.090), (.175, -.108), (.200, -.104)))]
         g.fim()
         g = G(azul_); [g.bola(.050, (x, .055, .485 - abs(x) * .5), (.62, .5, 1.5), (-30, x * 260, 0), irr=0) for x in (-.050, 0, .050)]; g.fim()
-    olhos(pele, .138, .035, .046, esc=(.88, 1.1, .5)); bico_baixo(b, [(0, -.20, .135), (0, -.28, .122), (0, -.325, .125)], [(.056, .036), (.046, .032), (.022, .016)], '#2B2A33', 30, (0, -.16, .14), LINGUA)
+    olhos(pele, .140, .045, .057, esc=(.88, 1.14, .5), brilho=.40, luz=.50); bochechas(pele, .185, -.045, .032, '#F3B7A0'); bico_baixo(b, [(0, -.20, .135), (0, -.28, .122), (0, -.325, .125)], [(.056, .036), (.046, .032), (.022, .016)], '#2B2A33', 30, (0, -.16, .14), LINGUA)
     # fita metrica: volta no pescoco e duas pontas soltas
     with no('tronco'):
         fita, risco = '#FFF4E2', '#4A4650'; g = G(fita); g.torno([(.150, .955 * T), (.180, .945 * T), (.178, 1.03 * T), (.145, 1.045 * T)], esc=(1, .95, 1)); g.fim(bevel=0)
@@ -382,7 +390,7 @@ def arara(b):
             g.fim(bevel=0)
     with no('antebraco_D'): g = G('#D2452F'); g.bola(.046, (.040, 0, .105), (.75, 1, 1), irr=0); g.fim(); g = G('metal'); [g.membro((.060, y, .105 + z), (.105, y * 1.5, .105 + z * 1.6), .006) for y, z in ((.012, .012), (-.014, .004), (.002, -.016))]; g.fim()
     with no('mao_E', 'Oficio'):
-        g = G('metal'); g.membro((0, .02, -.02), (0, -.20, .02), .016, .006); g.fim(); g = G('#E8568A'); g.fio([(0, .02, -.02), (.02, .09, .02), (.035, .15, -.05), (.03, .19, -.14)], .009); g.fim()
+        g = G('metal'); g.membro((0, .05, -.02), (0, -.27, .03), .021, .007); g.fim(); g = G('#E8568A'); g.fio([(0, .05, -.02), (.02, .13, .03), (.05, .20, -.05), (.03, .25, -.17), (.06, .29, -.26)], .013); g.fim()
     with no('bancada', 'Oficio', piv=(0, -.62, 0)):
         g = G('madeira'); g.membro((0, -.62, 0), (0, -.62, .20), .022); [g.membro((0, -.62, .06), (.12 * math.cos(R(a)), -.62 + .12 * math.sin(R(a)), .012), .018) for a in (90, 210, 330)]; g.bola(.030, (0, -.62, .565), irr=0); g.fim()
         g = G('#EADFCB'); g.torno([(0, .165), (.100, .17), (.112, .23), (.078, .33), (.115, .43), (.105, .49), (.045, .53), (0, .55)], pos=(0, -.62, 0), esc=(1, .8, 1), segs=10); g.fim(bevel=0)
@@ -405,7 +413,7 @@ def tucano(b):
         g = G(preto); g.bola(.250, (0, .02, .205), (1.02, .98, .98)); g.membro((0, 0, -.06), (0, 0, .1), .16, .19)
         face = lambda v: .148 - np.hypot(v[:, 0] * .72, (v[:, 2] - .115) * .95) - np.maximum(0, v[:, 1] + .08) * 1.4; cab = g.fim(alvo=480, voxel=.025, manchas=[(face, papo, .007)]); pele = Pele(cab, 16, (0, 0, .21))
         loft([(0, -.17, .200), (0, -.30, .232), (0, -.45, .222), (0, -.57, .165), (0, -.620, .090)], [(.100, .098), (.094, .096), (.080, .084), (.056, .056), (.022, .022)], '#F58A1F', k=2, n=12, alfa=.70, manchas=[(lambda v: -.012 + np.abs(v[:, 1] + .02) - .505 + (.17 - v[:, 2]) * .25, '#26252F', .004), (lambda v: .030 - np.abs(v[:, 0]) + (v[:, 2] - .27) * .5 - .004 * 0, '#FFC83A', .004)])
-    olhos(pele, .128, .062, .044, esc=(.88, 1.1, .5), aro=(azul_, 1.55))
+    olhos(pele, .128, .062, .049, esc=(.88, 1.1, .5), aro=(azul_, 1.42), cor_fecha=azul_)
     bico_baixo(b, [(0, -.18, .108), (0, -.32, .118), (0, -.44, .112), (0, -.53, .088)], [(.074, .036), (.066, .034), (.050, .028), (.024, .016)], '#E06A12', 22, (0, -.16, .11), LINGUA)
     with no('chapeu', piv=(0, .05, .40)), redondo(12):
         M = Matrix.Translation((.030, .055, .405)) @ Matrix.Rotation(R(-6), 4, 'X') @ Matrix.Rotation(R(14), 4, 'Y'); g = G('#A24FB0'); g.torno([(.120, -.020), (.150, .000), (.215, .030), (.200, .070), (.110, .098), (0, .104)], M=M, segs=14); g.membro((0, 0, .095), (.010, 0, .140), .014); g.fim(bevel=0); g = G('#7F3A8C'); g.torno([(.118, -.045), (.140, -.035), (.140, .004), (.118, .010)], M=M, segs=14); g.fim(bevel=0)
@@ -465,7 +473,7 @@ def preguica(b):
         with redondo(9): n = G(PRETO); grudar(n, .046, pele.frente(0, -.022), (1.25, .85, .6)); n.fim()
         g = G(pelo); [g.bola(.075, (x, -.175 - z * .1, .490 - abs(x) * .5), (.55, .75, 1.15), (38, x * 260, 0), irr=0) for x, z in ((-.075, 0), (0, .2), (.075, 0))]; g.fim()
         flor(pele, .175, .205, .036, '#F27FA5')
-    olhos(pele, .122, .030, .046, esc=(.95, 1.0, .5), palpebra=escuro, corte=.14, cai=-20); bocas(foc, -.110, .090, .012, .42, (1.0, .8))
+    olhos(pele, .122, .030, .051, esc=(.95, 1.04, .5), palpebra=escuro, corte=.36, cai=-22); bocas(foc, -.104, .100, .013, .50, (1.0, .8)); bochechas(pele, .205, -.060, .030, '#E0A585')
     lenco(b, ps, '#E8568A', .95, .034, '#F2B233')
     with no('mao_E', 'Oficio'):      # lancadeira com o fio de palha
         g = G('madeira2'); g.bola(.115, (0, -.03, .03), (1.15, .30, .34), irr=0); g.fim(); g = G('#E8C766'); g.bola(.060, (0, -.045, .04), (1.0, .50, .42), irr=0); g.fim()
@@ -481,7 +489,7 @@ def flor(pele, x, z, r, c, osso='cabeca'):
     with no(osso): g = G(c); [g.bola(r, (r * 1.15 * math.cos(R(a)), r * 1.15 * math.sin(R(a)), 0), (1, 1, .45), M=M, irr=0) for a in range(18, 378, 72)]; g.fim(); g = G('amarelo'); g.bola(r * .72, (0, 0, r * .3), (1, 1, .7), M=M, irr=0); g.fim()
 
 
-@bicho(altura=1.40, L=.16, T=.39, C=.255, fundo=.92, braco=(.160, .155), pe_x=.13, tornozelo=.075, nariz_alto=6, jeito=dict(vivo=1.15, peso=.9, tempo=1., passo=.40, poses_passo=8, alto_pe=.10, ginga=5., bracos=.5, peito=3., danca='bate', abana=16, abana_vezes=1, rabo_mole=.9, orelha_tique=((4, 0, 26), (15, 1, 26)), pisca_em=(11, 23), solta=(.50, .10, -.76),
+@bicho(altura=1.40, L=.16, T=.39, C=.255, fundo=.92, braco=(.160, .155), pe_x=.13, tornozelo=.075, nariz_alto=13, jeito=dict(vivo=1.15, peso=.9, tempo=1., passo=.40, poses_passo=8, alto_pe=.10, ginga=5., bracos=.5, peito=3., danca='bate', abana=16, abana_vezes=1, rabo_mole=.9, orelha_tique=((4, 0, 26), (15, 1, 26)), pisca_em=(11, 23), solta=(.50, .10, -.76),
        olhada=[(0, 0, 0, 0), (2, 30, -2, 0), (9, 32, -2, 0), (10, 32, 2, 0), (12, -30, -2, 0), (20, -32, -2, 0), (22, 0, -4, 0), (24, 0, 0, 0)]))
 def onca(b):
     """Vigia: peito para a frente, orelha redonda, pintas, apito no pescoco e a luneta que nao larga."""
@@ -497,13 +505,13 @@ def onca(b):
         g = G(pelo); g.bola(.290, (0, .01, .235), (1.10, .94, .92)); g.bola(.110, (.062, -.225, .150), (1.05, .95, .85)); g.bola(.110, (-.062, -.225, .150), (1.05, .95, .85)); g.bola(.10, (0, -.19, .215), (.9, 1.1, .9)); foc_ = lambda v: .152 - np.hypot(v[:, 0] * .82, (v[:, 2] - .115) * 1.15) - np.maximum(0, v[:, 1] + .14) * 1.4
         cab = g.fim(alvo=620, voxel=.024, manchas=[(foc_, creme, .007)]); pele = Pele(cab, 14, (0, 0, .23)); foc = Pele(cab, 0, (0, 0, .23)); cen = (0, 0, .23)
         with redondo(9): n = G('#C9705F', POLIDA); grudar(n, .046, pele.frente(0, .010), (1.25, .80, .65)); n.fim()
-        g = G(creme); [grudar(g, .036, pele.frente(s * .100, .135), (1.2, .62, .35), gira=s * 26) for s in (-1, 1)]; g.fim()
-        pinta([pele.polar(a, e, cen) + (k,) for a, e, k in ((0, 56, 1.1), (-34, 52, .9), (34, 52, .9), (-12, 72, 1.), (14, 84, 1.), (72, 4, 1.), (-72, 4, 1.), (84, 24, 1.1), (-84, 24, 1.1), (62, -16, .8), (-62, -16, .8), (110, 0, 1.2), (-110, 0, 1.2), (140, 22, 1.2), (-140, 22, 1.2), (180, 8, 1.3), (165, 44, 1.2), (-150, 50, 1.2), (150, -10, 1.), (-150, -10, 1.))], .029, preto, 6, .28)
-    olhos(pele, .128, .058, .050, esc=(.90, 1.1, .5), iris=('#F6E27A', 1.24)); bocas(foc, -.142, .066, .012, .40, (1., .85))
+        g = G(creme); [grudar(g, .036, pele.frente(s * .112, .142), (1.2, .66, .35), gira=s * -20) for s in (-1, 1)]; g.fim()
+        pinta([pele.polar(a, e, cen) + (k,) for a, e, k in ((0, 56, 1.1), (-34, 52, .9), (34, 52, .9), (-12, 72, 1.), (14, 84, 1.), (72, 4, 1.), (-72, 4, 1.), (84, 24, 1.1), (-84, 24, 1.1), (110, 0, 1.2), (-110, 0, 1.2), (140, 22, 1.2), (-140, 22, 1.2), (180, 8, 1.3), (165, 44, 1.2), (-150, 50, 1.2), (150, -10, 1.), (-150, -10, 1.))], .029, preto, 6, .28)
+    olhos(pele, .128, .058, .054, esc=(.90, 1.1, .5), iris=('#F6E27A', 1.20)); bocas(foc, -.112, .092, .013, .52, (1., .85)); bochechas(pele, .190, -.045, .034, '#EE9A5E')
     orelhas(b, preto, (creme, lambda g, s: g.bola(.058, (s * .205, .012, .465), (.95, .5, 1), (10, s * 26, 0))), (.180, .05, .41), lambda g, s: g.bola(.090, (s * .205, .055, .460), (1, .5, 1.02), (0, s * 26, 0)))
     lenco(b, ps, 'azul', .94, .032)
     with no('tronco'):
-        p, m = p0.polar(0, 0, (0, 0, .50 * T)); M = base_em(p + m * .022, m); g = G('#D2452F'); [g.fio([V(q_) + V(m_) * .006 for q_, m_ in (p0.polar(s * 24, 0, (0, 0, .90 * T)), p0.polar(s * 13, 0, (0, 0, .70 * T)), (p, m))], .010) for s in (-1, 1)]; g.fim(); g = G('ouro'); g.bola(.034, (-.008, 0, 0), (1, 1, .8), M=M, irr=0); g.caixa((.060, .030, .030), (.036, .016, 0), M=M); g.fim(bevel=.006)
+        p, m = p0.polar(0, 0, (0, 0, .50 * T)); M = base_em(p + m * .022, m); g = G('#D2452F'); [g.fio([V(q_) + V(m_) * .013 for q_, m_ in (p0.polar(s * 24, 0, (0, 0, .90 * T)), p0.polar(s * 13, 0, (0, 0, .70 * T)), (p, m))], .010) for s in (-1, 1)]; g.fim(); g = G('ouro'); g.bola(.034, (-.008, 0, 0), (1, 1, .8), M=M, irr=0); g.caixa((.060, .030, .030), (.036, .016, 0), M=M); g.fim(bevel=.006)
     with no('mao_E', 'Oficio'):      # luneta: Y para a frente, o olho atras
         g = G('ouro'); g.membro((0, .115, .02), (0, .10, .02), .046); g.membro((0, -.10, .02), (0, -.095, .02), .058); g.membro((0, -.255, .02), (0, -.25, .02), .070); g.fim(); g = G('#7A4A2E'); g.cone(.040, .046, .20, (0, .11, .02), (90, 0, 0), segs=10); g.cone(.052, .058, .15, (0, -.095, .02), (90, 0, 0), segs=10); g.fim(bevel=.004); g = G('#A9D8EE', POLIDA); g.bola(.056, (0, -.270, .02), (1, .30, 1), irr=0); g.fim()
     z = b.alto_mesa
@@ -512,7 +520,7 @@ def onca(b):
     with no('obra', 'Oficio', piv=(0, -.4, .3)): g = G('pedra'); g.bola(.03, (.15, -.44, .02), irr=0); g.fim()
 
 
-@bicho(altura=1.05, L=.11, T=.33, C=.235, fundo=.88, braco=(.130, .125), pe_x=.15, quadril_x=.13, abre=16, tornozelo=.07, nariz_alto=2, ombro=(.200, -.07, .235), jeito=dict(vivo=.5, peso=1.1, tempo=1.5, passo=.22, poses_passo=12, alto_pe=.06, ginga=8., bracos=.26, peito=3., cabeceio=6., ar=.8, danca='molinho', pisca_em=(4, 5, 13, 14, 15), solta=(.52, .30, -.66),
+@bicho(altura=1.05, L=.11, T=.33, C=.235, fundo=.88, braco=(.130, .125), pe_x=.15, quadril_x=.13, abre=16, tornozelo=.07, nariz_alto=9, ombro=(.200, -.07, .235), jeito=dict(vivo=.5, peso=1.1, tempo=1.5, passo=.22, poses_passo=12, alto_pe=.06, ginga=8., bracos=.26, peito=3., cabeceio=6., ar=.8, danca='molinho', pisca_em=(4, 5, 13, 14, 15), solta=(.52, .30, -.66),
        olhada=[(0, 0, 2, 0), (4, 8, 8, 4), (9, 14, 10, 8), (12, 0, -6, 0), (16, -14, -4, -6), (21, -14, 4, -6), (24, 0, 2, 0)]))
 def jabuti(b):
     """Contador de casos: casco de almofadinhas maior que ele, oculos na ponta do nariz, barbicha e livro."""
@@ -538,7 +546,7 @@ def jabuti(b):
         g = G('ouro')
         for s in (-1, 1): p, m = pele.frente(s * .092, .018); M = base_em(p + m * .040, m); g.fio([M @ V((.062 * math.cos(R(a)), .062 * math.sin(R(a)), 0)) for a in range(0, 361, 45)], .0085)
         a, c_ = (pele.frente(s * .030, .014) for s in (-1, 1)); g.membro(a[0] + a[1] * .030, c_[0] + c_[1] * .030, .008); g.fim()
-    olhos(pele, .092, .018, .043, esc=(.85, 1.1, .5)); bocas(foc, -.085, .062, .011, .3, (1.05, .8))
+    olhos(pele, .092, .018, .043, esc=(.85, 1.1, .5)); bocas(foc, -.078, .078, .012, .45, (1.05, .8)); bochechas(pele, .135, -.050, .028, '#D99A6A')
     with no('mao_E', 'Oficio'):      # livro aberto: a lombada na mao, as paginas para ele
         for s in (-1, 1): g = G('#A6402F'); g.caixa((.150, .020, .200), (s * .076, -.014, .085), (0, 0, s * -16)); g.fim(bevel=.006); g = G('#FFFBF0'); g.caixa((.132, .030, .178), (s * .074, .010, .085), (0, 0, s * -16)); g.fim(bevel=.010)
         g = G('#F2B233'); g.bola(.034, (-.076, -.026, .10), (1, .25, 1), irr=0); g.fim()
@@ -564,7 +572,7 @@ def lobo(b):
         nuca = lambda v: (v[:, 1] - .075) * 1.0 - np.abs(v[:, 0]) * .75 + (v[:, 2] - .25) * .15; quei = lambda v: (.135 - v[:, 2]) * .9 - np.maximum(0, v[:, 1] + .04) * 1.2 + .035 * np.maximum(0, np.abs(v[:, 0]) - .05) * 8; pto = lambda v: -v[:, 1] - .300 - np.maximum(0, .10 - v[:, 2]) * 1.5
         cab = g.fim(alvo=560, voxel=.021, manchas=[(quei, creme, .006), (nuca, preto, .010), (pto, '#5A3426', .005)]); pele = Pele(cab, 18, (0, 0, .21)); foc = Pele(cab, 0, (0, 0, .21))
         with redondo(9): n = G(PRETO); n.bola(.044, (0, -.445, .140), (1.1, .85, .85)); n.fim()
-    olhos(pele, .108, .038, .045, esc=(.88, 1.1, .5), iris=('#F2C14E', 1.22)); bocas(Pele(cab, -18, (0, -.1, .2)), -.115, .050, .011, .35, (1., .9))
+    olhos(pele, .108, .038, .051, esc=(.88, 1.12, .5), iris=('#F2C14E', 1.17)); bochechas(pele, .150, -.045, .034, '#F0A06C'); sorriso_lado(foc, ((.35, .118), (.28, .118), (.21, .118), (.155, .152))); bocas(Pele(cab, -18, (0, -.1, .2)), -.115, .050, .011, .35, (1., .9))
     orelhas(b, pelo, (creme, lambda g, s: g.bola(.130, (s * .170, -.005, .470), (.48, .20, .98), (4, s * 20, s * 10))), (.125, .03, .33), lambda g, s: g.bola(.165, (s * .170, .035, .470), (.60, .30, 1.06), (4, s * 20, s * 10)))
     lenco(b, ps, '#3F9AA8', .94, .032)
     with no('tronco'):       # trouxa enrolada nas costas, com a alca atravessada

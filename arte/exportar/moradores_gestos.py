@@ -228,8 +228,8 @@ def t_angola(b):
 def t_tamandua(b):
     """Rega devagar, a flor cresce, e ele chega o focinho para cheirar."""
     z = b.alto_mesa; pe = dict(mao_e=('chao', .14, .47, .66), mao_d=(.45, .30, -.60)); fl = lambda k: (0, 0, 0, .75 + .3 * k, .75 + .3 * k, .55 + .55 * k)
-    return chaves(b, 24, (0, dict(pe, banca=1., ferr=(0, 0, 10), cab=(6, 0, 0), obra=fl(.1))), (2, dict(mao_e=('chao', .16, .44, .76), ferr=(-8, 0, 10), sz=1.04, incl=-3)), (4, dict(mao_e=('chao', .14, .48, .72), ferr=(38, 0, 14), quadril=-.03, sz=.97, incl=5, cab=(4, 6, 8))), (6, dict(ferr=(46, 0, 14), obra=fl(.45), cab=(4, -5, 4))), (8, dict(ferr=(40, 0, 12), obra=fl(.7), cab=(4, 6, 8))), (10, dict(ferr=(46, 0, 14), obra=fl(1.15), cab=(2, -5, 4))),
-                  (12, dict(mao_e=(.55, .30, -.55), ferr=(0, 0, 0), sz=1.05, quadril=.01, incl=-5, cab=(-10, 0, 0), boca=1, obra=fl(1))), (14, dict(quadril=-.04, sz=.96, incl=14, vai=.05, cab=(6, 0, 0), pesc=(.05, 0), mao_d=(.3, .5, -.45), boca=0, olho=1, obra=fl(.95))), (17, dict(cab=(2, 0, 0), sz=1.02)), (19, dict(vai=0, pesc=(0, 0), incl=-4, quadril=0, sz=1.04, cab=(-10, 10, 0), mao_d=('boca', .10, -.42, -.02), obra=fl(.7))), (22, dict(pe, olho=0, incl=0, sz=1., cab=(4, 0, 0), obra=fl(.3))), laco=True)
+    return chaves(b, 24, (0, dict(pe, banca=1., ferr=(0, 0, 10), cab=(6, 0, 0), obra=fl(.1))), (2, dict(mao_e=('chao', .16, .44, .76), ferr=(-8, 0, 10), sz=1.04, incl=-3)), (4, dict(mao_e=('chao', .10, .54, .74), ferr=(38, 0, 14), vai=.05, quadril=-.03, sz=.97, incl=7, cab=(4, 6, 8))), (6, dict(ferr=(46, 0, 14), obra=fl(.45), cab=(4, -5, 4))), (8, dict(ferr=(40, 0, 12), obra=fl(.7), cab=(4, 6, 8))), (10, dict(ferr=(46, 0, 14), obra=fl(1.15), cab=(2, -5, 4))),
+                  (12, dict(mao_e=(.55, .30, -.55), ferr=(0, 0, 0), vai=0, sz=1.05, quadril=.01, incl=-5, cab=(-10, 0, 0), boca=1, obra=fl(1))), (14, dict(quadril=-.04, sz=.96, incl=14, vai=-.02, cab=(6, 0, 0), pesc=(.05, 0), mao_d=(.3, .5, -.45), boca=0, olho=1, obra=fl(.95))), (17, dict(cab=(2, 0, 0), sz=1.02)), (19, dict(vai=0, pesc=(0, 0), incl=-4, quadril=0, sz=1.04, cab=(-10, 10, 0), mao_d=('boca', .10, -.42, -.02), obra=fl(.7))), (22, dict(pe, olho=0, incl=0, sz=1., cab=(4, 0, 0), obra=fl(.3))), laco=True)
 
 
 def t_quati(b):
@@ -300,10 +300,12 @@ def susto_tatu(b):
 
 
 def mania_tatu(b, qs):
-    """Bate o pe de impaciencia, bracos cruzados."""
+    """La pelo meio cruza os bracos e bate o pe; depois disfarca e solta."""
+    n = len(qs); a, z = round(n * .42), round(n * .86); x = (('peito', -.05, .055, .015), ('peito', -.04, .035, -.035))
     for f, q in enumerate(qs):
-        q['maos_'] = 0; q.pop('maos_'); q['mao_e'], q['mao_d'] = ('peito', -.05, .055, .015), ('peito', -.04, .035, -.035)
-        if f in (3, 5, 7, 14, 16): q['pes'] = (q['pes'][0], (0., 0., -20.))
+        u = min(1., max(0., min(f - a, z - f) / 2))
+        q['mao_e'], q['mao_d'] = misturar(q['mao_e'], x[0], u), misturar(q['mao_d'], x[1], u)
+        if a + 3 <= f < z - 2 and (f - a) % 3 == 0: q['pes'] = (q['pes'][0], (0., 0., -20.))
     return qs
 
 
