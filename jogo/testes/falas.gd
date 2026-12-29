@@ -110,6 +110,64 @@ func teste_cartas_e_casos() -> void:
 	Falas.esquecer()
 
 
+func teste_narrador() -> void:
+	Falas.pasta = PASTA
+	_escrever("narrador", JSON.stringify({manha = ["a", "b", "c", "d", "e"], feira = ["f", "g", "h"], festa = {luau = ["i", "j"]}, portao = {tatu = "k"}, vespera = [], terra = {sul = [3]}, grandao = 4}))
+	for semente in 40:
+		var antes := ""
+		var volta := {}
+		for d in range(1, 101):
+			var f := Falas.narrar("manha", "", semente, d)
+			_certo(f != "" and f == Falas.narrar("manha", "", semente, d) and f != antes, "semente %d, dia %d: '%s' depois de '%s'" % [semente, d, f, antes])
+			antes = f
+			if d % 5 == 0:
+				volta.clear()
+			volta[f] = true
+			_certo(d % 5 != 4 or d < 5 or volta.size() == 5, "a lista inteira passa antes de voltar")
+	_igual([7, 14, 21].map(func(d: int) -> bool: return Falas.narrar("feira", "", 1, d) == Falas.narrar("feira", "", 1, d + 7)), [false, false, false], "uma feira nunca igual a outra seguida")
+	_certo(Falas.narrar("festa", "luau", 3, 28) != Falas.narrar("festa", "luau", 3, 84), "nem uma festa com a do ano passado")
+	_igual(Falas.narrar("portao", "tatu"), "k", "frase sozinha")
+	for x: Array in [["portao", "onca"], ["portao", ""], ["vespera", ""], ["terra", "sul"], ["grandao", ""], ["nada", ""], ["manha", "tatu"]]:
+		_certo(Falas.narrar(x[0], x[1]) == "" or x[0] == "manha", "sem frase, nada na tela: %s" % [x])
+	var m := Mundo.new(ajustes, Grade.new())
+	m.vila.virar(9)
+	_igual(m.vila.narrar("manha"), Falas.narrar("manha", "", 9, m.relogio.dia), "a vila sabe a semente e o dia")
+	Falas.pasta = PASTA + "vazia/"
+	_igual(Falas.narrar("manha"), "", "sem arquivo")
+	Falas.pasta = "res://dados/falas/"
+	Falas.esquecer()
+
+
+## Guardar no meio nunca muda o que ja foi ouvido, mesmo com a memoria cheia e pedidos novos chegando.
+func teste_memoria_cheia() -> void:
+	Falas.pasta = PASTA
+	var linhas := []
+	for n in 120:
+		linhas.append({quando = {evento = "pede"} if n % 2 == 0 else {}, texto = ["fala %d" % n]})
+	for id: String in ["capivara", "tatu", "angola"]:
+		_escrever(id, JSON.stringify(linhas))
+	var m := Mundo.new(ajustes, Grade.new())
+	m.com_ataques = false
+	for id: String in ["capivara", "tatu", "angola"]:
+		m.vila.estado[id] = Vila._novo(1)
+		m.vila.estado[id].visto = range(Falas.MEMORIA)
+		m.vila.niveis[id] = 0
+	var pediram := 0
+	for i in 60:
+		m.relogio.virar()
+		pediram += m.vila.virar(5).pediram.size()
+		for id: String in m.vila.estado:
+			_certo(m.vila.estado[id].visto.size() <= Falas.MEMORIA, "lembra de %d falas" % m.vila.estado[id].visto.size())
+		var d := m.vila.para_dados()
+		var o := Mundo.new(ajustes, Grade.new())
+		o.relogio.dia = m.relogio.dia
+		o.vila.de_dados(JSON.parse_string(JSON.stringify(d)))
+		_certo(JSON.stringify(o.vila.para_dados()) == JSON.stringify(d), "guardar e voltar mudou a vila no dia %d" % m.relogio.dia)
+	_certo(pediram > 10, "so %d pedidos" % pediram)
+	Falas.pasta = "res://dados/falas/"
+	Falas.esquecer()
+
+
 ## Com um arquivo do tamanho do de verdade, um mes de conversa: nunca uma das ultimas cinco, e pouca coisa volta.
 func teste_nao_repete() -> void:
 	Falas.pasta = PASTA

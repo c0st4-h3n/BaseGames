@@ -86,6 +86,41 @@ static func caso(parte: String, i: int) -> Dictionary:
 	return {titulo = "Um caso do Vô Tomé", texto = ["Senta, que esta é comprida."], premio = {}}
 
 
+## Uma frase do narrador, ou "" se ninguem escreveu para isso. `chave` e a lista de narrador.json; `id`, a parte dela: narrar("terra", "sul").
+## Mesma partida e mesmo dia, mesma frase. A lista inteira passa antes de alguma voltar, embaralhada de novo a cada volta.
+static func narrar(chave: String, id := "", semente := 0, dia := 1) -> String:
+	var tudo: Variant = solto("narrador")
+	var lista: Variant = tudo.get(chave) if tudo is Dictionary else null
+	if lista is Dictionary:
+		lista = lista.get(id)
+	if lista is String:
+		return lista
+	if not _so_texto(lista):
+		return ""
+	# a feira volta toda semana, a festa e a estacao uma vez por ano: contar por dia repetiria sempre as mesmas
+	var vez: int = {"feira": dia / Calendario.SEMANA, "estacao": Calendario.ano(dia), "festa": Calendario.ano(dia)}.get(chave, dia)
+	var n: int = lista.size()
+	var volta := vez / n if n > 2 else 0        # com duas, uma de cada vez
+	var ordem := _baralho(n, [semente, chave, id, volta])
+	if n > 2 and ordem[0] == _baralho(n, [semente, chave, id, volta - 1])[-1]: # nem na emenda de uma volta com a outra
+		var x: int = ordem[0]
+		ordem[0] = ordem[1]
+		ordem[1] = x
+	return lista[ordem[vez % n]]
+
+
+static func _baralho(n: int, assunto: Array) -> Array:
+	var sorte := RandomNumberGenerator.new()
+	sorte.seed = hash(assunto)
+	var r := range(n)
+	for i in range(n - 1, 0, -1):
+		var j := sorte.randi_range(0, i)
+		var x: int = r[i]
+		r[i] = r[j]
+		r[j] = x
+	return r
+
+
 static func _so_texto(x: Variant) -> bool:
 	return x is Array and not x.is_empty() and x.all(func(t: Variant) -> bool: return t is String and t != "")
 

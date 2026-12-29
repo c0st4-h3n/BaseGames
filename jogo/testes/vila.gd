@@ -748,11 +748,12 @@ func teste_tres_anos() -> void:
 		if i % 21 == 0 and _copia(m).para_dados() != m.para_dados():
 			_certo(false, "guardar e voltar mudou a vila no dia %d: %s" % [m.relogio.dia, _diferenca(m.para_dados(), _copia(m).para_dados())])
 			return
-		repetidas += int(m.vila.cartas.size() > Vila.CARTAS)
+		repetidas += int(m.vila.cartas.size() > Vila.CARTAS or m.vila.loja.size() > Vila.LOJA or m.vila._recentes.size() > Vila.RECENTES \
+			or m.vila.estado.values().any(func(e: Dictionary) -> bool: return e.visto.size() > Falas.MEMORIA))
 	print("       ano 3: %s, album %s, festas %s" % [viz.conta, m.vila.progresso(), festas])
 	print("       sobrou na mochila: %s" % ", ".join(m.economia.mochila.keys().filter(func(x: String) -> bool: return ajustes.itens()[x].grupo == "vila").map(func(x: String) -> String: return "%s %d" % [x, m.economia.total(x)])))
 	print("       a vila ocupa %d bytes guardada" % JSON.stringify(m.vila.para_dados()).length())
-	_igual(repetidas, 0, "cartas demais")
+	_igual(repetidas, 0, "lista maior andando do que guardada")
 	_certo(m.vila.niveis.values().all(func(n: int) -> bool: return n == 5), "depois de tres anos, todo mundo e amigo: %s" % [m.vila.niveis])
 	var p := m.vila.progresso()
 	_certo(p.plantas[0] == 12 and p.vizinhos[0] == 12 and p.festas[0] == 4 and p.segredos[0] == 4, "o album quase cheio: %s" % p)

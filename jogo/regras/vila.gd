@@ -18,6 +18,8 @@ const ESPERA := 2                               ## dias, no minimo, entre a cheg
 const PAPO := 3                                 ## falas diferentes por dia, com cada um. Depois repete a ultima
 const PEDIDOS := 3                              ## abertos ao mesmo tempo, um por vizinho
 const ENCOMENDAS := 3
+const RECENTES := 6                             ## itens que nao se pede de novo tao cedo
+const LOJA := 12                                ## ofertas, no maximo
 const CARTAS := 24                              ## guardadas
 const FEIRA := 10                               ## itens que a feira compra em cada sabado
 const MAIS_FEIRA := 1.5
@@ -240,6 +242,11 @@ func saber_do_ataque(sinal: Dictionary) -> void:
 	ataque_em = -1 if sinal.is_empty() else {"hoje": 0, "amanha": 1}.get(str(sinal.get("quando")), 2)
 
 
+## A frase do narrador para hoje. Ver Falas.narrar.
+func narrar(chave: String, id := "") -> String:
+	return Falas.narrar(chave, id, _semente, dia())
+
+
 ## A proxima festa: {id, nome, faltam: dias, ...} da tabela.
 func proxima_festa() -> Dictionary:
 	for i in Calendario.ANO:
@@ -403,13 +410,20 @@ func _dizer(id: String, evento: String, trocas := {}) -> Dictionary:
 	var vez: int = estado[id].vezes if estado.has(id) else 0
 	var l := Falas.escolher(id, {evento = evento, nivel = nivel(id), estacao = Calendario.estacao(dia()), periodo = periodo(), festa = festa.get("id", ""),
 		terras = _terras.vivas.keys(), vizinhos = estado.keys(), nome = _nome()}, visto, _sorte(["fala", id, evento, vez]))
-	if l.i >= 0 and estado.has(id):
-		visto.append(l.i)
-		if visto.size() > Falas.MEMORIA:
-			visto.pop_front()
+	_ouviu(id, l.i)
 	if evento == "" and estado.has(id):
 		estado[id].disse = l.i
 	return _embrulhar(id, evento, l, trocas)
+
+
+## Anota a fala que a pessoa ouviu. So aqui se mexe em `visto`: a memoria tem o mesmo tamanho andando e guardada.
+func _ouviu(id: String, i: int) -> void:
+	if i < 0 or not estado.has(id):
+		return
+	var visto: Array = estado[id].visto
+	visto.append(i)
+	while visto.size() > Falas.MEMORIA:
+		visto.pop_front()
 
 
 func _embrulhar(id: String, evento: String, l: Dictionary, trocas: Dictionary) -> Dictionary:
@@ -1025,8 +1039,7 @@ func _novos_pedidos() -> Array[String]:
 		p.desde = dia()
 		p.dito = false
 		p.texto = Falas.escolher(id, {evento = "pede", nivel = nivel(id), estacao = Calendario.estacao(dia()), periodo = "manha", nome = _nome()}, estado[id].visto, sorte).i
-		if p.texto >= 0:
-			estado[id].visto.append(p.texto)
+		_ouviu(id, p.texto)
 		estado[id].pediu = dia()
 		pedidos.append(p)
 		r.append(id)
@@ -1041,7 +1054,7 @@ func _novos_pedidos() -> Array[String]:
 
 func _lembrar(item: String) -> void:
 	_recentes.append(item)
-	if _recentes.size() > 6:
+	if _recentes.size() > RECENTES:
 		_recentes.pop_front()
 
 
@@ -1169,7 +1182,7 @@ func de_dados(d: Variant) -> void:
 	for x in _lista(d.get("cartas"), CARTAS):
 		if (_ajustes.morador(str(x.get("de"))) != null or str(x.get("de")) == DA_CIDADE) and x.get("qual") is String:
 			cartas.append({de = str(x.de), qual = x.qual, dia = Mundo.numero(x.get("dia"), 1), lida = _sim(x.get("lida")), brinde = _itens(x.get("brinde"))})
-	for x in _lista(d.get("loja"), 12):
+	for x in _lista(d.get("loja"), LOJA):
 		var tipo := str(x.get("tipo"))
 		var id := str(x.get("id"))
 		if (tipo == "construcao" and _ajustes.construcao(id) != null) or (tipo == "roupa" and _ajustes.roupa(id) != null) or (tipo == "semente" and _ajustes.cultivo(id) != null):
@@ -1196,7 +1209,7 @@ func de_dados(d: Variant) -> void:
 	_vendidos = clampi(Mundo.numero(d.get("vendidos")), 0, FEIRA)
 	_entregues = maxi(0, Mundo.numero(d.get("entregues")))
 	if d.get("recentes") is Array:
-		_recentes = d.recentes.filter(func(x: Variant) -> bool: return x is String and _ajustes.itens().has(x)).slice(0, 6)
+		_recentes = d.recentes.filter(func(x: Variant) -> bool: return x is String and _ajustes.itens().has(x)).slice(-RECENTES)
 
 
 func _vizinho_de_dados(id: String, x: Dictionary) -> void:
