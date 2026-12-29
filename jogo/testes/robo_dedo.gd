@@ -677,6 +677,10 @@ func _cuidar(quero: Array[StringName] = [Mira.COLHER, Mira.REGAR, Mira.PLANTAR],
 		_segurar_botao()
 		if not await _ate(func() -> bool: return Mira.acao_em(m, alvo, jogo.na_mao) != antes or _direcional() == null, 90):
 			_largar_botao()
+			if _botao_grande() in ["Pegar", "Abastecer", "Consertar"]:      # a maquina do lado tomou a vez: resolve e volta
+				await _calma()
+				await _agir()
+				continue
 			_falhou("segurei \"%s\" no canteiro %s e nada mudou" % [_botao_grande(), alvo])
 			break
 		fez += 1
@@ -1186,23 +1190,35 @@ func _rotina(planta := "", dorme := true) -> void:
 
 
 ## Passa em cada maquina que tem o que pegar ou que aceita o que ele carrega. Rachada, conserta antes.
-## `fome`: maquinas que hoje ficam sem comer, porque o que elas gastariam tem outro destino.
-func _girar_maquinas(espera := 0, fome: Array[String] = []) -> void:
+## `guarda` {item: quantos}: o que tem outro destino, e por isso nao vai para dentro de maquina nenhuma.
+func _girar_maquinas(espera := 0, guarda := {}) -> void:
 	var m: Mundo = jogo.mundo
 	var fim := relogio + espera
 	while not desistiu and _direcional() != null:
-		for q: Vector2i in m.obras.feitas.keys():
+		var quais := m.obras.feitas.keys()          # bicho com fome primeiro: moinho e forno comem o que sobrar
+		quais.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _pressa(a) < _pressa(b))
+		for q: Vector2i in quais:
 			var o := m.obras.em(q)
 			for vez in 2:
 				var acao := m.acao_na_obra(o)
 				if acao == &"consertar":
 					await _consertar(o)
-				elif m.producao.e_maquina(o) and (acao == &"pegar" or (acao == &"abastecer" and o.id not in fome)):
+				elif m.producao.e_maquina(o) and (acao == &"pegar" or (acao == &"abastecer" and not _come_o_guardado(o, guarda))):
 					await _na_obra(o, "Pegar|Abastecer")
 		var trabalha := m.producao.maquinas().any(func(o: Dictionary) -> bool: return o.receita >= 0 or not o.saida.is_empty())
 		if relogio >= fim or not trabalha or m.relogio.parte() > 0.7:
 			break
 		await _quadros(60)
+
+
+func _pressa(q: Vector2i) -> int:
+	return 0 if jogo.mundo.obras.feitas[q].id in ["galinheiro", "curral", "ovelheiro"] else 1
+
+
+func _come_o_guardado(o: Dictionary, guarda: Dictionary) -> bool:
+	var m: Mundo = jogo.mundo
+	var vai := m.producao.para_por(o, m.economia.mochila)
+	return vai.keys().any(func(i: String) -> bool: return guarda.has(i) and m.economia.total(i) - int(vai[i]) < int(guarda[i]))
 
 
 func _consertar(o: Dictionary) -> bool:
