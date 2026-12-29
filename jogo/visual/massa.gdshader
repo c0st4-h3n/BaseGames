@@ -5,6 +5,7 @@ render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_back;
 
 global uniform float pose;
 global uniform float massa_mexida;
+global uniform vec2 quem;                       // x e z de quem joga, trocado a cada pose (visual/cenario.gd)
 uniform sampler2D relevo : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D fendas : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float forca_relevo : hint_range(0.0, 2.0) = 0.8;
@@ -22,6 +23,9 @@ instance uniform float aperta = 1.0;
 instance uniform float festa = 0.0;
 instance uniform vec4 bordas = vec4(-10000.0, 10000.0, -10000.0, 10000.0); // x e z de onde a onda sai: esquerda, direita, cima, baixo
 instance uniform float passo = 1.5;                                        // poses que ela leva em cada metro
+
+// 1 nas arvores: a que fica entre a camera e a pessoa se abaixa, como massa apertada pela mao, e levanta quando ela sai de tras.
+instance uniform float cede : hint_range(0.0, 1.0) = 0.0;
 
 const float NASCE[9] = float[](0.35, 0.95, 1.42, 1.12, 0.80, 1.10, 0.95, 1.03, 1.0);
 const float SOME[4] = float[](1.0, 1.18, 0.55, 0.22);
@@ -59,6 +63,11 @@ void vertex() {
 	if (alto != 1.0) {
 		VERTEX.y *= alto;
 		VERTEX.xz *= largo * inversesqrt(max(alto, 0.4));
+	}
+	if (cede > 0.0) {
+		vec2 d = MODEL_MATRIX[3].xz - quem;
+		float tapa = (1.0 - smoothstep(1.1, 2.1, abs(d.x))) * smoothstep(0.1, 0.7, d.y) * (1.0 - smoothstep(2.6, 3.8, d.y));
+		VERTEX *= vec3(1.0 - 0.16 * tapa, 1.0 - 0.68 * tapa, 1.0 - 0.16 * tapa);
 	}
 	float ferve = vivo * massa_mexida;
 	if (ferve > 0.0) {

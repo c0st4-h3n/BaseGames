@@ -1040,6 +1040,7 @@ func _pesquisar(id: String) -> bool:
 # ------------------------------------------------------------------ a cabeca de quem joga pela primeira vez
 
 const MANDA := [                                ## o que a dica pede, do pedaco mais certo para o mais geral
+	["vá até lá e converse", &"conversar"],
 	["toque na semente", &"semente"], ["toque na enxada", &"enxada"], ["abrir canteiros", &"cavar"], ["a enxada abre mais", &"enxada"],
 	["compre mais terra", &"terra"], ["toque no martelo", &"martelo"], ["escolha o lugar da casa", &"martelo"], ["ponha a banca", &"martelo"], ["ela está no martelo", &"martelo"],
 	["segure o botão grande, à direita", &"roca"], ["plante", &"roca"], ["regue", &"roca"], ["colha", &"roca"], ["falta regar", &"roca"], ["pode dormir", &"dormir"],
@@ -1163,6 +1164,9 @@ func _obedecer(frase: String) -> bool:
 			await _ate(func() -> bool: return jogo.cenario.festejando(), 120)
 			return await _ate(func() -> bool: return not jogo.cenario.festejando(), 900)
 		&"ligar": return (m.economia.moedas >= m.ajustes.construcao("esteira").preco or m.economia.pecas.get("esteira", 0) > 0) and await _ligar_as_maquinas()
+		&"conversar":
+			await _receber(m.vila.esperando, Vector2i(12, 14))
+			return m.vila.esperando == ""
 		&"mesa": return await _por_na_mesa(6) > 0
 		&"banca": return await _pegar_da_banca()
 	return false
@@ -1405,6 +1409,23 @@ func _chamar(id: String, botao := "Conversar") -> bool:
 				await _quadros(20)
 				return c.id == id or _falhou("fui falar com %s e abriu a conversa de %s" % [id, c.id])
 	return _falhou("não consegui falar com %s: está em %s, o botão diz \"%s\"" % [id, v.onde(id), _botao_grande()])
+
+
+## Alguem no portao: com a rua viva, vai la conversar e escolhe o lugar pela conversa. Sem ela, pelo martelo, como a dica manda.
+func _receber(id: String, perto: Vector2i) -> void:
+	var c: PainelConversa = jogo.telas[&"conversa"]
+	var casa := "casa_" + id
+	var q := _vaga(casa, perto)
+	if _tem_rua() and await _chamar(id):
+		_certo(not (await _ouvir_falas()).is_empty(), "%s se apresenta no portão" % id)
+		_certo(c.botoes.has(&"lugar"), "a conversa no portão oferece escolher o lugar")
+		if not c.botoes.has(&"lugar"):
+			return
+		await _aperte_este(c.botoes[&"lugar"])
+		await _quadros(30)
+		_certo(jogo.construir.aberto and jogo.construir.id == casa, "o botão abre o chão já com a casa na mão")
+	await _construir(casa, q)
+	await _fechar_tela()
 
 
 ## Le tudo que o vizinho fala, tocando no balao para passar, ate as escolhas aparecerem. Devolve as frases.

@@ -106,6 +106,30 @@ func teste_nada_some_na_bagunca() -> void:
 	_certo(true, "")
 
 
+## Faltou moeda no meio da obra: a linha pela metade nao pode levar a colheita embora. O produto espera na maquina, e anda quando a linha chega.
+func teste_esteira_pela_metade_nao_puxa() -> void:
+	_novo()
+	_certo(m.construir("moinho", Vector2i(17, 7)) and m.construir("forno", Vector2i(23, 7)), "maquinas")
+	_linha([Vector2i(15, 8), Vector2i(16, 8)], 0)
+	_linha([Vector2i(19, 8), Vector2i(20, 8)], 0)
+	m.economia.caixote.milho = 6
+	_passos(3000)
+	var moinho := m.obras.em(Vector2i(17, 7))
+	_certo(m.obras.todas("esteira").all(func(o: Dictionary) -> bool: return o.itens.is_empty()), "nada ficou parado na esteira")
+	_igual(m.acao_na_obra(moinho), &"pegar", "o fuba esta no moinho, para pegar")
+	var fez: int = moinho.saida.fuba
+	_certo(fez > 0 and m.pegar(moinho.q) == fez and m.economia.mochila.fuba == fez, "e a pessoa pega")
+	m.economia.caixote.milho = 6
+	_linha([Vector2i(21, 8), Vector2i(22, 8)], 0)
+	_passos(3000)
+	_certo(m.obras.em(Vector2i(23, 7)).saida.get("broa", 0) > 0, "completou a linha: o fuba anda e vira broa")
+	# em roda, sem chegar a nada, tambem nao puxa
+	_novo()
+	m.construir("moinho", Vector2i(17, 7))
+	_linha([Vector2i(19, 8), Vector2i(20, 8), Vector2i(20, 9), Vector2i(19, 9)], 3)
+	_certo(not m.producao.tem_saida(Vector2i(17, 7)), "esteira em roda nao leva a lugar nenhum")
+
+
 func teste_curvas_e_lados() -> void:
 	_novo()
 	_linha([Vector2i(5, 5), Vector2i(6, 5), Vector2i(6, 6), Vector2i(6, 7)], 1)
