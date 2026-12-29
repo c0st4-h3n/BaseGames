@@ -986,6 +986,7 @@ func festejar(id: String, para: Vector2) -> void:
 		v.fila.push_front({faz = &"virar", giro = atan2(d.x, d.y)})
 		if faz == &"ficar":
 			v.fila.insert(2, {faz = &"virar", giro = antes})
+	vv.sei[id].parte_em = maxi(vv.sei[id].parte_em, vv.batidas() + 50)     # a rotina espera ele acabar
 	vv.balao(id, &"brilho", 30)
 
 

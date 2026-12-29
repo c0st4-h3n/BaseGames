@@ -518,7 +518,7 @@ func teste_terra_revive() -> void:
 		for id: String in esperados:
 			if _gesto(vv.gente[id]) == &"comemorar":
 				viram[id] = true
-	_igual(viram.size(), esperados.size(), "todos comemoram: %s de %s" % [viram.keys(), esperados])
+	_igual(viram.size(), esperados.size(), "todos comemoram, faltou %s" % [esperados.filter(func(id: String) -> bool: return not viram.has(id)).map(func(id: String) -> Array: return [id, vv.gente[id].fila, vv.sei[id].dentro, vv.sei[id].chave])])
 	_certo(vv._festejam.is_empty(), "e acabou")
 	_fechar()
 
