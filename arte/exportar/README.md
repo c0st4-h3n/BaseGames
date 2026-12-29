@@ -43,6 +43,7 @@ python folha.py cena --mapa fazenda --alvo 2,1                      # o mapa jog
 | `defesas.py` | Isca, esguicho e jato; e `defesas.json` |
 | `ressecados.py` | Casca, Poeira e Grandão com os 4 chapéus; e `poeira.json`, `grandao.json`. `conferir_criacao.py` confere os três |
 | `casas.py`, `estacoes.py` | As 12 casas, a praça, o quarto, as árvores por estação e a terra seca; `conferir_casas.py` confere |
+| `enfeites.py`, `moveis.py` | Os 57 enfeites e caminhos e os 18 móveis; e `enfeites.json` com cor de fábrica, luz e o que se mexe. `conferir_enfeites.py` confere |
 | `plantas.py`, `itens.py` | As 9 plantas novas em todas as idades, o que se colhe e os itens da esteira; `conferir_plantas.py` confere os dois |
 | `mapa.py` | O mapa jogável de 32 x 24 m, `fazenda.json`. Não precisa do Blender e roda na hora |
 | `icone.py` | Os quatro ícones em `jogo/icone*.png`, renderizados no Blender com o modelo cheio, não com a malha do jogo |
