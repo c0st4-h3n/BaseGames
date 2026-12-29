@@ -65,9 +65,9 @@ const MAPA = (() => {
     { id: 'raspada', nome: 'Estrada Raspada', tipo: 'apagada', larg: 1.3, p: [[10, 74], [62, 104], [124, 112], [180, 152], [238, 182], [262, 192]] },
     { id: 'larga', nome: 'Estrada Raspada', tipo: 'apagada', larg: 2.1, p: [[262, 192], [304, 128], [296, 60], [322, -8], [298, -70], [280, -142]] },
     { id: 'dique', nome: 'O Dique', tipo: 'trilha', larg: 1.3, p: [[-326, 186], [-300, 246], [-226, 268], [-160, 330], [-80, 346], [-14, 366], [34, 340]] },
-    { id: 'lenha', nome: 'Vereda da Lenha', tipo: 'trilha', larg: 1.1, p: [[-94, -62], [-150, -70], [-214, -98], [-262, -170], [-268, -262], [-240, -352], [-186, -400], [-142, -414]] },
+    { id: 'lenha', nome: 'Vereda da Lenha', tipo: 'trilha', larg: 1.1, p: [[-94, -62], [-150, -70], [-206, -94], [-213, -134], [-258, -174], [-268, -262], [-240, -352], [-186, -400], [-142, -414]] },
     { id: 'cera', nome: 'Vereda da Cera', tipo: 'trilha', larg: 1.1, p: [[58, -190], [6, -214], [-32, -280], [-58, -356], [-104, -404], [-142, -414]] },
-    { id: 'moinho', nome: 'Vereda do Moinho', tipo: 'trilha', larg: 1.1, p: [[-80, 34], [-104, 86], [-92, 128], [-46, 156], [-12, 128]] }
+    { id: 'moinho', nome: 'Vereda do Moinho', tipo: 'trilha', larg: 1.1, p: [[-80, 34], [-90, 78], [-79, 112], [-78, 142], [-46, 156], [-12, 128]] }
   ];
   const HC = 16, malhaE = new Map(), PASSO = 3;
   for (const e of ESTRADAS) {                             // curva de Catmull-Rom com um ponto a cada 3 m, espalhada numa malha de busca
@@ -126,7 +126,9 @@ const MAPA = (() => {
   const lista = []; let lx = 1e9, lz = 1e9; function chao(x, z, o = {}) {
     semLugar(x, z, o); const cx = Math.floor(x / 24), cz = Math.floor(z / 24); if (cx !== lx || cz !== lz) { lx = cx; lz = cz; lugares((cx + .5) * 24, (cz + .5) * 24, 56, lista); } o.lugar = null;
     if (o.w < 1) for (const q of lista) { const d = Math.hypot(x - q.x, z - q.z); if (d > q.r + 9) continue; const k = 1 - sm(q.r, q.r + 9, d), y = alturaL(q); o.h = lerp(o.h, y + (ruido(x / 5, z / 5, 320) - .5) * .12, k); if (d < q.r + 1.5) o.lugar = q; o.t = Math.max(o.t, (1 - sm(q.r * .5, q.r * .95, d + (ruido(x / 2.4, z / 2.4, 330) - .5) * 3)) * (q.solto ? .55 : .8)); }
-    const p = o.p; let r = 0, g = 0, b = 0, k = 0; for (const n of IDT) { const v = p[n]; if (v < .004) continue; const c = TERRAS[n].cor; r += c[0] * v; g += c[1] * v; b += c[2] * v; k += TERRAS[n].pedra * v; } const u = .86 + .28 * fbm(x / 17, z / 17, 2, 340); if (o.sitio) { const w = o.w * (o.sitio === 'coutada' ? 1 : o.urb); r = lerp(r, 1, w); g = lerp(g, .97, w); b = lerp(b, 1, w); } o.r = r * u; o.g = g * u; o.b = b * u; o.rocha = k; return o;
+    const p = o.p; let r = 0, g = 0, b = 0, k = 0; for (const n of IDT) { const v = p[n]; if (v < .004) continue; const c = TERRAS[n].cor; r += c[0] * v; g += c[1] * v; b += c[2] * v; k += TERRAS[n].pedra * v; } const u = .86 + .28 * fbm(x / 17, z / 17, 2, 340); if (o.sitio) { const w = o.w * (o.sitio === 'coutada' ? 1 : o.urb); r = lerp(r, 1, w); g = lerp(g, .97, w); b = lerp(b, 1, w); }
+    if (o.e && o.w < 1) { const q = o.e, l = q.larg, d = o.ed + (ruido(x / 2.1, z / 2.1, 300) - .5) * 1.1, f = (q.tipo === 'talha' ? 1 : q.tipo === 'trilha' ? .75 : .4) * (1 - o.w), k = (1 - sm(l * .7, l * 1.2, d)) * f, m = (1 - sm(l * 1.4, l * 1.4 + 2.2, d)) * f * (1 - k) * .36, c = q.id === 'solar' ? [1.62, 1.52, 1.4] : [1.5, 1.34, 1.06]; r *= lerp(1, c[0], k) * (1 - m); g *= lerp(1, c[1], k) * (1 - m); b *= lerp(1, c[2], k) * (1 - m); }      // terra batida clara, beirada escura: a estrada se lê de longe
+    o.r = r * u; o.g = g * u; o.b = b * u; o.rocha = k; return o;
   }
   const oA = {}, altura = (x, z) => chao(x, z, oA).h;
   /* está dentro da cerca de uma área? (contorno) */

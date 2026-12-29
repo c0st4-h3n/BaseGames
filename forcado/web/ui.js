@@ -260,7 +260,7 @@ const UI = (() => {
     liga(o, 'button', (e, i) => responde(i)); $('#fala .dito').textContent = ''; $('#fala .falta').textContent = txt; vis($('#fala .segue'), false); q.f?.(); if (q.g) conv.n?.gesto?.(q.g); else if (!nar) conv.n?.diz?.(txt); if (J.calmo) completa();
   }
   function digita(d) {
-    if (!conv?.txt && !conv?.q) return; if ((conv.espera -= d) > 0) return; const t = conv.txt; if (conv.k >= t.length) { if (!conv.pronto) termina(); return; } conv.ate += d * 46; let mudou = false;
+    if (!conv?.txt && !conv?.q) return; if ((conv.espera -= d) > 0) return; const t = conv.txt; if (conv.k >= t.length) { if (!conv.pronto) termina(); return; } conv.ate += d * 30; let mudou = false;
     while (conv.ate >= 1 && conv.k < t.length) { const c = t[conv.k++]; conv.ate -= 1; mudou = true; if (/[.!?…]/.test(c) && !/[.!?…]/.test(t[conv.k] ?? '')) { conv.espera = .2; break; } if (/[,:;]/.test(c)) { conv.espera = .08; break; } }
     if (mudou) { $('#fala .dito').textContent = t.slice(0, conv.k); $('#fala .falta').textContent = t.slice(conv.k); if (!conv.nar && (conv.sopro = (conv.sopro ?? 0) + 1) % 2) HIST.voz(conv.quem); } if (conv.k >= t.length) termina();
   }
