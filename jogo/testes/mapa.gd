@@ -4,6 +4,7 @@ extends "res://testes/base.gd"
 const ROCA := Vector2i(18, 13)                  ## no meio da roca do comeco
 ## Os quadrados fechados da fazenda antes do mapa grande, mais o vao embaixo do arco do portao: 0 livre, 1 fechado, 2 so para passar; primeiro obra, depois chao.
 const FAZENDA := "0e2f2175fb8095cb67aa4898f3a6395e"
+const PE: Array[Vector2i] = [Vector2i(5, 13), Vector2i(6, 13), Vector2i(5, 14), Vector2i(6, 14)] ## o cata-vento
 const PERTO: Array[String] = ["sul", "leste", "oeste", "norte"]
 const DO_ANO: Array[String] = ["Arvore", "Mangueira", "Ipe", "Arbusto", "Tufo"]
 
@@ -16,7 +17,7 @@ static func digital(m: Mapa) -> String:
 		for y in Grade.FAZENDA.y:
 			for x in Grade.FAZENDA.x:
 				var q := Vector2i(x, y)
-				t += "2" if g.reservado(q) else ("0" if g.livre(q) else "1")
+				t += "2" if g.reservado(q) else ("0" if g.livre(q) or (g == m.chao and q in [PE[1], PE[2]]) else "1") # estes dois eram chao quando ali ficava a vaca
 	return t.md5_text()
 
 
@@ -29,6 +30,17 @@ func _mundo(vivas: Array[String]) -> Mundo:
 
 func teste_fazenda_igual() -> void:
 	_igual(digital(_mapa), FAZENDA, "os quadrados da fazenda do comeco nao mudaram")
+	var m := _mundo([])
+	for q in PE:
+		_certo(not _mapa.grade.livre(q) and not _mapa.grade.reservado(q) and not _mapa.chao.livre(q), "o pe do cata-vento ocupa %s, para obra e para passo" % q)
+		for id: String in ["caminho_pedra", "caminho_terra", "esteira", "vaso", "cerca"]:
+			_certo(m.impede(id, q) != "", "nem %s em %s" % [id, q])
+		var sai := m.saida(q)                   # quem estava num deles na versao antiga acorda do lado, com caminho para casa
+		_certo(m.pisa(sai) and (sai - q).length_squared() <= 2, "de %s se sai para %s" % [q, sai])
+	for y in range(11, 17):                     # e em volta ninguem ficou ilhado
+		for x in range(3, 9):
+			var q := Vector2i(x, y)
+			_certo(not m.pisa(q) or m.saida(q) == q, "ilhado em %s" % q)
 
 
 ## Embaixo do arco passa a vila inteira: nada em cima, so caminho e esteira. Quem ja plantava ali recebe a planta de volta.

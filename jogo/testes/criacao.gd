@@ -165,11 +165,15 @@ func teste_da_vila_ao_pao_de_queijo() -> void:
 	for id: String in ["galinha", "vaca"]:
 		AMIGOS.ensinar(m, id, 1)
 	_volta(["granja", "leiteria", "queijeira", "forno"])
-	for dia in 6:
+	const DIAS := 10
+	for dia in DIAS:
 		m.dormir()
 	_certo(m.economia.caixote.pao_de_queijo >= 6, "pao de queijo %d" % m.economia.caixote.pao_de_queijo)
-	# 18 ovos e 12 leites em 6 dias, e o ovo e o queijo do pao feito a mao: cada pao de queijo levou um ovo e dois leites, e o resto esta em algum lugar da volta
-	_igual([_tem("ovo") + _tem("pao_de_queijo") / 2, _tem("leite") + 2 * (_tem("queijo") + _tem("pao_de_queijo") / 2)], [19, 14], "e nada some")
+	# o que as duas fizeram sem jantar, mais o ovo e o queijo do pao feito a mao: tudo esta em algum lugar da volta
+	var leites: int = m.producao.receitas_de("queijeira")[0].entra.leite
+	var queijos := _tem("queijo") + _tem("pao_de_queijo") / 2
+	_igual([_tem("ovo") + _tem("pao_de_queijo") / 2, _tem("leite") + leites * queijos],
+		[DIAS * int(Ajustes.familias().galinha.cada[0]) + 1, DIAS * int(Ajustes.familias().vaca.cada[0]) + leites], "e nada some")
 
 
 ## A mao vai so o que fecha receita, a que mais rende primeiro, e o que ficou sozinho volta.

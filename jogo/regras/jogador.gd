@@ -51,6 +51,8 @@ func _ouvir(nome: StringName, d: Dictionary) -> void:
 		&"pesquisou": o = "sabe_" + d.pesquisa
 		&"comprou_terra": o = "terra_%d" % d.total
 		&"reviveu": o = "viva_" + d.terra
+		&"chamou": o = "chamou_" + d.terra
+		&"cresceu": o = "familia_%s_%d" % [d.morador, d.quantos]
 		&"produziu": o = "fez_" + d.item
 		&"colheu": o = "colheu_" + d.cultivo
 		&"vendeu": vendas[d.cultivo] = vendas.get(d.cultivo, 0) + d.ganho
@@ -110,6 +112,7 @@ func _conviver() -> void:
 			break
 	for id in m.vila.presentes():
 		_guardar_para(m.vila.proxima_obra(id).get("custa", {}))
+	viz.limite = m.ajustes.dia * foco * 0.4     # quem tem pouco tempo tambem planta
 	viz.dia()
 	_gastar(minf(viz.segundos, _tempo))
 
@@ -364,8 +367,8 @@ func _limpar() -> void:
 			for terra: String in m.terras.vivas.keys():
 				var servem := m.objetos.em(terra).filter(func(k: Vector2i) -> bool: return m.objetos.lista[k].da.has(item))
 				_bater_em(servem, int(pede[item]), item)
-				for k: Vector2i in servem:      # o que e grande, com o Joao: tres por dia
-					if m.objetos.marcados.size() < Empreitada.FITAS and not m.pode_golpear(k) and m.pode_marcar(k) and not m.objetos.marcados.has(k):
+				for k: Vector2i in servem:      # o que e grande, com o Joao: tres por dia, e sem gastar o dia da pessoa
+					if m.economia.total(item) < pede[item] and m.objetos.marcados.size() < Empreitada.FITAS and m.pode_marcar(k) and not m.objetos.marcados.has(k):
 						m.marcar(k)
 
 
@@ -404,15 +407,17 @@ func _progredir() -> void:
 		return
 	while (cru or m.obras.todas("forno").size() > 0) and m.pode_comprar_terra() and m.economia.moedas > m.preco_da_terra() + 60 + 4 * m.economia.terra:
 		m.comprar_terra()
+	var primeira := m.lote() == 0 and m.terras.vivas.size() + m.terras.em_obra.size() == 1 and m.vila.chegou(Empreitada.QUEM)
 	if m.lote() == 0:
 		for id in m.terras.todas():
-			if m.por_que_nao_chamar(id) == "" and m.economia.moedas > int(m.terras.dados(id).preco) + 100 + 6 * m.economia.terra:
+			var sobra := 60 if primeira else 100 + 6 * m.economia.terra
+			if m.por_que_nao_chamar(id) == "" and m.economia.moedas > int(m.terras.dados(id).preco) + sobra:
 				m.chamar(id)
 				break
-	for id in m.vila.presentes():
-		if m.por_que_nao_aumentar(id) == "" and m.economia.moedas > int(m.vila.proxima_obra(id).moedas) + 60 + 4 * m.economia.terra:
+	for id in m.vila.presentes():               # a primeira terra vem antes: dela sai a madeira
+		if m.terras.vivas.size() + m.terras.em_obra.size() > 1 and m.por_que_nao_aumentar(id) == "" and m.economia.moedas > int(m.vila.proxima_obra(id).moedas) + 60 + 4 * m.economia.terra:
 			m.aumentar(id)
-	if enfeita:
+	if enfeita and not primeira:                # a dica manda juntar para a primeira terra
 		_enfeitar()
 
 
