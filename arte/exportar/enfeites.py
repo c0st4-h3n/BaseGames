@@ -645,7 +645,7 @@ def fogueira_fogo(pose):
 def vela_abobora(m):
     """Sorri de noite: tampa torta, vela dentro e uma aboborinha de companhia."""
     P2 = ((0, .02), (.22, .0), (.335, .085), (.383, .22), (.365, .35), (.300, .455), (.215, .512), (.185, .502)); g = 9; n = g * 4; C = (-.05, .03, 0); v = [(C[0], C[1], .0)]; t = []
-    raio = lambda r, i: r * (.86 + .17 * abs(math.sin(math.pi * (i + .5) / 4 + math.pi / 4)) ** .7)
+    raio = lambda r, i: r * (.90 + .13 * abs(math.sin(math.pi * (i + .5) / 4 + math.pi / 4)) ** .7)
     for r, z in P2[1:]: v += [(C[0] + raio(r, i) * math.cos(2 * math.pi * (i + .5) / n - math.pi / 2), C[1] + raio(r, i) * math.sin(2 * math.pi * (i + .5) / n - math.pi / 2), z) for i in range(n)]
     for q in range(len(P2) - 2): a, b = 1 + q * n, 1 + (q + 1) * n; t += [k for i in range(n) for j in [(i + 1) % n] for k in ((a + i, a + j, b + j), (a + i, b + j, b + i))]
     malha(v, t, 'laranja', 'abobora'); leque([(C[0] + .205 * math.cos(w), C[1] + .205 * math.sin(w), .497) for w in np.arange(9) * 2 * math.pi / 9], (C[0], C[1], .490), 'lume', 'dentro'); T_ = onde((C[0] + .030, C[1] + .055, .545), -12, 9, 20)
@@ -758,7 +758,8 @@ def galo_de_frente(m):
     """Galo gordo em cima da flecha, olhando para -Y."""
     palito([(0, .36, .05), (0, -.32, .05)], .016, .016, 'noite', 4); leque([(-.07, -.30, .05), (0, -.46, .05), (.07, -.30, .05)][::-1], (0, -.36, .082), 'moeda_luz', 'ponta'); leque([(-.07, -.30, .05), (0, -.46, .05), (.07, -.30, .05)], (0, -.36, .018), 'moeda_luz', 'ponta'); leque([(-.05, .27, .05), (.05, .27, .05), (.07, .40, .05), (0, .36, .05), (-.07, .40, .05)], (0, .33, .075), 'moeda_luz', 'pena', dupla=True)
     b = m('tinge', 0); b.bola(.150, (0, .02, .245), (.80, 1.20, 1.0), irr=0).membro((0, -.09, .30), (0, -.155, .47), .098, .070, segs=8); m.fim()
-    for i, (y, z, h) in enumerate(((.13, .28, .30), (.155, .25, .23), (.165, .21, .15))): fronde((0, y, z), 90, .17 + .01 * i, .055, h * 1.9, h * 1.15, ('tinge2', 'tinge', 'tinge2')[i], 2, .95, .5)
+    grao((0, .150, .265), .075, 'tinge', (.9, 1, 1.15))
+    for i, (y, z, h) in enumerate(((.13, .28, .30), (.155, .25, .23), (.165, .21, .15))): fronde((0, y, z), (90, 66, 114)[i], .17 + .01 * i, .055, h * 1.9, h * 1.15, ('tinge2', 'tinge', 'tinge2')[i], 2, .95, .5)
     for y, z, r in ((-.125, .555, .034), (-.165, .565, .040), (-.205, .545, .032)): grao((0, y, z), r, 'rubro', (.7, 1, 1.15))
     grao((0, -.225, .425), .026, 'rubro', (.8, .9, 1.4)); palito([(0, -.215, .470), (0, -.290, .455)], .028, .005, 'ouro', 4)
     for s in (-1, 1): grao((s * .058, -.180, .490), .016, 'olho'); leque([(s * .115, -.06, .27), (s * .118, .06, .31), (s * .095, .17, .27), (s * .112, .06, .185)][::-s], (s * .142, .05, .255), 'tinge2', 'asa'); palito([(s * .045, .02, .12), (s * .040, .02, .05)], .014, .014, 'ouro', 3, ponta=False)
@@ -783,8 +784,8 @@ def casinha_passaro(m):
     capim((.15, -.10, .01), 'mata2', 4, .045, .13); flor((-.12, -.12, .08), 'petala', .065, 35, -15)
 
 
-def pedestal(m, w, h, y=0.):
-    m('pedra3', .025).caixa((w, w * .92, .10), (0, y, .05)).caixa((w * .84, w * .77, h - .10), (0, y, .05 + h / 2)).caixa((w * .95, w * .87, .07), (0, y, h))
+def pedestal(m, w, h, y=0., meio=True):
+    g = m('pedra3', .025); g.caixa((w, w * .92, .10), (0, y, .05)).caixa((w * .95, w * .87, .07 if meio else h - .05), (0, y, h if meio else (h + .10) / 2)); meio and g.caixa((w * .84, w * .77, h - .10), (0, y, .05 + h / 2))
 
 
 def estatua_capivara(m):
@@ -798,15 +799,15 @@ def ressecado(m, M, c1, c2, risco, bracos, pernas):
     """Boneco dos Ressecados em outra massa (pedra, ouro). `bracos` e `pernas` = onde cada mao e cada pe esta."""
     g, d = m(c1, 0), m(c2, 0); g.bola(.200, (0, 0, 0), (1.06, .94, 1.0), M=M, irr=.045); d.bola(.082, (.115, .035, .165), M=M, irr=.10).bola(.066, (-.090, .015, .185), M=M, irr=.10)
     for s, q, f in zip((-1, 1), bracos, pernas): g.membro((s * .15, -.02, .03), q, .040, .046, segs=6, M=M).membro((s * .08, .0, -.13), f, .055, .050, segs=6, M=M); d.bola(.064, q, M=M, irr=.06).bola(.066, f, (1, 1.2, .85), M=M, irr=.05)
-    for s in (-1, 1): grao((s * .074, -.176, .022), .040, risco, (1, .5, 1.05), M); palito([(s * .025, -.198, .062), (s * .125, -.160, .098)], .013, .013, risco, 4, M)
-    q = [(x, -.196 + abs(x) * .16, -.068 - (.016 if i % 2 else 0)) for i, x in enumerate((-.062, -.031, 0, .031, .062))]; palito(q, .010, .010, risco, 3, M)
+    for s in (-1, 1): grao((s * .074, -.176, .022), .040, risco, (1, .5, 1.05), M); palito([(s * .025, -.186, .062), (s * .122, -.146, .098)], .013, .013, risco, 4, M)
+    q = [(x, -.183 + abs(x) * .20, -.068 - (.016 if i % 2 else 0)) for i, x in enumerate((-.062, -.031, 0, .031, .062))]; palito(q, .010, .010, risco, 3, M)
 
 
 def estatua_farelo(m):
     """Farelo de pedra, de maos para o alto, com um ninho na cabeca. Ele odeia o ninho."""
-    pedestal(m, .74, .22); M = onde((0, .02, .53), -10, 0, 0, 1.18); ressecado(m, M, 'pedra', 'pedra3', 'noite', ((-.265, -.05, .165), (.265, -.05, .165)), ((-.085, -.03, -.200), (.085, -.03, -.200))); m.fim(); N = onde((.0, .02, .765), -6, 0, 10)
+    pedestal(m, .74, .22, meio=False); M = onde((0, .02, .53), -10, 0, 0, 1.18); ressecado(m, M, 'pedra', 'pedra3', 'noite', ((-.265, -.05, .165), (.265, -.05, .165)), ((-.085, -.03, -.200), (.085, -.03, -.200))); m.fim(); N = onde((.0, .02, .765), -6, 0, 10)
     anel(((.075, -.03), (.135, .02), (.125, .065), (.075, .035)), 'palha', 9, N, tons=(1, .84)); disco(.090, .030, 'couro', 9, N); passarinho(N @ onde((-.02, .0, .02), 0, 0, 18, 1.25), 'petala', 'leite'); [grao((x, y, .055), .030, 'leite', (.85, .85, 1.1), N) for x, y in ((.070, -.045), (.078, .025))]
-    placa((.30, .10, .018), 'ouro', onde((0, -.288, .125), 90), .3); [placa((l, .015, .006), 'casca2', onde((0, -.306, .125 + z), 90), .1) for z, l in ((.017, .20), (-.015, .14))]; monte((-.27, -.20, .24), .09, .08, .035, 'musgo', 6); capim((.36, -.34, 0), 'mata2', 3, .045, .14); capim((-.38, -.30, 0), 'mata', 4, .045, .13, 30); [grao((x, y, .02), r, 'pedra3') for x, y, r in ((.20, -.40, .035), (.10, -.43, .022))]
+    placa((.30, .10, .018), 'ouro', onde((0, -.288, .125), 90), .3); [placa((l, .015, .006), 'casca2', onde((0, -.306, .125 + z), 90), .1) for z, l in ((.017, .20), (-.015, .14))]; monte((-.27, -.20, .24), .09, .08, .035, 'musgo', 6); capim((.36, -.34, 0), 'mata2', 3, .045, .14); capim((-.38, -.30, 0), 'mata', 3, .045, .13, 30)
 
 
 def sapo_pedra(m):
@@ -951,7 +952,7 @@ def pilha_lenha(m):
     for l, (z, xs, r) in enumerate(((.095, (-.30, -.10, .10, .30), .100), (.265, (-.20, .0, .20), .100), (.430, (-.10, .10), .098), (.585, (0,), .092))):
         for x in xs:
             f = r * rn.uniform(.92, 1.03); y0, y1 = -.31 - rn.uniform(0, .05), .27 + rn.uniform(0, .05); a0 = rn.random(); q = [(x + f * (1 + .06 * math.sin(3 * w + k)) * math.cos(w), z + f * (1 + .06 * math.sin(3 * w + k)) * math.sin(w)) for w in np.arange(n) * 2 * math.pi / n + a0]
-            malha([(a, y, b) for y in (y0, y1) for a, b in q], [t for i in range(n) for j in [(i + 1) % n] for t in ((i, n + j, j), (i, n + i, n + j))], ('casca', 'casca2', 'couro')[k % 3], 'tora'); leque([(a, y0 - .001, b) for a, b in q], (x, y0 - .010, z), 'saco' if k % 2 else 'grao', 'corte'); leque([(x + (a - x) * .5, y0 - .010, z + (b - z) * .5) for a, b in q], (x, y0 - .014, z), 'couro', 'anel'); k += 1
+            malha([(a, y, b) for y in (y0, y1) for a, b in q], [t for i in range(n) for j in [(i + 1) % n] for t in ((i, n + j, j), (i, n + i, n + j))], ('casca', 'casca2', 'couro')[k % 3], 'tora'); leque([(a, y0 - .001, b) for a, b in q], (x, y0 - .010, z), 'saco' if k % 2 else 'grao', 'corte'); leque([(x + (a - x) * .5, y0 - .010, z + (b - z) * .5) for a, b in q], (x, y0 - .014, z), 'couro', 'anel'); leque([(a, y1, b) for a, b in q][::-1], (x, y1 + .012, z), 'grao', 'corte'); k += 1
     for s in (-1, 1): palito([(s * .43, -.17, -.01), (s * .425, -.17, .50)], .034, .032, 'madeira2', 5); palito([(s * .43, .17, -.01), (s * .425, .17, .50)], .034, .032, 'madeira2', 5)
     pts = [(-.375, .245), (-.300, .335), (-.200, .490), (-.103, .645), (0, .700), (.103, .645), (.200, .490), (.300, .335), (.375, .245)]      # cachecol listrado por cima da pilha
     for i, (a, b) in enumerate(zip(pts, pts[1:])): malha([(a[0], -.20, a[1] + .012), (b[0], -.20, b[1] + .012), (b[0], -.03, b[1] + .012), (a[0], -.03, a[1] + .012)], [(0, 1, 2), (0, 2, 3)], 'azul' if i % 2 else 'amarelo', 'cachecol')
