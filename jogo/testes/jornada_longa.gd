@@ -520,13 +520,27 @@ func teste_terra() -> void:
 	_certo(m.terras.vivas.has("sul"), "a terra reviveu")
 	_certo(_le("voltou a viver"), "e a tela comemora: %s" % [_escrito()])
 	await _foto("reviveu")
-	await _aperte("Que bonito!")
-	await _quadros(20)
+	await _aperte("Quero ver!")
+	_certo(await _ate(func() -> bool: return jogo.cenario.festejando(), 120), "a festa da terra começa")
+	_certo(not _com_tela(), "o caderno fechou sozinho para a pessoa ver")
+	var hora: int = m.relogio.passos
+	var de := relogio
+	await _quadros(60)
+	await _foto("a festa da terra")
+	var meio := Grade.centro(m.terras.area("sul").get_center())
+	_certo(jogo.ambiente.camera.is_position_in_frustum(Vector3(meio.x, 0.0, meio.y)), "a câmera olha para a terra nova")
+	_certo(await _ate(func() -> bool: return not jogo.cenario.festejando(), 900), "e a festa acaba")
+	_igual(m.relogio.passos, hora, "o dia não anda durante a festa")
+	print("       a festa da terra dura %.1f s" % ((relogio - de) / 60.0))
+	await _quadros(40)
+	_certo(_direcional() != null and jogo.hud._construir.is_visible_in_tree(), "e os controles voltam")
 	# construir la
-	if _tem_botao("Construir aqui"):
-		await _aperte("Construir aqui")
-		await _quadros(40)
-		_certo(jogo.construir.aberto, "o botão leva direto para construir")
+	pag = await _abrir_terras()
+	await _aperte_este(pag.pedacos["sul"])
+	await _quadros(10)
+	await _aperte("Construir aqui")
+	await _quadros(40)
+	_certo(jogo.construir.aberto, "o botão do caderno leva direto para construir")
 	await _foto("construir na terra nova")
 	var q := _vaga("cerca", Vector2i(17, 28))
 	_certo(m.terras.area("sul").has_point(q), "há lugar na terra nova: %s" % q)
@@ -845,6 +859,84 @@ func teste_celular_dedo_nervoso() -> void:
 	await _quadros(60)
 	_igual(_dia(), hoje + 1, "doze toques em Dormir dormem uma noite só")
 	await _acordar(hoje)
+	await _terminar()
+
+
+## Dois dedos, e o dedo que fica na tela quando o telefone toca: ninguem segue andando nem trabalhando sozinho, e as contas fecham.
+func teste_celular_dois_dedos() -> void:
+	await _uma_fazenda_andando()
+	var m: Mundo = jogo.mundo
+	# andando com o polegar esquerdo, o direito abre cada tela
+	for b: Array in [["caderno", jogo.hud._caderno], ["construir", jogo.hud._construir], ["pausa", _achar("figura pausa").c]]:
+		await _ir_ate(Vector2(1.5, 1.0), 0.8)
+		_andar(Vector2(1, 0))
+		await _quadros(20)
+		await _toque(_visto(b[1]).get_center())          # o dedo do direcional continua na tela
+		await _quadros(30)
+		_certo(_com_tela(), "%s abre com o outro dedo no direcional" % b[0])
+		var onde: Vector2 = jogo.heroi.lugar()
+		await _quadros(40)
+		_certo(jogo.heroi.lugar().distance_to(onde) < 0.02, "%s: a pessoa para de andar com a tela aberta" % b[0])
+		_andar(Vector2.ZERO)
+		await _quadros(5)
+		for i in 4:
+			if _com_tela():
+				await _voltar_do_celular()
+		await _quadros(20)
+		onde = jogo.heroi.lugar()
+		await _quadros(60)
+		_certo(jogo.heroi.lugar().distance_to(onde) < 0.02, "%s: e não sai andando sozinha depois de fechar" % b[0])
+		_andar(Vector2(-1, 0))
+		await _quadros(25)
+		_andar(Vector2.ZERO)
+		_certo(jogo.heroi.lugar().distance_to(onde) > 0.3, "%s: e o direcional volta a mandar" % b[0])
+	# o telefone toca com os dois dedos na tela: o sistema nunca conta que eles sairam
+	await _ir_ate(Vector2(1.5, 1.0), 0.8)
+	await _escolher("enxada")
+	_andar(Vector2(1, 0))
+	_segurar_botao()
+	await _quadros(20)
+	await _ligacao(60)
+	var abertos: int = m.cultivos.canteiros.size()
+	var onde: Vector2 = jogo.heroi.lugar()
+	await _quadros(90)
+	_certo(jogo.heroi.lugar().distance_to(onde) < 0.02, "a ligação com o dedo no direcional não deixa a pessoa andando sozinha (andou %.2f)" % jogo.heroi.lugar().distance_to(onde))
+	_igual(m.cultivos.canteiros.size(), abertos, "nem trabalhando sozinha")
+	_largar_botao()
+	_andar(Vector2.ZERO)
+	await _quadros(20)
+	_andar(Vector2(-1, 0))
+	await _quadros(25)
+	_andar(Vector2.ZERO)
+	_certo(jogo.heroi.lugar().distance_to(onde) > 0.3, "e depois dela o direcional manda")
+	# segurando para vender quando o telefone toca
+	await _rotina("repolho", false)
+	await _abrir_caixote("Vender")
+	var qual := ""
+	for id: String in jogo.caixote._vender.keys():
+		if m.ajustes.itens()[id].venda > 0 and m.economia.total(id) > (m.economia.total(qual) if qual != "" else 3):
+			qual = id
+	if qual != "":
+		var p := _visto(jogo.caixote._vender[qual].botao).get_center()
+		_desce(p)
+		await _quadros(6)
+		await _ligacao(30)
+		var ficou := m.economia.total(qual)
+		await _quadros(90)
+		_igual(m.economia.total(qual), ficou, "a ligação no meio de segurar para vender para a venda de %s" % qual)
+		_sobe(p)
+		await _quadros(10)
+		# dois dedos ao mesmo tempo: um vende, o outro fecha
+		var moedas := m.economia.moedas
+		var tinha := m.economia.total(qual)
+		_desce(p, 1)
+		_desce(_visto(jogo.caixote.find_child("Voltar", true, false)).get_center() if jogo.caixote.find_child("Voltar", true, false) != null else _visto(_achar("figura fechar").c).get_center(), 2)
+		await _quadros(4)
+		_sobe(p, 1)
+		_sobe(Vector2(1332, 108), 2)
+		await _quadros(60)
+		_igual(m.economia.moedas - moedas, (tinha - m.economia.total(qual)) * m.ajustes.itens()[qual].venda, "um dedo vende e o outro fecha: a conta fecha")
+	await _fechar_tela()
 	await _terminar()
 
 
