@@ -121,15 +121,20 @@ Cada etapa termina num APK, e **o que você sentir jogando muda a etapa seguinte
 ### 0.3.3 · O direcional parado
 - O direcional nasce onde o dedo encosta e fica lá até soltar
 
-### 0.4 · Tudo responde *(a que eu faria agora)*
-Você tentou mexer com a vaca porque ela parecia viva. O jogo tem que responder a essa curiosidade em todo lugar.
-- **A vaca vira personagem:** come na sua mão, reconhece você e vem atrás
+### 0.4 · A vila cresce *(em andamento, [o combinado](V040.md))*
+- **João-de-barro, o construtor:** abre terra nova e aumenta as casas
+- **Limpar o terreno:** árvore, tronco, moita e pedra saem do chão e dão madeira e pedra
+- **A vaca, a galinha e a ovelha viram vizinhas:** produzem por dia, e a família maior produz mais
+
+### 0.5 · Tudo responde
+O jogo tem que responder à curiosidade de quem mexe em tudo.
+- **Mais de uma família da mesma espécie:** vacas diferentes, em casas diferentes
 - **O que parece que dá para mexer, dá:** sacudir árvore, sentar no banco e na rede, balançar, acender lampião, tocar o sino
 - **Vizinhos que reparam em você:** aniversário, e conversa sobre a roupa que você vestiu e o que acabou de construir
 - **O começo mais redondo:** ajustar os primeiros dias com o que você contar e com o relatório
 - **Pergunta que responde:** dá vontade de ficar passeando sem fazer nada?
 
-### 0.5 · Em qualquer celular, para qualquer pessoa
+### 0.6 · Em qualquer celular, para qualquer pessoa
 - Celular barato, calor e bateria
 - Inglês, letra maior e cores que daltônicos distinguem
 - Diário de queda no relatório
