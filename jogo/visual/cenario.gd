@@ -127,8 +127,10 @@ func viver(ids: Array) -> void:
 			_por_terra(id, true)
 		elif not vivas.has(id) and (encosta or not _nos.has(id + ":seca")):
 			_por_terra(id, false)               # de novo: a seca recua um passo da grama nova
-		if encosta or not _nos.has(id + ":chao"):
+		if id in novas or not _nos.has(id + ":chao") or (encosta and not vivas.has(id)):
 			_por_chao_da_terra(id, vivas.has(id))
+		elif encosta:
+			_emendar_chao(id, novas)
 	_refazer_cercado()
 	_refazer_beira()
 
@@ -191,12 +193,26 @@ func _por_chao_da_terra(id: String, viva: bool) -> void:
 					perto.append(i)
 		elif not viva:                          # a grama e mais alta e escurece o pe dela
 			fundo.append({centro = _areas[v].get_center(), meia = _areas[v].size * 0.5 + Vector2(0.55, 0.55), giro = 0.0})
-	_chao(r, perto, not viva, no, fundo, id)
+	var sombra := _chao(r, perto, not viva, no, fundo)
+	if viva:
+		_sombra[id] = sombra
 	# para fora do mapa, chao liso ate sumir
 	for f: Rect2 in [Rect2(fora.position, Vector2(fora.size.x, r.position.y - fora.position.y)), Rect2(fora.position.x, r.end.y, fora.size.x, fora.end.y - r.end.y),
 			Rect2(fora.position.x, r.position.y, r.position.x - fora.position.x, r.size.y), Rect2(r.end.x, r.position.y, fora.end.x - r.end.x, r.size.y)]:
 		if f.has_area():
 			_chao_liso(f, not viva, no)
+
+
+## A terra viva ganhou vizinha viva: a sombra das arvores de la passa para ca. So refaz os pedacos perto da divisa.
+func _emendar_chao(id: String, novas: Array) -> void:
+	var s: Array = _sombra[id]
+	var r: Rect2 = s[0]
+	for n: String in novas:
+		var divisa := _areas[n].grow(2.5)
+		if not divisa.intersects(r):
+			continue
+		_sombrear(s, _pecas_da_terra(n).filter(func(i: Dictionary) -> bool: return r.grow(2.5).has_point(Vector2(i.x, i.z))), false)
+		_malhar_chao(s, false, _nos[id + ":chao"], divisa)
 
 
 ## A terra com o pedaco de moldura dela, ate perder de vista.
@@ -451,15 +467,25 @@ func _por_rasteiro(no: GeometryInstance3D) -> void:
 # ---------------------------------------------------------------- chao
 
 ## O chao de um retangulo, com manchas e a sombra de contato pintada: o celular nao tem sombra de contato automatica.
-func _chao(r: Rect2, instancias: Array, seca: bool, pai: Node3D, fundo: Array[Dictionary] = [], id := "") -> void:
+## Devolve a sombra: [retangulo, pontos por linha, passo, quanto escurece em cada ponto].
+func _chao(r: Rect2, instancias: Array, seca: bool, pai: Node3D, fundo: Array[Dictionary] = []) -> Array:
 	var p := 0.5 if seca else 0.25
 	var nx := int(r.size.x / p) + 1
-	var nz := int(r.size.y / p) + 1
 	var escuro := PackedFloat32Array()
-	escuro.resize(nx * nz)
+	escuro.resize(nx * (int(r.size.y / p) + 1))
+	for m in fundo:
+		_manchar(escuro, r, nx, p, m, 0.42)
+	var s := [r, nx, p, escuro]
+	_sombrear(s, instancias, seca)
+	_malhar_chao(s, seca, pai, r)
+	return s
+
+
+func _sombrear(s: Array, instancias: Array, seca: bool) -> void:
+	var escuro: PackedFloat32Array = s[3]
 	for i: Dictionary in instancias:
 		var peca: String = i.peca
-		if peca in RASTEIRAS or peca in ["Milho", "Repolho", "Abobora", "Ponte"]:
+		if peca in RASTEIRAS or peca in ["Milho", "Repolho", "Abobora", "Ponte"] or float(i.y) > 0.5:
 			continue
 		var forca := 0.5
 		var manchas: Array[Dictionary] = Mapa.barras_de(i)
@@ -470,19 +496,33 @@ func _chao(r: Rect2, instancias: Array, seca: bool, pai: Node3D, fundo: Array[Di
 		if peca.begins_with("Tufo") or peca.begins_with("Flor"):
 			forca = 0.16
 		for m in manchas:
-			_manchar(escuro, r, nx, nz, p, m, forca)
-	for m in fundo:
-		_manchar(escuro, r, nx, nz, p, m, 0.42)
-	if id != "" and not seca:
-		_sombra[id] = [r, nx, p, escuro]
-	# dividido em pedacos, porque o Mobile aceita 8 luzes por malha
+			_manchar(escuro, s[0], s[1], s[2], m, forca)
+	s[3] = escuro
+
+
+## Dividido em pedacos, porque o Mobile aceita 8 luzes por malha. So os que encostam em `onde`; o que ja estava la sai.
+func _malhar_chao(s: Array, seca: bool, pai: Node3D, onde: Rect2) -> void:
+	var r: Rect2 = s[0]
+	var p: float = s[2]
+	var nx: int = s[1]
+	var nz := int(r.size.y / p) + 1
 	var passo := int((8.0 if not _areas.is_empty() else 7.0) / p)
 	for z0 in range(0, nz - 1, passo):
 		for x0 in range(0, nx - 1, passo):
-			_pedaco_de_chao(r, x0, z0, mini(x0 + passo, nx - 1), mini(z0 + passo, nz - 1), nx, p, escuro, seca, pai)
+			var x1 := mini(x0 + passo, nx - 1)
+			var z1 := mini(z0 + passo, nz - 1)
+			if not onde.intersects(Rect2(r.position + Vector2(x0, z0) * p, Vector2(x1 - x0, z1 - z0) * p)):
+				continue
+			var nome := "Pedaco_%d_%d" % [x0, z0]
+			var velho := pai.get_node_or_null(nome)
+			if velho:
+				pai.remove_child(velho)
+				velho.queue_free()
+			_pedaco_de_chao(r, x0, z0, x1, z1, nx, p, s[3], seca, pai).name = nome
 
 
-static func _manchar(escuro: PackedFloat32Array, r: Rect2, nx: int, nz: int, p: float, m: Dictionary, forca: float) -> void:
+static func _manchar(escuro: PackedFloat32Array, r: Rect2, nx: int, p: float, m: Dictionary, forca: float) -> void:
+	var nz := escuro.size() / nx
 	var c: Vector2 = m.centro
 	var meia: Vector2 = m.meia
 	var alcance := meia.length() + 0.7
@@ -494,7 +534,7 @@ static func _manchar(escuro: PackedFloat32Array, r: Rect2, nx: int, nz: int, p: 
 			escuro[k] = maxf(escuro[k], e)
 
 
-func _pedaco_de_chao(r: Rect2, x0: int, z0: int, x1: int, z1: int, nx: int, p: float, escuro: PackedFloat32Array, seca: bool, pai: Node3D) -> void:
+func _pedaco_de_chao(r: Rect2, x0: int, z0: int, x1: int, z1: int, nx: int, p: float, escuro: PackedFloat32Array, seca: bool, pai: Node3D) -> MeshInstance3D:
 	var larg := x1 - x0 + 1
 	var lugar := PackedVector3Array()
 	var cor := PackedColorArray()
@@ -510,7 +550,7 @@ func _pedaco_de_chao(r: Rect2, x0: int, z0: int, x1: int, z1: int, nx: int, p: f
 		for x in x1 - x0:
 			var a := z * larg + x
 			ordem.append_array([a, a + 1, a + larg, a + 1, a + larg + 1, a + larg])
-	_por_chao(lugar, cor, uv, ordem, seca, pai)
+	return _por_chao(lugar, cor, uv, ordem, seca, pai)
 
 
 ## No chao vivo a cor e so claro e escuro, que a grama entra no material.
@@ -535,7 +575,7 @@ func _chao_liso(r: Rect2, seca: bool, pai: Node3D) -> void:
 	_por_chao(lugar, cor, uv, PackedInt32Array([0, 1, 2, 1, 3, 2]), seca, pai)
 
 
-func _por_chao(lugar: PackedVector3Array, cor: PackedColorArray, uv: PackedVector2Array, ordem: PackedInt32Array, seca: bool, pai: Node3D, normal := PackedVector3Array()) -> void:
+func _por_chao(lugar: PackedVector3Array, cor: PackedColorArray, uv: PackedVector2Array, ordem: PackedInt32Array, seca: bool, pai: Node3D, normal := PackedVector3Array()) -> MeshInstance3D:
 	if normal.is_empty():
 		normal.resize(lugar.size())
 		normal.fill(Vector3.UP)
@@ -560,6 +600,7 @@ func _por_chao(lugar: PackedVector3Array, cor: PackedColorArray, uv: PackedVecto
 	no.material_override = Materiais.seca() if seca else _chao_vivo
 	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(no, true)
+	return no
 
 
 # ---------------------------------------------------------------- a beirada verde

@@ -149,6 +149,23 @@ func teste_cenario_por_terra() -> void:
 	c.queue_free()
 
 
+## Reviver uma por vez, durante o jogo, da o mesmo chao que abrir a partida com todas vivas.
+func teste_ordem_de_reviver() -> void:
+	var uma := Cenario.new()
+	var todas := Cenario.new()
+	for c: Cenario in [uma, todas]:
+		add_child(c)
+		c.montar("fazenda", ["cenario", "fazenda", "maquinas"])
+	for id: String in ["leste", "sul", "sudeste"]:
+		uma.reviver(id)
+	todas.viver(["sul", "sudeste", "leste"])
+	for id in uma.vivas:
+		_certo(uma._sombra[id][3] == todas._sombra[id][3], "a sombra do chao e a mesma em " + id)
+	_igual(uma.barreiras.size(), todas.barreiras.size(), "as mesmas barreiras")
+	uma.queue_free()
+	todas.queue_free()
+
+
 ## A cena da prova usa o mesmo cenario com outro mapa, sem terras.
 func teste_mapa_sem_terras() -> void:
 	var c := Cenario.new()
