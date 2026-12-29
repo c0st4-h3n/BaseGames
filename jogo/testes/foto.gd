@@ -221,6 +221,8 @@ func _lugar(jogo: Node, a: Dictionary) -> void:
 		jogo.roca.chegou(jogo.heroi.lugar())
 		jogo.ambiente.limite = Rect2(-40, -40, 80, 80)
 		jogo.ambiente.seguir(Vector3(olha.x, 0, olha.y), -1.0)
+	if a.has("lugar_desfile"):
+		Lugar.desfile(jogo, olha)
 	if a.has("lugar_lod"):
 		get_viewport().mesh_lod_threshold = float(a.lugar_lod)
 	if a.has("lugar_largura"):

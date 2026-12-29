@@ -171,6 +171,30 @@ func teste_aparencia_guardada() -> void:
 	_igual(b.cores, {"saia": 9, "bone": 0}, "cores")
 
 
+## As vinte primeiras, na ordem em que ja estavam. A cor de fabrica da pessoa sai do lugar na lista: roupa nova so entra no fim.
+const DE_ANTES := ["chapeu_palha", "bone", "lenco", "gorro", "coroa_flor", "chapeu_cangaceiro", "tiara_onca", "camiseta", "camisa_xadrez", "camiseta_listrada", "sueter", "vestido", "capa_chuva",
+	"jardineira", "bermuda", "saia", "botina", "galocha", "oculos", "cachecol"]
+
+
+func teste_armario_antigo() -> void:
+	var ids := ajustes.roupas.map(func(r: Roupa) -> String: return r.id)
+	_igual(ids.size(), 40, "quantas roupas")
+	_igual(ids.slice(0, 20), DE_ANTES, "as de antes, no mesmo lugar")
+	for r in ajustes.roupas.slice(20):
+		_certo(not r.comeca and r.preco > 0 and r.morador != "", "%s: roupa nova nao aparece sozinha no armario" % r.id)
+	var a := _pessoa()
+	a.mudar("feito", true)
+	for id: String in ["vestido", "gorro", "sueter"]:
+		a.ganhar(id)
+	a.vestir("vestido")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(a.para_dados()))
+	var b := _pessoa()
+	b.de_dados(d)
+	_igual([b.armario.size(), b.veste, b.cores], [a.armario.size(), a.veste, a.cores], "o armario de quem ja jogava abre igual")
+	for id: String in ids.slice(20):
+		_certo(not b.tem(id), "%s veio de graca" % id)
+
+
 ## Nada disso custa moeda negativa nem perde peca, apertando tudo ao acaso.
 func teste_bagunca() -> void:
 	var sorte := RandomNumberGenerator.new()

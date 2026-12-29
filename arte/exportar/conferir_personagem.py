@@ -68,8 +68,9 @@ def visivel(veste, cabelo='curto', ferramenta=None, rosto=('Olhos_redondo', 'Boc
     """Os nomes das malhas que o Boneco mostra."""
     veste = [i for i in veste if i]; esconde = {e for i in veste for e in FICHA[i]['esconde']}; cobre = any(PARTE[i].get('cobre_cabelo') for i in veste); sem = any(PARTE[i].get('sem_pernas') for i in veste); veste = [i for i in veste if not (sem and PARTE[i]['parte'] == 'pernas')]
     if sem: esconde = {e for i in veste for e in FICHA[i]['esconde']}
-    k = max([FICHA[i].get('folga', 1) for i in veste] or [1]); nome = lambda i: f'Roupa_{i}_sentada' if J['animacoes'][gesto]['sentada'] and f'Roupa_{i}_sentada' in PECA else 'Roupa_' + i
-    return [c for c in CORPO if c not in esconde] + [folgada(nome(i), k) if PARTE[i]['parte'] == 'extra' else nome(i) for i in veste] + ['Cabelo_' + cabelo + ('_chapeu' if cobre else '')] + list(rosto) + ([ferramenta] if ferramenta else [])
+    cinto = any(FICHA[i].get('cintura') for i in veste); k = max([FICHA[i].get('folga', 1) for i in veste if cinto or PARTE[i]['parte'] == 'tronco'] or [1]); nome = lambda i: f'Roupa_{i}_sentada' if J['animacoes'][gesto]['sentada'] and f'Roupa_{i}_sentada' in PECA else 'Roupa_' + i
+    larga = any(PARTE[i]['parte'] == 'tronco' and FICHA[i].get('folga', 1) > 1 for i in veste); quanto = lambda i: k if PARTE[i]['parte'] == 'extra' else FICHA[i].get('por_baixo', 1) if larga else 1
+    return [c for c in CORPO if c not in esconde] + [folgada(nome(i), quanto(i)) for i in veste] + ['Cabelo_' + cabelo + ('_chapeu' if cobre else '')] + list(rosto) + ([ferramenta] if ferramenta else [])
 
 
 # ------------------------------------------------------------------ nomes, contas e amarracao

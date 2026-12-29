@@ -92,7 +92,7 @@ static func amizade(mundo: Mundo, id: String, nivel: int) -> VilaMomento:
 		l.add_child(ganho(m.produz, agora, "Na banca, quando janta"))
 	var novas := mundo.vila.libera(id, nivel)
 	for x in novas.slice(0, CABEM):
-		l.add_child(novidade(x))
+		l.add_child(novidade(x, mundo))
 	if novas.size() > CABEM:
 		l.add_child(Estilo.rotulo("+%d" % (novas.size() - CABEM), 34, Estilo.CLARO))
 	if l.get_child_count() == 0:                # todo nivel traz ao menos uma carta
@@ -114,12 +114,17 @@ static func ganho(item: String, n: int, legenda: String) -> Control:
 	return b
 
 
-## Cartaozinho do que se ganhou o direito de fazer: {tipo, id, nome}.
-static func novidade(x: Dictionary) -> Control:
+## Cartaozinho do que se ganhou o direito de fazer: {tipo, id, nome}. Com o `mundo`, a roupa aparece vestida na pessoa.
+static func novidade(x: Dictionary, mundo: Mundo = null) -> Control:
 	var c := VilaPecas.mancha(VilaPecas.TRIGO, 24, 8)
 	var v := VilaPecas.coluna(-4, BoxContainer.ALIGNMENT_CENTER)
 	c.add_child(v)
-	var i := Estilo.icone(x.id if VilaPecas.tem_figura(x.id) else {"receita": "forno", "roupa": "linha", "premio": "vila_festa"}.get(x.tipo, "vaso"), 78)
+	var i: Control
+	if x.tipo == "roupa" and mundo != null:
+		i = CriarRetrato.new()
+		i.montar(mundo, 112.0, x.id)
+	else:
+		i = Estilo.icone(x.id if VilaPecas.tem_figura(x.id) else {"receita": "forno", "roupa": "linha", "premio": "vila_festa"}.get(x.tipo, "vaso"), 78)
 	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(i)
 	v.add_child(VilaPecas.ao_meio(VilaPecas.texto(x.nome, 22, Estilo.TINTA, 136)))

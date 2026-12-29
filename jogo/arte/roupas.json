@@ -104,7 +104,8 @@
     "Corpo_quadril",
     "Corpo_pernas"
    ],
-   "natural": "#4F80C4"
+   "natural": "#4F80C4",
+   "por_baixo": 0.84
   },
   "bermuda": {
    "parte": "pernas",
@@ -159,7 +160,9 @@
     "Corpo_quadril",
     "Corpo_pernas"
    ],
-   "natural": "#5E7D96"
+   "natural": "#5E7D96",
+   "folga": 1.15,
+   "por_baixo": 0.84
   },
   "bota_biqueira": {
    "parte": "pes",
@@ -219,13 +222,15 @@
    "parte": "extra",
    "osso": "tronco",
    "esconde": [],
-   "natural": "#A8702F"
+   "natural": "#A8702F",
+   "foto": "costas"
   },
   "colar_semente": {
    "parte": "extra",
    "osso": "tronco",
    "esconde": [],
-   "natural": "#C8472F"
+   "natural": "#C8472F",
+   "foto": "peito"
   },
   "casaco_bolsos": {
    "parte": "tronco",
@@ -241,13 +246,16 @@
    "parte": "extra",
    "osso": "tronco",
    "esconde": [],
-   "natural": "#DB6A2C"
+   "natural": "#DB6A2C",
+   "foto": "costas"
   },
   "avental": {
    "parte": "extra",
    "osso": "tronco",
    "esconde": [],
-   "natural": "#FBF0DC"
+   "natural": "#FBF0DC",
+   "foto": "peito",
+   "cintura": true
   },
   "tenis_asinha": {
    "parte": "pes",
@@ -270,7 +278,8 @@
    "parte": "extra",
    "osso": "tronco",
    "esconde": [],
-   "natural": "#2F7FD0"
+   "natural": "#2F7FD0",
+   "foto": "costas"
   },
   "boina": {
    "parte": "cabeca",

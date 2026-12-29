@@ -101,7 +101,7 @@ static func barra(jogo: Node) -> void:
 	jogo.hud.raiz.add_child(f)
 
 
-## criar=<cena>: barra · roca-<0..5> · sorteio · acoes-<0..5>: folha das acoes · corpo, rosto, cabelo, roupa-<vaga>, nome, nome-teclado · gente-<0..5> · guarda-<vaga>, guarda-prova, guarda-pinta, guarda-pobre · loja-<vaga>, loja-prova, loja-tranca, loja-pobre · fim
+## criar=<cena>: barra · roca-<0..5> · sorteio · acoes-<0..5>: folha das acoes · corpo, rosto, cabelo, roupa-<vaga>, nome, nome-teclado · gente-<0..5> · guarda-<vaga>, guarda-prova, guarda-pinta, guarda-pobre · loja-<vaga>, loja-prova, loja-tranca, loja-pobre · prova-<roupa> (guarda-roupa), costura-<roupa> (loja) · fim
 static func cena(jogo: Node, nome: String) -> void:
 	var m: Mundo = jogo.mundo
 	var a := m.aparencia
@@ -142,7 +142,7 @@ static func cena(jogo: Node, nome: String) -> void:
 		a.ganhar("gorro")
 		a.ganhar("camiseta_listrada")
 	a.feito = not primeira
-	if p[0] == "loja":
+	if p[0] in ["loja", "costura"]:
 		jogo._pediu(&"tela", {qual = &"criar", primeira = false})
 	else:
 		jogo._abrir_tela(&"criar", {primeira = primeira})
@@ -160,6 +160,10 @@ static func cena(jogo: Node, nome: String) -> void:
 		"fim":
 			tela.ver(&"nome")
 			tela._pronto.pressed.emit()
+		"prova", "costura":
+			tela.vaga = m.ajustes.roupa(q).parte
+			tela.ver(&"roupa")
+			tela._tocar_roupa(q)
 		"sorteio":
 			tela.ver(&"corpo")
 			tela.sortear()

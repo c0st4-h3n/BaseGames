@@ -217,7 +217,7 @@ def jardineira():
 
 
 def perna_calca(r0, r1, z1, n=10, barra=0., cor_barra='tinge2'):
-    p = [(0, -r0 * .86), (r0 * .74, -r0 * .62), (r0, 0), (r1, z1)] + ([(r1 + barra, z1), (r1 + barra, z1 + .035), (r1 * .78, z1 + .040)] if barra else [(r1 * .72, z1 + r1 * .5)]); return lambda: lata(p, n, cor=lambda i, j: cor_barra if barra and i >= 4 else 'tinge', nome='perna')
+    p = [(0, -r0 * .86), (r0 * .74, -r0 * .62), (r0, 0), (r1, z1)] + ([(r1 + barra, z1), (r1 + barra, z1 + .035), (min(r1 * .78, max(r1 * .69, .1035)), z1 + .034)] if barra else [(r1 * .72, z1 + r1 * .5)]); return lambda: lata(p, n, cor=lambda i, j: cor_barra if barra and i >= 4 else 'tinge', nome='perna')
 
 
 def bermuda():
@@ -350,14 +350,14 @@ def bolso(c, eixo, larg, alto, esp, cor='tinge', aba='tinge2', giro=0., topo=1.)
 
 
 def pano(f, nu, nv, esp, cor='tinge', verso=True, suave=80, nome='pano'):
-    """Como `placa`, com uma cor por quadradinho (`cor(i, j)`, j = 0 embaixo). Sem `verso`, so a frente e a beira."""
+    """Como `placa`, com uma cor por quadradinho (`cor(i, j)`, j = 0 embaixo). Sem `verso`, so a frente e a beira; com uma lista, so nessas colunas."""
     P0 = np.array([[tuple(f(-1 + 2 * i / nu, j / nv)) for j in range(nv + 1)] for i in range(nu + 1)], float); nn = uni(np.cross(np.gradient(P0, axis=0), np.gradient(P0, axis=1)) + 1e-12); m = (nu + 1) * (nv + 1); v = np.concatenate([P0.reshape(-1, 3), (P0 + nn * esp).reshape(-1, 3)])
     ix = lambda i, j, l=0: i * (nv + 1) + j + l * m; de = cor if callable(cor) else lambda i, j: cor; t, dono = [], []
     def quad(a, b, c, d, k): t.extend([(a, b, c), (a, c, d)]); dono.extend([k, k])
     for i in range(nu):
         for j in range(nv):
             p, q, r, s = (i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1); quad(ix(*p, 1), ix(*q, 1), ix(*r, 1), ix(*s, 1), de(i, j))
-            if verso: quad(ix(*p), ix(*s), ix(*r), ix(*q), de(i, j))
+            if verso is True or verso and i in verso: quad(ix(*p), ix(*s), ix(*r), ix(*q), de(i, j))
     beira = [((i, 0), (i + 1, 0), (i, 0)) for i in range(nu)] + [((nu, j), (nu, j + 1), (nu - 1, j)) for j in range(nv)] + [((i, nv), (i - 1, nv), (i - 1, nv - 1)) for i in range(nu, 0, -1)] + [((0, j), (0, j - 1), (0, j - 1)) for j in range(nv, 0, -1)]
     for a, b, k in beira: quad(ix(*a), ix(*b), ix(*b, 1), ix(*a, 1), de(*k))
     t = np.array(t); dono = np.array(dono); cn = normais(v, t, suave); return [Prim(v, t[dono == x], x, nome, 0, suave, cn=cn[dono == x]) for x in dict.fromkeys(dono.tolist())]
@@ -420,7 +420,7 @@ def capacete_tatu():
     for q in range(3 * k - 1):
         for i in range(n): a, b = q * (n + 1) + i, (q + 1) * (n + 1) + i; t += [(a, a + 1, b + 1), (a, b + 1, b)]; dono += ['tinge4' if q % 3 == 2 else 'tinge2' if q % 3 == 1 else 'tinge'] * 2
     v, t, dono = np.array(v), virar(v, t, np.array(no_aro(0, 0, 0))), np.array(dono); cn = normais(v, t, 50); out = [Prim(v, t[dono == c], c, 'cinta', 0, 50, cn=cn[dono == c]) for c in ('tinge', 'tinge2', 'tinge4')]
-    out += lata(H_((1.0, -.12), (1.22, -.15), (1.33, -.09), (1.29, .02), (1.10, .06)), 13, M=ARO, cor='tinge3', nome='beira', suave=90)
+    out += lata(H_((.93, -.10), (1.22, -.15), (1.33, -.09), (1.29, .02), (1.10, .06)), 13, M=ARO, cor='tinge3', nome='beira', suave=90)
     for s in (-1, 1): out += escama(no_aro(s * 1.17, .02, .20), dir_aro(s, 0, .12), H * .25, H * .08, 'metal', 'metal', 8, dentro=.62)
     for s in (-1, 1): a = no_aro(s * .54, -.02, .80); b = no_aro(s * .84, .04, 1.46); f = dir_aro(s * .25, -1, .1); out.append(pena(a, b, H * .56, 'tinge', f, H * .13, ((.0, .75), (.45, 1.), (.80, .84), (1., .40)), nome='orelha')); out.append(leque(a + (b - a) * .56 + f * H * .115, f, H * .17, 'rosa', 7, .15, .05, giro=90 - s * 24, esc=(1.45, .85)))
     return out + escama(no_aro(0, -1.225, .32), dir_aro(0, -1, .35), H * .22, H * .07, 'ouro', 'ouro', 8)
@@ -486,9 +486,9 @@ def calca_oficina():
     """Calca de oficina, com cinto de couro, martelo de um lado e chave de boca do outro."""
     out = lata(C_((0, -.06), (.84, -.056), (1.075, .05), (1.05, .10)), 14, (1, PROF, 1), nome='quadril') + lata(C_((1.02, .080), (1.15, .092), (1.15, .155), (.98, .165)), 14, (1, PROF, 1), 'madeira', nome='cinto')
     out += bolso(em_volta(0, .122, 1.15, PROF, .004), (0, -1, 0), .092, .092, .018, 'ouro', None)
-    for s in (-1, 1): out += bolso(em_volta(s * 86, .040, 1.13, PROF, .010), de_fora(s * 86), .150, .140, .040, 'madeira2', 'madeira')
-    p = em_volta(-46, .085, 1.17, PROF, .024); out.append(fita([p + V((-.004, 0, .050)), p + V((.010, 0, -.140))], [.026, .030], nome='cabo', cor='palha', lado_n=4)); out += bolso(p + V((-.004, -.004, .075)), (-.55, -.8, 0), .165, .085, .040, 'metal', None)
-    q = em_volta(46, .060, 1.17, PROF, .020); out.append(fita([q + V((0, 0, .050)), q + V((-.006, 0, -.115))], [.028, .026], nome='chave', cor='metal', lado_n=4)); out.append(aro(q + V((0, 0, .100)), (1, .5, 0), (0, 0, 1), .044, .023, 'metal', 6, 3))
+    for s in (-1, 1): out += bolso(em_volta(s * 86, .058, 1.06, PROF, .0), de_fora(s * 86, -.12), .150, .122, .060, 'madeira2', 'madeira')
+    p = em_volta(-46, .055, 1.17, PROF, .024); out.append(fita([p + V((-.004, 0, .050)), p + V((.010, 0, -.140))], [.026, .030], nome='cabo', cor='palha', lado_n=4)); out += bolso(p + V((-.004, -.004, .062)), (-.55, -.8, 0), .165, .085, .040, 'metal', None)
+    q = em_volta(46, .035, 1.17, PROF, .020); out.append(fita([q + V((0, 0, .050)), q + V((-.006, 0, -.115))], [.028, .026], nome='chave', cor='metal', lado_n=4)); out.append(aro(q + V((0, 0, .082)), (1, .5, 0), (0, 0, 1), .042, .023, 'metal', 6, 3))
     return out
 
 
@@ -509,13 +509,13 @@ def calca_brejo():
     """Calca de Sao Joao: xadrez, curta demais, amarrada com corda e com remendo de toda cor."""
     x = lambda i, j: ('madeira2' if j % 2 else 'palha') if i > 3 else ('tinge', 'tinge3', 'tinge4')[(j % 3 == 1) + (i == 2)]
     out = lata(C_((0, -.06), (.84, -.056), (1.08, .02), (1.09, .060), (1.06, .095), (1.15, .125), (.97, .160)), 15, (1, PROF, 1), x, nome='quadril')
-    for a, z, c, g, l in ((-42, .015, 'vermelho', 8, .105), (140, .010, 'amarelo', -10, .120), (56, .030, 'azul2', 14, .086)): out += bolso(em_volta(a, z, 1.075, PROF, .002), de_fora(a, -.2), l, l * .9, .014, c, None, g)
+    for a, z, c, g, l in ((-42, .035, 'vermelho', 8, .100), (140, .035, 'amarelo', -10, .110), (56, .045, 'azul2', 14, .086)): out += bolso(em_volta(a, z, 1.075, PROF, .002), de_fora(a, -.2), l, l * .9, .014, c, None, g)
     p = em_volta(14, .122, 1.13, PROF, .012)
     for d in ((-.032, -.012, -.105), (.038, -.012, -.085)): out.append(fita([p, p + V(d)], [.016, .020], nome='corda', cor='palha', lado_n=3))
     out.append(leque(p, (.2, -1, 0), .036, 'palha', 5, .8)); return out
 
 
-def perna_brejo(): return lata([(0, -a_ * 1.08), (a_ * .95, -a_ * .80), (a_ * 1.30, 0), (a_ * 1.34, .092), (a_ * 1.34 + .014, .096), (a_ * 1.34 + .014, .134), (a_ * 1.08, .140)], 9, cor=lambda i, j: 'tinge2' if i > 3 else ('tinge', 'tinge3')[j % 3 == 1], nome='perna')
+def perna_brejo(): r = a_ * 1.31; return lata([(0, -a_ * 1.08), (a_ * .94, -a_ * .78), (a_ * 1.27, 0), (r, .100), (r + .012, .100), (r + .012, .135), (r * .715, .137)], 9, cor=lambda i, j: 'tinge2' if i > 3 else ('tinge', 'tinge3')[j % 3 == 1], nome='perna')
 
 
 def petala(n=7, k=3, r=1.0, corte=.055):
@@ -533,7 +533,7 @@ def saia_petala(sentada=False):
     return out
 
 
-def perna_petala(): return lata([(0, -.110), (a_ * 1.0, -.085), (a_ * 1.42, -.055), (.195, .02), (.258, .085), (.262, .135), (.21, .115), (a_ * .9, .09)], 12, (1, .98, 1), lambda i, j: 'tinge2' if i > 4 else 'tinge', onda=lambda i, j: 1 if i < 3 or i > 5 else 1.06 if j % 3 == 0 else .95, nome='petala', suave=80)
+def perna_petala(): return lata([(0, -.110), (a_ * 1.0, -.085), (a_ * 1.42, -.055), (.215, .02), (.262, .085), (.264, .138), (.21, .118), (a_ * .9, .100)], 12, (1, .98, 1), lambda i, j: 'tinge2' if i > 4 else 'tinge', onda=lambda i, j: 1 if i < 3 or i > 5 else 1.06 if j % 3 == 0 else .95, nome='petala', suave=80)
 
 
 # pes
@@ -583,13 +583,13 @@ def pantufa():
 # extra. O que vai no tronco cresce com a `folga` da roupa de baixo (casaco e capa de chuva sao largos)
 def avental(sentada=False):
     """Avental de padaria, com babado e laco nas costas. Sentado, o pano deita no colo."""
-    f = .92; out = pano(lambda u, v: em_volta(u * (31 - 6 * v), .165 + .255 * v, 1.09 - .06 * v, f), 2, 2, .018, verso=False, nome='peito') + lata(C_((1.05, .135), (1.20, .165), (1.05, .200)), 12, (1, f, 1), 'vermelho', nome='faixa')
+    f = .92; out = pano(lambda u, v: em_volta(u * (31 - 6 * v), .165 + .255 * v, 1.09 - .06 * v, f), 2, 2, .018, verso=False, nome='peito') + lata(C_((1.15, .140), (1.24, .166), (1.05, .200)), 10, (1, f, 1), 'vermelho', nome='faixa')
     if sentada: out += pano(lambda u, v: V((u * CC * (1.12 - .06 * v), np.interp(v, (0, .5, 1), (-.385, -.368, -.28)), np.interp(v, (0, .5, 1), (.100, .172, .182)) - .03 * u * u)), 4, 2, .016, lambda i, j: 'vermelho' if j == 0 else 'tinge', nome='colo')
-    else: out += pano(lambda u, v: em_volta(u * 88, np.interp(v, (0, .34, .67, 1), (-.058, -.020, .050, .165)), np.interp(v, (0, .34, .67, 1), (1.68, 1.64, 1.52, 1.08)) * (1 + .025 * math.cos(u * 3.5 * math.pi) * (1 - v)), f), 7, 3, .016, lambda i, j: 'vermelho' if j == 0 else 'tinge', verso=False, nome='saiote')
+    else: out += pano(lambda u, v: em_volta(u * 88, np.interp(v, (0, .34, .67, 1), (-.058, -.020, .050, .152)), np.interp(v, (0, .34, .67, 1), (1.68, 1.64, 1.52, 1.12)) * (1 + .025 * math.cos(u * 3.5 * math.pi) * (1 - v)), f), 7, 3, .016, lambda i, j: 'vermelho' if j == 0 else 'tinge', verso=(0, 6), nome='saiote')
     c = V((0, CC * 1.12, .165))
     for s in (-1, 1): out.append(pena(c, c + V((s * .175, .03, .065)), .135, 'vermelho', (0, 1, 0), .040, nome='laco')); out.append(pena(c, c + V((s * .080, .045, -.185)), .072, 'vermelho', (0, 1, 0), .014, ((.0, .5), (1., 1.)), nome='ponta')); out.append(cordel([em_volta(s * 23, .405, 1.05, f), V((s * CC * .50, -CC * .05, .528)), V((s * CC * .40, CC * .90, .340)), V((s * CC * .30, CC * 1.02, .185))], .028, 'vermelho', 3, (0, 0, 1), .8, nome='alca'))
-    out.append(leque(c + V((0, .04, .004)), (0, 1, 0), .040, 'vermelho', 5, .7)); p = em_volta(0, .300, 1.05, f, .020); out.append(leque(p, (0, -1, .1), .066, 'madeira2', 8, .30, .05, esc=(1.35, .80), nome='pao'))
-    return out + [leque(p + V((x, -.018, .004)), (0, -1, .1), .034, 'papel', 4, .12, .05, giro=62, esc=(1, .30)) for x in (-.038, .008)]
+    out.append(leque(c + V((0, .04, .004)), (0, 1, 0), .040, 'vermelho', 5, .7)); p = em_volta(0, .300, 1.05, f, .020); out.append(leque(p, (0, -1, .1), .066, 'madeira2', 6, .30, .05, esc=(1.35, .80), nome='pao'))
+    return out + [leque(p + V((x, -.018, .004)), (0, -1, .1), .034, 'papel', 3, .12, .05, giro=62, esc=(1, .30)) for x in (-.038, .008)]
 
 
 def casco_jabuti():
@@ -692,13 +692,17 @@ CHAPEU_NO_CABELO = dict(raspado=.96, curto=1.0, cacheado=1.10, black=1.22, tranc
 
 
 # o que uma roupa conta para a outra: quanto o extra das costas e do peito cresce por cima de casaco largo, quem tem cano alto e quem tem barra rodada
-FOLGA = {'capa_chuva': 1.24, 'camisa_florida': 1.15, 'casaco_bolsos': 1.22, 'fantasia_onca': 1.13}
-CANO = ('galocha', 'bota_biqueira'); RODADA = ('saia', 'vestido', 'saia_petala')
+FOLGA = {'capa_chuva': 1.24, 'camisa_florida': 1.15, 'casaco_bolsos': 1.22, 'fantasia_onca': 1.13, 'calca_oficina': 1.15}
+FOTO = {'casco_jabuti': 'costas', 'asas_arara': 'costas', 'capa_guara': 'costas', 'avental': 'peito', 'colar_semente': 'peito'}      # de onde a tela de roupa olha, quando nao e do jeito da vaga
+POR_BAIXO = {'calca_oficina': .84, 'jardineira': .84}; CINTURA = ('avental',); CANO = ('galocha', 'bota_biqueira'); RODADA = ('saia', 'vestido', 'saia_petala')
 
 
 def ficha(i):
     f = dict(parte=ROUPAS[i][0], osso=ROUPAS[i][1], esconde=ROUPAS[i][2], natural=ROUPAS[i][3])
     if i in FOLGA: f['folga'] = FOLGA[i]
+    if i in FOTO: f['foto'] = FOTO[i]
+    if i in POR_BAIXO: f['por_baixo'] = POR_BAIXO[i]
+    if i in CINTURA: f['cintura'] = True
     if i in CANO: f['cano'] = True
     if i in RODADA: f['rodada'] = True
     return f

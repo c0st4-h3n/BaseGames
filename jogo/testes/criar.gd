@@ -211,6 +211,44 @@ func teste_guarda_roupa() -> void:
 	_fechar()
 
 
+## Toda roupa tem o seu lugar na tela, no guarda-roupa e na costura, e da para chegar nele: a do nivel 5 tambem.
+func teste_toda_roupa_na_tela() -> void:
+	for loja: bool in [false, true]:
+		var t: PainelCriar = await _guarda_roupa(loja)
+		var vistas := 0
+		for v: Array in PainelCriar.VAGAS:
+			await _apertar(_vaga(t, v[0]))
+			var lista: ScrollContainer = t._corpo.find_child("Lista", true, false)
+			for r: Roupa in jogo.mundo.ajustes.roupas:
+				if r.parte != v[0]:
+					continue
+				vistas += 1
+				var b := _cela(t, r.id)
+				_certo(b != null, "%s nao aparece" % r.id)
+				if b == null:
+					continue
+				lista.ensure_control_visible(b)
+				await _quadros(2)
+				_certo(lista.get_global_rect().grow(1.0).encloses(b.get_global_rect()), "%s nao cabe na lista: %s em %s" % [r.id, b.get_global_rect(), lista.get_global_rect()])
+				_certo((b.get_node(^"F") as TextureRect).texture != null, "%s sem miniatura" % r.id)
+		_igual(vistas, jogo.mundo.ajustes.roupas.size(), "todas")
+		# a escolhida esta no fim da lista: a aba ja abre mostrando ela
+		jogo.mundo.aparencia.ganhar("boina")
+		jogo.mundo.aparencia.vestir("boina")
+		await _apertar(_vaga(t, "tronco"))
+		await _apertar(_vaga(t, "cabeca"))
+		await _quadros(4)
+		var rol: ScrollContainer = t._corpo.find_child("Lista", true, false)
+		_certo(rol.get_global_rect().grow(1.0).encloses(_cela(t, "boina").get_global_rect()), "a escolhida ficou escondida: %s em %s" % [_cela(t, "boina").get_global_rect(), rol.get_global_rect()])
+		# a de tras mostra as costas, e a seguinte volta para a frente
+		await _apertar(_vaga(t, "extra"))
+		await _apertar(_cela(t, "casco_jabuti"))
+		_certo(t.palco.de_costas(), "a mochila se ve por tras")
+		await _apertar(_cela(t, "colar_semente"))
+		_certo(not t.palco.de_costas(), "o colar se ve pela frente")
+		_fechar()
+
+
 func _cela(t: PainelCriar, id: String) -> Button:
 	return t._corpo.find_child(id, true, false) as Button
 

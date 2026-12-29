@@ -12,7 +12,7 @@ const LONGE := 14.0
 const RODA := 0.30                              ## altura de onde o boneco pisa
 const INCL := deg_to_rad(11.0)
 ## parte -> [altura do meio da foto, metros de alto]
-const FOTO := {"tudo": [1.29, 3.12], "rosto": [1.56, 1.78], "cabelo": [1.62, 2.2], "cabeca": [1.68, 2.3], "tronco": [1.16, 2.42], "pernas": [1.16, 2.42], "pes": [1.16, 2.42], "extra": [1.36, 1.95]}
+const FOTO := {"tudo": [1.29, 3.12], "rosto": [1.56, 1.78], "cabelo": [1.62, 2.2], "cabeca": [1.68, 2.3], "tronco": [1.16, 2.42], "pernas": [1.16, 2.42], "pes": [1.16, 2.42], "extra": [1.36, 1.95], "costas": [1.16, 2.42], "peito": [1.16, 2.42]}
 ## parte -> para onde a cabeca vira: radianos para o lado e para baixo
 const OLHA := {"corpo": [Vector2(-0.45, 0.16), Vector2(0.45, 0.16)], "pele": [Vector2(-0.5, 0.3), Vector2(0.5, 0.3)], "cabeca": [Vector2(0.12, -0.28)], "cabelo": [Vector2(0.3, -0.16), Vector2(-0.3, -0.16)],
 	"tronco": [Vector2(0.0, 0.34)], "pernas": [Vector2(0.18, 0.42)], "pes": [Vector2(-0.18, 0.46)], "extra": [Vector2(0.24, 0.1)], "rosto": [Vector2(0.0, -0.06)]}
@@ -26,6 +26,7 @@ var _prato := Node3D.new()                      ## gira a roda e o boneco juntos
 var _quer := 0.0                                ## angulo que o dedo pediu
 var _solto := 0.0                               ## quanto ainda gira sozinho a cada pose
 var _de_frente := false
+var _meta := 0.0                                ## para onde a roda volta sozinha: 0 e de frente
 var _pego := false
 var _amassa := 99
 var _olha: Array = []
@@ -157,15 +158,21 @@ func soltar() -> void:
 	_pego = false
 
 
-func de_frente() -> void:
+func de_frente(costas := false) -> void:
 	_de_frente = true
+	_meta = 2.6 if costas else 0.0              # mochila, asa e capa se veem por tras
 	_solto = 0.0
-	_quer = wrapf(_quer, -PI, PI)
+	_quer = _meta + wrapf(_quer - _meta, -PI, PI)
+
+
+func de_costas() -> bool:
+	return _de_frente and _meta != 0.0
 
 
 ## Uma volta inteira, para o sorteio.
 func dar_volta() -> void:
 	_de_frente = true
+	_meta = 0.0
 	_quer = wrapf(_quer, -PI, PI) - TAU
 
 
@@ -204,7 +211,7 @@ func _bateu(n: int) -> void:
 		_quer += _solto
 		_solto = 0.0 if absf(_solto) < PASSO * 0.5 else _solto * 0.82
 	if _de_frente:
-		_quer = move_toward(_quer, 0.0, maxf(absf(_quer) * 0.22, PASSO))
+		_quer = move_toward(_quer, _meta, maxf(absf(_quer - _meta) * 0.22, PASSO))
 	_prato.rotation.y = snappedf(_quer, PASSO) + BASE * PASSO
 	if not boneco.avancar():
 		boneco.tocar(&"parado")
