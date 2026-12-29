@@ -149,6 +149,7 @@ func refazer() -> void:
 	_festejam.clear()
 	caminhos.sujar()
 	caminhos.atualizar()                        # ja: agora a tela esta escura ou abrindo
+	vista.preparar()
 	_chamar_gente()
 	roteiro.esquecer()
 	var cedo := mundo.relogio.passos < 40

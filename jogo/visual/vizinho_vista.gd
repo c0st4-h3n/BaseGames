@@ -6,9 +6,14 @@ extends RefCounted
 const DE_LADO := 1.7                            ## metros para cada lado dos dois que precisam ficar limpos
 const ATE := 5.5                                ## daqui para a frente nada mais tampa
 const BAIXA := 30.0
-const ALTA := 50.0
+const ALTA := 62.0                              ## o mais de cima que ela vai, quando ha casa colada na frente
+const BOA := 50.0                               ## ate aqui ainda se ve bem o rosto: acima disto, melhor conversar noutro canto
 const POSES := [0.62, 0.22, 0.0]
 
+const FATIAS := 9
+const FATIA := 0.4                              ## metros
+
+static var _perfis: Dictionary[String, PackedFloat32Array] = {}
 var _cenario: Cenario
 var _mundo: Mundo
 var _fora: Array[Array] = []                    ## [lote, indice, lugar de sempre]
@@ -26,9 +31,9 @@ func graus(onde: Vector2) -> float:
 	return clampf(rad_to_deg(atan(_precisa(onde, DE_LADO * 0.8))), BAIXA, ALTA)
 
 
-## Nem a camera alta ve quem ficar aqui: tem casa logo na frente.
+## Quem ficar aqui so aparece com a camera muito de cima: tem casa logo na frente.
 func tampado(p: Vector2) -> bool:
-	return rad_to_deg(atan(_precisa(p, 0.35))) > ALTA
+	return rad_to_deg(atan(_precisa(p, 0.35))) > BOA
 
 
 func _precisa(onde: Vector2, de_lado: float) -> float:
@@ -39,13 +44,37 @@ func _precisa(onde: Vector2, de_lado: float) -> float:
 		var d := meio - onde
 		if d.y < 0.4 or d.y > ATE + 2.0 or absf(d.x) > de_lado + o.lado.x * 0.5:
 			continue
-		var m := Acervo.malha(Acervo.peca_de(o.id))
-		if m == null:
-			continue
-		var alto := m.get_aabb().end.y * 0.92
-		if alto > 0.9:
-			precisa = maxf(precisa, (alto - 0.35) / maxf(d.y - o.lado.y * 0.25, 0.3))
+		var alto := _perfil(Acervo.peca_de(o.id), int(o.giro))
+		for k in alto.size():
+			var longe := d.y + (k - (FATIAS - 1) * 0.5) * FATIA
+			if alto[k] > 0.9 and longe > 0.35:
+				precisa = maxf(precisa, (alto[k] - 0.35) / longe)
 	return precisa
+
+
+## A altura da obra em cada fatia, do fundo para a frente da tela. Medida na malha, uma vez por peca e giro.
+static func _perfil(peca: String, giro: int) -> PackedFloat32Array:
+	var chave := "%s %d" % [peca, giro]
+	if _perfis.has(chave):
+		return _perfis[chave]
+	var r := PackedFloat32Array()
+	var m := Acervo.malha(peca)
+	if m != null and m.get_aabb().end.y > 0.9:
+		r.resize(FATIAS)
+		var vira := Basis(Vector3.UP, -giro * PI / 2)
+		for s in m.get_surface_count():
+			for p: Vector3 in m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				var k := clampi(roundi((vira * p).z / FATIA + (FATIAS - 1) * 0.5), 0, FATIAS - 1)
+				r[k] = maxf(r[k], p.y)
+	_perfis[chave] = r
+	return r
+
+
+## Mede as obras que ja existem, para nada pesar quando a conversa abre.
+func preparar() -> void:
+	for q in _mundo.obras.feitas:
+		var o := _mundo.obras.feitas[q]
+		_perfil(Acervo.peca_de(o.id), int(o.giro))
 
 
 ## Tira da frente as copas que tampam este ponto.

@@ -13,7 +13,7 @@ const MESA := [[Vector2(-0.45, -0.80), 0.37, 0.0, false], [Vector2(0.45, -0.80),
 	[Vector2(-1.45, -0.42), 0.25, 1.35, true], [Vector2(1.45, -0.42), 0.25, -1.35, true], [Vector2(-1.45, 0.50), 0.25, 1.65, true], [Vector2(1.45, 0.50), 0.25, -1.65, true],
 	[Vector2(-1.25, -1.42), 0.25, 0.75, true], [Vector2(1.25, -1.42), 0.25, -0.75, true], [Vector2(-0.45, 0.80), 0.37, PI, false], [Vector2(0.45, 0.80), 0.37, PI, false],
 	[Vector2(-1.25, 1.48), 0.25, 2.4, true], [Vector2(1.25, 1.48), 0.25, -2.4, true]]
-const AO_LADO: Array[Vector2] = [Vector2(-0.8, -0.15), Vector2(0.8, -0.15), Vector2(-0.8, 0.2), Vector2(0.8, 0.2), Vector2(-0.65, -0.6), Vector2(0.65, -0.6), Vector2(-1.1, 0.0), Vector2(1.1, 0.0)] ## mais o raio dele, para o lado
+const AO_LADO: Array[Vector2] = [Vector2(-0.8, -0.15), Vector2(0.8, -0.15), Vector2(-0.8, 0.2), Vector2(0.8, 0.2), Vector2(-0.65, -0.6), Vector2(0.65, -0.6), Vector2(-1.1, 0.0), Vector2(1.1, 0.0), Vector2(-0.55, 0.6), Vector2(0.55, 0.6)] ## mais o raio dele, para o lado
 ## O vidro da janela de cada casa, medido na malha: x, altura do rosto, z.
 const JANELAS := {"capivara": Vector3(0.48, 0.81, 0.84), "tatu": Vector3(0.02, 0.74, 0.56), "angola": Vector3(0.45, 0.93, 0.44), "tamandua": Vector3(0.55, 0.9, 0.62), "quati": Vector3(-0.5, 1.05, 0.7), "arara": Vector3(0.62, 0.93, 0.42),
 	"tucano": Vector3(0.33, 0.95, 0.52), "sapo": Vector3(0.0, 0.85, 0.66), "preguica": Vector3(0.5, 0.95, 0.27), "onca": Vector3(0.42, 0.93, 0.46), "jabuti": Vector3(0.2, 0.72, 0.88), "lobo": Vector3(0.0, 0.6, 0.6)}
@@ -1080,18 +1080,21 @@ func conversar(id: String, onde: Vector2) -> void:
 	if v.carrega or v.segurando():
 		pegar(id, "")
 	if not fica:
-		if absf(d.x) < 0.65 + v.raio() or d.y > 0.35 or v.sentado or da_janela or vv.vista.tampado(p):
+		if absf(d.x) < 0.65 + v.raio() or d.y > 0.35 or d.y < -0.5 or v.sentado or da_janela or vv.vista.tampado(p):
 			p = v.lugar()
 			var menor := INF
-			for x: Vector2 in AO_LADO:          # a esquerda da pessoa fica bem em cima do balao da fala
-				var c := onde + x + Vector2(signf(x.x) * v.raio(), 0)
-				var n := c.distance_to(v.lugar()) + (0.0 if x.x < 0.0 else 0.35) + (4.0 if vv.vista.tampado(c) else 0.0)
-				for outro in vv.gente:
-					if outro != id and not vv.sei[outro].dentro and vv.gente[outro].lugar().distance_to(c + Vector2(0, 0.2)) < 0.8:
-						n += 1.0
-				if n < menor and (vv.caminhos.livre(c, 0.24) or (_no_lote(id, c) and not _cenario.dentro(c, 0.16))):
-					menor = n
-					p = c
+			for folga: float in [0.24, 0.04]:       # se nao couber em lugar nenhum, encosta no arbusto
+				if menor < INF:
+					break
+				for x: Vector2 in AO_LADO:          # a esquerda da pessoa fica bem em cima do balao da fala
+					var c := onde + x + Vector2(signf(x.x) * v.raio(), 0)
+					var n := c.distance_to(v.lugar()) + (0.0 if x.x < 0.0 else 0.35) + (0.9 if x.y < -0.4 else 0.0) + (4.0 if vv.vista.tampado(c) else 0.0)
+					for outro in vv.gente:
+						if outro != id and not vv.sei[outro].dentro and vv.gente[outro].lugar().distance_to(c + Vector2(0, 0.2)) < 0.8:
+							n += 1.0
+					if n < menor and (vv.caminhos.livre(c, folga) or (_no_lote(id, c) and not _cenario.dentro(c, folga * 0.66))):
+						menor = n
+						p = c
 			if da_janela and menor == INF:
 				p = vv.caminhos.perto_de(v.lugar() + v.frente() * 1.3, 0.26)
 		if da_janela and p != Vector2.INF:

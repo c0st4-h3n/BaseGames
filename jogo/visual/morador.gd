@@ -1008,7 +1008,8 @@ func _levar_item(ix: Dictionary) -> void:
 
 ## Onde o balao encosta: em cima da cabeca, no mundo.
 func topo() -> Vector3:
-	return position + basis * Vector3(0, float(ficha.altura) + 0.06, 0)
+	var c: int = _molde.indice.cabeca
+	return transform * (_esqueleto.get_bone_global_pose(c).origin + Vector3(0, float(ficha.altura) + 0.06 - _esqueleto.get_bone_global_rest(c).origin.y, 0))
 
 
 ## Debrucado numa janela: a cabeca neste ponto, do lado de fora, e o resto la dentro.

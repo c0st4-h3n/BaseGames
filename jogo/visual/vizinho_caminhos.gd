@@ -9,7 +9,7 @@ extends RefCounted
 
 const CALCADA := 0.5                            ## quanto custa cada metro, em relacao a grama
 const ESTRADA := 0.7
-const BEIRADA := 1.35                           ## encostado em parede, arvore ou agua
+const BEIRADA := 1.375                          ## encostado em parede, arvore ou agua
 const APERTO := 4.5                             ## ha um poste ou tronco bem na passagem para o vizinho: so se nao houver outro jeito
 const CANTEIRO := 5.0
 const ESTEIRA := 4.0
@@ -120,7 +120,7 @@ func custo(p: Vector2) -> float:
 func livre(p: Vector2, raio := 0.3) -> bool:
 	atualizar()
 	var c := custo(p)
-	return c > 0.0 and c < ESTEIRA and not _cenario.dentro(p, raio)
+	return c > 0.0 and (c < ESTEIRA or c == APERTO) and not _cenario.dentro(p, raio)
 
 
 func perto_de(p: Vector2, raio := 0.3, ate := 5) -> Vector2:
