@@ -1,0 +1,39 @@
+// Roda dentro da página: câmera livre, registro de sons e atalhos para montar cada plano.
+module.exports = function () {
+  const T = THREE, cam = J.cam, V = (...a) => new T.Vector3(...a), G = Math.PI / 180, lerp = (a, b, k) => a + (b - a) * k, sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  window.LOG = []; window.TQ = 0; window.CAM = null; window.FP = 56; window.sm = sm; window.lerp = lerp; let trem = 0; const fez = new Set();
+  /* sons: em vez de tocar, anota. A mistura toca depois, no tempo certo do filme */
+  SOM.toca = (n, x, z) => { let d = 0, l = 0; if (x !== undefined) { const v = V(x, cam.position.y, z).sub(cam.position); d = v.length(); v.applyQuaternion(cam.quaternion.clone().invert()); l = d < .8 ? 0 : v.x / d * .75; } LOG.push({ n, t: +TQ.toFixed(3), d: +d.toFixed(2), l: +l.toFixed(2) }); };
+  /* câmera: CAM = { p, a, fov, giro, mao } vence a câmera do jogo; sem CAM, vale a primeira pessoa */
+  const m = new T.Matrix4(), um = cam.updateMatrixWorld.bind(cam), tr0 = J.treme; J.treme = k => { trem = Math.max(trem, k); tr0(CAM ? 0 : k); }; J.filma = () => { }; J.pulaCena = () => { }; UI.quadro = () => { };
+  cam.updateMatrixWorld = f => { if (CAM) { const c = CAM, t = TQ, h = (c.mao ?? .4) * .012; cam.position.set(...c.p); m.lookAt(cam.position, V(...c.a), cam.up); cam.quaternion.setFromRotationMatrix(m); cam.rotateX(h * (Math.sin(t * 1.7 + 1) + .5 * Math.sin(t * 3.9)) + trem * .016 * Math.sin(t * 83)); cam.rotateY(h * (Math.sin(t * 1.3) + .5 * Math.sin(t * 4.3 + 2)) + trem * .016 * Math.sin(t * 71 + 1)); cam.rotateZ((c.giro ?? 0) * G + trem * .008 * Math.sin(t * 67)); cam.fov = c.fov ?? 40; cam.updateProjectionMatrix(); } else { cam.fov = FP; cam.updateProjectionMatrix(); } um(f); };
+  window.C = (p, a, fov = 40, o = {}) => { CAM = { p, a, fov, ...o }; };
+  /* travelling: de (p0, a0) até (p1, a1) em T s. o: { fov1, curva, mao, giro } */
+  window.anda = (t, T_, p0, p1, a0, a1, fov = 40, o = {}) => { const k = o.curva ? sm(0, 1, t / T_) : t / T_, mix = (a, b) => a.map((x, i) => lerp(x, b[i], k)); C(mix(p0, p1), mix(a0, a1 ?? a0), lerp(fov, o.fov1 ?? fov, k), o); };
+  /* ponto preso a um personagem: lado, altura, frente */
+  window.em = (e, l, y, f) => { const g = e.yaw ?? e.c.root.rotation.y, s = Math.sin(g), c = Math.cos(g), b = J.alt(e.x, e.z); return [e.x + c * l + s * f, b + y, e.z - s * l + c * f]; };
+  window.osso = (e, n, y = 0) => { const v = V(); e.c.root.updateMatrixWorld(true); (e.c.bones[n] ?? e.c.list[0]).getWorldPosition(v); return [v.x, v.y + y, v.z]; };
+  window.uma = (id, t, t0, f) => { if (t >= t0 && !fez.has(id)) { fez.add(id); f(); } };
+  window.vazio = () => { J.inimigos.forEach(e => e.remove()); J.inimigos = []; J.chefeAtual = null; };
+  window.bicho = (tipo, x, z, yaw, o = {}) => { const e = J.cria(tipo, { x, z, yaw, quieto: true, id: 'tr' + Math.random(), ...o }); e.barra?.scale.setScalar(0); return e; };
+  window.eu = (x, z, yaw = 0, pitch = 0) => { Object.assign(J.P, { x, z, yaw, pitch, vx: 0, vz: 0, y: J.alt(x, z) + 1.52 }); };
+  /* olha com a câmera do jogador para um ponto */
+  window.mira = (x, y, z, k = 1) => { const P = J.P, dx = x - P.x, dz = z - P.z, a = Math.atan2(-dx, -dz), b = Math.atan2(y - P.y, Math.hypot(dx, dz)); P.yaw += J.angd(a, P.yaw) * k; P.pitch += (b - P.pitch) * k; };
+  /* o Barão já na sala, na fase pedida, a z metros; a troca de fase acontece fora de cena */
+  window.barao = (fase, z) => { J.z.mem.lutando = true; const e = window.B_ = J.inimigos.find(q => q.tipo === 'barao'); eu(0, -23.6); e.x = 0; e.z = -28; e.yaw = 0; e.est = 'caca'; e.mede(); if (fase === 2) { e.muda('quebra'); n(134); } J.projeteis = []; e.x = 0; e.z = z; e.yaw = 0; e.est = 'caca'; e.intocavel = false; return e; };
+  /* Montaria no círculo, sem o gatilho da luta */
+  window.javali = (x, z, yaw = 0) => { const e = window.M = J.inimigos.find(q => q.tipo === 'montaria'); J.z.mem.luta = e; J.z.mem.abriu = true; Object.assign(e, { x, z, yaw, est: 'caca', intocavel: false }); e.mede(); return e; };
+  window.npc = q => J.npcs.find(n => n.quem === q || n.id === q || n.malha === q || n.tipo === q);
+  window.cego = n => { n.olhos = {}; n.vira = false; n.v && (n.v.olha = 0); };
+  window.estudio = async (zona, onde, S, extra) => {
+    fez.clear(); trem = 0; CAM = null; J.S = { ...J.novo(), ...S, flags: { montaria_vista: 1, treino_feito: 1, ...(S.flags ?? {}) } }; J.recalcula(true); J.muda('livre'); J.imortal = true; BRACOS.pronto = true; J.lanterna.k = 1; J.lento(1, 0); for (const a of ['atk', 'pesado', 'sec', 'frente', 'corre', 'tras', 'esq', 'dir']) J.I.solta(a); J.P.agachado = false; J.P.dor = 0;
+    await J.vaiPara(zona, onde ?? undefined); for (const n of extra ?? []) await J.carregaPersonagem(n); await BRACOS.troca(J.S.forma, true);
+  };
+  const amort = () => { trem = Math.max(0, trem - 1 / 60 * 2.2); }; const p0 = J.passo; /* a coutada só refaz o que esconde na névoa a cada .2 s, com a câmera do quadro anterior: aqui a câmera salta, então é refeito em todo quadro */
+  J.passo = d => { amort(); BRACOS.pronto = !CAM; if (J.z?.mem?.quadras) { J.z.mem.tv = 0; if (CAM) cam.position.set(...CAM.p); else cam.position.set(J.P.x, J.P.y, J.P.z); } p0(d); };
+  const st = document.createElement('style'); st.textContent = 'body>*:not(canvas):not(#filme){display:none!important}#filme{position:fixed;inset:0;font-size:10vh;color:#f3e6c8;font-family:Grenze,serif;text-align:center}#filme>*{position:absolute}#filme .veu{inset:0;background:#000}#filme .sombra{left:0;right:0;bottom:0;height:62%;background:linear-gradient(transparent,rgba(6,2,14,.78))}#filme .x{left:0;right:0;text-shadow:0 .04em 0 #0a0508,0 0 .35em #0a0508,0 0 .12em #0a0508}#filme b{font:700 1em/1 "Grenze Gotisch",serif;display:block}#filme i{display:block;font-style:normal;color:#e2cd9f}#filme .fx-frase{bottom:.8em;font-size:.80em;line-height:1.18}#filme .fx-fala{bottom:.85em;font-size:.78em;font-style:italic}#filme .fx-nome{left:.9em;right:auto;bottom:.7em;text-align:left}#filme .fx-nome b{font-size:1em}#filme .fx-nome i{font-size:.50em;margin-top:.1em}#filme .fx-chefe{bottom:.7em}#filme .fx-chefe b{font-size:1.75em}#filme .fx-chefe i{font-size:.58em;margin-top:.2em}#filme .fx-ramo{bottom:.6em}#filme .fx-ramo b{font-size:1.7em}#filme .fx-titulo{left:6%;right:auto;top:26%;text-align:left}#filme .fx-titulo b{font-size:3.6em;line-height:.9}#filme .fx-titulo i{font-size:.74em;margin:.35em 0 0 .15em}#filme .fx-fim{left:6%;right:auto;top:73%;text-align:left;margin-left:.1em}#filme .fx-fim i{font-size:.62em}'; document.head.append(st);
+  /* textos e véu preto, desenhados por cima do quadro. l = [[tipo, começo, fim, linha, linha de baixo, cor]]; ve = [[t, preto 0..1], ...] */
+  const f = document.createElement('div'); f.id = 'filme'; f.innerHTML = '<div class="sombra"></div><div class="veu"></div>'; document.body.append(f); const [som, veu] = f.children; let txt = [];
+  window.textos = l => { txt.forEach(q => q.e.remove()); txt = (l ?? []).map(([tipo, a, b, x, y, cor]) => { const e = document.createElement('div'); e.className = 'x fx-' + tipo; e.innerHTML = (/frase|fala/.test(tipo) ? x : x ? `<b>${x}</b>` : '') + (y ? `<i>${y}</i>` : ''); if (cor) e.querySelector('b').style.color = cor; e.style.opacity = 0; f.append(e); return { e, a, b, tipo }; }); };
+  window.sobre = (t, ve) => { let s = 0; for (const q of txt) { const r = /ramo|chefe|titulo/.test(q.tipo) ? .14 : .4, o = sm(q.a, q.a + r, t) * (1 - sm(q.b - .3, q.b, t)); q.e.style.opacity = o; q.e.style.transform = `scale(${1 + .012 * (t - q.a)})`; q.e.style.transformOrigin = /nome|titulo|fim/.test(q.tipo) ? '0 60%' : '50% 60%'; if (q.tipo !== 'titulo' && q.tipo !== 'fim') s = Math.max(s, o); } som.style.opacity = s; let v = 0; for (let i = 0; i < (ve ?? []).length; i++) { const [a, x] = ve[i], n = ve[i + 1]; if (t >= a) v = n ? lerp(x, n[1], Math.min(1, (t - a) / (n[0] - a))) : x; } veu.style.opacity = v; };
+};
