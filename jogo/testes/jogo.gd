@@ -320,6 +320,28 @@ func teste_dois_dedos() -> void:
 	_fechar()
 
 
+## O direcional nasce onde o dedo encosta e fica la: puxar longe demais nao arrasta a base junto. De dia e de noite e o mesmo.
+func teste_direcional_fica_no_lugar() -> void:
+	await _abrir()
+	await _ir(Vector2(-0.4, 1.6))
+	var tela := get_viewport().get_visible_rect().size
+	for joy: Vector2 in [Vector2(tela.x * 0.12, tela.y * 0.75), Vector2(tela.x * 0.3, tela.y * 0.5)]:
+		_toque(0, joy, true)
+		await _quadros(2)
+		_arrastar(0, joy, joy + Vector2(420, 0))       # bem para fora do circulo, e ate da zona de toque
+		await _quadros(6)
+		_certo(jogo.heroi.direcao.x > 0.9, "puxar longe anda com tudo para a direita: %s" % jogo.heroi.direcao)
+		_arrastar(0, joy + Vector2(420, 0), joy + Vector2(60, 0))
+		await _quadros(4)
+		_certo(jogo.heroi.direcao.x > 0.2, "o dedo ainda esta a direita de onde encostou: tem que seguir para a direita: %s" % jogo.heroi.direcao)
+		_arrastar(0, joy + Vector2(60, 0), joy)
+		await _quadros(4)
+		_certo(jogo.heroi.direcao.length() < 0.05, "de volta onde encostou, para: %s" % jogo.heroi.direcao)
+		_toque(0, joy, false)
+		await _quadros(4)
+	_fechar()
+
+
 func _toque(qual: int, onde: Vector2, desceu: bool) -> void:
 	var e := InputEventScreenTouch.new()
 	e.index = qual

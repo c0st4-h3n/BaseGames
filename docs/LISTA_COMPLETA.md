@@ -1,6 +1,6 @@
 # Tudo que já tem, e o que vem
 
-> 29/12/2026, versão 0.3.2. As contas vêm das tabelas do jogo (`jogo/dados/`). O motivo de cada escolha está no [plano geral](PLANO_GERAL.md).
+> 29/12/2026, versão 0.3.3. As contas vêm das tabelas do jogo (`jogo/dados/`). O motivo de cada escolha está no [plano geral](PLANO_GERAL.md).
 
 **Onde estamos:** o jogo inteiro que combinamos para o lançamento já existe e dá para jogar, em português. Falta lapidar com quem joga, fazer caber em qualquer celular e em inglês, e vender.
 
@@ -117,6 +117,9 @@ Cada etapa termina num APK, e **o que você sentir jogando muda a etapa seguinte
 ### 0.3.2 · A loja grande
 - A loja do martelo ocupa a tela inteira: a peça gira em 3D e conta o que faz
 - Letras, fotos e botões maiores na loja do Nico, nos móveis e na barra de pôr a peça no chão
+
+### 0.3.3 · O direcional parado
+- O direcional nasce onde o dedo encosta e fica lá até soltar
 
 ### 0.4 · Tudo responde *(a que eu faria agora)*
 Você tentou mexer com a vaca porque ela parecia viva. O jogo tem que responder a essa curiosidade em todo lugar.

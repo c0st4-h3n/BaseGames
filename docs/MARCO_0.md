@@ -36,7 +36,7 @@ Pesquisado antes de escrever o código, na documentação da 4.8.
 
 | Assunto | Escolha | Referência |
 |---|---|---|
-| Direcional | `VirtualJoystick`, que já vem na Godot, no modo que nasce onde o dedo encosta | [VirtualJoystick](https://docs.godotengine.org/en/4.8/classes/class_virtualjoystick.html) |
+| Direcional | `VirtualJoystick`, que já vem na Godot, no modo que nasce onde o dedo encosta e fica lá até soltar (`JOYSTICK_DYNAMIC`; até o 0.3.2 era o `JOYSTICK_FOLLOWING`, que ia atrás do dedo) | [VirtualJoystick](https://docs.godotengine.org/en/4.8/classes/class_virtualjoystick.html) |
 | Poses do personagem | `AnimationMixer` em modo manual. Um relógio único bate 12 vezes por segundo e a animação pula para o meio da pose seguinte | [AnimationMixer](https://docs.godotengine.org/en/4.8/classes/class_animationmixer.html) |
 | Poses dos inimigos | Cada pose é um modelo pronto, com um lote por pose. Inimigo a mais não aumenta o número de desenhos | [MultiMesh](https://docs.godotengine.org/en/4.8/tutorials/performance/using_multimesh.html) |
 | Cenário | Lotes de até 9 metros, para sumirem da conta quando saem da tela | [Otimizar 3D](https://docs.godotengine.org/en/4.8/tutorials/performance/optimizing_3d_performance.html) |

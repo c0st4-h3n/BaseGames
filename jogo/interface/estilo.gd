@@ -130,13 +130,13 @@ static func soltar_ao_sumir(b: BaseButton) -> void:
 			b.notification(Control.NOTIFICATION_FOCUS_EXIT))
 
 
-## A zona de toque e o canto de baixo, na esquerda: o direcional nasce onde o polegar encostar.
+## A zona de toque e o canto de baixo, na esquerda: o direcional nasce onde o polegar encostar e fica la ate soltar.
 static func direcional() -> VirtualJoystick:
 	var d := VirtualJoystick.new()
 	d.anchor_top = 0.35
 	d.anchor_right = 0.42
 	d.anchor_bottom = 1.0
-	d.joystick_mode = VirtualJoystick.JOYSTICK_FOLLOWING
+	d.joystick_mode = VirtualJoystick.JOYSTICK_DYNAMIC     # fica onde nasceu; o FOLLOWING ia atras do dedo
 	d.joystick_size = 210.0
 	d.tip_size = 98.0
 	d.initial_offset_ratio = Vector2(0.2, 0.68)
