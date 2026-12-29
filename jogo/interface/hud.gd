@@ -536,6 +536,7 @@ func _fazer_acao() -> void:
 	_acao.offset_top = -10 - BOTAO
 	_acao.button_down.connect(apertou.emit)
 	_acao.button_up.connect(soltou.emit)
+	Estilo.soltar_ao_sumir(_acao)
 	_area.add_child(_acao)
 	_acao_icone = Estilo.icone("mao", 104)
 	_por_no_meio(_acao, _acao_icone)
