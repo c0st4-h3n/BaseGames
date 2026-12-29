@@ -6,7 +6,11 @@ extends Node3D
 ## montar(mapa, arquivos)   le as posicoes e monta: a fazenda viva, as terras secas em volta
 ## viver(ids)               estas terras estao vivas (ao abrir a partida salva); as que faltam trocam de seca para viva
 ## reviver(id)              uma terra so, na hora em que a pessoa revive
-## estacao(qual)            0 a 3: troca a malha do mato, a cor da grama e quanta flor aparece
+## reviver_com_festa(id)    o mesmo, como o momento mais bonito do jogo: monta tudo antes, em fatias, e a grama avanca em ondas a partir
+##                          da divisa, com as arvores pulando do chao. Avisa `comecou_festa` (a camera vai) e `festejou` (acabou)
+## estacao(qual)            0 a 3: troca a malha do mato, a cor da grama e quanta flor aparece. Na hora: ao abrir o jogo ou no escuro
+## virar_estacao(qual)      a mesma troca, para ser vista: a grama muda de cor em 8 poses e as copas pulam uma turma de cada vez
+## efeitos                  se alguem der (a oficina da), a festa e a virada soltam pedacinhos
 ## cercado()                por onde da para andar agora (a uniao das terras vivas)
 
 const PEDACO := 9.0                             ## metros
@@ -21,6 +25,16 @@ const SAZONAIS: Array[String] = ["Arvore", "Mangueira", "Ipe", "Arbusto", "Tufo"
 const COM_FLOR: Array[float] = [1.0, 0.75, 0.35, 0.12]      ## quanta flor do chao aparece em cada estacao
 const DAS_TERRAS: Array[String] = ["estacoes", "terra_seca", "praca"]
 const MEIO := Vector2(32, 24)                   ## metade do mapa inteiro
+signal comecou_festa(id: String, area: Rect2)   ## a camera ja pode ir; a onda sai uns instantes depois
+signal festejou(id: String)                     ## a terra esta viva e ja da para andar nela
+signal mudou_estacao(qual: int, aos_poucos: bool)
+
+const VIRADA := 8                               ## poses para a grama trocar de cor
+const PULO_DA_COPA: Array[float] = [0.70, 1.30, 0.88, 1.07, 1.0] ## a copa murcha, troca e assenta
+const ONDA := 22                                ## poses que a onda leva da divisa ate o outro lado da terra
+const RABO := 21                                ## poses para a ultima arvore pular e assentar
+const VIAGEM := 11                              ## poses que a camera leva para chegar
+const FATIA := 4000                             ## microssegundos de montagem por quadro
 const LONGE := 60.0                             ## ate onde vai o chao liso
 const FUNDO_SECO := -0.035                      ## a terra seca fica um dedo abaixo da grama
 
@@ -45,6 +59,11 @@ var _estacao := 0
 var _grama := GRAMA
 var _chao_vivo: ShaderMaterial
 var _beira: Node3D
+var efeitos: Efeitos
+var _virada := {}                               ## {de, para, pose} enquanto a estacao vira
+var _festa := {}                                ## {id, area, novos, velhos, pose, passo, bordas} enquanto uma terra revive
+var _fatiado := false                           ## montando aos poucos
+var _quadro_em := 0
 var _sombra: Dictionary[String, Array] = {}     ## terra viva -> a sombra pintada do chao, para a beirada continuar
 
 
@@ -53,9 +72,8 @@ func montar(mapa := "cenario", arquivos: Array[String] = ["cenario"]) -> void:
 	dados = Mapa.ler("res://arte/%s.json" % mapa)
 	for a in arquivos:
 		_malha.merge(Materiais.malhas("res://arte/%s.glb" % a))
-	_chao_vivo = ShaderMaterial.new()
-	_chao_vivo.shader = load("res://visual/chao.gdshader")
-	_chao_vivo.set_shader_parameter(&"relevo", load("res://arte/massa_normal.png"))
+	_chao_vivo = Materiais.chao_vivo()
+	Compasso.bateu.connect(_bateu)
 	_chao_vivo.set_shader_parameter(&"grama", _grama)
 	if (dados.instancias as Array).any(func(i: Dictionary) -> bool: return i.has("terra")):
 		_montar_terras()
@@ -121,18 +139,24 @@ func viver(ids: Array) -> void:
 		return
 	for id: String in novas:
 		vivas[id] = true
+	await _por_vivas(novas)
+	if _festa.is_empty():
+		_refazer_cercado()
+
+
+## Sem festa, vai de uma vez. Com festa, para um pouco a cada quadro, e o que e novo nasce escondido.
+func _por_vivas(novas: Array) -> void:
 	for id in _areas:
 		var encosta := novas.any(func(n: String) -> bool: return _areas[n].grow(1.0).intersects(_areas[id]))
 		if id in novas:
-			_por_terra(id, true)
+			await _por_terra(id, true)
 		elif not vivas.has(id) and (encosta or not _nos.has(id + ":seca")):
-			_por_terra(id, false)               # de novo: a seca recua um passo da grama nova
+			await _por_terra(id, false)         # de novo: a seca recua um passo da grama nova
 		if id in novas or not _nos.has(id + ":chao") or (encosta and not vivas.has(id)):
-			_por_chao_da_terra(id, vivas.has(id))
+			await _por_chao_da_terra(id, vivas.has(id))
 		elif encosta:
-			_emendar_chao(id, novas)
-	_refazer_cercado()
-	_refazer_beira()
+			await _emendar_chao(id, novas)
+	await _refazer_beira()
 
 
 func reviver(id: String) -> void:
@@ -141,25 +165,188 @@ func reviver(id: String) -> void:
 
 func _no_da_terra(chave: String) -> Node3D:
 	if _nos.has(chave):
-		_nos[chave].queue_free()
+		_tirar(_nos[chave])
 	var no := Node3D.new()
 	no.name = "Terra_" + chave.replace(":", "_")
+	no.set_meta(&"terra", chave.get_slice(":", 0))
 	add_child(no)
 	_nos[chave] = no
+	_estrear(no)
 	return no
+
+
+# ---------------------------------------------------------------- a festa da terra que revive
+
+## Uma de cada vez: se pedirem outra no meio, ela espera a vez.
+func reviver_com_festa(id: String) -> void:
+	while not _festa.is_empty():
+		await festejou
+	if not _areas.has(id) or vivas.has(id):
+		festejou.emit(id)
+		return
+	var area_ := _areas[id]
+	var bordas := _bordas(id)
+	var ate := minf(minf(INF if bordas.x < -9000.0 and bordas.y > 9000.0 else area_.size.x * (0.5 if bordas.x > -9000.0 and bordas.y < 9000.0 else 1.0),
+		INF if bordas.z < -9000.0 and bordas.w > 9000.0 else area_.size.y * (0.5 if bordas.z > -9000.0 and bordas.w < 9000.0 else 1.0)), 24.0)
+	_festa = {id = id, area = area_, novos = [], velhos = [], pose = -1, beira = _beira, passo = ONDA / ate, bordas = bordas, longe = ate}
+	comecou_festa.emit(id, area_)
+	var saiu := Compasso.n
+	_fatiado = true
+	_quadro_em = Time.get_ticks_usec()
+	await viver([id])
+	_fatiado = false
+	while Compasso.n - saiu < VIAGEM:           # a camera ainda esta chegando
+		await Compasso.bateu
+	_soltar_a_onda()
+	while _festa.pose < ONDA + RABO:
+		await Compasso.bateu
+	_acabar_a_festa()
+
+
+func festejando() -> bool:
+	return not _festa.is_empty()
+
+
+## De que lados a onda sai: os que encostam em terra que ja estava viva. x e z da esquerda, direita, cima e baixo.
+func _bordas(id: String) -> Vector4:
+	var r := _areas[id]
+	var c := r.get_center()
+	var v := Vector4(-10000, 10000, -10000, 10000)
+	var viva_em := func(p: Vector2) -> bool: return absf(p.x) < MEIO.x and absf(p.y) < MEIO.y and vivas.has(terra_em(p))
+	if viva_em.call(Vector2(r.position.x - 1.0, c.y)):
+		v.x = r.position.x
+	if viva_em.call(Vector2(r.end.x + 1.0, c.y)):
+		v.y = r.end.x
+	if viva_em.call(Vector2(c.x, r.position.y - 1.0)):
+		v.z = r.position.y
+	if viva_em.call(Vector2(c.x, r.end.y + 1.0)):
+		v.w = r.end.y
+	if v == Vector4(-10000, 10000, -10000, 10000):  # ilha: sai do lado da casa
+		if c.y > 0.0:
+			v.z = r.position.y
+		else:
+			v.w = r.end.y
+	return v
+
+
+## Tudo pronto e escondido: agora a massa seca racha, a grama sobe por cima dela e o mato pula.
+func _soltar_a_onda() -> void:
+	var id: String = _festa.id
+	var agora := float(Compasso.n % 1024)
+	_festa.pose = 0
+	_festa.comeco = agora if agora > 0.0 else 1.0       # zero quer dizer parado
+	for no: Node3D in _festa.novos:
+		if not is_instance_valid(no) or not _da_festa(no):
+			continue                            # a terra vizinha so troca no fim, quando a onda ja passou
+		no.show()
+		for g: GeometryInstance3D in no.find_children("*", "GeometryInstance3D", true, false):
+			if no != _beira or _perto_da_festa(g):
+				_ondular(g, _festa.comeco)
+	for no: Node3D in _festa.velhos:
+		if no == _festa.beira:
+			no.hide()                           # o rolinho antigo vira a frente da onda
+		elif _da_festa(no):
+			for g: GeometryInstance3D in no.find_children("*", "GeometryInstance3D", true, false):
+				_ondular(g, _festa.comeco if g is MeshInstance3D else -_festa.comeco)
+	Som.tocar("terra_revive")
+
+
+func _da_festa(no: Node3D) -> bool:
+	return no == _beira or no.get_meta(&"terra", "") == _festa.id
+
+
+func _perto_da_festa(g: GeometryInstance3D) -> bool:
+	var c := g.get_aabb().get_center()
+	return (_festa.area as Rect2).grow(2.0).has_point(Vector2(c.x, c.z))
+
+
+func _ondular(g: GeometryInstance3D, comeco: float) -> void:
+	g.set_instance_shader_parameter(&"festa", comeco)
+	g.set_instance_shader_parameter(&"bordas", _festa.bordas)
+	g.set_instance_shader_parameter(&"passo", _festa.passo)
+	g.extra_cull_margin = 1.5                   # esticada, a peca passa da caixa dela
+
+
+func _acabar_a_festa() -> void:
+	var id: String = _festa.id
+	for no: Node3D in _festa.velhos:
+		if is_instance_valid(no):
+			no.queue_free()
+	for no: Node3D in _festa.novos:
+		if not is_instance_valid(no):
+			continue
+		no.show()
+		for g: GeometryInstance3D in no.find_children("*", "GeometryInstance3D", true, false):
+			if g.extra_cull_margin > 0.0:
+				g.set_instance_shader_parameter(&"festa", 0.0)
+				g.extra_cull_margin = 0.0
+	_festa = {}
+	_refazer_cercado()
+	festejou.emit(id)
+
+
+## Os pedacinhos que voam por onde a onda esta passando.
+func _espirrar() -> void:
+	var r: Rect2 = _festa.area
+	var b: Vector4 = _festa.bordas
+	var longe: float = _festa.pose / _festa.passo
+	if efeitos == null or longe > _festa.longe:
+		return
+	for i in 5:
+		var p := Vector2(randf_range(r.position.x, r.end.x), randf_range(r.position.y, r.end.y))
+		var lados := []
+		if b.x > -9000.0: lados.append(Vector2(b.x + longe, p.y))
+		if b.y < 9000.0: lados.append(Vector2(b.y - longe, p.y))
+		if b.z > -9000.0: lados.append(Vector2(p.x, b.z + longe))
+		if b.w < 9000.0: lados.append(Vector2(p.x, b.w - longe))
+		p = lados.pick_random()
+		if r.has_point(p):
+			efeitos.soltar(["Lasca", "Petala", "Folha_cai", "Bolinha"][i % 4], Vector3(p.x, 0.25, p.y), 2, 1.1)
+
+
+func _bateu(_n: int) -> void:
+	if not _virada.is_empty():
+		_virar_mais_um_pouco()
+	if not _festa.is_empty() and _festa.pose >= 0:
+		_festa.pose += 1
+		_espirrar()
+
+
+## Some com um no, ou guarda para sumir no fim da festa.
+func _tirar(no: Node3D) -> void:
+	if _festa.is_empty():
+		no.queue_free()
+	else:
+		_festa.velhos.append(no)
+
+
+func _estrear(no: Node3D) -> void:
+	if not _festa.is_empty():
+		no.hide()
+		_festa.novos.append(no)
+
+
+## Montando para a festa, devolve o quadro quando ja gastou a parte dele.
+func _folga() -> void:
+	if _fatiado and Time.get_ticks_usec() - _quadro_em > FATIA:
+		await get_tree().process_frame
+		_quadro_em = Time.get_ticks_usec()
+
+
+# ---------------------------------------------------------------- pecas e chao de cada terra
 
 
 ## Poe em cena as pecas de um dos dois estados da terra e tira o outro.
 func _por_terra(id: String, viva: bool) -> void:
 	if viva and _nos.has(id + ":seca"):
-		_nos[id + ":seca"].queue_free()
+		_tirar(_nos[id + ":seca"])
 		_nos.erase(id + ":seca")
 	var no := _no_da_terra(id + (":viva" if viva else ":seca"))
 	var lista := _pecas_da_terra(id)
 	if viva:
 		for i: Dictionary in lista:
 			_registrar(i)
-	_lotes(lista, PEDACO_TERRA, not viva, no)
+	await _lotes(lista, PEDACO_TERRA, not viva, no)
 
 
 ## O que esta em pe na terra agora. Perto da grama nada seco: a beirada verde e que manda ali.
@@ -193,7 +380,7 @@ func _por_chao_da_terra(id: String, viva: bool) -> void:
 					perto.append(i)
 		elif not viva:                          # a grama e mais alta e escurece o pe dela
 			fundo.append({centro = _areas[v].get_center(), meia = _areas[v].size * 0.5 + Vector2(0.55, 0.55), giro = 0.0})
-	var sombra := _chao(r, perto, not viva, no, fundo)
+	var sombra: Array = await _chao(r, perto, not viva, no, fundo)
 	if viva:
 		_sombra[id] = sombra
 	# para fora do mapa, chao liso ate sumir
@@ -212,7 +399,7 @@ func _emendar_chao(id: String, novas: Array) -> void:
 		if not divisa.intersects(r):
 			continue
 		_sombrear(s, _pecas_da_terra(n).filter(func(i: Dictionary) -> bool: return r.grow(2.5).has_point(Vector2(i.x, i.z))), false)
-		_malhar_chao(s, false, _nos[id + ":chao"], divisa)
+		await _malhar_chao(s, false, _nos[id + ":chao"], divisa)
 
 
 ## A terra com o pedaco de moldura dela, ate perder de vista.
@@ -275,11 +462,72 @@ func _prender(p: Vector2) -> Vector2:
 ## 0 primavera, 1 verao, 2 outono, 3 inverno. As arvores tem o mesmo tronco nas quatro, entao basta trocar a malha do lote.
 func estacao(qual: int) -> void:
 	_estacao = clampi(qual, 0, ESTACOES.size() - 1)
-	for e: Dictionary in Ajustes.calendario().get("estacoes", []):
-		if e.id == ESTACOES[_estacao]:
-			grama(Color(e.grama))
+	_virada = {}
+	grama(_grama_de(_estacao))
 	for x in _troca:
 		_vestir(x[0], x[1])
+		_apertar(x[2], 1.0)
+	mudou_estacao.emit(_estacao, false)
+
+
+func qual_estacao() -> int:
+	return _estacao
+
+
+## A estacao vira na frente da pessoa.
+func virar_estacao(qual: int) -> void:
+	qual = clampi(qual, 0, ESTACOES.size() - 1)
+	if qual == _estacao or _troca.is_empty():
+		estacao(qual)
+		return
+	if not _virada.is_empty():
+		estacao(_estacao)                       # a de antes nem tinha acabado
+	_estacao = qual
+	_virada = {de = _grama, para = _grama_de(qual), pose = 0}
+	Som.tocar("estacao")
+	mudou_estacao.emit(qual, true)
+
+
+func _virar_mais_um_pouco() -> void:
+	_virada.pose += 1
+	var k: int = _virada.pose
+	if k <= VIRADA:
+		grama((_virada.de as Color).lerp(_virada.para, float(k) / VIRADA))
+	for i in _troca.size():
+		var x := _troca[i]
+		var vez := k - 1 - i * 5 % 7            # as copas iguais de um pedaco vao juntas, as outras esperam a vez
+		if vez < 0 or vez >= PULO_DA_COPA.size() or x[1] == "Barranco_capa":
+			continue
+		_apertar(x[2], PULO_DA_COPA[vez])
+		if vez == 1:
+			_vestir(x[0], x[1])
+			_soltar_da_copa(x)
+	if k > VIRADA + 6 + PULO_DA_COPA.size():
+		_virada = {}
+
+
+## Da copa que trocou caem umas folhas, se a camera estiver vendo.
+func _soltar_da_copa(x: Array) -> void:
+	var mm: MultiMesh = x[0]
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if efeitos == null or cam == null or x[1] not in ["Arvore", "Mangueira", "Ipe"]:
+		return
+	for k in mini(mm.instance_count, 3):
+		var o := mm.get_instance_transform(k).origin + Vector3(0, 2.0, 0)
+		if cam.is_position_in_frustum(o):
+			efeitos.soltar(["Petala", "Folha_cai", "Folha_cai", "Petala"][_estacao], o, 3, 0.8)
+
+
+func _apertar(no: Variant, quanto: float) -> void:
+	if is_instance_valid(no):
+		(no as GeometryInstance3D).set_instance_shader_parameter(&"aperta", quanto)
+
+
+static func _grama_de(qual: int) -> Color:
+	for e: Dictionary in Ajustes.calendario().get("estacoes", []):
+		if e.id == ESTACOES[qual]:
+			return Color(e.grama)
+	return GRAMA
 
 
 ## So a cor da grama, para quem quiser passar de uma estacao para a outra em poses.
@@ -420,6 +668,7 @@ func _lotes(instancias: Array, pedaco: Vector2, seca: bool, pai: Node3D) -> void
 		lotes[chave].append(t)
 	for chave: Array in lotes:
 		_lote(chave[0], lotes[chave], seca, pai)
+		await _folga()
 
 
 func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
@@ -454,7 +703,7 @@ func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
 			var o: Vector3 = lista[k].origin
 			_mato.get_or_add(Grade.quadrado(Vector2(o.x, o.z)), []).append([mm, k])
 	if de_epoca:
-		_troca.append([mm, peca])
+		_troca.append([mm, peca, no])
 		_vestir(mm, peca)
 	pai.add_child(no, true)
 
@@ -476,8 +725,9 @@ func _chao(r: Rect2, instancias: Array, seca: bool, pai: Node3D, fundo: Array[Di
 	for m in fundo:
 		_manchar(escuro, r, nx, p, m, 0.42)
 	var s := [r, nx, p, escuro]
+	await _folga()
 	_sombrear(s, instancias, seca)
-	_malhar_chao(s, seca, pai, r)
+	await _malhar_chao(s, seca, pai, r)
 	return s
 
 
@@ -516,9 +766,16 @@ func _malhar_chao(s: Array, seca: bool, pai: Node3D, onde: Rect2) -> void:
 			var nome := "Pedaco_%d_%d" % [x0, z0]
 			var velho := pai.get_node_or_null(nome)
 			if velho:
-				pai.remove_child(velho)
-				velho.queue_free()
-			_pedaco_de_chao(r, x0, z0, x1, z1, nx, p, s[3], seca, pai).name = nome
+				if _festa.is_empty():
+					pai.remove_child(velho)
+				else:
+					velho.name = "Velho"
+				_tirar(velho)
+			var novo := _pedaco_de_chao(r, x0, z0, x1, z1, nx, p, s[3], seca, pai)
+			novo.name = nome
+			if velho:
+				_estrear(novo)
+			await _folga()
 
 
 static func _manchar(escuro: PackedFloat32Array, r: Rect2, nx: int, p: float, m: Dictionary, forca: float) -> void:
@@ -597,7 +854,7 @@ func _por_chao(lugar: PackedVector3Array, cor: PackedColorArray, uv: PackedVecto
 	var no := MeshInstance3D.new()
 	no.name = "Chao"
 	no.mesh = malha
-	no.material_override = Materiais.seca() if seca else _chao_vivo
+	no.material_override = Materiais.chao_seco() if seca else _chao_vivo
 	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(no, true)
 	return no
@@ -611,10 +868,11 @@ func _refazer_beira() -> void:
 	if _beira:
 		rasteiro.assign(rasteiro.filter(func(n: GeometryInstance3D) -> bool: return not _beira.is_ancestor_of(n)))
 		_troca.assign(_troca.filter(func(x: Array) -> bool: return x[1] != "Tufo" or not _beira.get_meta(&"lotes").has(x[0])))
-		_beira.queue_free()
+		_tirar(_beira)
 	_beira = Node3D.new()
 	_beira.name = "Beira"
 	add_child(_beira)
+	_estrear(_beira)
 	var capim := []
 	var xs: Array[float] = [-LONGE, -MEIO.x * 0.5, MEIO.x * 0.5, LONGE]
 	var zs: Array[float] = [-LONGE, -MEIO.y * 0.5, MEIO.y * 0.5, LONGE]
@@ -639,9 +897,10 @@ func _refazer_beira() -> void:
 				var curva_a: bool = Rect2i(0, 0, 3, 3).has_point(Vector2i(c, l) - lado) and not viva.call(c - lado.x, l - lado.y)
 				var curva_b: bool = Rect2i(0, 0, 3, 3).has_point(Vector2i(c, l) + lado) and not viva.call(c + lado.x, l + lado.y)
 				_rolinho(a, b, Vector2(d), curva_a, curva_b, capim)
+				await _folga()
 	var guardar := {}
 	var antes := _troca.size()
-	_lotes(capim, PEDACO_TERRA, false, _beira)
+	await _lotes(capim, PEDACO_TERRA, false, _beira)
 	for k in range(antes, _troca.size()):
 		guardar[_troca[k][0]] = true
 	_beira.set_meta(&"lotes", guardar)

@@ -2,6 +2,9 @@ extends Node
 ## Tira fotos da cena para conferencia. Precisa de tela (xvfb-run serve).
 ## Uso: godot --path jogo res://testes/foto.tscn -- saida=/tmp/a.png quadros=40 noite=1 andar=1,0 painel=1 aperto=12
 
+const Lugar := preload("res://testes/foto_lugar.gd")
+
+
 func _ready() -> void:
 	Salvamento.pasta = "user://foto_%d/" % OS.get_process_id()   # partida nova a cada foto
 	DirAccess.make_dir_recursive_absolute(Salvamento.pasta)
@@ -107,6 +110,8 @@ func _ready() -> void:
 					jogo.assistir._enquadrar(0.1)
 	if a.has("pesar"):
 		await _pesar(a.pesar)
+	if a.keys().any(func(k: String) -> bool: return k.begins_with("lugar_")):
+		await _lugar(jogo, a)
 	if a.has("foco"):                            # foco=qualidade,forma do desfoque
 		RenderingServer.camera_attributes_set_dof_blur_quality(int(a.foco.split(",")[0]), false)
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(int(a.foco.split(",")[1]))
@@ -149,7 +154,36 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(nome)
 	print("GPU %s | %s | desenhos %d | triangulos %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	if a.has("lugar_peso"):
+		print("GPU " + Lugar.contar(get_viewport()))
+		if a.lugar_peso != "1":
+			for x: Array in Lugar.pesar(jogo, jogo.ambiente.camera).slice(0, int(a.lugar_peso)):
+				print("GPU   %6d = %3d x %5d  %s%s" % [x[0], x[1], x[2], x[3], "  sombra" if x[4] else ""])
 	get_tree().quit()
+
+
+## As cenas do lugar vivo: as chaves estao em foto_lugar.gd.
+func _lugar(jogo: Node, a: Dictionary) -> void:
+	var m: Mundo = jogo.mundo
+	for f: Array in Guia.PASSOS:
+		jogo.guia.feitos[f[0]] = 9
+	if a.has("lugar_vila"):
+		print("GPU obras %d" % Lugar.vila(m))
+		jogo.cenario.viver(m.terras.vivas.keys())
+	if a.has("lugar_vivas"):
+		for id: String in a.lugar_vivas.split(","):
+			m.terras.vivas[id] = true
+		jogo.cenario.viver(m.terras.vivas.keys())
+	if a.has("lugar_estacao"):
+		m.relogio.dia = 1 + 14 * int(a.lugar_estacao)
+		jogo.cenario.estacao(int(a.lugar_estacao))
+	jogo._por_lugar(false)
+	if a.has("lugar_noite"):
+		m.com_ataques = false
+		m.relogio.passos = m.relogio.duracao_dia + 10
+	if a.has("lugar_em"):
+		jogo.heroi.levar(jogo.cenario.livre(_par(a.lugar_em)))
+		jogo.ambiente.seguir(jogo.heroi.position, -1.0)
 
 
 ## Uma linha inteira de producao e um pouco de cada coisa.
