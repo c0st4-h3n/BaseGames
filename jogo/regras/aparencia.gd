@@ -9,6 +9,7 @@ const PARTES: Array[String] = ["cabeca", "tronco", "pernas", "pes", "extra"]
 const SEMPRE: Array[String] = ["tronco", "pernas"] ## nunca ficam sem nada
 const VESTE := {cabeca = "", tronco = "camiseta", pernas = "jardineira", pes = "botina", extra = ""}
 const LETRAS := 12                              ## no nome
+const LETRAS_FAZENDA := 18
 ## campo -> a lista de roupas.json de onde sai
 const CAMPOS := {"corpo": "corpo", "pele": "pele", "olhos": "olhos", "marca": "marca", "cabelo": "cabelo", "cor_cabelo": "cor_cabelo"}
 
@@ -22,6 +23,7 @@ var veste: Dictionary[String, String] = {}      ## parte -> id da roupa ou ""
 var cores: Dictionary[String, int] = {}         ## roupa -> indice da cor, so das que a pessoa mudou
 var armario: Dictionary[String, bool] = {}
 var nome := ""
+var fazenda := ""                               ## o nome da fazenda. Pode ficar vazio
 var feito := false                              ## ja passou pela tela de criar o personagem
 var niveis: Dictionary[String, int] = {}        ## amizade de cada vizinho: quem liga e a Vila
 var _ajustes: Ajustes
@@ -37,6 +39,7 @@ func _init(ajustes: Ajustes, economia: Economia) -> void:
 func _zerar() -> void:
 	corpo = 0; pele = 3; olhos = 0; marca = 0; cabelo = 1; cor_cabelo = 0
 	nome = ""
+	fazenda = ""
 	feito = false
 	cores.clear()
 	armario.clear()
@@ -59,6 +62,8 @@ func mudar(campo: String, valor: Variant) -> bool:
 			if n == "":
 				return false
 			nome = n
+		"fazenda":
+			fazenda = limpar(valor, LETRAS_FAZENDA)
 		"feito":
 			if not valor is bool:
 				return false
@@ -72,7 +77,7 @@ func mudar(campo: String, valor: Variant) -> bool:
 
 
 ## O nome como ele fica: sem quebra de linha, sem chave (que as falas usam) e sem espaco sobrando.
-static func limpar(v: Variant) -> String:
+static func limpar(v: Variant, letras := LETRAS) -> String:
 	if not v is String:
 		return ""
 	var r := ""
@@ -81,7 +86,7 @@ static func limpar(v: Variant) -> String:
 			r += c
 	while "  " in r:
 		r = r.replace("  ", " ")
-	return r.strip_edges().left(LETRAS).strip_edges()
+	return r.strip_edges().left(letras).strip_edges()
 
 
 func tem(id: String) -> bool:
@@ -197,7 +202,7 @@ func sortear(qual: int) -> void:
 
 
 func para_dados() -> Dictionary:
-	return {corpo = corpo, pele = pele, olhos = olhos, marca = marca, cabelo = cabelo, cor_cabelo = cor_cabelo, nome = nome, feito = feito,
+	return {corpo = corpo, pele = pele, olhos = olhos, marca = marca, cabelo = cabelo, cor_cabelo = cor_cabelo, nome = nome, fazenda = fazenda, feito = feito,
 		veste = veste.duplicate(), cores = cores.duplicate(), armario = armario.keys()}
 
 
@@ -210,6 +215,7 @@ func de_dados(d: Variant) -> void:
 		if n >= 0 and n < opcoes(campo):
 			set(campo, n)
 	nome = limpar(d.get("nome"))
+	fazenda = limpar(d.get("fazenda"), LETRAS_FAZENDA)
 	feito = d.get("feito") is bool and d.feito
 	if d.get("armario") is Array:
 		for id: Variant in d.armario:

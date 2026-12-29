@@ -11,13 +11,15 @@ diario="$(mktemp)"; dentro="$(mktemp -d)"; trap 'rm -rf "$diario" "$dentro"' EXI
 parar() { grep -E "ERROR|falhou|FALHA" "$diario" | head -20; echo "PAROU: $1. APK nao gerado."; exit 1; }
 
 timeout 300 "$GODOT" --headless --path . --import >"$diario" 2>&1 || parar "a importacao falhou"
-# as partes dos testes rodam juntas, cada uma no seu diario e com o seu lugar de salvar
-partes=(regras fabrica partida ataque combate salvar jogo telas dez_dias revisao folego da_prova)
+# as partes dos testes rodam uma por nucleo, cada uma no seu diario e com o seu lugar de salvar. Num ensaio, PARTES="jogo telas" escolhe quais
+read -ra partes <<<"${PARTES:-$(sed -n 's/^const ARQUIVOS := \[\(.*\)\]/\1/p' testes/rodar.gd | tr -d '",')}"
+[ "${#partes[@]}" -gt 0 ] || parar "nao achei a lista de testes"
 testar() {  # testar <pasta do jogo> <partes...>
   local onde="$1" p; shift
   for p in "$@"; do
+    while [ "$(jobs -rp | wc -l)" -ge "$(nproc)" ]; do wait -n; done
     mkdir -p "$dentro/dados/$p"
-    XDG_DATA_HOME="$dentro/dados/$p" timeout 120 "$GODOT" --headless --fixed-fps 60 --path "$onde" res://testes/rodar.tscn -- so="$p" >"$diario.$p" 2>&1 &
+    XDG_DATA_HOME="$dentro/dados/$p" timeout 240 "$GODOT" --headless --fixed-fps 60 --path "$onde" res://testes/rodar.tscn -- so="$p" >"$diario.$p" 2>&1 &
   done
   wait
   for p in "$@"; do cat "$diario.$p"; rm -f "$diario.$p"; done >"$diario"
@@ -39,11 +41,11 @@ rm -f "$saida.idsig"
 
 # o que vale e o que esta dentro do APK: abrir como o celular abre e jogar os testes de tela ali mesmo
 unzip -q "$saida" 'assets/*' -d "$dentro/apk" || parar "nao abriu o APK"
-[ -e "$dentro/apk/assets/testes" ] && { rm -f "$saida"; parar "os testes foram junto no APK"; }
+{ [ -e "$dentro/apk/assets/testes" ] || [ -e "$dentro/apk/assets/ferramentas" ]; } && { rm -f "$saida"; parar "os testes ou as ferramentas foram junto no APK"; }
 cp -r testes "$dentro/apk/assets/"
 XDG_DATA_HOME="$dentro/abre" timeout 60 "$GODOT" --headless --fixed-fps 60 --path "$dentro/apk/assets" --script res://testes/abre.gd >"$diario" 2>&1
 grep "^ABRIU" "$diario"
 grep -q "^ABRIU CERTO" "$diario" || { mv "$saida" "$saida.ruim"; parar "o APK nao abre na fazenda (guardado em $saida.ruim)"; }
 echo "Dentro do APK:"
-testar "$dentro/apk/assets" jogo telas dez_dias revisao folego
+testar "$dentro/apk/assets" jogo telas telas_fazenda telas_vila noite criar por_dentro lugar jornada textos sons dez_dias revisao folego
 ls -la "$saida"

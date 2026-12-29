@@ -592,7 +592,10 @@ func _agir(a: Dictionary, ve: bool) -> bool:
 			if a.t == 0:
 				_por_cima(a.get("cima", &""), -1)
 				_fase_cima = a.get("fase_cima", Callable())
-				_por(a.nome, int(a.get("de", 0)))
+				var de := int(a.get("de", 0))
+				if a.has("fase"):               # entra na danca ja no compasso
+					de = int((a.fase as Callable).call() * int(clipe(_molde, id, a.nome).n))
+				_por(a.nome, de)
 				sentado = _nome == &"sentar"
 			elif a.has("fase") and not _segura:     # danca no tempo da musica
 				_pe = -1
@@ -623,13 +626,20 @@ func _andar(a: Dictionary) -> bool:
 	while i < pts.size() - 1 and pts[i].distance_to(_lugar) < 0.45:
 		i += 1
 	a.i = i
+	if not a.has("de"):
+		a.de = _lugar
 	var d := pts[i] - _lugar
 	var passada: float = clipe(_molde, id, &"andar").volta / clipe(_molde, id, &"andar").n
 	if i == pts.size() - 1 and (d.length() < passada * 0.75 or (a.t > 0 and _nome == &"andar" and d.dot(frente()) <= passada * 0.5 and d.length() < 0.5)):
 		if _nome == &"andar":
 			_por(&"parado")
+		if d.length() > 0.12 and chao == 0.0:   # parou fora do lugar: um passinho miudo acerta
+			fila.insert(1, {faz = &"pular", p = pts[i], giro = giro, alto = 0.0, miudo = true, ar = 2} as Dictionary)
 		return true
-	var quer := atan2(d.x + desvio.x, d.y + desvio.y)
+	# mira um pouco adiante na linha do caminho, e nao no fim dela: assim nao corta canto
+	var vem: Vector2 = pts[i - 1] if i > 0 else a.de
+	var mira := Geometry2D.get_closest_point_to_segment(_lugar, vem, pts[i]).move_toward(pts[i], 0.7) - _lugar
+	var quer := atan2(mira.x + desvio.x, mira.y + desvio.y)
 	var dif := angle_difference(giro, quer)
 	if _nome != &"andar" and absf(dif) > 0.5 or absf(dif) > 1.1:
 		if _nome == &"andar":

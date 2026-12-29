@@ -395,7 +395,7 @@ func _desviar(id: String, v: Vizinho) -> void:
 			v.espera = 2
 	if v.desvio == Vector2.ZERO:
 		sei[id].travado = maxi(sei[id].travado - 1, 0)
-	elif not caminhos.livre(v.lugar() + v.desvio, 0.2):
+	elif not caminhos.livre(v.lugar() + v.desvio, 0.2) or not caminhos.livre(v.lugar() + v.desvio * 0.6 + f * 0.45, 0.2):
 		v.desvio = Vector2.ZERO
 
 

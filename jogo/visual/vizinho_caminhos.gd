@@ -188,7 +188,7 @@ func rota(de: Vector2, para: Vector2) -> Array[Dictionary]:
 			r.append({faz = &"pular", p = c, giro = atan2(c.x - antes.x, c.y - antes.y), alto = 0.0, por_cima = 0.6})
 			trecho = PackedVector2Array([c])
 			saltando = false
-		elif i > 0:
+		elif i > 0 or q != Grade.quadrado(de):      # parou na quina de um quadrado ocupado: primeiro sai dele
 			trecho.append(c)
 	trecho.append(para)
 	_fechar(r, trecho)

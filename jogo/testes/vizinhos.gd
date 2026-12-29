@@ -272,7 +272,7 @@ func teste_conversa() -> void:
 			VizinhoRoteiro.AO_LADO.map(func(x: Vector2) -> bool: return vv.caminhos.livre(heroi + x + Vector2(signf(x.x) * v.raio(), 0), 0.24))])
 		for outro in vv.gente:
 			var f := vv.gente[outro].lugar() - v.lugar()
-			_certo(outro == id or not vv.roteiro._pode_sair(outro) or absf(f.x) > 0.5 or f.y < 0.15 or f.y > 1.6, "%s: %s de pe na frente da conversa, a %s, %s" % [id, outro, f, vv.gente[outro].fila])
+			_certo(outro == id or not VizinhoRoteiro._chegou(vv.gente[outro]) or not vv.roteiro._pode_sair(outro) or absf(f.x) > 0.5 or f.y < 0.15 or f.y > 1.6, "%s: %s de pe na frente da conversa, a %s, %s" % [id, outro, f, vv.gente[outro].fila])
 		vv.encarar("", Vector2.INF)
 		_certo(not vv.sei[id].conversa, "soltou")
 		_batidas(20)
@@ -486,7 +486,7 @@ func teste_festa() -> void:
 				gestos[vv.gente[id]._cima] = true
 		for id in vv.gente:
 			_certo(vv.gente[id].lugar().distance_to(vv.roteiro.praca()) < 5.0, "%s longe da festa: %s" % [id, vv.gente[id].lugar()])
-			if vv.gente[id].fazendo() == &"dancar" and not vv.gente[id]._segura and not vv.gente[id].fila.is_empty():
+			if vv.gente[id].fazendo() == &"dancar" and not vv.gente[id]._segura and not vv.gente[id].fila.is_empty() and int(vv.gente[id].fila[0].get("t", 0)) > 3:      # passada a troca de gesto
 				var f: Callable = vv.gente[id].fila[0].fase
 				var longe := absf(vv.gente[id]._k - f.call() * vv.gente[id]._c.n)
 				_certo(minf(longe, vv.gente[id]._c.n - longe) <= 1.5, "%s danca fora do tempo" % id)

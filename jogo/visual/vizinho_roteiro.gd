@@ -1153,14 +1153,14 @@ func _pode_sair(id: String) -> bool:
 
 
 ## Quem ficou entre os dois e a camera da licenca: sai para o lado e fica olhando a conversa.
-func _pedir_licenca(id: String, p: Vector2, pessoa: Vector2) -> void:
+func _pedir_licenca(id: String, p: Vector2, pessoa: Vector2, so_parado := false) -> void:
 	var meio := (p + pessoa) * 0.5
 	var ocupados: Array[Vector2] = [p, pessoa]
 	for outro in vv.gente:
 		if outro != id and not vv.sei[outro].dentro:
 			ocupados.append(vv.gente[outro].lugar())
 	for outro in vv.gente:
-		if outro == id or not _pode_sair(outro):
+		if outro == id or not _pode_sair(outro) or so_parado and not _chegou(vv.gente[outro]):
 			continue
 		var v := vv.gente[outro]
 		var esta := v.lugar()
@@ -1181,6 +1181,7 @@ func _pedir_licenca(id: String, p: Vector2, pessoa: Vector2) -> void:
 		vai.append({faz = &"virar", giro = atan2(meio.x - melhor.x, meio.y - melhor.y)})
 		vai.append({faz = &"ficar", nome = &"parado"})
 		v.mandar(vai)
+		v.pressa = true                         # ate a rotina chamar de novo
 		vv.sei[outro].parte_em = maxi(vv.sei[outro].parte_em, vv.batidas() + 90)
 
 
@@ -1209,6 +1210,8 @@ func olhar_na_conversa(id: String, n: int) -> void:
 	else:
 		v.olhar(v.lugar() + Vector2(0.4, 6.0), 2.6)
 	var s := vv.sei[id]
+	if vv.batidas() % 24 == 0:                  # passar na frente pode, parar ali nao
+		_pedir_licenca(id, s.fim, vv.heroi, true)
 	if not s.gestos.is_empty() and _chegou(v) and not v.em_gesto():
 		_um_gesto(id, s.gestos.pop_front())
 

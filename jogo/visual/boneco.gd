@@ -11,6 +11,8 @@ const INICIAL := {
 }
 const DO_CORPO: Array[String] = ["Corpo_cabeca", "Corpo_maos", "Corpo_bracos", "Corpo_tronco", "Corpo_quadril", "Corpo_pernas", "Corpo_pes"]
 const PARTES: Array[String] = ["cabeca", "tronco", "pernas", "pes", "extra"]
+const SOLTA := Vector3(0.0, 0.10, 0.08)         ## onde a peca do Acervo fica, a partir do osso da mao
+const BARRA := {1: "pe_D", 5: "pe_E"}           ## poses do andar em que o cano da galocha furaria a saia, e o pe que sobe
 const FERRAMENTAS: Array[String] = ["Enxada", "Regador", "Saquinho", "Lanterna", "Martelo", "Cesta"]
 
 static var _pecas: Dictionary[String, Array] = {}       ## nome -> [malha, amarracao]
@@ -20,10 +22,14 @@ var aparencia := {}                             ## a ultima vestida, ja completa
 var _esqueleto: Skeleton3D
 var _player: AnimationPlayer
 var _vagas: Dictionary[String, MeshInstance3D] = {}     ## um no por lugar: trocar de roupa so troca a malha
+var _solta: MeshInstance3D                      ## peca do Acervo na mao; so nasce se alguem segurar uma
 var _escala: Dictionary[int, Vector3] = {}      ## osso -> quanto o tipo de corpo estica
+var _aperta := false                            ## galocha com saia ou vestido: o cano baixa um pouco nas poses de BARRA
 var _anim := &""
 var _pose := 0.0
 var _rosto := [false, false]
+var _olhar := Vector2.ZERO                      ## quanto a cabeca vira (para o lado, para baixo), por cima do gesto
+var _cabeca := -1
 
 
 static func dados() -> Dictionary:
@@ -67,6 +73,11 @@ func montar() -> void:
 	tocar(&"parado")
 
 
+## Os campos que `vestir` espera, tirados da aparencia da pessoa.
+static func de(a: Aparencia) -> Dictionary:
+	return {corpo = a.corpo, pele = a.pele, olhos = a.olhos, marca = a.marca, cabelo = a.cabelo, cor_cabelo = a.cor_cabelo, veste = a.veste.duplicate(), cores = a.cores.duplicate()}
+
+
 func vestir(a: Dictionary) -> void:
 	var t := Ajustes.aparencias()
 	aparencia = INICIAL.duplicate(true)
@@ -102,6 +113,7 @@ func vestir(a: Dictionary) -> void:
 	_por("Cabelo", "Cabelo_" + cabelo + ("_chapeu" if cobre else ""), fios)
 	_vagas["Olhos"].set_instance_shader_parameter(&"tom", fios)          # a sobrancelha vem junto
 	rosto(_rosto[0], _rosto[1])
+	_aperta = veste.pes == "galocha" and (veste.pernas == "saia" or sem_pernas)
 	# corpo e a folga do chapeu sao escala de osso, posta depois de cada pose
 	_escala.clear()
 	var corpo: Dictionary = dados().corpos[_nome(t.corpo, aparencia.corpo)]
@@ -164,6 +176,19 @@ func pose(n: float) -> void:
 	_player.seek((k + 0.5) / POSES_POR_SEGUNDO, true)
 	for b in _escala:
 		_esqueleto.set_bone_pose_scale(b, _esqueleto.get_bone_pose_scale(b) * _escala[b])
+	if _aperta:
+		for i: int in BARRA:
+			var pe := _esqueleto.find_bone(BARRA[i])
+			_esqueleto.set_bone_pose_scale(pe, _escala.get(pe, Vector3.ONE) * (0.78 if _anim == &"andar" and int(k) == i else 1.0))
+	if _olhar != Vector2.ZERO:
+		_esqueleto.set_bone_pose_rotation(_cabeca, _esqueleto.get_bone_pose_rotation(_cabeca) * Quaternion(Vector3.UP, _olhar.x) * Quaternion(Vector3.RIGHT, _olhar.y))
+
+
+## Vira a cabeca por cima do gesto: radianos para o lado e para baixo. Vale ate chamar de novo com zero.
+func olhar(para: Vector2) -> void:
+	_cabeca = _esqueleto.find_bone("cabeca")
+	_olhar = para
+	pose(_pose)
 
 
 ## Anda no gesto. Falso quando um gesto que toca uma vez ja acabou.
@@ -180,9 +205,23 @@ func rosto(fechado := false, boca_aberta := false) -> void:
 	_malha("Boca", "Boca_aberta" if boca_aberta else "Boca_sorriso")
 
 
-## O que vai na mao: uma de FERRAMENTAS, ou "" para mao vazia.
+## O que vai na mao: uma de FERRAMENTAS, uma peca do Acervo (a comida, um presente) ou "" para mao vazia.
 func na_mao(malha := "") -> void:
 	_malha("Mao", malha)
+	var solta := malha != "" and not _vagas["Mao"].visible and Acervo.tem(malha)
+	if solta and _solta == null:
+		var a := BoneAttachment3D.new()
+		_esqueleto.add_child(a)
+		a.bone_name = "mao_E"
+		_solta = MeshInstance3D.new()
+		_solta.material_override = Materiais.fresca()
+		_solta.position = SOLTA
+		_solta.scale = Vector3.ONE * 0.8
+		a.add_child(_solta)
+	if _solta != null:
+		_solta.visible = solta
+		if solta:
+			_solta.mesh = Acervo.malha(malha)
 
 
 func _peca_da_roupa(id: String) -> String:
