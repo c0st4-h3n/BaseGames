@@ -1421,6 +1421,8 @@ func _chamar(id: String, botao := "Conversar") -> bool:
 	var c: PainelConversa = jogo.telas[&"conversa"]
 	var perto := func() -> bool: return jogo._mira.acao == &"conversar" and jogo._mira.get("id", "") == id
 	for vez in 8:
+		if v.sei[id].get("janela", false):      # na janela ele so acena: espera sair
+			await _ate(func() -> bool: return not v.sei[id].janela, 3000)
 		if desistiu or v.onde(id) == Vector2.INF:
 			break
 		if not perto.call():
@@ -1432,7 +1434,7 @@ func _chamar(id: String, botao := "Conversar") -> bool:
 			if await _ate(func() -> bool: return c.visible, 40):
 				await _quadros(20)
 				return c.id == id or _falhou("fui falar com %s e abriu a conversa de %s" % [id, c.id])
-	return _falhou("não consegui falar com %s: está em %s, o botão diz \"%s\"" % [id, v.onde(id), _botao_grande()])
+	return _falhou("não consegui falar com %s: está em %s, eu em %s, o botão diz \"%s\"" % [id, v.onde(id), jogo.heroi.lugar(), _botao_grande()])
 
 
 ## Alguem no portao: com a rua viva, vai la conversar e escolhe o lugar pela conversa. Sem ela, pelo martelo, como a dica manda.
@@ -1618,14 +1620,27 @@ func _alcancavel(o: Dictionary) -> bool:
 
 ## Tira o que e da pessoa numa terra em obra, sempre o mais perto. Devolve quantos cairam.
 func _limpar(terra: String, quantos := 99) -> int:
+	return await _bater_em(terra, quantos) if jogo.mundo.terras.em_obra.has(terra) else 0
+
+
+## Na terra viva so com o machado na mao: arbusto e pedrinha viram madeira e pedra.
+func _juntar(item: String, quanto: int) -> bool:
+	var e: Economia = jogo.mundo.economia
+	await _escolher(Mira.MACHADO)
+	while e.total(item) < quanto and not desistiu and await _bater_em("fazenda", 1, item) == 1:
+		pass
+	return e.total(item) >= quanto
+
+
+func _bater_em(terra: String, quantos: int, item := "") -> int:
 	var m: Mundo = jogo.mundo
 	var fez := 0
-	while fez < quantos and m.terras.em_obra.has(terra) and _direcional() != null and not desistiu:
+	while fez < quantos and (m.terras.em_obra.has(terra) or m.terras.vivas.has(terra) and item != "") and _direcional() != null and not desistiu:
 		var alvo := Grade.NADA
 		var menor := INF
 		for k in m.objetos.em(terra):
 			var d: float = m.objetos.lista[k].onde.distance_to(jogo.heroi.lugar())
-			if d < menor and m.pode_golpear(k) and _alcancavel(m.objetos.lista[k]):
+			if d < menor and m.pode_golpear(k) and (item == "" or m.objetos.lista[k].da.has(item)) and _alcancavel(m.objetos.lista[k]):
 				menor = d
 				alvo = k
 		if alvo == Grade.NADA or not await _derrubar(alvo):

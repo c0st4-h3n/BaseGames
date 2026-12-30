@@ -490,6 +490,41 @@ func teste_joao_batendo() -> void:
 	m.objetos.tirar(longe)
 	m.objeto_caiu.emit(longe, &"joao")
 	_certo(not jogo.golpe.caindo() and jogo.cenario.sumiu(longe), "longe da câmera, só some")
+	# com fita, ele larga a obra e vai na marcada, que esta em terra viva
+	var viva := Grade.NADA
+	for x in m.objetos.lista:
+		if m.objetos.lista[x].grande and m.objetos.lista[x].terra == "fazenda" and m.objetos.de_pe(x):
+			viva = x
+			break
+	_certo(m.marcar(viva), "a árvore viva ganha fita")
+	_igual(m.empreitada.agora().get("tipo"), &"fita", "e é a vez dela")
+	o = m.objetos.lista[viva]
+	jogo.heroi.levar(jogo.cenario.vaga(o.onde + Vector2(0, 2)))
+	for i in 60:
+		jogo.ambiente.seguir(jogo.heroi.position, 0.2)
+	jogo._joao_bateu(o.onde)
+	_certo(jogo.golpe._tremores.has(viva), "ele bate na da fita, e ela treme")
+	_fechar()
+
+
+## A familia bota ate 24 por dia: o aviso toca aqui perto, e descansa antes de tocar de novo.
+func teste_aviso_de_pronto() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	m.obras.por("granja", Vector2i(20, 9), Vector2i(2, 2))
+	m.mudou_bolsa.emit()
+	await _quadros(2)
+	var g: Dictionary = m.obras.todas("granja")[0]
+	var bota := func() -> void: m.fato.emit(&"produziu", {maquina = "granja", item = "ovo", quantos = 1, espera = true})
+	jogo.heroi.levar(Obras.meio(g) + (Vector2(14, 0) if Obras.meio(g).x < 0.0 else Vector2(-14, 0)))
+	bota.call()
+	_certo(not jogo._ouviu.has("granja"), "longe da granja não toca")
+	jogo.heroi.levar(Obras.meio(g) + Vector2(0, 2))
+	bota.call()
+	_certo(jogo._ouviu.has("granja"), "perto toca")
+	var ate: float = jogo._ouviu.get("granja", 0.0)
+	bota.call()
+	_igual(jogo._ouviu.get("granja", 0.0), ate, "e o ovo seguinte, logo depois, sai calado")
 	_fechar()
 
 

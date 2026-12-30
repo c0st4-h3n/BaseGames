@@ -25,6 +25,8 @@ const ESTACOES := ["primavera", "verao", "outono", "inverno"]
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
 const PERTO_DO_CATAVENTO := 1.3
 const PERTO_DA_OBRA := 0.85                     ## metros ate a beirada de uma maquina
+const OUVE_PRONTO := 9.0                        ## metros em que se ouve uma maquina, ou uma familia, acabar
+const DESCANSO := {true: 20.0, false: 3.0}      ## segundos ate o proximo aviso igual: a familia bota ate 24 por dia
 const ESPERA := 0.5                             ## segundos entre mudar alguma coisa e gravar
 
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
@@ -59,6 +61,7 @@ var _mira := {acao = Mira.NADA, q = Vector2i.ZERO}
 var _segurando := false                         ## o dedo esta no botao de acao
 var _pedido := false                            ## um toque que ainda nao virou acao
 var _cavando := false                           ## comecou cavando: segurar continua cavando
+var _ouviu: Dictionary[String, float] = {}      ## maquina -> de quando em diante o aviso de pronto toca de novo
 var _batendo := Grade.NADA                      ## em que esta batendo: segurar continua nele ate cair, e depois no proximo
 var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
@@ -370,6 +373,20 @@ func _mirar() -> void:
 	hud.mostrar_segunda(_icone(_segunda), NOMES.get(_segunda, ""))
 
 
+## Uma coisa ficou pronta: toca so se foi aqui perto, e nao toda hora.
+func _pronto(maquina: String) -> void:
+	if _dormindo or por_dentro.aberto or assistir.aberto:
+		return
+	var d := INF
+	for o in mundo.obras.todas(maquina):
+		d = minf(d, Obras.distancia(o, heroi.lugar()))
+	var agora := Time.get_ticks_msec() * 0.001
+	if d > OUVE_PRONTO or agora < _ouviu.get(maquina, -INF):
+		return
+	_ouviu[maquina] = agora + float(DESCANSO[ajustes.construcao(maquina).trabalho != ""])
+	Som.tocar("pronto", -4.0 - d)
+
+
 ## O botao pequeno: o que mais da para fazer com o que esta na mira.
 func _outra_coisa() -> StringName:
 	if por_dentro.aberto:
@@ -540,8 +557,10 @@ func _olhar_o_vento() -> void:
 ## A terra acabou de reviver: a camera voltou, e a pessoa tambem.
 func _festejou(id: String) -> void:
 	_por_lugar(false)
-	if cenario.dentro(heroi.lugar()):           # estava no meio da terra, e nasceu uma arvore bem ali
-		heroi.levar(heroi.lugar())
+	var q := Grade.quadrado(heroi.lugar())      # nasceu uma arvore ou um lago bem ali, ou em volta: volta para onde da para ir a pe
+	var fora := mundo.saida(q)
+	if fora != Grade.NADA and (cenario.dentro(heroi.lugar()) or (fora - q).length() > 1.5):
+		heroi.levar(Grade.centro(fora) if fora != q else heroi.lugar())
 	_dizer(_primeira("terra", mundo.vila.narrar("terra", id)))
 	if _por_festejar.is_empty() and not _com_painel() and not _dormindo:
 		hud.mostrar_controles(true)
@@ -804,7 +823,7 @@ func _fato(nome: StringName, dados: Dictionary) -> void:
 		&"cortou" when dados.quem == &"pessoa":
 			_dizer(_primeira("arvore" if TerrenoGolpe._tipo(dados.peca) == "arvore" else ("moita" if TerrenoGolpe._tipo(dados.peca) == "moita" else "")))
 	if nome == &"produziu" and dados.espera:        # sem esteira, alguem tem que ir buscar
-		Som.tocar("pronto", -4.0)
+		_pronto(dados.maquina)
 	if nome == &"vendeu":
 		_vendeu = true
 	elif nome == &"pesquisou":

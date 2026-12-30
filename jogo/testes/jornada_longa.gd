@@ -158,8 +158,8 @@ func teste_vila() -> void:
 	await _morar("capivara")
 	_certo(await _visitar("capivara"), "primeiro dia com a Capivara")
 	# comida na mesa, e no outro dia o que ela fez esta na banca
-	var pronto := func() -> bool: return m.economia.total("ferragem") > 0 and (marcos.keys().any(func(k: String) -> bool: return k.begins_with("entregou pedido")))
-	while not desistiu and _dia() < 16 and not pronto.call():
+	var pronto := func() -> bool: return m.economia.total("ferragem") >= 2 and (marcos.keys().any(func(k: String) -> bool: return k.begins_with("entregou pedido")))
+	while not desistiu and _dia() < 18 and not pronto.call():
 		await _arrumar_a_vila()
 		var planta := "repolho"
 		for p in m.vila.pedidos:                # alguem pediu uma planta da estacao: e ela que vai para a roca
@@ -187,15 +187,20 @@ func teste_vila() -> void:
 				_igual(m.economia.total(i), int(antes[i]) + int(tinha[i]), "o que estava na banca (%s) veio para a mochila" % i)
 	_tabela(["no_portao", "conversou", "construiu casa_capivara", "construiu mesa", "construiu banca", "presenteou", "pos_na_mesa", "subiu", "construiu casa_tatu", "pegou_da_banca", "entregou pedido de capivara", "entregou pedido de tatu"])
 	# o que o Tatu fez vira obra
-	_certo(m.economia.total("ferragem") > 0, "o Tatu deixou ferragem até o dia 12 [dia %d, %s, amizade %s]" % [_dia(), m.vila.presentes(), m.vila.estado])
-	if m.economia.total("ferragem") > 0:
+	_certo(m.economia.total("ferragem") >= 2, "o Tatu deixou duas ferragens até o dia 18 [dia %d, %s, amizade %s]" % [_dia(), m.vila.presentes(), m.vila.estado])
+	if m.economia.total("ferragem") >= 2:
 		var tinha := m.economia.total("ferragem")
-		if m.economia.moedas < 45:
-			await _rotina("repolho", false)
-		if m.economia.moedas >= 45:
-			await _construir("barril", _vaga("barril", Vector2i(18, 17), 0))
+		while m.economia.moedas < 170 and _dia() < 18 and not desistiu:
+			await _rotina("repolho")
+		if m.falta_para("carrinho_mao") == "":
+			await _construir("carrinho_mao", _vaga("carrinho_mao", Vector2i(18, 17), 0))
 			await _fechar_tela()
-			_igual(m.economia.total("ferragem"), tinha - 1, "o barril gastou uma ferragem")
+			_igual(m.economia.total("ferragem"), tinha - 2, "o carrinho de mão gastou as ferragens")
+		else:
+			_falhou("com ferragem e moedas o carrinho de mão não sai: %s" % m.falta_para("carrinho_mao"))
+	# madeira se tira com o machado da barra, no arbusto do quintal
+	var paus := m.economia.total("madeira")
+	_certo(await _juntar("madeira", paus + 2), "o machado tira madeira dos arbustos: tinha %d, tem %d" % [paus, m.economia.total("madeira")])
 	await _terminar()
 
 
