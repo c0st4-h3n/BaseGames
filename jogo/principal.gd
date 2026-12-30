@@ -757,6 +757,8 @@ func _explicar() -> void:
 			frase = "Chegue mais perto para bater."
 		elif mundo.objetos.lista[perto[0]].seco:
 			frase = "É grande demais para o seu machado. Esta o Mestre João tira."
+		elif mundo.vila.chegou(Empreitada.QUEM):
+			frase = "É grande demais para o seu machado. Chegue mais perto para pedir ao Mestre João."
 		else:
 			frase = "É grande demais para o seu machado. Quando o Mestre João morar aqui, ele tira."
 	elif na_mao == Mira.MACHADO:

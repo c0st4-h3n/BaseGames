@@ -81,3 +81,30 @@ func teste_o_barulho_da_granja_nao_pica() -> void:
 		await get_tree().process_frame
 	_certo(jogo.por_dentro.aberto and not t.playing, "dentro de casa, silencio")
 	_fechar()
+
+
+## Com o Joao morando aqui, a frase de quem ficou longe da arvore nao pode dizer que ele ainda vai chegar.
+func teste_a_arvore_longe_com_o_joao_aqui() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	jogo._escolher(Mira.MACHADO)
+	var arvore := Grade.NADA
+	for k in m.objetos.lista:
+		var o := m.objetos.lista[k]
+		if o.peca == "Arvore" and m.objetos.de_pe(k) and m.objetos.perto(o.onde, 2.5).size() == 1 and not jogo.cenario.dentro(o.onde + Vector2(0, 2.0), 0.35):
+			arvore = k
+			break
+	_certo(arvore != Grade.NADA, "uma árvore sozinha")
+	jogo.heroi.levar(m.objetos.lista[arvore].onde + Vector2(0, 2.0))
+	jogo.heroi._giro = PI
+	for mora: bool in [false, true]:
+		if mora:
+			preload("res://testes/vila_estados.gd").morar(m, ["joao"], 1)
+			jogo.vila_viva.refazer()
+		jogo._mirar()
+		_igual(jogo._mira.acao, Mira.NADA, "longe demais para a mira")
+		jogo._explicar()
+		var frase: String = jogo.hud._recado_texto.text
+		_certo("grande demais" in frase, "diz por que: %s" % frase)
+		_igual("quando" in frase.to_lower(), not mora, "ele %s: %s" % ["mora aqui" if mora else "nao chegou", frase])
+	_fechar()
