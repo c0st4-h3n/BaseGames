@@ -88,6 +88,13 @@ func montar(de: Mundo, cenario: Cenario, do_ambiente: Ambiente, efeitos: Efeitos
 	refazer()
 
 
+## O roteiro, o servico e a familia apontam um para o outro: sem isto, cada vez que a cena abre de novo a fazenda antiga inteira fica na memoria.
+func _notification(o_que: int) -> void:
+	if o_que == NOTIFICATION_PREDELETE:
+		roteiro.servico.rot = null
+		roteiro.familia.rot = null
+
+
 # ------------------------------------------------------------------ grandes e pequenos
 func corpo(id: String) -> Vizinho:
 	return gente[id] if gente.has(id) else filhos[id]

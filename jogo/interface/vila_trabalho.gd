@@ -13,7 +13,7 @@ var mundo: Mundo
 var pegar: Button
 var _meio := VilaPecas.coluna(10, BoxContainer.ALIGNMENT_CENTER)
 var _lado := VilaPecas.coluna(12, BoxContainer.ALIGNMENT_CENTER)
-var _agora := Control.new()
+var _agora: Control                             ## o anel, feito em `_o_dia`
 
 
 func montar(de: Mundo) -> void:

@@ -29,3 +29,19 @@ func teste_a_casa_espera_a_fila() -> void:
 	_certo(not "em um dia" in _textos(f) and "fila" in _textos(f), "a frase conta a fila: %s" % _textos(f))
 	_certo(m.aumentar("galinha") and m.empreitada.servico(1).dias > 1, "e sao mais dias mesmo: %s" % m.empreitada.servico(1))
 	_fechar()
+
+
+## Sair da fazenda (visitar a vila pronta, comecar de novo) solta tudo: nem a partida antiga nem peca de tela solta fica na memoria.
+func teste_a_cena_fechada_solta_tudo() -> void:
+	await _abrir()
+	_fechar()
+	await _quadros(4)
+	var soltos := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	await _abrir()
+	jogo.mundo.vila.estado["joao"] = Vila._novo(1)
+	await _quadros(30)
+	var guarda: Array[WeakRef] = [weakref(jogo.mundo), weakref(jogo.vila_viva.roteiro), weakref(jogo.vila_viva.roteiro.servico)]
+	_fechar()
+	await _quadros(4)
+	_igual(guarda.map(func(w: WeakRef) -> bool: return w.get_ref() == null), [true, true, true], "a partida, o roteiro e o servico se foram")
+	_igual(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), soltos, "nenhum no solto a mais")
