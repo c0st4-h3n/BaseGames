@@ -1,6 +1,6 @@
 extends RefCounted
 ## Monta as cenas do lugar vivo para as fotos e para medir o peso. Quem chama e foto.gd, com as chaves lugar_*.
-## lugar_vila=1        12 casas, mesa, banca e 200 obras nas 9 terras vivas
+## lugar_vila=1        16 casas, mesa, banca e 200 obras nas 9 terras vivas
 ## lugar_vivas=sul,leste   estas terras ja vivas
 ## lugar_estacao=2     0 a 3
 ## lugar_noite=1       luz da noite
@@ -9,9 +9,8 @@ extends RefCounted
 ## lugar_tabela=1      conta em varios lugares, nas 4 estacoes e de noite, com os botoes na tela
 ## lugar_roca=96       tantos canteiros com planta pronta, todos juntos
 ## lugar_hora=0.5      parte do dia, 0 a 1
-## lugar_cena=praca    praca, criacao, maquinas, enfeites, roca: um canto montado para olhar de perto, na terra do sul
+## lugar_cena=praca    praca, trabalho, espera, maquinas, enfeites, roca: um canto montado para olhar de perto, na terra do sul
 ## lugar_festa=flores  e dia desta festa
-## lugar_carinho=1     acabaram de fazer carinho nos bichos
 ## lugar_obra=12       constroi agora isca, esguicho e casa, e para tantas poses depois (na cena vazia: lugar_cena=nada)
 ## lugar_colher=2      colhe o que esta em volta e para nesta pose, com confete (com lugar_cena=roca)
 ## lugar_reviver=leste lugar_pose=12    a terra revivendo, parada nesta pose
@@ -35,7 +34,7 @@ const DESFILE := [
 	["camiseta_listrada calca_brejo botina colar_semente", "parado", 5, -14, [1, 0, 6, 4], Vector2(4.3, 1.3)]]
 
 
-## Vila cheia: as casas em volta da praca, a criacao, as maquinas e um pouco de cada enfeite.
+## Vila cheia: as casas em volta da praca, os lugares de trabalho, as maquinas e um pouco de cada enfeite.
 static func vila(m: Mundo, quantas := 200) -> int:
 	for id in Terras.new().todas():
 		m.terras.vivas[id] = true
@@ -47,7 +46,7 @@ static func vila(m: Mundo, quantas := 200) -> int:
 	for c in m.ajustes.construcoes:
 		if c.tipo == "vila":
 			fila.append(c.id)
-	fila.append_array(["moinho", "forno", "tacho", "queijeira", "tear", "galinheiro", "curral", "ovelheiro", "galinheiro", "irrigador", "besta", "isca", "esguicho", "fonte", "laguinho"])
+	fila.append_array(["moinho", "forno", "tacho", "queijeira", "tear", "irrigador", "besta", "isca", "esguicho", "fonte", "laguinho"])
 	var enfeites := m.ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.tipo in ["enfeite", "chao"] and c.lado > 0)
 	var k := 0
 	while fila.size() < quantas + 14:
@@ -207,14 +206,17 @@ static func cena(m: Mundo, qual: String, festa := "") -> Vector2:
 			if festa != "":
 				m.vila.festa = {id = festa, porcoes = 4, meta = 12, venceu = false}
 			return Vector2(0, 17)
-		"criacao":
-			for x: Array in [["galinheiro", -5, 15.5], ["curral", -1.5, 16], ["ovelheiro", 3, 16], ["galinheiro", 6.5, 15.5]]:
-				var o := _por(m, x[0], Vector2(x[1], x[2]))
-				o.receita = 0 if x[1] < 4 else -1
-				o.falta = 999999
-				if x[1] == -5:
-					o.saida = {"ovo": 2}
-			return Vector2(0.5, 16)
+		"trabalho", "espera":                   # com as familias em casa, ou ainda esperando por elas
+			for x: Array in [["granja", -5, 16], ["leiteria", -1, 16], ["fiacao", 4, 16]]:
+				_por(m, x[0], Vector2(x[1], x[2]))
+			if qual == "espera":
+				return Vector2(0, 16.5)
+			for x: Array in [["galinha", -6, 20], ["vaca", -1.5, 20.5], ["ovelha", 4, 20.5]]:
+				m.vila.estado[x[0]] = Vila._novo(m.relogio.dia - 9)
+				m.vila.estado[x[0]].familia = 4
+				_por(m, "casa_" + x[0], Vector2(x[1], x[2]))
+			m.obras.todas("granja")[0].saida = {"ovo": 2}
+			return Vector2(0, 16.5)
 		"maquinas":
 			for x: Array in [["tacho", -5, 15.5], ["queijeira", -1.5, 15.5], ["tear", 2, 15.5], ["forno", 5.5, 15.5], ["moinho", -4, 19], ["tacho", 0, 19], ["forno", 4, 19]]:
 				var o := _por(m, x[0], Vector2(x[1], x[2]))

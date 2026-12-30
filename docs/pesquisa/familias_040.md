@@ -1,0 +1,13 @@
+# Famílias (0.4): o que li e o que mudou
+
+| Li | O que diz | O que mudou aqui |
+|---|---|---|
+| [Skeleton3D, Godot 4.8](https://docs.godotengine.org/en/4.8/classes/class_skeleton3d.html) | A pose do osso tem escala própria (`set_bone_pose_scale`); `set_bone_global_pose` recalcula tudo se já mexeram em outro osso e pesa. A atualização do esqueleto sai uma vez por quadro, no fim. | Cabeça do parente por escala de pose, uma vez por pose e junto das outras. Nada de pose global por osso. |
+| [Otimizar 3D, Godot 4.8](https://docs.godotengine.org/en/4.8/tutorials/performance/optimizing_3d_performance.html) | Pele com osso é cara em celular: menos modelo animado ao mesmo tempo. Muitos objetos iguais vão em MultiMesh. | Parente longe da câmera não calcula pose nem entra na sombra. Partes que giram e puxadinhos vão nos `Lotes` (MultiMesh), sem nó novo. |
+| [Otimizar a placa de vídeo, Godot 4.8](https://docs.godotengine.org/en/4.8/tutorials/performance/gpu_optimization.html) | Celular gasta bateria por ponto e por leitura de textura; personagem longe pode ser mais simples. | Parente usa a mesma malha e o mesmo material da mãe (nenhuma textura nova); a roupa muda por parâmetro de instância. |
+| [Vila com gente andando, fórum da Godot](https://forum.godotengine.org/t/ambient-town-npcs-in-godot-4-a-tiny-waypoint-walker-tips-to-make-crowds-look-alive/147629) | Variar velocidade e espera de cada um, espalhar no tempo, mudar por hora do dia. | Cada parente tem seu ritmo, sua espera e seu começo; nunca dois na mesma pose. À noite some da rua. |
+| [Personagem com jeito de criança, Univ. da Flórida](https://jainlab.cise.ufl.edu/research/completed-projects/creating-child-like-characters/) | Criança faz o mesmo movimento mais depressa, dobra mais o cotovelo e é menos coordenada. Reduzir um adulto não basta. | Passo curto e mais passos por segundo (a passada encolhe com o corpo), pulo no meio do caminho, parada de repente e volta correndo para a mãe. |
+| [Passeio da família em Stardew Valley](https://stardewvalleywiki.com/Children) | As crianças vão à festa junto de quem cuida delas. | Parente vai com a mãe ao trabalho, à mesa e à festa. |
+| [Ciclo de martelada](https://www.summerengine.com/asset-store/an-adult-craftsperson-stands-with-feet-planted-at-103281f5.md) | Levanta, desce, repica pequeno e volta. Pacotes prontos trazem várias versões do mesmo serviço. | O João varia: algumas batidas, uma pausa para olhar, assobio, outra série. O golpe só acontece na pose do contato. |
+
+Não achei: receita pronta de animar criança em stop motion, nem medida de escala de osso por instância em celular. Isso foi decidido por foto, pose a pose, e por medida na vila pronta.

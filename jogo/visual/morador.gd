@@ -15,6 +15,8 @@ const FICHA := "res://arte/moradores/moradores.json"
 const PARTES: Array[String] = ["Corpo", "Olhos_abertos", "Olhos_fechados", "Boca_sorriso", "Boca_aberta", "Oficio"]
 const DE_CIMA: Array[String] = ["cabeca", "chapeu", "orelha_E", "orelha_D", "braco_E", "antebraco_E", "mao_E", "braco_D", "antebraco_D", "mao_D"] ## o que troca quando o gesto e so da cintura para cima
 const INVENTADOS: Array[StringName] = [&"palma", &"rir", &"martelo", &"carrega"]
+const GOLPES: Array[StringName] = [&"machado", &"picareta"] ## do corpo inteiro: ver `VizinhoGolpe`
+const TIJOLOS := [11, 13, 15]                   ## no `trabalhar` do Joao, as poses em que o martelo encosta no tijolo
 const GIRA := 0.42                              ## quanto vira numa pose, andando
 const RODA := 0.62                              ## e parado no lugar
 const NO_CHAO := 0.02                           ## pe mais baixo que isto esta apoiado
@@ -25,6 +27,9 @@ static var _moldes: Dictionary[String, Dictionary] = {}
 
 var id := ""
 var ficha := {}
+var tamanho := 1.0                              ## parente e o mesmo bicho, menor
+var cabeca := 1.0                               ## e com a cabeca um pouco maior que a conta: a crianca de gente e assim
+var no_lugar := false                           ## no lugar de trabalho a ferramenta ja esta la: a que ele leva fica escondida
 var giro := 0.0
 var _recorte: Silhueta                          ## so em quem ja esperou no portao
 var chao := 0.0                                 ## altura de onde ele pisa ou senta
@@ -76,6 +81,8 @@ var _boca := -1
 var _oficio := -1
 var _k_da_fala := 0
 var _pousado := true
+var _cabo := Transform3D.IDENTITY               ## onde esta o machado ou a picareta, no espaco do corpo
+var _item_de := Transform3D.IDENTITY            ## e onde estava, enquanto passa de um gesto para outro
 
 
 # ------------------------------------------------------------------ o molde de cada bicho
@@ -252,8 +259,8 @@ static func _indices(b: PackedByteArray, vertices: int) -> PackedInt32Array:
 static func clipe(m: Dictionary, quem: String, nome: StringName) -> Dictionary:
 	if m.clipes.has(nome):
 		return m.clipes[nome]
-	if nome in INVENTADOS:
-		m.clipes[nome] = _inventar(m, quem, nome)
+	if nome in INVENTADOS or nome in GOLPES:
+		m.clipes[nome] = _inventar(m, quem, nome) if nome in INVENTADOS else VizinhoGolpe.clipe(m, quem, nome)
 		return m.clipes[nome]
 	var a: Animation = m.anim[nome]
 	var n := maxi(roundi(a.length * 12.0), 1)
@@ -397,9 +404,12 @@ static func _medir_passo(c: Dictionary, passada: float) -> void:
 
 
 # ------------------------------------------------------------------ montar
-func montar(quem: String) -> void:
+## `parente` = {tamanho, cabeca, cor}: o mesmo molde, com outro corpo e outra roupa.
+func montar(quem: String, parente := {}) -> void:
 	id = quem
 	name = quem
+	tamanho = parente.get("tamanho", 1.0)
+	cabeca = parente.get("cabeca", 1.0)
 	ficha = ficha_de(quem)
 	_lento = float(ficha.passada) < 0.5
 	_molde = molde(quem)
@@ -415,7 +425,7 @@ func montar(quem: String) -> void:
 	_corpo.custom_aabb = CAIXA
 	_corpo.set_instance_shader_parameter(&"vivo", 1.0)
 	if ficha.has("roupa"):                       # a roupa das familias sai branca do Blender: a cor de fabrica esta na ficha
-		_corpo.set_instance_shader_parameter(&"tom", Color(ficha.roupa as String))
+		_corpo.set_instance_shader_parameter(&"tom", Color(parente.get("cor", ficha.roupa) as String))
 	_esqueleto.add_child(_corpo)
 	_corpo.skeleton = NodePath("..")
 	_item.material_override = Materiais.marcada()
@@ -459,7 +469,7 @@ func frente() -> Vector2:
 
 
 func altura() -> float:
-	return float(ficha.altura)
+	return float(ficha.altura) * tamanho
 
 
 ## O recorte claro de quem esta atras de uma casa (visual/silhueta.gd). `escondido` = Escondido.quanto, a cada pose.
@@ -474,7 +484,7 @@ func recortado() -> bool:
 
 
 func raio() -> float:
-	return float(ficha.raio)
+	return float(ficha.raio) * tamanho
 
 
 func fazendo() -> StringName:
@@ -519,7 +529,7 @@ func livre() -> bool:
 	return fila.is_empty()
 
 
-## O que ele leva: &"maos" (as duas, na frente), &"martelo" ou &"mala" (na direita). `null` larga.
+## O que ele leva: &"maos" (as duas, na frente), &"martelo" ou &"mala" (na direita), &"machado" ou &"picareta" (no cabo). `null` larga.
 func segurar(malha: Mesh, como := &"maos") -> void:
 	if malha == null:
 		_item.hide()
@@ -654,7 +664,7 @@ func _andar(a: Dictionary) -> bool:
 	if not a.has("de"):
 		a.de = _lugar
 	var d := pts[i] - _lugar
-	var passada: float = clipe(_molde, id, &"andar").volta / clipe(_molde, id, &"andar").n
+	var passada: float = clipe(_molde, id, &"andar").volta / clipe(_molde, id, &"andar").n * tamanho
 	if i == pts.size() - 1 and (d.length() < passada * 0.75 or (a.t > 0 and _nome == &"andar" and d.dot(frente()) <= passada * 0.5 and d.length() < 0.5)):
 		if _nome == &"andar":
 			_por(&"parado")
@@ -684,7 +694,7 @@ func _andar(a: Dictionary) -> bool:
 	if _c.vira[_k] == 1:
 		giro = wrapf(giro + clampf(dif, -GIRA, GIRA), -PI, PI)
 	if pe < 0:                                  # no ar: vai com o embalo
-		_lugar += frente() * float(_c.no_ar)
+		_lugar += frente() * float(_c.no_ar) * tamanho
 	_k = (_k + 1) % int(_c.n)
 	return false
 
@@ -692,7 +702,7 @@ func _andar(a: Dictionary) -> bool:
 ## Fora da vista: a mesma velocidade, sem pose nem pe.
 func _andar_longe(a: Dictionary) -> bool:
 	var c := clipe(_molde, id, &"andar")
-	var falta: float = float(c.volta) / float(c.n)
+	var falta: float = float(c.volta) / float(c.n) * tamanho
 	var pts: PackedVector2Array = a.pontos
 	var i: int = a.get("i", 0)
 	_pe = -1
@@ -812,7 +822,7 @@ func _no_ar() -> void:
 func _por(nome: StringName, de := 0) -> void:
 	if nome == _nome:
 		return
-	if not _molde.anim.has(nome):
+	if not _molde.anim.has(nome) and not nome in GOLPES:
 		nome = &"parado"
 	if _nome != &"":
 		_guardar_pose()
@@ -920,7 +930,9 @@ func _guardar_pose() -> void:
 		p.append(_esqueleto.get_bone_pose_position(i))
 		r.append(_esqueleto.get_bone_pose_rotation(i))
 		e.append(_esqueleto.get_bone_pose_scale(i))
+	e[int(_molde.indice.cabeca)] /= cabeca
 	_de = [p, r, e, _vistos[0], _vistos[1]]
+	_item_de = _cabo
 
 
 # ------------------------------------------------------------------ os pes
@@ -932,7 +944,7 @@ func _pe_em(qual: int) -> Vector3:
 		return (_pe_em(0) + _pe_em(1)) * 0.5
 	var p := _pe_cru(qual)
 	var larga := _larga()
-	return Vector3(p.x * larga, p.y * _achatado(), p.z * larga)
+	return Vector3(p.x * larga, p.y * _achatado(), p.z * larga) * tamanho
 
 
 func _pe_cru(qual: int) -> Vector3:
@@ -963,7 +975,7 @@ func _cravar(qual: int) -> void:
 	_pe = qual
 	if qual >= 0:
 		var p: Vector3 = _vistos[qual] if qual < 2 else (_vistos[0] + _vistos[1]) * 0.5
-		_cravo = _lugar + (Vector2(p.x, p.z) * _largo_visto).rotated(-giro)
+		_cravo = _lugar + (Vector2(p.x, p.z) * _largo_visto * tamanho).rotated(-giro)
 
 
 ## O pe no mundo, como esta desenhado, para os testes.
@@ -977,6 +989,8 @@ func _posicionar() -> void:
 		_lugar = _cravo - Vector2(p.x, p.z).rotated(-giro)
 	position = Vector3(_lugar.x, chao + _salto, _lugar.y)
 	basis = Basis(Vector3.UP, giro) if inclina == 0.0 else Basis(Vector3.UP, giro) * Basis(Vector3.RIGHT, inclina)
+	if tamanho != 1.0:
+		basis = basis.scaled_local(Vector3.ONE * tamanho)
 	if embalo != Transform3D.IDENTITY:
 		transform = embalo * transform
 
@@ -1021,6 +1035,8 @@ func _vestir_pose() -> void:
 			olhos = c.olhos[_kc]
 			boca = c.boca[_kc]
 	_virar_a_cabeca(ix)
+	if cabeca != 1.0:
+		_esqueleto.set_bone_pose_scale(ix.cabeca, _esqueleto.get_bone_pose_scale(ix.cabeca) * cabeca)
 	var a := _achatado()
 	if a != 1.0:
 		var l := 1.0 / sqrt(a)
@@ -1037,7 +1053,7 @@ func _vestir_pose() -> void:
 		_k_da_fala += 1
 		boca = 1 if _k_da_fala % 4 < 2 else 0
 	_cara(1 if dorme or _pisca < 2 else olhos, 0 if dorme else boca)
-	_mostrar_oficio(_nome == &"trabalhar" and _passagem != 1)
+	_mostrar_oficio(_nome == &"trabalhar" and _passagem != 1 and not no_lugar)
 	if segurando():
 		_levar_item(ix)
 
@@ -1050,7 +1066,7 @@ func _virar_a_cabeca(ix: Dictionary) -> void:
 		if d.length() > 0.2:
 			var lado := angle_difference(giro, atan2(d.x, d.y))
 			if absf(lado) < 2.3:                # atras dele, nem tenta
-				quer = Vector2(clampf(lado, -0.95, 0.95), clampf(atan2(float(ficha.altura) * 0.75 + chao - _alto_do_alvo, d.length()), -0.35, 0.3))
+				quer = Vector2(clampf(lado, -0.95, 0.95), clampf(atan2(altura() * 0.75 + chao - _alto_do_alvo, d.length()), -0.35, 0.3))
 	if dorme:
 		quer.y = 0.34
 	_olhar += (quer - _olhar).clamp(Vector2(-0.34, -0.2), Vector2(0.34, 0.2))
@@ -1095,7 +1111,12 @@ func _ligar(parte: String, sim: bool) -> void:
 
 func _levar_item(ix: Dictionary) -> void:
 	var c := Transform3D(Basis(_esqueleto.get_bone_pose_rotation(ix.corpo)).scaled_local(_esqueleto.get_bone_pose_scale(ix.corpo)), _esqueleto.get_bone_pose_position(ix.corpo))
-	if _na_mao != &"maos":
+	if _na_mao in GOLPES:
+		_cabo = _onde_o_cabo(ix)
+		if _passagem == 1:
+			_cabo = _item_de.interpolate_with(_cabo, 0.5)
+		_item.transform = Transform3D(c.basis.orthonormalized(), c * _cabo.origin) * Transform3D(_cabo.basis, Vector3.ZERO) * VizinhoGolpe.encaixe(_na_mao)
+	elif _na_mao != &"maos":
 		var p := c * _esqueleto.get_bone_pose_position(ix.mao_D)
 		if _na_mao == &"mala":
 			_item.transform = Transform3D(Basis(Vector3.UP, PI / 2), p - Vector3(0, minf(0.37, p.y), 0))
@@ -1112,16 +1133,30 @@ func _levar_item(ix: Dictionary) -> void:
 		_item.transform = Transform3D(Basis.from_scale(Vector3.ONE * _chegou), Vector3(p.x, maxf(p.y, a[1] + 0.02), maxf(p.z + 0.1, a[2])))
 
 
+## Batendo, a ferramenta esta onde o golpe manda; fora disso, no ombro, com a mao direita no cabo.
+func _onde_o_cabo(ix: Dictionary) -> Transform3D:
+	if _nome in GOLPES:
+		return _c.item[_k]
+	return Transform3D(Basis(Vector3.UP, 0.22) * Basis(Vector3.RIGHT, -2.35), _esqueleto.get_bone_pose_position(ix.mao_D) + Vector3(0.02, -0.06, 0.09))
+
+
+## Nesta pose a ferramenta encostou no que ele esta fazendo?
+func bateu() -> bool:
+	if _passagem > 0 or _segura:
+		return false
+	return _k == VizinhoGolpe.BATE if _nome in GOLPES else (id == "joao" and _nome == &"trabalhar" and _k in TIJOLOS)
+
+
 ## Onde o balao encosta: em cima da cabeca, no mundo.
 func topo() -> Vector3:
 	var c: int = _molde.indice.cabeca
-	return transform * (_esqueleto.get_bone_global_pose(c).origin + Vector3(0, float(ficha.altura) + 0.06 - _esqueleto.get_bone_global_rest(c).origin.y, 0))
+	return transform * (_esqueleto.get_bone_global_pose(c).origin + Vector3(0, (float(ficha.altura) - _esqueleto.get_bone_global_rest(c).origin.y) * cabeca + 0.06, 0))
 
 
 ## Debrucado numa janela: a cabeca neste ponto, do lado de fora, e o resto la dentro.
 func debrucar(cabeca: Vector3, para: float) -> void:
 	const TOMBO := 0.62
-	var h := float(ficha.altura) * 0.7
+	var h := altura() * 0.7
 	var f := Vector2(sin(para), cos(para))
 	levar(Vector2(cabeca.x, cabeca.z) - f * h * sin(TOMBO), para, cabeca.y - h * cos(TOMBO))
 	inclina = TOMBO

@@ -243,10 +243,6 @@ func _lugar(jogo: Node, a: Dictionary) -> void:
 	if a.has("lugar_tabela"):
 		jogo.hud.show()
 		await Lugar.tabela(jogo, [Vector2(0, 0), Vector2(-4, 4), Vector2(0, 17), Vector2(22, 0)] if m.terras.vivas.size() > 1 else [Vector2(0, 0), Vector2(-8, 4)])
-	if a.has("lugar_carinho"):
-		for q in m.obras.feitas:
-			if CriacaoViva.BICHOS.has(m.obras.feitas[q].id):
-				m.obras.feitas[q].carinho = m.relogio.dia
 	for i in int(a.get("lugar_poses", 0)):
 		Lugar.bater()
 	if a.has("lugar_obra"):                     # constroi agora: isca, esguicho e uma casa, que passa pelo andaime
