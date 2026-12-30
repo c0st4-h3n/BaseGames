@@ -114,3 +114,41 @@ func teste_a_festa_espera_quem_passa_pela_porta() -> void:
 		_certo(jogo.cenario.vivas.has("sul") and not jogo.cenario.festejando() and not jogo.por_dentro.aberto, "%d quadros: e na saída a festa acontece" % quando)
 		_fechar()
 		await _quadros(3)
+
+
+## De manha, na porta, a terra que o Joao acabou de noite revive. O botao de voltar do celular, duas vezes no meio da festa, trazia de volta
+## os botoes, e o "Entrar" travava a pessoa dentro de casa.
+func teste_o_voltar_no_meio_da_festa() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	m.com_ataques = false
+	E.morar(m, ["joao"], 0)
+	E.dar(m, {"madeira": 200, "pedra": 200, "tijolo": 50}, 90000)
+	_certo(m.chamar("sul"), "o João começou o sul")
+	while m.objetos.contagem("sul")[0] > 1:
+		var j := m.objetos.proximo("sul")
+		m.objetos.tirar(j)
+		jogo.golpe.sumir(j)
+	jogo.heroi.levar(jogo._lugar_porta)
+	await _quadros(4)
+	m._joao_derrubou(m.objetos.proximo("sul"))
+	for i in 200:
+		await _quadros(1)
+		if jogo.cenario.festejando():
+			break
+	_certo(jogo.cenario.festejando(), "a festa começou")
+	for i in 2:
+		jogo.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+		await _quadros(3)
+	_certo(jogo.cenario.festejando() and not jogo._com_painel(), "abriu a pausa e fechou, e a festa continua")
+	_certo(not jogo.hud._segunda.is_visible_in_tree(), "os botões não voltam antes da hora")
+	jogo._agir_segunda()
+	await _quadros(120)
+	_certo(not jogo.por_dentro.aberto and not jogo.por_dentro.passando(), "e ninguém entra em casa no meio")
+	for i in 900:
+		await _quadros(1)
+		if not jogo.cenario.festejando():
+			break
+	await _quadros(3)
+	_certo(not jogo.cenario.festejando() and jogo.hud._acao.is_visible_in_tree(), "a festa acaba e os botões voltam")
+	_fechar()

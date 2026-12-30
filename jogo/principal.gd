@@ -513,7 +513,7 @@ func _fazer(acao: StringName) -> void:
 
 
 func _agir_segunda() -> void:
-	if _segunda != &"" and not _dormindo and not _com_painel() and not heroi.ocupado():
+	if _segunda != &"" and not _dormindo and not _com_painel() and not heroi.ocupado() and not cenario.festejando():
 		_fazer(_segunda)
 
 
@@ -1039,7 +1039,7 @@ func _fechar_paineis() -> void:
 	heroi.show()
 	sinais.show()
 	ambiente.noite = mundo.relogio.escuro()
-	hud.mostrar_controles(true)
+	hud.mostrar_controles(not cenario.festejando()) # no meio da festa, quem devolve os botoes e o fim dela
 
 
 func _abrir_pausa() -> void:
