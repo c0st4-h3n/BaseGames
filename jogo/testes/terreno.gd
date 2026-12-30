@@ -86,6 +86,42 @@ func teste_bater_com_o_botao() -> void:
 	_certo(jogo.efeitos._numero.visible and jogo.efeitos._numero.text == "+1", "e o número sobe em cima da cabeça: %s" % jogo.efeitos._numero.text)
 	await _poses(30)
 	_certo(not jogo.golpe.caindo() and not jogo.efeitos._numero.visible, "e tudo assenta")
+	jogo.heroi.levar(jogo._lugar_porta + Vector2(0, 0.5))
+	jogo.heroi._giro = PI
+	await _quadros(4)
+	_igual(jogo._mira.acao, &"dormir", "depois de bater, a porta de casa volta a chamar")
+	_fechar()
+
+
+## A dica da primeira moita: a seta das outras dicas fica em cima da mais perto, e quem vai ate la tem o que bater.
+func teste_seta_da_moita() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	for p: Array in Guia.PASSOS:
+		jogo.guia.feitos[p[0]] = p[1]
+	await _chamar_o_sul()
+	jogo.guia.feitos[&"chamou"] = 1
+	m.vila.pedidos.clear()
+	for q in m.cultivos.canteiros:              # a roca vem primeiro: aqui ela esta toda cuidada
+		m.cultivos.canteiros[q] = {cultivo = "repolho", idade = 0, molhado = true}
+	for x: Array in Guia.IDEIAS:
+		m.economia.sabe[x[0]] = false
+	jogo.heroi.levar(m.terras.entrada("sul") + Vector2(0, -3))
+	await _quadros(5)
+	var fala: Dictionary = jogo.guia.dizer(m, jogo.na_mao)
+	_igual(fala.alvo, &"moita", "a dica manda bater numa moita: %s" % fala.frase)
+	var a := Guia.mais_perto(m, &"moita", jogo.heroi.lugar())
+	var seta: Node3D = jogo.efeitos._seta
+	_certo(seta.visible and Vector2(seta.position.x, seta.position.z).distance_to(a.onde) < 0.1, "e a seta está em cima dela: %s em %s" % [seta.position, a.onde])
+	jogo.heroi.levar(jogo.cenario.livre(a.onde + Vector2(0, -0.9)))
+	var para: Vector2 = a.onde - jogo.heroi.lugar()
+	jogo.heroi._giro = atan2(para.x, para.y)
+	await _quadros(4)
+	_igual(jogo._mira.get("chave", Grade.NADA), m.objetos.perto(a.onde, 0.2)[0], "chegando lá, é ela que está na mira")
+	_certo(not seta.visible, "e a seta sai da frente")
+	jogo._golpear(jogo._mira.chave)
+	await _quadros(5)
+	_certo(jogo.guia.feitos.has(&"cortou") and jogo.guia.dizer(m, jogo.na_mao).alvo != &"moita", "bateu: a dica está cumprida")
 	_fechar()
 
 

@@ -281,6 +281,8 @@ func _process(delta: float) -> void:
 		elif mundo.relogio.falta() < 0.8 and not _dormindo:
 			_dormir(false)
 		elif not heroi.ocupado():
+			if not _segurando:
+				_batendo = Grade.NADA           # soltou: a porta e o caixote voltam a chamar
 			_mirar()
 			if _pedido or _segurando:
 				_agir(_pedido)
@@ -632,23 +634,20 @@ func _caiu(chave: Vector2i, quem: StringName) -> void:
 		obra.mudou(o.terra)
 
 
-## O Joao bateu, na pose do contato: treme a arvore certa. Em casa que cresce, so o martelo.
+## O Joao bateu, na pose do contato: treme a arvore certa, ou voa lasca da casa que ele aumenta. O som e a VilaViva que faz.
 func _joao_bateu(onde: Vector2) -> void:
 	if _dormindo or por_dentro.aberto or assistir.aberto:
 		return
 	var a := mundo.empreitada.agora()
-	if randf() < 0.06:
-		Som.tocar("assobio_joao", -6.0 - _longe(onde))
 	if a.get("tipo") == &"casa":
-		Som.tocar("martelo_joao", -_longe(onde))
-		efeitos.lascar(Vector3(onde.x, 0.7, onde.y), Vector3.ZERO, [Color("e0b783"), Color("c4935c")], 3, 0.7)
+		efeitos.lascar(Vector3(onde.x, 0.6, onde.y), Vector3.ZERO, [Color("e0b783"), Color("c4935c"), Color("c8704e")], 3, 0.6)
 		return
 	var chave: Vector2i = a.get("chave", Grade.NADA)
 	if chave == Grade.NADA or mundo.objetos.lista[chave].onde.distance_to(onde) > 1.6:
 		var perto := mundo.objetos.perto(onde, 1.6)
 		chave = perto[0] if not perto.is_empty() else Grade.NADA
 	if chave != Grade.NADA and golpe.a_vista(chave):
-		golpe.bater(chave, _onde_o_joao(mundo.objetos.lista[chave].onde), _longe(onde))
+		golpe.bater(chave, _onde_o_joao(mundo.objetos.lista[chave].onde), TerrenoGolpe.MUDO)
 
 
 func _onde_o_joao(arvore: Vector2) -> Vector2:

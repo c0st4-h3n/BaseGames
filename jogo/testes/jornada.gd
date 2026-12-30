@@ -227,20 +227,27 @@ func teste_toque_duplo_em_construir() -> void:
 	await _terminar()
 
 
-## Reviver a terra: o cartao da comemoracao fica por cima do mapa, inclusive do pedaco escolhido.
-func teste_comemoracao_por_cima_do_mapa() -> void:
+## Chamar o Joao pelo mapa, com o dedo nervoso: paga uma vez, o pedaco vira obra, e reviver com o caderno aberto espera ele fechar.
+func teste_chamar_o_joao_pelo_mapa() -> void:
 	await _comecar(31)
-	E.dar(jogo.mundo, {}, 1000)
+	var m: Mundo = jogo.mundo
+	E.morar(m, ["joao"], 1, 1)
+	E.dar(m, {}, 1000)
 	var pag: VilaPagTerras = await _abrir_terras()
 	await _aperte_este(pag.pedacos["sul"])
 	await _quadros(10)
-	await _aperte_este(pag.reviver)
-	await _quadros(150)
-	var ver := _achar("Quero ver!")
-	_certo(not ver.is_empty(), "a comemoração apareceu")
-	for b: Dictionary in _olhar().botoes:
-		if b.c == pag.pedacos["sul"]:
-			_certo(b.ordem < ver.ordem, "o pedaço do mapa fica embaixo do cartão")
+	var b := pag.reviver.get_global_rect().get_center()
+	await _toque(b)
+	await _toque(b)
+	await _quadros(20)
+	await _foto("chamou o joao")
+	_igual(m.economia.moedas, 1000 - int(m.terras.dados("sul").preco), "a terra custa uma vez")
+	_certo(m.terras.em_obra.has("sul") and _le("em obra"), "e a página conta que ela está em obra: %s" % [_escrito()])
+	for k in m.objetos.em("sul"):
+		m._derrubar(k, &"joao")
+	await _quadros(60)
+	_certo(m.terras.vivas.has("sul") and not jogo.cenario.festejando(), "revive com o caderno aberto, e a festa espera")
+	_certo(await _ver_a_festa(), "fechou o caderno, a festa vem")
 	await _terminar()
 
 

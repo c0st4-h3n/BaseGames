@@ -5,7 +5,7 @@ extends Node3D
 ## peca solta que existe por dois segundos. Nenhuma regra mora aqui: quem diz que caiu e o Mundo.
 ##
 ## alvo(chave, de, com)       onde a ferramenta encosta, no chao, para quem esta em `de`
-## bater(chave, de, baixo)    um golpe que nao derruba. `baixo` = decibeis a menos (o Joao, de longe)
+## bater(chave, de, baixo)    um golpe que nao derruba. `baixo` = decibeis a menos; MUDO se quem bate ja faz o som
 ## derrubar(chave, de, para)  o ultimo golpe. `para` = Callable com o destino dos pedacos; vazio = a pessoa
 ## sumir(chave)               saiu sem ninguem ver
 ## a_vista(chave)             a camera esta olhando para la?
@@ -18,6 +18,7 @@ const TREME := {                                ## [graus para longe de quem bat
 	arvore = [[6.5, 0.94], [-4.5, 1.05], [2.6, 0.98], [-1.1, 1.01], [0.0, 1.0]],
 	pedra = [[3.0, 0.84], [-3.5, 1.08], [1.6, 0.96], [0.0, 1.02], [0.0, 1.0]],
 	moita = [[9.0, 0.72], [-9.0, 1.2], [5.0, 0.9], [-3.0, 1.06], [0.0, 1.0]]}
+const MUDO := 99.0
 const INCLINA := 1.3                            ## graus que cada golpe deixa na arvore, ate ela cair
 ## O tombo acompanha `arvore_cai`: o estalo, a demora, a descida e o baque na pose 17, com um segundo baque na 19.
 const TOMBO: Array[float] = [0.075, 0.03, 0.05, 0.06, 0.06, 0.06, 0.08, 0.10, 0.10, 0.13, 0.17, 0.22, 0.29, 0.38, 0.50, 0.65, 0.83, 1.02, 0.90, 1.0, 0.97, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
@@ -130,7 +131,8 @@ func bater(chave: Vector2i, de: Vector2, baixo := 0.0) -> void:
 		return
 	var o := _mundo.objetos.lista[chave]
 	var tipo := _tipo(o.peca)
-	Som.tocar(String(o.com), -baixo)
+	if baixo < MUDO:
+		Som.tocar(String(o.com), -baixo)
 	_lascas(o, c, 8)
 	var eixo := _eixo(o.onde - de)
 	_tremores[chave] = {pose = -1, eixo = eixo, tipo = tipo, onde = o.onde, desde = Compasso.n}
@@ -275,11 +277,12 @@ func _preparar_tombo(q: Dictionary, x: Array) -> void:
 	var longe: Vector2 = (q.o.onde - q.de).normalized()
 	var melhor := longe
 	var menos := 99
-	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4]:
 		var d := longe.rotated(a)
 		var bate := 0
 		for r: float in [0.9, 1.6, 2.3, 2.9]:
 			bate += 1 if _cenario.dentro(q.o.onde + d * r, 0.1) else 0
+			bate += 2 if _pessoa.distance_to(q.o.onde + d * r) < 0.7 else 0     # o Joao nao derruba em cima de ninguem
 		if bate < menos:
 			menos = bate
 			melhor = d

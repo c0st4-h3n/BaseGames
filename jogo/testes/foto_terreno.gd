@@ -4,6 +4,7 @@ extends Node
 ##   cena=peca pecas=Arvore,Toco            as pecas lado a lado
 ##   cena=arvore | tronco | pedra | rochedo | moita | arbusto | seco | toco   derruba o mais perto do meio, de verdade, com o botao grande
 ##   cena=obra terra=sul dia=0..4           a mesma terra com o servico neste ponto (dia de 4)
+##   cena=joao terra=sul pula=0             o Joao trabalhando de verdade: as fotos comecam no golpe numero `pula`
 ##   cena=vento quando=amanha|hoje lados=1,2
 ## `lado`: de que lado a pessoa bate (0 = da esquerda, 1 = da direita, 2 = de cima, 3 = de baixo). `so=5,9` so estas poses.
 
@@ -52,6 +53,7 @@ func _ready() -> void:
 		"peca": await _pecas()
 		"obra": await _obra()
 		"vento": await _vento()
+		"joao": await _joao()
 		_: await _golpes()
 	get_tree().quit()
 
@@ -230,3 +232,33 @@ func _vento() -> void:
 	for i in int(a.get("fotos", "24")):
 		await _pose()
 		await _foto("vento_%02d" % i)
+
+
+func _joao() -> void:
+	var m: Mundo = jogo.mundo
+	const E := preload("res://testes/vila_estados.gd")
+	E.morar(m, ["joao"], int(a.get("nivel", "0")))
+	E.dar(m, {"madeira": 200, "pedra": 200, "tijolo": 50}, 90000)
+	jogo.vila_viva.refazer()
+	print("GPU chamou ", m.chamar(a.get("terra", "sul")), " ", m.por_que_nao_chamar(a.get("terra", "sul")))
+	m.relogio.passos = 60
+	var porta := m.terras.entrada(a.get("terra", "sul"))
+	jogo.heroi.levar(porta + Vector2(0, 2.0))
+	var bateu := [0, Vector2.INF]
+	jogo.vila_viva.connect(&"joao_golpe", func(onde: Vector2) -> void: bateu[0] += 1; bateu[1] = onde)
+	var caiu := [Grade.NADA]
+	m.objeto_caiu.connect(func(k: Vector2i, _quem: StringName) -> void: caiu[0] = k)
+	for i in 60 * int(a.get("segundos", "90")):
+		if i % 600 == 0:
+			print("GPU joao em ", jogo.vila_viva.onde("joao"), " agora ", m.empreitada.agora().get("alvo"), " batendo ", jogo.vila_viva.joao_batendo, " passos ", m.relogio.passos, " solto ", not jogo._com_painel(), jogo.vila_viva.sei.get("joao", {}).get("dentro"))
+		await get_tree().process_frame
+		if i % 240 == 0:                        # ele so trabalha perto da camera
+			jogo.heroi.levar(jogo.cenario.vaga(m.empreitada.agora().get("alvo", porta) + Vector2(1.6, 2.2)))
+		if (bateu[0] > int(a.get("pula", "0")) if a.get("espera", "golpe") == "golpe" else caiu[0] != Grade.NADA):
+			break
+	jogo._camera_da_tela = true
+	print("GPU golpes ", bateu, " agora ", m.empreitada.agora(), " caiu ", caiu)
+	_camera(m.empreitada.agora().alvo if a.get("espera", "golpe") == "golpe" else m.objetos.lista[caiu[0]].onde, float(a.get("largura", "7")))
+	for i in int(a.get("fotos", "18")):
+		await _foto("joao_%02d" % i)
+		await _pose()
