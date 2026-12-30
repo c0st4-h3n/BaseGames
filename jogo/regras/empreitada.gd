@@ -12,6 +12,7 @@ const LUZ := 0.88                               ## do dia. Depois disso a vila j
 const RENDE := 2                                ## por passo
 const RENDE_JANTADO := 3
 const ESTREIA := 2                               ## dias da primeira terra da fazenda, com qualquer amizade: a pessoa ve logo o que ele faz
+const MAIS_GOLPES := 6                          ## da coisa mais dura que ha para tirar
 const FITAS := 3                                ## arvores com fita, no maximo, por dia
 const FITA := 240                               ## passos em cada uma
 
@@ -75,17 +76,17 @@ func servico(i: int) -> Dictionary:
 	var passos := 0
 	for k in i + 1:
 		passos += _passos_para(fila[k], feito if k == 0 else 0)
-	var hoje := luz() if trabalha() else 0
-	var r := {tipo = s.tipo, id = s.id, alvo = Vector2.INF, chave = Grade.NADA, feito = 0.0, dias = 0 if passos <= hoje else ceili(float(passos - hoje) / _fim)}
+	passos -= luz() if trabalha() else 0
+	var dias := 0
+	while passos > 0:
+		dias += 1
+		if Calendario.festa(_relogio.dia + dias).is_empty(): # em dia de festa ele nao trabalha
+			passos -= _fim
+	var r := {tipo = s.tipo, id = s.id, alvo = _lugar(s), chave = Grade.NADA, feito = 0.0, dias = dias}
 	if s.tipo == &"casa":
-		var q := _vila.casa_de(s.id)
-		if q != Grade.NADA:
-			r.alvo = Obras.meio(_obras.feitas[q])
 		r.feito = 1.0 - float(s.falta) / um_dia()
 	else:
 		r.chave = objetos.proximo(s.id)
-		if r.chave != Grade.NADA:
-			r.alvo = objetos.lista[r.chave].onde
 		var total := objetos.peso(s.id)
 		r.feito = 1.0 - float(objetos.falta_bater(s.id)) / total if total > 0 else 1.0
 	return r
@@ -95,8 +96,21 @@ func servico(i: int) -> Dictionary:
 func alvo() -> Vector2i:
 	if luz() <= 0 or not trabalha():
 		return Grade.NADA
-	var a := agora()
-	return Grade.quadrado(a.alvo) if not a.is_empty() and a.alvo != Vector2.INF else Grade.NADA
+	var p := Vector2.INF
+	if _na_fita():                              # direto, sem as contas de agora(): a tela pergunta de todo mundo, toda batida
+		p = objetos.lista[objetos.marcados[0]].onde
+	elif not fila.is_empty():
+		p = _lugar(fila[0])
+	return Grade.quadrado(p) if p != Vector2.INF else Grade.NADA
+
+
+## O meio da casa, ou o que cai primeiro na terra. `Vector2.INF` se nao ha onde bater.
+func _lugar(s: Dictionary) -> Vector2:
+	if s.tipo == &"casa":
+		var q := _vila.casa_de(s.id)
+		return Obras.meio(_obras.feitas[q]) if q != Grade.NADA else Vector2.INF
+	var k := objetos.proximo(s.id)
+	return objetos.lista[k].onde if k != Grade.NADA else Vector2.INF
 
 
 ## Quanto pede uma casa: um dia dele sem jantar.
@@ -232,7 +246,7 @@ func de_dados(d: Variant, terras: Terras) -> void:
 		fita = clampi(Mundo.numero(d.get("fita")), 0, FITA * RENDE - 1)
 		fitas = clampi(Mundo.numero(d.get("fitas")), 0, FITAS)
 		if not fila.is_empty() and fila[0].tipo == &"terra" and objetos.proximo(fila[0].id) != Grade.NADA:
-			feito = clampi(Mundo.numero(d.get("feito")), 0, int(objetos.lista[objetos.proximo(fila[0].id)].golpes) * 4 * um_dia())
+			feito = clampi(Mundo.numero(d.get("feito")), 0, MAIS_GOLPES * 4 * um_dia()) # pode ser mais do que a da vez pede: a pessoa tirou a de antes
 	for id in terras.em_obra:
 		if not tem(&"terra", id):
 			por(&"terra", id)

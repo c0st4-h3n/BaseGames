@@ -221,16 +221,16 @@ static func _gente(m: Mundo) -> void:
 
 static func _roca(m: Mundo, estacao: int) -> void:
 	var plantas := m.ajustes.cultivos.filter(func(c: Cultivo) -> bool: return c.estacao == estacao)
-	for r: Rect2i in ROCAS:
+	for r: Rect2i in ROCAS:                     # canteiro alem da terra comprada some quando o replay da noite refaz a fazenda
+		m.economia.terra = maxi(m.economia.terra, m.cultivos.canteiros.size() + r.get_area())
 		for y in r.size.y:
 			for x in r.size.x:
 				var q := r.position + Vector2i(x, y)
-				if m.obras.tem(q) or m.cultivos.tem(q) or not m.grade.livre(q):
+				if not m.abrir(q):              # pelo mundo, e nao direto na roca: e ele que liga o irrigador
 					continue
 				var c: Cultivo = plantas[(y + (1 if r == ROCAS[1] else 0)) % plantas.size()]
-				m.cultivos.abrir(q)
 				m.cultivos.plantar(q, c.id)
-				m.cultivos.canteiros[q].idade = c.dias - (x % 3)
+				m.cultivos.canteiros[q].idade = maxi(0, c.dias - (x % 3))
 
 
 static func _bolsa(m: Mundo, estacao: int) -> void:

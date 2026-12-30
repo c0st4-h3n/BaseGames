@@ -411,7 +411,11 @@ func _entregar(q: Dictionary, de: Vector3, ate: Vector3) -> void:
 
 # ---------------------------------------------------------------- tocos
 
+## Amanheceu: o que ainda caia ja caiu. Dentro de casa la fora para, e a arvore de ontem ficava no ar.
 func limpar_tocos() -> void:
+	for q in _quedas:
+		_acabou(q)
+	_quedas.clear()
 	for t in _tocos:
 		_cenario.por_sombra(t.chave, [])
 	_tocos.clear()

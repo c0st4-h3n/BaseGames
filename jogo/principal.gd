@@ -269,8 +269,8 @@ func _process(delta: float) -> void:
 	var agora := Time.get_ticks_usec()
 	relatorio.quadro((agora - _antes) / 1000.0)
 	_antes = agora
-	# a festa espera a pessoa estar olhando: tela fechada, acordada, fora de casa e com a ultima arvore ja no chao
-	if not _por_festejar.is_empty() and not _com_painel() and not _dormindo and not por_dentro.aberto and not cenario.festejando() and not golpe.caindo() and not heroi.ocupado():
+	# a festa espera a pessoa estar olhando: tela fechada, acordada, fora de casa (e fora da porta) e com a ultima arvore ja no chao
+	if not _por_festejar.is_empty() and not _com_painel() and not _dormindo and not por_dentro.aberto and not por_dentro.passando() and not cenario.festejando() and not golpe.caindo() and not heroi.ocupado():
 		cenario.reviver_com_festa(_por_festejar.pop_front())
 		hud.mostrar_controles(false)
 	var solto := not _dormindo and not _fora and not _com_painel() and not cenario.festejando()
@@ -357,7 +357,7 @@ func _mirar() -> void:
 		if (x[1] as Vector2).distance_to(heroi.lugar()) < PERTO and _batendo == Grade.NADA and (heroi.frente().dot(ate.normalized()) > 0.4 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
 			_mira = {acao = x[0], q = Vector2i.ZERO}
 	var gente := vila_viva.perto(heroi.lugar(), heroi.frente())
-	var parente := vila_viva.parente_perto(heroi.lugar()) if gente.is_empty() else {}
+	var parente := vila_viva.parente_perto(heroi.lugar(), heroi.frente()) if gente.is_empty() else {}
 	if _batendo != Grade.NADA and _segurando:
 		pass                                    # batendo sem parar: quem passa perto nao rouba o botao
 	elif not gente.is_empty():
@@ -513,7 +513,7 @@ func _fazer(acao: StringName) -> void:
 
 
 func _agir_segunda() -> void:
-	if _segunda != &"" and not _dormindo and not _com_painel() and not heroi.ocupado():
+	if _segunda != &"" and not _dormindo and not _com_painel() and not heroi.ocupado() and not cenario.festejando():
 		_fazer(_segunda)
 
 
@@ -559,10 +559,12 @@ func _olhar_o_vento() -> void:
 ## A terra acabou de reviver: a camera voltou, e a pessoa tambem.
 func _festejou(id: String) -> void:
 	_por_lugar(false)
+	sinais.mostrar(mundo.sinal(), mundo)        # eles agora entram pela beirada nova
 	var q := Grade.quadrado(heroi.lugar())      # nasceu uma arvore ou um lago bem ali, ou em volta: volta para onde da para ir a pe
 	var fora := mundo.saida(q)
-	if fora != Grade.NADA and (cenario.dentro(heroi.lugar()) or (fora - q).length() > 1.5):
-		heroi.levar(Grade.centro(fora) if fora != q else heroi.lugar())
+	if fora != Grade.NADA and (cenario.dentro(heroi.lugar()) or (fora - q).length() > 1.5 or cenario.dentro(Grade.centro(fora))):
+		# o meio de um quadrado vazio: na beirada do lago sobra um cantinho do tamanho dela, sem saida
+		heroi.levar(cenario.vaga(Grade.centro(fora) if fora != q else heroi.lugar()))
 	_dizer(_primeira("terra", mundo.vila.narrar("terra", id)))
 	if _por_festejar.is_empty() and not _com_painel() and not _dormindo:
 		hud.mostrar_controles(true)
@@ -574,6 +576,7 @@ func _sem_festa() -> void:
 		cenario.reviver(id)
 	_por_festejar.clear()
 	_por_lugar(false)
+	sinais.mostrar(mundo.sinal(), mundo)
 
 
 ## Abastecer, pegar, consertar e guardar: tudo de uma vez, num gesto so.
@@ -757,6 +760,8 @@ func _explicar() -> void:
 			frase = "Chegue mais perto para bater."
 		elif mundo.objetos.lista[perto[0]].seco:
 			frase = "É grande demais para o seu machado. Esta o Mestre João tira."
+		elif mundo.vila.chegou(Empreitada.QUEM):
+			frase = "É grande demais para o seu machado. Chegue mais perto para pedir ao Mestre João."
 		else:
 			frase = "É grande demais para o seu machado. Quando o Mestre João morar aqui, ele tira."
 	elif na_mao == Mira.MACHADO:
@@ -1036,7 +1041,7 @@ func _fechar_paineis() -> void:
 	heroi.show()
 	sinais.show()
 	ambiente.noite = mundo.relogio.escuro()
-	hud.mostrar_controles(true)
+	hud.mostrar_controles(not cenario.festejando()) # no meio da festa, quem devolve os botoes e o fim dela
 
 
 func _abrir_pausa() -> void:
@@ -1104,13 +1109,13 @@ func _escutar() -> void:
 	else:
 		Som.musica("noite" if noite else ("feira" if Calendario.feira(dia) else "dia_" + estacao))
 	var onde := ambiente.alvo()
-	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"], ["tacho", "tacho_laco"], ["queijeira", "queijeira_laco"], ["tear", "tear_laco"],
-			["granja", "granja_laco"], ["leiteria", "leiteria_laco"], ["fiacao", "fiacao_laco"]]:
+	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"], ["tacho", "tacho_laco"], ["queijeira", "queijeira_laco"], ["tear", "tear_laco"]]:
 		var perto := 99.0
 		for o in oficina.mundo.obras.todas(x[0]):
 			if o.receita >= 0 and not o.rachada:
 				perto = minf(perto, Obras.meio(o).distance_to(onde))
 		Som.laco(x[1], perto < 9.0, -4.0 - perto * 2.2)
+	oficina.escutar(onde if not por_dentro.aberto else Vector2.INF)
 	catavento.ouvir(onde if not noite and not assistir.aberto and not por_dentro.aberto else Vector2.INF)
 
 
