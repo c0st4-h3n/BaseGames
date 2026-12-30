@@ -650,14 +650,14 @@ def casco_jabuti():
 
 
 def cesta_ovos():
-    """Mochila de balaio com os ovos do dia, forrada de pano, e um pintinho que nasceu no caminho."""
+    """Mochila de balaio com os ovos do dia, forrada de pano, e um que o Teo pintou."""
     M = Matrix.Translation((0, CC * 1.24, .075)) @ Matrix.Rotation(R(-7), 4, 'X') @ Matrix.Diagonal(V((1.14, .84, 1, 1)))
     out = lata([(0, .0), (.150, .0), (.200, .085), (.215, .165), (.210, .225)], 10, M=M, cor=lambda i, j: 'madeira2' if i == 0 or (i + j) % 2 else 'palha', nome='balaio')
     out += lata([(.244, .165), (.240, .262), (.165, .236), (0, .225)], 10, M=M, cor=lambda i, j: 'palha' if i == 2 else 'tinge', forma=lambda v: v - np.stack([0 * v[:, 0], 0 * v[:, 0], np.where((v[:, 2] < .18) & (np.arange(len(v)) % 2 == 0), .045, 0)], 1), nome='pano')
-    for x, y, z, r, k in ((-.115, .045, .270, .068, 'papel'), (.120, .050, .268, .070, 'cal'), (.085, -.080, .275, .064, 'papel2'), (-.075, -.080, .272, .064, 'cal')): out.append(calota(r, M @ V((x, y, z)), (1, 1, 1.28), eixo=(x * 2, y * 2 + .1, 1), cor=k, n=6, aneis=(45, 100), nome='ovo'))
-    p = M @ V((.004, .075, .300)); out.append(calota(.070, p, eixo=(0, .5, 1), cor='amarelo', n=6, aneis=(50, 105), nome='pinto')); out.append(solido([p + V(x) for x in ((0, .108, .012), (-.022, .062, .012), (.022, .062, .012), (0, .060, .038))], [(0, 1, 3), (0, 3, 2), (0, 2, 1)], 'laranja', 'bico'))
+    for x, y, z, r, k in ((-.115, .045, .270, .068, 'papel'), (.120, .050, .268, .070, 'cal'), (.085, -.080, .275, .064, 'papel2'), (-.075, -.080, .272, .064, 'cal')): out.append(calota(r, M @ V((x, y, z)), (1, 1, 1.28), eixo=(x * 2, y * 2 + .1, 1), cor=k, n=6 if y > 0 else 5, aneis=(45, 100), nome='ovo'))
+    o = M @ Matrix.Translation((.004, .020, .290)) @ Matrix.Rotation(R(-24), 4, 'X'); out.append(calota(.086, o.translation, (1, 1, 1.28), eixo=(0, .4, 1), cor='flor', n=6, aneis=(45, 100), nome='ovo_pintado'))
+    for x, y, z in ((-.036, .060, .047), (.044, .052, .022), (.006, -.004, .109)): out.append(leque(o @ V((x, y, z)), (x, y + .03, z + .018), .023, 'papel', 6, .3, nome='bolinha'))
     for s in (-1, 1):
-        out.append(leque(p + V((s * .034, .056, .034)), (s * .5, 1, .5), .014, 'olho', 4, .5, nome='olho'))
         out.append(cordel([V((s * CC * .50, CC * .90, .300)), V((s * CC * .52, CC * .40, .490)), V((s * CC * .56, -CC * .12, .515)), V((s * CC * .62, -CC * .86, .33)), V((s * CC * .84, -CC * .70, .17)), V((s * CC * 1.0, -CC * .05, .10))], .044, 'tinge2', 3, (0, -1, .4), .55, nome='alca'))
     return out
 

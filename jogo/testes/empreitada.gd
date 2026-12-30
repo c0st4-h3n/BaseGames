@@ -208,6 +208,7 @@ func teste_quantos_dias() -> void:
 	for x: Array in [[1, false, 4], [2, false, 3], [4, false, 2], [1, true, 3], [2, true, 2], [4, true, 2]]:
 		for terra: String in ["sul", "norte"]:
 			var m := _fazenda(x[0])
+			m.terras.vivas["oeste"] = true      # a primeira e a estreia, que e outra conta
 			for id: String in m.terras.dados(terra).get("custa", {}):
 				m.economia.mochila[id] = 99
 			_certo(m.chamar(terra), "chamou %s" % m.por_que_nao_chamar(terra))
@@ -224,9 +225,53 @@ func teste_quantos_dias() -> void:
 			_certo(m.vila.banca.get("madeira", 0) > 30, "o que ele tira vai para a banca: %s" % m.vila.banca)
 
 
+## A primeira terra da fazenda e a estreia: dois dias, com qualquer amizade. A segunda ja leva os dias de sempre, mesmo chamada junto.
+func teste_a_estreia() -> void:
+	for nivel in [1, 2, 4]:
+		for jantou: bool in [false, true]:
+			for vez: Array in [["sul", "leste"], ["leste", "sul"]]:
+				var m := _fazenda(nivel)
+				m.economia.mochila.merge({madeira = 99, pedra = 99}, true)
+				_certo(m.chamar(vez[0]) and m.chamar(vez[1]), "chamou as duas")
+				var sempre := m.empreitada.dias_de_terra()
+				m.vila.estado.joao.comeu = false
+				_igual([m.empreitada.servico(0).dias, m.empreitada.servico(1).dias], [1, 1 + sempre], "diz os dias de cada uma")
+				var quando := {}
+				for dia in range(1, 9):
+					m.vila.estado.joao.comeu = jantou
+					m.relogio.passos = 0
+					if dia == 2:                # abre o arquivo no meio da obra, e a estreia continua
+						var n := _fazenda(nivel)
+						_certo(n.de_dados(JSON.parse_string(JSON.stringify(m.para_dados()))), "abre")
+						_igual(JSON.stringify(n.para_dados()), JSON.stringify(m.para_dados()), "o mesmo arquivo")
+						m = n
+						m.vila.estado.joao.comeu = jantou
+					m.adiantar(m.relogio.duracao_dia)
+					m.empreitada.amanhecer()
+					for terra: String in vez:
+						if m.terras.vivas.has(terra) and not quando.has(terra):
+							quando[terra] = dia
+				_igual(quando.get(vez[0]), 2, "%s, a primeira, com amizade %d" % [vez[0], nivel])
+				_certo(jantou or quando.get(vez[1]) == 2 + sempre, "%s, a segunda, com amizade %d: %s" % [vez[1], nivel, quando])
+	var velha := _fazenda(1)                    # quem ja tem terra viva nao tem estreia
+	velha.terras.vivas["leste"] = true
+	_certo(velha.chamar("sul") and not velha.empreitada.fila[0].has("estreia"), "fazenda com terra viva")
+	var ruim := _fazenda(1)                     # arquivo mexido: uma estreia so, e so se for verdadeiro ou falso
+	ruim.economia.mochila.merge({madeira = 99, pedra = 99}, true)
+	_certo(ruim.chamar("sul") and ruim.chamar("leste"), "duas na fila")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(ruim.para_dados()))
+	for f: Array in [[true, true, 1], ["sim", 1, 0], [[], {}, 0]]:
+		d.empreitada.fila[0].estreia = f[0]
+		d.empreitada.fila[1].estreia = f[1]
+		var n := _fazenda(1)
+		_certo(n.de_dados(d.duplicate(true)), "abre mesmo assim")
+		_igual(n.empreitada.fila.filter(func(s: Dictionary) -> bool: return s.has("estreia")).size(), f[2], "estreia escrita como %s" % [f])
+
+
 ## A pessoa que limpa os pequenos encurta a obra. E sozinha, com o machado de ferro, ela termina.
 func teste_a_pessoa_ajuda() -> void:
 	var m := _fazenda(1)
+	m.terras.vivas["oeste"] = true              # na estreia a obra ja e curta
 	m.chamar("sul")
 	var antes: float = m.empreitada.agora().feito
 	for k in m.objetos.em("sul"):
