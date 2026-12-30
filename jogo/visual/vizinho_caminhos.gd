@@ -179,7 +179,7 @@ func _entrada(p: Vector2) -> Vector2i:
 func rota(de: Vector2, para: Vector2) -> Array[Dictionary]:
 	atualizar()
 	var r: Array[Dictionary] = []
-	if de.distance_to(para) < 1.6 and _reto(de, para, INF):
+	if de.distance_to(para) < 1.6 and _reto(de, para, INF) and _bate(de, para).is_empty():
 		r.append({faz = &"ir", pontos = PackedVector2Array([para])})
 		return r
 	var a := _entrada(de)
@@ -231,9 +231,49 @@ func _fechar(r: Array[Dictionary], t: PackedVector2Array) -> void:
 			ate.append(gasto)
 		while j > i + 1 and not _reto(cantos[i], cantos[j], ate[j - i] * 1.03 + 0.1):
 			j -= 1
+		_desviar(s, cantos[i], cantos[j])
 		s.append(cantos[j])
 		i = j
 	r.append({faz = &"ir", pontos = s})
+
+
+## Um poste ou tronco pode estar bem na quina de quatro quadrados livres: quem cruza na diagonal passa por dentro dele.
+## Aqui entra um ponto do lado, para dar a volta.
+func _desviar(s: PackedVector2Array, a: Vector2, b: Vector2) -> void:
+	var no_meio := _bate(a, b)
+	if no_meio.is_empty():
+		return
+	var melhor := Vector2.INF
+	var menor := INF
+	var lado := (b - a).orthogonal().normalized()
+	for longe: float in [0.2, 0.35, 0.5, 0.65, 0.8]:
+		for x: float in [longe, -longe]:
+			var p: Vector2 = no_meio.centro + lado * (x + signf(x) * minf((no_meio.meia as Vector2).length(), 1.0))
+			var d := a.distance_to(p) + p.distance_to(b)
+			if d < menor and custo(p) > 0.0 and custo(p) < CERCA and _bate(a, p).is_empty() and _bate(p, b).is_empty():
+				menor = d
+				melhor = p
+		if melhor != Vector2.INF:
+			s.append(melhor)
+			return
+
+
+## A primeira coisa do cenario no caminho reto daqui ate ali. Vazio se passa limpo, ou se ja parte (ou chega) encostado nela.
+func _bate(a: Vector2, b: Vector2) -> Dictionary:
+	var n := ceili(a.distance_to(b) / 0.12)
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n)
+		if custo(p) in [1.0, ESTRADA]:
+			continue                            # nada encosta neste quadrado
+		for x: Dictionary in _cenario._perto(p):
+			if _dentro_de(x, p, 0.05) and not _dentro_de(x, a, 0.05) and not _dentro_de(x, b, 0.05):
+				return x
+	return {}
+
+
+static func _dentro_de(b: Dictionary, p: Vector2, folga: float) -> bool:
+	var l: Vector2 = (p - b.centro).rotated(b.giro)
+	return absf(l.x) < b.meia.x + folga and absf(l.y) < b.meia.y + folga
 
 
 func _gasto(a: Vector2, b: Vector2) -> float:

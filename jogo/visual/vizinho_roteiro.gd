@@ -544,7 +544,7 @@ func _ir(id: String, p: Vector2) -> Array[Dictionary]:
 		var l := (de - da_casa(id, Vector2.ZERO)).rotated(frente_da_casa(id))
 		de = _calcada(id, l.x)
 		r.append({faz = &"ir", pontos = _saida(id, l.x, de)})
-	if de.y > PORTAO.y + 0.4 and not _sul_vivo():      # vem de fora, onde a terra ainda e seca: pela estrada
+	if de.y > PORTAO.y + 0.4 and not _sul_vivo() and not vv.mundo.terras.em_obra.has("sul"): # vem de fora, onde a terra ainda e seca: pela estrada
 		var c := _passou_o_portao()
 		r.append({faz = &"ir", pontos = PackedVector2Array([PORTAO + Vector2(0, 0.9), c])})
 		de = c

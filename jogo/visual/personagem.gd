@@ -21,6 +21,7 @@ var _piscar := 30
 var _corpo := Boneco.new()                      ## o corpo, a roupa e os gestos
 var _acao := &""                                ## o que esta fazendo: cavar, plantar, regar, colher ou comemorar
 var _ao_bater := Callable()
+var _crava := 0                                 ## poses que a ferramenta ainda fica presa no alvo
 var _ajeita := Vector2.ZERO                     ## onde ele quer estar quando a ferramenta encostar
 var _segurando := ""                            ## malha na mao
 var _conversando := false
@@ -142,10 +143,12 @@ func levar(onde: Vector2) -> void:
 
 
 ## Faz uma acao virado para `alvo`. `ao_bater` roda na pose em que a enxada (ou a mao, ou a agua) encosta.
-func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable) -> void:
+## `longe` = [menor, maior] distancia ate o alvo; cada ferramenta tem a dela. `pesa` = poses a mais com ela cravada, para o golpe ter peso.
+func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable, longe := BOM_DE_AGIR, pesa := 0) -> void:
 	levantar()
 	_acao = acao if _corpo.tem(acao) else &"parado"
 	_ao_bater = ao_bater
+	_crava = pesa
 	_pose = 0.0
 	_anda = false
 	var d := alvo - _lugar
@@ -154,7 +157,7 @@ func agir(acao: StringName, alvo: Vector2, na_mao: String, ao_bater: Callable) -
 		var rumo := d.normalized() if d.length() > 0.2 else frente()
 		_giro = atan2(rumo.x, rumo.y)
 		# meio passo para a frente ou para tras, para a mao cair no lugar certo e o corpo nao tapar o canteiro
-		_ajeita = cenario.livre(alvo - rumo * clampf(d.length() if d.length() > 0.2 else 0.0, BOM_DE_AGIR.x, BOM_DE_AGIR.y))
+		_ajeita = cenario.livre(alvo - rumo * clampf(d.length() if d.length() > 0.2 else 0.0, longe.x, longe.y))
 	else:
 		_giro = 0.0
 	_corpo.rotation.y = _giro
@@ -262,6 +265,9 @@ func _bateu(_n: int) -> void:
 		_pose += passo
 		_corpo.pose(_pose)
 		_piscando()
+		return
+	if _acao != &"" and _crava > 0 and _pose >= CONTATO:
+		_crava -= 1
 		return
 	if _acao != &"":
 		_pose += passo

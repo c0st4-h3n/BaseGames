@@ -1,6 +1,8 @@
 extends "res://testes/robo_dedo.gd"
 ## As jornadas compridas, uma parte por vez e em paralelo: rodar.tscn -- so=jornada_longa:cadeia
 
+const E := preload("res://testes/vila_estados.gd")   ## so nos casos reduzidos
+
 
 ## So as dicas, ate a fazenda trabalhar sozinha (a volta de esteiras fechada), com outra semente de fazenda.
 func teste_dica_ate_a_esteira() -> void:
@@ -18,8 +20,9 @@ func teste_dica_ate_a_esteira() -> void:
 func teste_dica_ate_a_terra() -> void:
 	await _comecar(77)
 	_ouvir_marcos()
-	await _viver_pela_dica(func() -> bool: return marcos.has("reviveu sul"), 24)
-	_tabela(["construiu esteira", "entregou broa", "pesquisou irrigador", "pesquisou criacao", "reviveu sul"])
+	await _viver_pela_dica(func() -> bool: return marcos.has("reviveu sul"), 30)
+	_tabela(["construiu esteira", "entregou broa", "pesquisou irrigador", "chamou sul", "cortou", "reviveu sul"])
+	_certo(marcos.has("chamou sul"), "a dica leva a chamar o João")
 	_certo(marcos.has("reviveu sul"), "a dica leva até a primeira terra")
 	await _conferir_guardado("depois da terra")
 	await _terminar()
@@ -69,32 +72,34 @@ func _dia_de_fabrica(planta: String, pesquisas: Array[String], obras: Array[Stri
 		await _ate(func() -> bool: return not jogo.assistir.aberto, 9000)
 
 
-## Milho vira fuba, fuba vira broa, milho vira ovo. Tudo vendido, e cada moeda conferida com o preco lido na tela.
+## Milho vira fuba, fuba vira broa, e a Filo chega e bota ovo na granja. Tudo vendido, e cada moeda conferida com o preco lido na tela.
 func teste_cadeia() -> void:
 	await _comecar(8)
 	_ouvir_marcos()
 	var m: Mundo = jogo.mundo
-	var onde := {"moinho": Vector2i(20, 9), "forno": Vector2i(23, 9), "galinheiro": Vector2i(24, 13)}
-	while _dia() < 14 and not marcos.has("vendeu ovo") and not desistiu:
-		await _dia_de_fabrica("milho", ["forno", "esteira", "criacao"], ["moinho", "forno", "galinheiro"], onde)
+	var onde := {"moinho": Vector2i(20, 9), "forno": Vector2i(23, 9)}
+	while _dia() < 14 and not (marcos.has("vendeu ovo") and marcos.has("vendeu broa")) and not desistiu:
+		await _arrumar_a_vila()
+		await _dia_de_fabrica("milho", ["forno", "esteira"], ["moinho", "forno"], onde)
 		print("       dia %d: %d moedas, %s" % [_dia(), m.economia.moedas, m.economia.mochila.keys().filter(func(i: String) -> bool: return m.economia.total(i) > 0).map(func(i: String) -> String: return "%s %d" % [i, m.economia.total(i)])])
-	_tabela(["construiu moinho", "pesquisou forno", "construiu forno", "vendeu broa", "pesquisou esteira", "pesquisou criacao", "construiu galinheiro", "pegou galinheiro", "vendeu ovo"])
+	_tabela(["construiu moinho", "pesquisou forno", "construiu forno", "vendeu broa", "pesquisou esteira", "construiu casa_galinha", "construiu granja", "pegou granja", "vendeu ovo"])
 	_igual(m.economia.moedas, caderneta, "as moedas no fim são a conta feita com os preços da tela")
 	_certo(marcos.has("vendeu broa"), "a broa (duas etapas) foi vendida")
-	_certo(marcos.has("vendeu ovo"), "o ovo (criação alimentada) foi vendido")
+	_certo(marcos.has("vendeu ovo"), "o ovo da granja foi vendido")
 	await _conferir_guardado("com as máquinas rodando")
 	await _terminar()
 
 
-## O ano inteiro: a primavera monta as maquinas, o verao e o outono passam com uma visita por semana, e no inverno o trigo vira farinha e ovo.
+## O ano inteiro: a primavera monta as maquinas, o verao e o outono passam com uma visita por semana, e no inverno o trigo vira farinha.
 func teste_ano_ate_o_trigo() -> void:
 	await _comecar(8)
 	_ouvir_marcos()
 	var m: Mundo = jogo.mundo
-	var onde := {"moinho": Vector2i(20, 9), "forno": Vector2i(23, 9), "galinheiro": Vector2i(24, 13)}
-	while _dia() < 14 and m.obras.todas("galinheiro").is_empty() and not desistiu:
-		await _dia_de_fabrica("milho", ["forno", "esteira", "criacao"], ["moinho", "forno", "galinheiro"], onde)
-	_certo(not m.obras.todas("galinheiro").is_empty(), "o galinheiro saiu ainda na primavera [dia %d]" % _dia())
+	var onde := {"moinho": Vector2i(20, 9), "forno": Vector2i(23, 9)}
+	while _dia() < 14 and m.obras.todas("granja").is_empty() and not desistiu:
+		await _arrumar_a_vila()
+		await _dia_de_fabrica("milho", ["forno", "esteira"], ["moinho", "forno"], onde)
+	_certo(not m.obras.todas("granja").is_empty(), "a granja da Filó saiu ainda na primavera [dia %d]" % _dia())
 	var visto := {}
 	while _dia() < 43 and not desistiu:
 		if _com_tela():
@@ -119,20 +124,15 @@ func teste_ano_ate_o_trigo() -> void:
 	await _foto("inverno")
 	for nova: String in ["trigo", "cenoura", "morango"]:
 		_certo(_na_barra(nova), "%s está na barra" % nova)
-	m.fato.connect(func(nome: StringName, d: Dictionary) -> void: # a galinha pode estar acabando o girassol do outono: so vale o ovo do trigo
-		if nome == &"produziu" and d.maquina == "galinheiro":
-			var o: Dictionary = m.obras.todas("galinheiro")[0]
-			if (m.producao.receitas_de("galinheiro")[o.ultima] as Receita).entra.has("trigo") and not marcos.has("ovo do trigo"):
-				_marco("ovo do trigo"))
-	while _dia() < 47 and not (marcos.has("vendeu farinha") and marcos.has("ovo do trigo")) and not desistiu:
+	while _dia() < 47 and not (marcos.has("vendeu farinha") and marcos.has("vendeu ovo")) and not desistiu:
 		await _colher_tudo()
 		await _girar_maquinas(3600)
 		await _replantar("trigo")
 		if not await _dormir_na_cama() and jogo.assistir.aberto:
 			await _ate(func() -> bool: return not jogo.assistir.aberto, 9000)
-	_tabela(["construiu galinheiro", "plantou tomate", "plantou girassol", "plantou trigo", "colheu trigo", "vendeu farinha", "ovo do trigo"])
+	_tabela(["construiu granja", "plantou tomate", "plantou girassol", "plantou trigo", "colheu trigo", "vendeu farinha", "vendeu ovo"])
 	_certo(marcos.has("vendeu farinha"), "o trigo virou farinha e foi vendido")
-	_certo(marcos.has("ovo do trigo"), "as galinhas comeram trigo e deram ovo")
+	_certo(marcos.has("vendeu ovo"), "e os ovos da granja também")
 	_igual(m.economia.moedas, caderneta, "as moedas de um ano inteiro são a conta feita com os preços da tela")
 	await _terminar()
 
@@ -158,8 +158,8 @@ func teste_vila() -> void:
 	await _morar("capivara")
 	_certo(await _visitar("capivara"), "primeiro dia com a Capivara")
 	# comida na mesa, e no outro dia o que ela fez esta na banca
-	var pronto := func() -> bool: return m.economia.total("ferragem") > 0 and (marcos.keys().any(func(k: String) -> bool: return k.begins_with("entregou pedido")))
-	while not desistiu and _dia() < 16 and not pronto.call():
+	var pronto := func() -> bool: return m.economia.total("ferragem") >= 2 and (marcos.keys().any(func(k: String) -> bool: return k.begins_with("entregou pedido")))
+	while not desistiu and _dia() < 18 and not pronto.call():
 		await _arrumar_a_vila()
 		var planta := "repolho"
 		for p in m.vila.pedidos:                # alguem pediu uma planta da estacao: e ela que vai para a roca
@@ -187,15 +187,20 @@ func teste_vila() -> void:
 				_igual(m.economia.total(i), int(antes[i]) + int(tinha[i]), "o que estava na banca (%s) veio para a mochila" % i)
 	_tabela(["no_portao", "conversou", "construiu casa_capivara", "construiu mesa", "construiu banca", "presenteou", "pos_na_mesa", "subiu", "construiu casa_tatu", "pegou_da_banca", "entregou pedido de capivara", "entregou pedido de tatu"])
 	# o que o Tatu fez vira obra
-	_certo(m.economia.total("ferragem") > 0, "o Tatu deixou ferragem até o dia 12 [dia %d, %s, amizade %s]" % [_dia(), m.vila.presentes(), m.vila.estado])
-	if m.economia.total("ferragem") > 0:
+	_certo(m.economia.total("ferragem") >= 2, "o Tatu deixou duas ferragens até o dia 18 [dia %d, %s, amizade %s]" % [_dia(), m.vila.presentes(), m.vila.estado])
+	if m.economia.total("ferragem") >= 2:
 		var tinha := m.economia.total("ferragem")
-		if m.economia.moedas < 45:
-			await _rotina("repolho", false)
-		if m.economia.moedas >= 45:
-			await _construir("barril", _vaga("barril", Vector2i(18, 17), 0))
+		while m.economia.moedas < 170 and _dia() < 18 and not desistiu:
+			await _rotina("repolho")
+		if m.falta_para("carrinho_mao") == "":
+			await _construir("carrinho_mao", _vaga("carrinho_mao", Vector2i(18, 17), 0))
 			await _fechar_tela()
-			_igual(m.economia.total("ferragem"), tinha - 1, "o barril gastou uma ferragem")
+			_igual(m.economia.total("ferragem"), tinha - 2, "o carrinho de mão gastou as ferragens")
+		else:
+			_falhou("com ferragem e moedas o carrinho de mão não sai: %s" % m.falta_para("carrinho_mao"))
+	# madeira se tira com o machado da barra, no arbusto do quintal
+	var paus := m.economia.total("madeira")
+	_certo(await _juntar("madeira", paus + 2), "o machado tira madeira dos arbustos: tinha %d, tem %d" % [paus, m.economia.total("madeira")])
 	await _terminar()
 
 
@@ -416,9 +421,9 @@ func _arrumar_a_vila() -> void:
 		await _fechar_tela()
 	if m.vila.esperando != "":
 		await _receber(m.vila.esperando, Vector2i(12, 14))
-	for id: String in ["mesa", "banca"]:
+	for id: String in ["mesa", "banca", "granja", "leiteria", "fiacao"]:
 		if m.obras.todas(id).is_empty() and m.economia.pecas.get(id, 0) > 0:
-			await _construir(id, _vaga(id, Vector2i(12, 18)))
+			await _construir(id, _vaga(id, Vector2i(12, 18) if id in ["mesa", "banca"] else Vector2i(24, 13)))
 	await _fechar_tela()
 
 
@@ -434,7 +439,7 @@ func _ate_a_tarde_do_ataque(bestas := 1) -> bool:
 			break
 		await _rotina("repolho", true, true)
 		if m.sinal().get("quando", "") == "amanha":
-			avisou = _le("pegadas")
+			avisou = await _ate(func() -> bool: return _le("pegadas"), 600) # o recado da manha pode vir em duas folhas
 			_certo(avisou, "na véspera a tela fala das pegadas: %s" % [_escrito()])
 			await _foto("vespera")
 	_certo(m.sinal().get("quando", "") == "hoje", "o primeiro ataque vem na primeira semana (dia %d)" % _dia())
@@ -619,45 +624,52 @@ func teste_ataque_do_grandao() -> void:
 
 
 # ------------------------------------------------------------------ a terra
-## Junta 400 moedas, revive a Terra de baixo pelo caderno, constroi nela, anda ate la, abre canteiro, planta e colhe.
+## Junta o dinheiro, recebe o Mestre Joao, chama ele para a Terra de baixo, limpa junto, fecha o jogo no meio da obra,
+## ve a terra reviver, constroi nela, abre canteiro, planta e colhe.
 func teste_terra() -> void:
 	await _comecar(31)
 	_ouvir_marcos()
 	var m: Mundo = jogo.mundo
 	var preco: int = int(m.terras.dados("sul").preco)
-	while m.economia.moedas < preco + 160 and _dia() < 12 and not desistiu:
+	while (m.economia.moedas < preco + 160 or not m.vila.chegou("joao")) and _dia() < 16 and not desistiu:
 		await _arrumar_a_vila()
 		await _rotina("repolho", true, true)
-	if _com_tela():
-		await _fechar_tela()
+	await _arrumar_a_vila()
+	_certo(m.vila.chegou("joao"), "o Mestre João já mora aqui [dia %d]" % _dia())
 	await _rotina("repolho", false)
 	_marco("juntou para a terra")
-	var pag: VilaPagTerras = await _abrir_terras()
-	await _aperte_este(pag.pedacos["sul"])
-	await _quadros(10)
-	await _foto("terra de baixo")
-	_certo(_le("Terra de baixo") and pag.reviver != null, "tocar no pedaço conta que terra é: %s" % [_escrito()])
-	var antes := m.economia.moedas
-	await _aperte_este(pag.reviver)
-	await _quadros(150)
-	_pagou(antes, -preco, "reviver a terra")
-	_certo(m.terras.vivas.has("sul"), "a terra reviveu")
-	_certo(_le("voltou a viver"), "e a tela comemora: %s" % [_escrito()])
+	_certo(await _chamar_para("sul"), "o João vai para a Terra de baixo")
+	_marco("chamou o João")
+	await _quadros(30)
+	await _foto("terra em obra")
+	var hoje := _dia()
+	var tinha := m.objetos.em("sul").size()
+	var paus := m.economia.total("madeira")
+	var fez := await _limpar("sul", 6)
+	_igual(fez, 6, "seis moitas e pedras saem no dedo")
+	_certo(m.objetos.em("sul").size() <= tinha - 6 and m.economia.total("madeira") > paus, "e viram madeira na mochila")
+	await _foto("limpando")
+	await _conferir_guardado("no meio da obra")
+	_fechar_o_jogo(true)
+	await _reabrir()
+	m = jogo.mundo
+	_ouvir_marcos()
+	_certo(m.terras.em_obra.has("sul") and m.objetos.em("sul").size() <= tinha - 6, "fechou e abriu: a obra segue de onde estava")
+	while not m.terras.vivas.has("sul") and _dia() < hoje + 7 and not desistiu:
+		if _com_tela():
+			await _fechar_tela()
+		await _limpar("sul", 12)
+		if m.terras.vivas.has("sul"):
+			break
+		await _rotina("repolho")
+	_certo(m.terras.vivas.has("sul"), "a terra reviveu [%d dias de obra, faltavam %d]" % [_dia() - hoje, m.objetos.em("sul").size()])
+	_marco("reviveu")
+	if jogo.cenario.festejando() or not jogo._por_festejar.is_empty():
+		_certo(await _ver_a_festa(), "a festa da terra começa e acaba")
 	await _foto("reviveu")
-	await _aperte("Quero ver!")
-	_certo(await _ate(func() -> bool: return jogo.cenario.festejando(), 120), "a festa da terra começa")
-	_certo(not _com_tela(), "o caderno fechou sozinho para a pessoa ver")
-	var hora: int = m.relogio.passos
-	var de := relogio
-	await _quadros(60)
-	await _foto("a festa da terra")
-	var meio := Grade.centro(m.terras.area("sul").get_center())
-	_certo(jogo.ambiente.camera.is_position_in_frustum(Vector3(meio.x, 0.0, meio.y)), "a câmera olha para a terra nova")
-	_certo(await _ate(func() -> bool: return not jogo.cenario.festejando(), 900), "e a festa acaba")
-	_igual(m.relogio.passos, hora, "o dia não anda durante a festa")
-	print("       a festa da terra dura %.1f s" % ((relogio - de) / 60.0))
 	await _quadros(40)
 	_certo(_direcional() != null and jogo.hud._construir.is_visible_in_tree(), "e os controles voltam")
+	var pag: VilaPagTerras
 	# construir la
 	pag = await _abrir_terras()
 	await _aperte_este(pag.pedacos["sul"])
@@ -683,7 +695,8 @@ func teste_terra() -> void:
 				onde = Vector2i(x, y)
 	_certo(await _cavar([onde]) == 1, "abre canteiro na terra nova, em %s" % onde)
 	await _foto("na terra nova")
-	await _comprar_semente("repolho", 2)
+	await _cuidar()                             # o que esta no ponto sai primeiro, e abre lugar tambem
+	await _comprar_semente("repolho", m.cultivos.canteiros.keys().filter(m.cultivos.vazio).size() + 1)
 	await _fechar_tela()
 	await _escolher("repolho")
 	await _cuidar()
@@ -1312,15 +1325,20 @@ func teste_celular_na_festa_da_terra() -> void:
 		if desistiu:
 			break
 		await _comecar(31)
-		jogo.mundo.economia.moedas = 1000           # caso reduzido: juntar esta na jornada da terra
-		jogo.mundo.mudou_bolsa.emit()
-		var pag: VilaPagTerras = await _abrir_terras()
-		await _aperte_este(pag.pedacos["sul"])
-		await _quadros(10)
-		await _aperte_este(pag.reviver)
-		await _quadros(150)
-		await _aperte("Quero ver!")
-		await _ate(func() -> bool: return jogo.cenario.festejando(), 120)
+		var m: Mundo = jogo.mundo               # caso reduzido: a obra inteira esta na jornada da terra
+		E.morar(m, ["joao"], 1, 1)
+		m.economia.moedas = 1000
+		m.mudou_bolsa.emit()
+		await _chamar_para("sul")
+		var sobra := m.objetos.em("sul").filter(m.pode_golpear)
+		jogo.heroi.levar(m.objetos.lista[sobra[0]].onde + Vector2(0, -1.4)) # ja la: se demora, o Joao tira a ultima
+		for k in m.objetos.em("sul"):
+			if k != sobra[0]:
+				m._derrubar(k, &"joao")
+		await _quadros(40)
+		_certo(m.terras.em_obra.has("sul"), "%s: com uma moita de pé a terra ainda está em obra" % o_que)
+		await _derrubar(sobra[0])
+		_certo(await _ate(func() -> bool: return jogo.cenario.festejando(), 300), "%s: a última moita cai e a festa começa" % o_que)
 		await _quadros(50)
 		match o_que:
 			"voltar":
@@ -1340,7 +1358,7 @@ func teste_celular_na_festa_da_terra() -> void:
 			if _com_tela():
 				await _voltar_do_celular()
 		await _quadros(90)
-		_igual(jogo.mundo.economia.moedas, 600, "%s no meio da festa: a terra custou uma vez" % o_que)
+		_igual(jogo.mundo.economia.moedas, 1000 - int(jogo.mundo.terras.dados("sul").preco), "%s no meio da festa: a terra custou uma vez" % o_que)
 		_certo(jogo.mundo.terras.vivas.has("sul"), "%s: e segue viva" % o_que)
 		_certo(_direcional() != null and jogo.hud._caderno.is_visible_in_tree(), "%s: os controles voltaram" % o_que)
 		_certo(jogo.ambiente.camera.is_position_in_frustum(jogo.heroi.position), "%s: e a câmera voltou para a pessoa" % o_que)

@@ -292,7 +292,7 @@ func teste_a_pessoa_ajuda() -> void:
 	_certo(m.terras.vivas.has("sul") and m.empreitada.fila.is_empty(), "o ultimo golpe da pessoa tambem faz a terra reviver")
 
 
-## Grandes primeiro, do mais perto da entrada para o mais longe.
+## Grandes primeiro, e entre os iguais o mais perto do que acabou de cair, a partir da entrada.
 func teste_a_ordem() -> void:
 	var m := _fazenda(1)
 	m.economia.mochila.madeira = 99; m.economia.mochila.pedra = 99
@@ -300,10 +300,12 @@ func teste_a_ordem() -> void:
 	var ordem := m.objetos.em("leste")
 	var porta := m.terras.entrada("leste")
 	_igual(porta, Vector2(16, 0), "por onde se entra")
-	for i in range(1, ordem.size()):
-		var a := m.objetos.lista[ordem[i - 1]]
-		var b := m.objetos.lista[ordem[i]]
-		_certo(int(a.grande) >= int(b.grande) and (a.grande != b.grande or porta.distance_to(a.onde) <= porta.distance_to(b.onde) + 0.001), "ordem em %d" % i)
+	for i in ordem.size():
+		var de: Vector2 = porta if i == 0 else m.objetos.lista[ordem[i - 1]].onde
+		var este := m.objetos.lista[ordem[i]]
+		_certo(ordem.slice(i + 1).all(func(k: Vector2i) -> bool:
+			var o := m.objetos.lista[k]
+			return int(este.grande) >= int(o.grande) and (este.grande != o.grande or de.distance_to(este.onde) <= de.distance_to(o.onde) + 0.001)), "ordem em %d" % i)
 	var caiu := []
 	m.objeto_caiu.connect(func(c: Vector2i, _q: StringName) -> void: caiu.append(c))
 	while m.terras.em_obra.has("leste"):

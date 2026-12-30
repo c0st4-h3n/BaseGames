@@ -278,6 +278,15 @@ func teste_conversa() -> void:
 		vv.encarar("", Vector2.INF)
 		_certo(not vv.sei[id].conversa, "soltou")
 		_batidas(20)
+	for id: String in vv.gente:                 # quem olha a rua da janela ouve quem para na frente dela
+		vv.roteiro.por_na_janela(id)
+		if not vv.sei[id].janela:
+			continue
+		var la := vv.gente[id].lugar()
+		var rua := vv.caminhos.perto_de(la + Vector2(0, 0.6), 0.24)
+		_igual(vv.perto(rua, (la - rua).normalized()).get("id", ""), id, "%s na janela, a %.2f: da para chamar" % [id, la.distance_to(rua)])
+		vv.sei[id].janela = false
+		vv.refazer()
 	for id: String in ["quati", "sapo", "capivara", "jabuti"]:      # quem esta na janela pula para fora: quem joga tamparia ela
 		vv.roteiro.por_na_janela(id)
 		var janela := vv.gente[id].lugar()

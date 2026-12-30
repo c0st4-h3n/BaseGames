@@ -44,13 +44,14 @@
 
 | | Já existe na V0 | No lançamento | Fica para depois |
 |---|---|---|---|
-| **Moradores** | — | 12 bichos, com casa, rotina, amizade e pedidos | Mais moradores, visitantes raros do folclore |
-| **Personagem** | 1 | Criar o seu: tom de pele, cabelo, rosto, corpo e umas 40 roupas | Tingir a roupa |
+| **Moradores** | — | 16 bichos, com casa, rotina, amizade e pedidos | Mais moradores, visitantes raros do folclore |
+| **Personagem** | 1 | Criar o seu: tom de pele, cabelo, rosto, corpo e 44 roupas | Tingir a roupa |
 | **Enfeites** | 6 | Uns 80, com cores para escolher, mais caminhos e cercas | Temas novos em atualização |
 | **Casas** | 1, por fora | A sua por dentro e por fora, e a dos moradores por fora | Entrar na casa dos moradores |
 | **Mapa** | 32 por 24 | Umas quatro vezes maior, aberto aos pedaços | Praia, serra |
 | **Plantas** | 3 | 12, três por estação | Pomar grande |
-| **Criação** | A vaca que avisa | Vaca, galinha e ovelha: leite, ovo e lã | Outros bichos |
+| **Famílias** | — | Vaca, galinha e ovelha são vizinhas e têm oficina: leite, ovo e lã | Mais de uma família da mesma espécie |
+| **Terreno** | — | Um construtor abre terra nova; árvore e pedra viram recurso | — |
 | **Produção** | 3 receitas | Umas 15, com queijo, bolo, geleia e tecido | Energia, trens |
 | **Estações** | — | 4, com cor, planta e festa próprias | Clima extremo |
 | **Defesa** | Besta, cerca, virote | 4 peças para montar e 3 jeitos de ajudar | Mais torres |
@@ -93,6 +94,8 @@ Cada um cuida de uma parte do jogo. Conhecer o vizinho abre coisa nova para faze
 - **Sempre:** completar o álbum (moradores, receitas, roupas, enfeites) e reviver a **terra seca** em volta, que é como o mapa cresce.
 
 ## As fases
+
+> **No 0.4 a criação acabou, a seu pedido:** bicho aqui é gente. Onde as fases abaixo dizem vaca, galinha e ovelha de criação, leia três vizinhas com família e oficina.
 
 > Depois do 0.3.2, a ordem das próximas versões (0.4, 0.5, 0.9 e 1.0) está na [lista completa](LISTA_COMPLETA.md#a-lógica-daqui-para-a-frente). A Fase 5 virou a 0.5 e a 0.9.
 
