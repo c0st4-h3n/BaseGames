@@ -113,3 +113,27 @@ func teste_o_dia_que_a_tela_promete() -> void:
 		_igual(acabou.size(), 2, "as duas reviveram")
 		var errou := disse.filter(func(x: Array) -> bool: return acabou.get(x[0], -1) != x[3])
 		_igual(errou.size(), 0, "comecou no dia %d, acabou em %s; prometeu outro dia em %s" % [dia, acabou, errou.slice(0, 2)])
+
+
+## O replay da noite refaz a fazenda pela foto do anoitecer. Na vila pronta a roca passava do tamanho comprado, e 24 canteiros sumiam da foto: era outra noite.
+## E os irrigadores dela nao regavam nada, porque os canteiros eram abertos por fora do mundo.
+func teste_o_replay_da_vila_pronta() -> void:
+	for estacao in 4:
+		var m := mapa.mundo(ajustes)
+		Amostra.montar(m, estacao)
+		_certo(m.cultivos.canteiros.size() <= m.economia.terra, "cabe na terra que tem")
+		_certo(m.cobertos.size() >= 12, "os irrigadores regam a roca: %d" % m.cobertos.size())
+		while m.ataque == null or not m.ataque.acabou:
+			if m.relogio.passos < m.relogio.duracao_dia - 100:
+				m.adiantar(100)
+			else:
+				m.passo()
+		var foto: Dictionary = JSON.parse_string(JSON.stringify(m.foto))
+		foto.ate = m.relogio.duracao_dia
+		var r := mapa.mundo(ajustes)
+		_certo(r.de_dados(foto), "abre a foto")
+		while not r.ataque.acabou:
+			r.passo()
+		_igual(r.cultivos.canteiros.size(), m.cultivos.canteiros.size(), "canteiros na estacao %d" % estacao)
+		_certo(m.cultivos.canteiros.values().all(func(c: Dictionary) -> bool: return c.idade >= 0), "planta nenhuma com idade abaixo de zero")
+		_igual(str(r.estrago), str(m.estrago), "a mesma noite na estacao %d" % estacao)
