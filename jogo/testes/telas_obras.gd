@@ -48,7 +48,10 @@ func teste_chamar_o_joao() -> void:
 	var antes := [m.economia.moedas, m.economia.total("madeira")]
 	var d := m.terras.dados("leste")
 	_certo(p.reviver.is_visible_in_tree(), "tem o botao")
+	_igual(VilaObras.leva(m), Empreitada.ESTREIA, "a primeira terra e a estreia dele")
+	_tem_texto(p, "uns %d dias" % Empreitada.ESTREIA, "quanto leva, antes de chamar")
 	await _apertar(p.reviver)
+	_certo(m.empreitada.servico(0).dias <= Empreitada.ESTREIA, "e depois de chamar a conta e a mesma: %s" % m.empreitada.servico(0))
 	_certo(m.terras.em_obra.has("leste") and m.empreitada.fila.size() == 1, "o Joao foi")
 	_igual([antes[0] - m.economia.moedas, antes[1] - m.economia.total("madeira")], [int(d.preco), int(d.custa.get("madeira", 0))], "pagou o que a tabela pede")
 	_certo(p.reviver == null and p.pedacos["leste"].em_obra(), "a folha ja mostra a obra")
@@ -57,6 +60,7 @@ func teste_chamar_o_joao() -> void:
 	_igual(_caderno()._cabeca.find_child("Obra0", true, false), null, "uma obra so nao precisa de fila")
 	p.escolher("sul")
 	await _quadros(4)
+	_tem_texto(p, "uns %d dias" % m.empreitada.dias_de_terra(), "a segunda leva os dias de sempre")
 	await _apertar(p.reviver)
 	_igual(m.empreitada.fila.size(), 2, "a segunda entra na fila")
 	_tem_texto(p, "Começa depois de: %s." % d.nome, "e diz depois de quem")

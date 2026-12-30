@@ -163,7 +163,7 @@ func _seca(id: String, d: Dictionary) -> void:
 		var faltam: Array = (d.antes as Array).filter(func(x: String) -> bool: return not t.vivas.has(x)).map(func(x: String) -> String: return t.dados(x).nome)
 		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Antes dela, %s." % " e ".join(faltam), 30, Estilo.CLARO, -1)))
 	elif tem_joao:
-		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Cabem casas, enfeites e mais %d canteiros." % int(d.canteiros), 28, Estilo.CLARO, -1)))
+		_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto("Mais %d canteiros. O João leva uns %d dias." % [int(d.canteiros), VilaObras.leva(mundo)], 28, Estilo.CLARO, -1)))
 	if not tem_joao:
 		_lado.add_child(VilaObras.sem_ele(mundo))
 	if mundo.vila.esperando != Empreitada.QUEM: # com ele no portao, o passo e um so: a casa

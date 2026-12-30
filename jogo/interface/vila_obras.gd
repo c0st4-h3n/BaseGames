@@ -31,6 +31,12 @@ static func falta(dias: int) -> String:
 	return "Faltam %d dias" % dias
 
 
+## Quantos dias uma terra ainda nao chamada leva. A primeira da fazenda e a estreia dele: a mesma conta de Mundo.chamar.
+static func leva(mundo: Mundo) -> int:
+	var t := mundo.terras
+	return Empreitada.ESTREIA if t.vivas.size() == 1 and t.em_obra.is_empty() else mundo.empreitada.dias_de_terra()
+
+
 ## Que lugar esta obra tem na fila, ou -1.
 static func lugar(mundo: Mundo, tipo: StringName, id: String) -> int:
 	for i in mundo.empreitada.fila.size():
