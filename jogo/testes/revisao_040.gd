@@ -56,3 +56,34 @@ func teste_o_que_o_joao_juntou_volta_do_arquivo() -> void:
 			else:
 				m.adiantar(1)
 	print("       perdia ate %d" % pior)
+
+
+## A tela pergunta a rotina de oito vizinhos por batida, e cada pergunta passa por aqui: sem as contas de dias, 45 vezes mais barato. O lugar e o mesmo.
+func teste_o_alvo_e_o_de_agora() -> void:
+	var m := _fazenda(3)
+	for id: String in ["madeira", "pedra", "muda", "ferragem", "tijolo"]:
+		m.economia.mochila[id] = 200
+	AMIGOS.ensinar(m, "galinha", 3)
+	var casa := Vector2i(-1, -1)
+	for y in range(8, 22):
+		for x in range(2, 28):
+			if casa.x < 0 and m.impede("casa_galinha", Vector2i(x, y)) == "":
+				casa = Vector2i(x, y)
+	m.economia.pecas["casa_galinha"] = 1
+	_certo(m.construir("casa_galinha", casa) and m.aumentar("galinha") and m.chamar("sul"), "duas obras: %s" % m.por_que_nao_aumentar("galinha"))
+	var fitas := 0
+	for k in m.objetos.lista:
+		if fitas < 5 and m.marcar(k):
+			fitas += 1
+	var tipos := {}
+	for dia in 5:
+		while m.relogio.passos < m.relogio.duracao_dia - 60:
+			m.adiantar(50)
+			var a := m.empreitada.agora()
+			var quer := Grade.quadrado(a.alvo) if not a.is_empty() and m.empreitada.luz() > 0 and m.empreitada.trabalha() else Grade.NADA
+			if m.empreitada.alvo() != quer:
+				_certo(false, "dia %d, passo %d: %s e %s" % [dia, m.relogio.passos, m.empreitada.alvo(), a])
+				return
+			tipos[a.get("tipo", &"")] = true
+		m.dormir()
+	_certo(tipos.has_all([&"fita", &"casa", &"terra"]), "passou por tudo: %s" % [tipos.keys()])

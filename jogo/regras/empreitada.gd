@@ -77,16 +77,11 @@ func servico(i: int) -> Dictionary:
 	for k in i + 1:
 		passos += _passos_para(fila[k], feito if k == 0 else 0)
 	var hoje := luz() if trabalha() else 0
-	var r := {tipo = s.tipo, id = s.id, alvo = Vector2.INF, chave = Grade.NADA, feito = 0.0, dias = 0 if passos <= hoje else ceili(float(passos - hoje) / _fim)}
+	var r := {tipo = s.tipo, id = s.id, alvo = _lugar(s), chave = Grade.NADA, feito = 0.0, dias = 0 if passos <= hoje else ceili(float(passos - hoje) / _fim)}
 	if s.tipo == &"casa":
-		var q := _vila.casa_de(s.id)
-		if q != Grade.NADA:
-			r.alvo = Obras.meio(_obras.feitas[q])
 		r.feito = 1.0 - float(s.falta) / um_dia()
 	else:
 		r.chave = objetos.proximo(s.id)
-		if r.chave != Grade.NADA:
-			r.alvo = objetos.lista[r.chave].onde
 		var total := objetos.peso(s.id)
 		r.feito = 1.0 - float(objetos.falta_bater(s.id)) / total if total > 0 else 1.0
 	return r
@@ -96,8 +91,21 @@ func servico(i: int) -> Dictionary:
 func alvo() -> Vector2i:
 	if luz() <= 0 or not trabalha():
 		return Grade.NADA
-	var a := agora()
-	return Grade.quadrado(a.alvo) if not a.is_empty() and a.alvo != Vector2.INF else Grade.NADA
+	var p := Vector2.INF
+	if _na_fita():                              # direto, sem as contas de agora(): a tela pergunta de todo mundo, toda batida
+		p = objetos.lista[objetos.marcados[0]].onde
+	elif not fila.is_empty():
+		p = _lugar(fila[0])
+	return Grade.quadrado(p) if p != Vector2.INF else Grade.NADA
+
+
+## O meio da casa, ou o que cai primeiro na terra. `Vector2.INF` se nao ha onde bater.
+func _lugar(s: Dictionary) -> Vector2:
+	if s.tipo == &"casa":
+		var q := _vila.casa_de(s.id)
+		return Obras.meio(_obras.feitas[q]) if q != Grade.NADA else Vector2.INF
+	var k := objetos.proximo(s.id)
+	return objetos.lista[k].onde if k != Grade.NADA else Vector2.INF
 
 
 ## Quanto pede uma casa: um dia dele sem jantar.
