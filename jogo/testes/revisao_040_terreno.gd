@@ -51,3 +51,29 @@ func teste_o_parente_nas_costas() -> void:
 	jogo._mirar()
 	_igual([jogo._mira.acao, jogo._mira.get("parente", -1) >= 0], [&"conversar", true], "virada para ele: conversa")
 	_fechar()
+
+
+## Derrubou a árvore, entrou em casa e dormiu: de manha ela ja caiu. La fora tudo para enquanto a pessoa esta dentro.
+func teste_a_queda_nao_fica_para_amanha() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	m.com_ataques = false
+	E.morar(m, ["joao"], 5)
+	var k: Vector2i = m.objetos.em("fazenda").filter(func(x: Vector2i) -> bool: return m.objetos.lista[x].peca == "Arvore")[0]
+	jogo.heroi.levar(m.objetos.lista[k].onde + Vector2(0, 1.3))
+	await _quadros(40)
+	while m.objetos.de_pe(k):
+		jogo._golpear(k)
+	_certo(jogo.golpe.caindo(), "a árvore está caindo")
+	jogo.por_dentro.entrar(jogo.heroi)
+	await _quadros(90)
+	_certo(jogo.por_dentro.aberto and jogo.golpe.caindo(), "a pessoa entrou, e lá fora parou")
+	var dia: int = m.relogio.dia
+	jogo._dormir(true)
+	for i in 1200:
+		await _quadros(1)
+		if m.relogio.dia > dia and not jogo._dormindo:
+			break
+	_igual(m.relogio.dia, dia + 1, "dormiu")
+	_certo(not jogo.golpe.caindo() and jogo.golpe.tocos() == 0, "de manhã não sobra árvore no ar nem toco")
+	_fechar()
