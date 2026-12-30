@@ -45,3 +45,39 @@ func teste_a_cena_fechada_solta_tudo() -> void:
 	await _quadros(4)
 	_igual(guarda.map(func(w: WeakRef) -> bool: return w.get_ref() == null), [true, true, true], "a partida, o roteiro e o servico se foram")
 	_igual(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), soltos, "nenhum no solto a mais")
+
+
+func _poses(n: int) -> void:
+	for i in n:
+		var era := Compasso.n
+		while Compasso.n == era:
+			await get_tree().process_frame
+
+
+## A granja perto da camera, com gente trabalhando: o barulho dela e um so, sem picotar. Dentro de casa ele cala.
+func teste_o_barulho_da_granja_nao_pica() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	E.familia(m, "galinha", 1)
+	m.economia.pecas.granja = 1
+	for i in 32 * 24:
+		if m.construir("granja", Vector2i(i % 32, i / 32)):
+			break
+	var granjas := m.obras.todas("granja")
+	_igual(granjas.size(), 1, "a granja da Filó")
+	jogo.heroi.levar(jogo.cenario.vaga(Obras.meio(granjas[0]) + Vector2(0, 2)))
+	jogo.oficina.quem_trabalha = func(_q: Vector2i) -> bool: return true
+	jogo.oficina.refazer()
+	await _poses(30)
+	var t: AudioStreamPlayer = Som._lacos.get("granja_laco")
+	_certo(t != null and t.playing, "ela faz barulho")
+	var parou := 0
+	for i in 240:
+		await get_tree().process_frame
+		parou += 0 if t.playing else 1
+	_igual(parou, 0, "e nao para no meio")
+	jogo.por_dentro.entrar(jogo.heroi)
+	for i in 240:
+		await get_tree().process_frame
+	_certo(jogo.por_dentro.aberto and not t.playing, "dentro de casa, silencio")
+	_fechar()

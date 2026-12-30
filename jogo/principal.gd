@@ -1104,13 +1104,13 @@ func _escutar() -> void:
 	else:
 		Som.musica("noite" if noite else ("feira" if Calendario.feira(dia) else "dia_" + estacao))
 	var onde := ambiente.alvo()
-	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"], ["tacho", "tacho_laco"], ["queijeira", "queijeira_laco"], ["tear", "tear_laco"],
-			["granja", "granja_laco"], ["leiteria", "leiteria_laco"], ["fiacao", "fiacao_laco"]]:
+	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"], ["tacho", "tacho_laco"], ["queijeira", "queijeira_laco"], ["tear", "tear_laco"]]:
 		var perto := 99.0
 		for o in oficina.mundo.obras.todas(x[0]):
 			if o.receita >= 0 and not o.rachada:
 				perto = minf(perto, Obras.meio(o).distance_to(onde))
 		Som.laco(x[1], perto < 9.0, -4.0 - perto * 2.2)
+	oficina.escutar(onde if not por_dentro.aberto else Vector2.INF)
 	catavento.ouvir(onde if not noite and not assistir.aberto and not por_dentro.aberto else Vector2.INF)
 
 

@@ -262,8 +262,11 @@ func _bateu(n: int) -> void:
 	var olho := a_vista(self)
 	_desenhar_vivas(olho)
 	_fumaca(olho)
-	if n % 4 == 0:
-		trabalho.escutar(_mexem, _andando, olho.get_center())
+
+
+## O barulho da granja, da leiteria e da fiacao, para quem ouve daqui. So uma chamada manda neles: com duas o som cortava duas vezes por segundo.
+func escutar(onde: Vector2) -> void:
+	trabalho.escutar(_mexem, _andando, onde)
 
 
 ## A casa nova passa uns instantes no andaime, com serragem voando, e entao aparece.
