@@ -11,10 +11,11 @@ const QUEM := "joao"                             ## tambem o `quem` do que ele d
 const LUZ := 0.88                               ## do dia. Depois disso a vila ja voltou para casa (Vila.PERIODOS)
 const RENDE := 2                                ## por passo
 const RENDE_JANTADO := 3
+const ESTREIA := 2                               ## dias da primeira terra da fazenda, com qualquer amizade: a pessoa ve logo o que ele faz
 const FITAS := 3                                ## arvores com fita, no maximo, por dia
 const FITA := 240                               ## passos em cada uma
 
-var fila: Array[Dictionary] = []                ## {tipo: &"terra", id} ou {tipo: &"casa", id: morador, falta: passos, em dobro}
+var fila: Array[Dictionary] = []                ## {tipo: &"terra", id, estreia: true so na primeira} ou {tipo: &"casa", id: morador, falta: passos, em dobro}
 var feito := 0                                  ## trabalho ja juntado no objeto da vez
 var fita := 0                                   ## e na fita da vez
 var fitas := 0                                  ## derrubadas hoje
@@ -43,6 +44,10 @@ func trabalha() -> bool:
 func dias_de_terra() -> int:
 	var n := _vila.nivel(QUEM)
 	return 4 if n < 2 else (3 if n < 4 else 2)
+
+
+func _dias(s: Dictionary) -> int:
+	return ESTREIA if s.get("estreia", false) else dias_de_terra()
 
 
 ## [de pe, total] do que ha para tirar nesta terra.
@@ -114,14 +119,14 @@ func _na_fita() -> bool:
 
 ## O trabalho que este objeto ainda pede. Quem bateu antes poupou o Joao.
 func _pede(chave: Vector2i) -> int:
-	return objetos.golpes(chave) * dias_de_terra() * um_dia()
+	return objetos.golpes(chave) * _dias(fila[0]) * um_dia()
 
 
 func _passos_para(s: Dictionary, ja: int) -> int:
 	if s.tipo == &"casa":
 		return ceili(float(s.falta) / _ganho())
 	var total := objetos.peso(s.id)
-	return 0 if total == 0 else ceili(float(objetos.falta_bater(s.id) * dias_de_terra() * um_dia() - ja) / (total * _ganho()))
+	return 0 if total == 0 else ceili(float(objetos.falta_bater(s.id) * _dias(s) * um_dia() - ja) / (total * _ganho()))
 
 
 # ------------------------------------------------------------------ andar
@@ -188,8 +193,10 @@ func amanhecer() -> void:
 
 
 # ------------------------------------------------------------------ a fila
-func por(tipo: StringName, id: String) -> void:
+func por(tipo: StringName, id: String, estreia := false) -> void:
 	fila.append({tipo = tipo, id = id} if tipo == &"terra" else {tipo = tipo, id = id, falta = um_dia()})
+	if estreia:
+		fila.back().estreia = true
 
 
 ## A terra ficou limpa: sai da fila, e o que sobrou de trabalho nao passa para a proxima.
@@ -218,7 +225,7 @@ func de_dados(d: Variant, terras: Terras) -> void:
 					continue
 				var id := str(x.get("id"))
 				if str(x.get("tipo")) == "terra" and terras.em_obra.has(id):
-					por(&"terra", id)
+					por(&"terra", id, x.get("estreia") is bool and x.estreia and not fila.any(func(s: Dictionary) -> bool: return s.has("estreia")))
 				elif str(x.get("tipo")) == "casa" and _vila.pode_crescer(id):
 					por(&"casa", id)
 					fila.back().falta = clampi(Mundo.numero(x.get("falta"), um_dia()), 1, um_dia())
