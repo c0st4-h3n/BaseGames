@@ -699,7 +699,28 @@ func comecar(id: String, o: Dictionary) -> void:
 	if r.is_empty():
 		r = [{faz = &"ficar", nome = &"sentar" if v.sentado else &"parado", poses = 40}]
 	s.fim = _onde_acaba(r, v.lugar())
+	for i in range(r.size() - 1, 0, -1):
+		if r[i].faz == &"virar" and r[i - 1].faz == &"ir":
+			r.insert(i + 1, {faz = &"chamar", f = _desencostar.bind(id)})
 	v.mandar(r)
+
+
+## Ao virar ele roda em cima de um pe, e sai um palmo do lugar. Se caiu em cima de um arbusto, um passinho o tira dali.
+func _desencostar(id: String) -> void:
+	var v := vv.corpo(id)
+	if v.sentado or v.no_lugar or v.chao > 0.05 or not _no_mato(v.lugar(), 0.0):
+		return
+	for longe: float in [0.15, 0.3, 0.45, 0.6]:
+		for k in 8:
+			var p := v.lugar() + Vector2.from_angle(k * PI / 4) * longe
+			if vv.caminhos.custo(p) > 0.0 and not mundo.obras.tem(Grade.quadrado(p)) and not _cenario.dentro(p, 0.08):
+				v.fila.insert(1, {faz = &"pular", p = p, giro = v.giro, alto = 0.0, miudo = true, ar = 2})
+				return
+
+
+## Dentro de um arbusto, de uma pedra ou de um tronco. Obra nao conta: na oficina e na porta de casa e para estar.
+func _no_mato(p: Vector2, folga: float) -> bool:
+	return _cenario._perto(p).any(func(b: Dictionary) -> bool: return b.peca != "obra" and VizinhoCaminhos._dentro_de(b, p, folga))
 
 
 static func _onde_acaba(r: Array[Dictionary], de: Vector2) -> Vector2:
@@ -1343,7 +1364,7 @@ func conversar(id: String, onde: Vector2) -> void:
 					var n := c.distance_to(de) + (0.0 if x.x < 0.0 else 0.35) + (0.9 if x.y < -0.4 else 0.0) + (4.0 if vv.vista.tampado(c) else 0.0)
 					for outro in vv.todos():
 						if outro != id and not vv.sei[outro].dentro and vv.corpo(outro).lugar().distance_to(c + Vector2(0, 0.2)) < 0.8:
-							n += 0.4 if _pode_sair(outro) else 1.0
+							n += 0.4 if _pode_sair(outro) else 1.0 if vv.corpo(outro).lugar().distance_to(c) > (v.raio() + vv.corpo(outro).raio()) * 0.8 else 4.0
 					if _atras_de_alguem(id, c):
 						n += 3.0
 					if _cruza(de, c, onde):

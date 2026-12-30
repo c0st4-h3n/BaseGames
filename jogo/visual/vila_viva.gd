@@ -480,7 +480,7 @@ func _pensar() -> void:
 		_vez = (_vez + 1) % _todos.size()
 		var id := _todos[_vez]
 		var s := sei[id]
-		if s.conversa or _recolhidos or s.parte_em > _n:
+		if s.conversa or _recolhidos or s.parte_em > _n or corpo(id).no_ar(): # no ar, primeiro cai: dali se decide para onde ir
 			continue
 		var o := roteiro.agora(id)
 		var chave := _chave(o)

@@ -510,15 +510,21 @@ func levar(p: Vector2, para := 0.0, alto := 0.0) -> void:
 
 ## No meio de um pulo ele ja tem onde cair: [lugar, altura]. Fora disso, onde esta.
 func pouso() -> Array:
-	if not fila.is_empty() and fila[0].faz == &"pular" and int(fila[0].get("t", -1)) >= 0:
+	if no_ar():
 		return [fila[0].p, float(fila[0].alto)]
 	return [lugar(), chao]
 
 
+## No meio de um pulo?
+func no_ar() -> bool:
+	return not fila.is_empty() and fila[0].faz == &"pular" and int(fila[0].get("t", -1)) >= 0
+
+
 func mandar(acoes: Array[Dictionary]) -> void:
 	var antes := fila
+	var pulando := no_ar()
 	fila = acoes
-	if not antes.is_empty() and antes[0].faz == &"pular" and int(antes[0].get("t", -1)) >= 0:
+	if pulando:
 		fila.push_front(antes[0])               # no meio do pulo ninguem muda de ideia
 	if _cima_vezes < 0:
 		_cima = &""

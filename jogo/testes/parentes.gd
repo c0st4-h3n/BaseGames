@@ -157,6 +157,51 @@ func teste_um_dia_da_familia() -> void:
 	_fechar()
 
 
+## A rotina muda bem no meio de um pulo por cima de um arbusto: ele cai do outro lado e so entao segue, sem parar dentro dele.
+func teste_pulo_interrompido() -> void:
+	await _vila(0.4)
+	var moita: Dictionary = {}
+	for b: Dictionary in jogo.cenario.barreiras:
+		if b.peca == "Arbusto" and vv.caminhos.livre(b.centro + Vector2(1.0, 0), 0.3) and vv.caminhos.livre(b.centro - Vector2(1.0, 0), 0.3):
+			moita = b
+			break
+	_certo(not moita.is_empty(), "ha um arbusto com os dois lados livres")
+	var v := vv.gente["sapo"]
+	for quando in range(1, 5):
+		v.levar(moita.centro - Vector2(1.0, 0), PI / 2)
+		v.assentar(&"parado")
+		v.mandar([{faz = &"pular", p = moita.centro + Vector2(1.0, 0), giro = PI / 2, alto = 0.0, por_cima = 0.6}] as Array[Dictionary])
+		_batidas(quando)
+		_certo(v.no_ar(), "no ar, pose %d" % quando)
+		vv.sei["sapo"].chave = "outra coisa"
+		vv.sei["sapo"].parte_em = 0
+		for n in 60:
+			_batidas(1)
+			if not v.no_ar() and v.chao < 0.05:
+				_igual(_dentro_de_algo("sapo"), "", "pose %d, %d batidas depois, em %s" % [quando, n, v.lugar()])
+		_certo(vv.sei["sapo"].chave != "outra coisa", "e seguiu a rotina")
+	_fechar()
+
+
+## Virar roda em cima de um pe: quem escorrega para dentro de um arbusto da um passinho para fora.
+func teste_virar_ao_lado_do_arbusto() -> void:
+	await _vila(0.4)
+	var saiu := 0
+	for b: Dictionary in jogo.cenario.barreiras.filter(func(x: Dictionary) -> bool: return x.peca == "Arbusto").slice(0, 12):
+		var v := vv.gente["vaca"]
+		v.levar(b.centro + Vector2(b.meia.x - 0.1, 0), 0.0)
+		v.assentar(&"parado")
+		v.no_lugar = false
+		v.mandar([{faz = &"chamar", f = vv.roteiro._desencostar.bind("vaca")}, {faz = &"ficar", nome = &"parado", poses = 30}] as Array[Dictionary])
+		_certo(jogo.cenario.dentro(v.lugar(), 0.0), "comeca encostada demais")
+		vv.sei["vaca"].conversa = true          # a rotina nao se mete
+		_batidas(8)
+		vv.sei["vaca"].conversa = false
+		saiu += int(not jogo.cenario.dentro(v.lugar(), 0.0))
+	_certo(saiu >= 11, "saiu do arbusto: %d de 12" % saiu)
+	_fechar()
+
+
 ## Pega-pega em volta do portao: nem quem corre nem quem vai atras atravessa um poste, uma arvore ou uma obra.
 func teste_pega_pega_nao_atravessa() -> void:
 	await _vila(0.55)
@@ -194,7 +239,9 @@ func teste_cada_um_no_seu_posto() -> void:
 	await _vila(0.3)
 	var pontos: Dictionary = Oficina.tabela("trabalho")
 	var visto := {}
-	for n in 60:
+	for n in 400:                               # os turnos sao de sorte: espera ate todos passarem
+		if visto.size() == 12:
+			break
 		_batidas(12)
 		for id: String in _no_posto():
 			var i := VizinhoFamilia.ordem(id) + 1 if VizinhoFamilia.e_parente(id) else 0
@@ -204,7 +251,7 @@ func teste_cada_um_no_seu_posto() -> void:
 			_certo(vv.corpo(id).lugar().distance_to(Obras.meio(o) + Vector2(l[0], l[2])) < 0.2, "%s no posto %d" % [id, i])
 			_certo(not vv.corpo(id).segurando(), "%s: a ferramenta ja esta no lugar" % id)
 			visto[id] = true
-	_certo(visto.size() >= 11, "a familia toda passa pelo trabalho: %s" % [visto.keys()])
+	_igual(visto.size(), 12, "a familia toda passa pelo trabalho: %s" % [visto.keys()])
 	for id: String in ["granja", "leiteria", "fiacao"]:
 		_certo(m.obras.todas(id).size() == 1, id)
 	# quem esta no posto faz a peca girar; saiu todo mundo, para

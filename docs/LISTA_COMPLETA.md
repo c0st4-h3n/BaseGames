@@ -136,7 +136,7 @@ Cada etapa termina num APK, e **o que você sentir jogando muda a etapa seguinte
 ### 0.3.3 · O direcional parado
 - O direcional nasce onde o dedo encosta e fica lá até soltar
 
-### 0.4 · A vila cresce *([o combinado](V040.md))*
+### 0.4 · A vila cresce *([o que mudou](NOVO_040.md))*
 - **João-de-barro, o construtor:** abre terra nova e aumenta as casas
 - **Limpar o terreno:** árvore, tronco, moita e pedra saem do chão e dão madeira e pedra
 - **A vaca, a galinha e a ovelha viram vizinhas:** produzem por dia, e a família maior produz mais
