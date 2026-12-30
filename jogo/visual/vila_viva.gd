@@ -127,8 +127,8 @@ func perto(lugar: Vector2, frente: Vector2) -> Dictionary:
 	return melhor
 
 
-## O parente ao alcance do toque: {morador, i, nome, onde: Vector2}. Vazio quando nenhum.
-func parente_perto(onde: Vector2) -> Dictionary:
+## O parente ao alcance do toque: {morador, i, nome, onde: Vector2}. Vazio quando nenhum. Com `frente`, so o que ela esta olhando.
+func parente_perto(onde: Vector2, frente := Vector2.ZERO) -> Dictionary:
 	var melhor := {}
 	var menor := FALA_COM_PARENTE
 	for id in filhos:
@@ -136,7 +136,7 @@ func parente_perto(onde: Vector2) -> Dictionary:
 		if not v.visible or sei[id].dentro or sei[id].longe or _balao.quem() == v and _balao.falando():
 			continue
 		var d := v.lugar().distance_to(onde)
-		if d < menor:
+		if d < menor and (d < 0.4 or frente == Vector2.ZERO or frente.dot((v.lugar() - onde) / d) > 0.45):
 			var mae := VizinhoRoteiro.dona(id)
 			var i := VizinhoFamilia.ordem(id)
 			menor = d

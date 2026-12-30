@@ -357,7 +357,7 @@ func _mirar() -> void:
 		if (x[1] as Vector2).distance_to(heroi.lugar()) < PERTO and _batendo == Grade.NADA and (heroi.frente().dot(ate.normalized()) > 0.4 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
 			_mira = {acao = x[0], q = Vector2i.ZERO}
 	var gente := vila_viva.perto(heroi.lugar(), heroi.frente())
-	var parente := vila_viva.parente_perto(heroi.lugar()) if gente.is_empty() else {}
+	var parente := vila_viva.parente_perto(heroi.lugar(), heroi.frente()) if gente.is_empty() else {}
 	if _batendo != Grade.NADA and _segurando:
 		pass                                    # batendo sem parar: quem passa perto nao rouba o botao
 	elif not gente.is_empty():
