@@ -128,6 +128,10 @@ static func cena(jogo: Node, nome: String) -> void:
 					jogo.telas[&"conversa"]._usar("cancao")
 				else:
 					jogo.telas[&"conversa"]._festejar(int(x[2]))
+		"pintar":                                    # as dezesseis casas na bandeja do Teo
+			dezesseis(m)
+			await _conversar(jogo, "tucano")
+			jogo.telas[&"conversa"]._abrir_bandeja(&"pintar")
 		"serve":                                     # serve-<item>: a ficha de para que serve
 			dezesseis(m)
 			jogo._abrir_tela(&"mesa", {aba = &"banca"})
