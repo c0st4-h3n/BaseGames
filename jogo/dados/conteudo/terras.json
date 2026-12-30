@@ -1,5 +1,5 @@
 [
-{"id":"sul","nome":"Terra de baixo","canteiros":12,"area":[0,24,32,12],"preco":280,"lado":2},
+{"id":"sul","nome":"Terra de baixo","canteiros":12,"area":[0,24,32,12],"preco":220,"lado":2},
 {"id":"leste","nome":"Beira do lago","canteiros":6,"area":[32,0,16,24],"preco":630,"custa":{"madeira":25,"pedra":6},"lado":1},
 {"id":"oeste","nome":"Campo largo","canteiros":12,"area":[-16,0,16,24],"preco":1120,"custa":{"muda":3,"madeira":40,"pedra":8},"lado":3},
 {"id":"norte","nome":"Mata de cima","canteiros":6,"area":[0,-12,32,12],"preco":1820,"custa":{"ferragem":5,"madeira":50,"tijolo":4},"lado":0},

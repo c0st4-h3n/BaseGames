@@ -178,7 +178,7 @@ const DE_ANTES := ["chapeu_palha", "bone", "lenco", "gorro", "coroa_flor", "chap
 
 func teste_armario_antigo() -> void:
 	var ids := ajustes.roupas.map(func(r: Roupa) -> String: return r.id)
-	_igual(ids.size(), 40, "quantas roupas")
+	_igual(ids.size(), 44, "quantas roupas")
 	_igual(ids.slice(0, 20), DE_ANTES, "as de antes, no mesmo lugar")
 	for r in ajustes.roupas.slice(20):
 		_certo(not r.comeca and r.preco > 0 and r.morador != "", "%s: roupa nova nao aparece sozinha no armario" % r.id)

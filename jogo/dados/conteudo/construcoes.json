@@ -72,7 +72,7 @@
 {"id":"catavento","nome":"Cata-vento","texto":"Gira com o vento.","tipo":"enfeite","preco":20,"grupo":"bichos","peca":"Catavento_base"},
 {"id":"galo_vento","nome":"Galo do vento","texto":"Aponta para onde quer. É enfeite.","tipo":"enfeite","preco":200,"morador":"galinha","nivel":2,"custa":{"ferragem":2},"peca":"Galo_vento","grupo":"bichos","cores":true},
 {"id":"casinha_passaro","nome":"Casinha de passarinho","texto":"Aluga-se.","tipo":"enfeite","estacao":0,"preco":110,"custa":{"tinta":2},"peca":"Casinha_passaro","grupo":"bichos","cores":true},
-{"id":"estatua_capivara","nome":"Estátua de capivara","texto":"Séria. Muito séria.","tipo":"enfeite","preco":12250,"custa":{"ferragem":10,"tinta":6},"peca":"Estatua_capivara","morador":"capivara","nivel":4,"grupo":"bichos"},
+{"id":"estatua_capivara","nome":"Estátua de capivara","texto":"Séria. Muito séria.","tipo":"enfeite","preco":20000,"custa":{"ferragem":10,"tinta":6},"peca":"Estatua_capivara","morador":"capivara","nivel":4,"grupo":"bichos"},
 {"id":"estatua_farelo","nome":"Estátua de Farelo","texto":"Para lembrar quem manda.","tipo":"enfeite","preco":3650,"custa":{"ferragem":6,"apito":5},"peca":"Estatua_farelo","morador":"onca","nivel":2,"grupo":"bichos"},
 {"id":"sapo_pedra","nome":"Sapo de pedra","texto":"Não coaxa.","tipo":"enfeite","preco":140,"custa":{"pedra":4},"peca":"Sapo_pedra","morador":"sapo","nivel":1,"grupo":"bichos"},
 {"id":"caixa_correio","nome":"Caixa de correio","texto":"Chegou carta?","tipo":"enfeite","preco":90,"custa":{"ferragem":1,"selo":2},"peca":"Caixa_correio","morador":"angola","nivel":1,"grupo":"bichos","cores":true},

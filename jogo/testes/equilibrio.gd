@@ -329,7 +329,7 @@ func teste_tres_anos() -> void:
 	_certo(_seguidos(r.ganho, func(x: int) -> bool: return x == 0) <= 4, "nunca trava")
 	var perto: int = r.falta.filter(func(x: float) -> bool: return x <= 3.0).size()
 	_certo(perto >= 0.85 * r.falta.size(), "o proximo desejo a ate 3 dias: %d de %d dias" % [perto, r.falta.size()])
-	_certo(r.falta.max() < INF, "sempre ha um proximo desejo")
+	_certo(r.falta.max() < INF, "sempre ha um proximo desejo: %d" % r.falta.find(INF))
 	var renda := _soma(r.ganho.slice(-28)) / 28.0
 	_certo(r.moedas.max() <= 12.0 * renda, "o maior monte de moedas, %d, vale mais de doze dias de %.0f" % [r.moedas.max(), renda])
 	_certo(renda <= 3.0 * _soma(r.ganho.slice(28, 56)) / 28.0, "a renda nao dispara: %.0f" % renda)
@@ -342,6 +342,11 @@ func teste_tres_anos() -> void:
 	for especie: String in Ajustes.familias():
 		_igual(m.vila.familia(especie), 4, "a familia da %s esta completa" % especie)
 	_igual(m.terras.vivas.size() - 1, 8, "e todas as terras abriram")
+	# depois da ultima terra ainda ha o que juntar, e o dinheiro nao fica parado
+	var caras := m.terras.todas().map(func(id: String) -> int: return m.terras.dados(id).preco)
+	_certo(ajustes.construcoes.any(func(c: Construcao) -> bool: return c.tipo == "enfeite" and c.preco > caras.max()), "um enfeite mais caro que a ultima terra")
+	print("       no fim: %d moedas paradas, %.1f dias de renda" % [r.moedas[-1], r.moedas[-1] / renda])
+	_certo(r.moedas[-1] <= 6.0 * renda, "no fim sobram %d moedas, mais de seis dias de %.0f" % [r.moedas[-1], renda])
 
 
 ## Madeira, pedra e tijolo: quem ja tem o dinheiro nao fica parado por causa deles, e o que sobra sempre tem onde usar.
@@ -367,6 +372,16 @@ func teste_processar_vale_a_pena() -> void:
 	var a := _soma(com.ganho.slice(-14))
 	var b := _soma(sem.ganho.slice(-14))
 	_certo(a >= 1.4 * b, "nas duas ultimas semanas: %d com maquina, %d vendendo cru" % [a, b])
+
+
+## A primeira terra: perto do dia 13 para quem joga pouco, e nunca antes do 9 para quem joga sempre.
+func teste_a_primeira_terra() -> void:
+	var viva := {}
+	for foco: float in [0.3, 0.6]:
+		viva[foco] = range(4).map(func(sorte: int) -> int: return _viver(20, foco, -1, false, sorte).j.dias.get("viva_sul", 99))
+	print("       a primeira terra viva no dia: joga pouco %s, normal %s" % [viva[0.3], viva[0.6]])
+	_certo(_soma(viva[0.3]) / 4.0 <= 14.0, "quem joga pouco: %s" % [viva[0.3]])
+	_certo(viva[0.6].min() >= 9 and _soma(viva[0.6]) <= _soma(viva[0.3]), "quem joga sempre: %s" % [viva[0.6]])
 
 
 ## Quem joga pouco tambem chega longe, e quem apanha dos Ressecados nao trava.
