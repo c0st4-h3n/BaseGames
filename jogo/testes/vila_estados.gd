@@ -23,6 +23,7 @@ static func morar(m: Mundo, quem: Array, nivel := 1, dia := 20) -> void:
 		m.vila.estado[id].carta = nivel
 		m.vila.niveis[id] = nivel
 		m.vila.album.vizinhos[id] = dia - 3
+	m.vila._por_em_ordem()                      # como a vila deixa quando alguem chega: a ordem desempata o jantar
 	m.mudou_bolsa.emit()
 
 
