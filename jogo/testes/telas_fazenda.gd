@@ -39,10 +39,10 @@ func teste_barra_de_cada_estacao() -> void:
 	for e in 4:
 		m.relogio.dia = 1 + e * Calendario.ESTACAO
 		await _quadros(3)
-		var quer := [Mira.ENXADA]
+		var quer := [Mira.ENXADA, Mira.MACHADO]
 		for c in m.da_estacao():
 			quer.append(c.id)
-		_igual(jogo.hud._casas.keys().filter(func(k: String) -> bool: return k not in ["construir", "caderno"]), quer, "so a enxada e as da estacao %d" % e)
+		_igual(jogo.hud._casas.keys().filter(func(k: String) -> bool: return k not in ["construir", "caderno"]), quer, "as ferramentas e as sementes da estacao %d" % e)
 		for id: String in quer:
 			await _apertar(jogo.hud._casas[id])
 			_igual(jogo.na_mao, id, "um toque escolhe %s" % id)
@@ -316,7 +316,7 @@ func teste_toda_maquina_cabe() -> void:
 	for lado: int in [0, 77]:
 		var t := E.maquina(jogo)
 		Vila_.recorte(jogo, lado)
-		for id: String in ["moinho", "forno", "tacho", "queijeira", "tear", "galinheiro", "curral", "ovelheiro"]:
+		for id: String in ["moinho", "forno", "tacho", "queijeira", "tear"]:
 			m.retirar(Vector2i(22, 12))
 			m.economia.pecas[id] = 1
 			_certo(m.construir(id, Vector2i(22, 12)), "pos %s" % id)
@@ -816,7 +816,7 @@ func teste_receitas_pelo_botao() -> void:
 	E.nada(m)
 	for p in m.ajustes.pesquisas:
 		m.economia.sabe[p.id] = true
-	for x: Array in [["forno", Vector2i(22, 12)], ["galinheiro", Vector2i(26, 12)]]:
+	for x: Array in [["forno", Vector2i(22, 12)], ["granja", Vector2i(26, 12)]]:
 		m.economia.pecas[x[0]] = 1
 		_certo(m.construir(x[0], x[1]), "%s no lugar: %s" % [x[0], m.impede(x[0], x[1])])
 	var forno := m.obras.em(Vector2i(22, 12))
@@ -840,10 +840,10 @@ func teste_receitas_pelo_botao() -> void:
 	_igual([jogo._mira.acao, jogo._segunda], [&"consertar", &""], "rachada so se conserta")
 	E.nada(m)
 	await _chegar_na_obra(m.obras.em(Vector2i(26, 12)))
-	_igual([jogo._mira.acao, jogo._segunda], [&"carinho", &"receitas"], "bicho: carinho primeiro, receitas do lado")
-	m.carinho(Vector2i(26, 12))
-	await _quadros(4)
-	_igual([jogo._mira.acao, jogo._segunda], [&"receitas", &""], "ja ganhou carinho")
+	_igual([jogo._mira.acao, jogo._segunda], [&"receitas", &""], "na granja, o botao abre a tela dela")
+	await _apertar(h._acao)
+	await _quadros(24)
+	_certo(jogo.telas[&"maquina"].visible and jogo.telas[&"maquina"].trabalho.is_visible_in_tree(), "que mostra quem trabalha, e nao receitas")
 	_fechar()
 
 

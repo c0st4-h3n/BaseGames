@@ -1,12 +1,13 @@
 class_name PecaInteira
 extends RefCounted
 ## Uma construcao inteira, com o que se mexe no lugar: serve para a foto e para a previa. As partes paradas vem de `Oficina.partes`;
-## as que se mexem, dos pontos guardados junto da arte (maquinas, criacao, defesas e enfeites).
+## as que se mexem, dos pontos guardados junto da arte (maquinas, lugares de trabalho, defesas e enfeites).
 
 const DAS_MAQUINAS := {                         ## id -> [[malha, quem guarda o ponto, ponto]]
 	"moinho": [["Moinho_pas", "Moinho", "pas"]], "irrigador": [["Irrigador_cabeca", "Irrigador", "cabeca"]],
 	"besta": [["Besta_topo_0", "Besta", "topo"]], "catavento": [["Catavento_pas", "Catavento", "pas"]],
-	"tacho": [["Tacho_colher", "Tacho", "colher"]], "queijeira": [["Queijeira_prensa", "Queijeira", "prensa"]], "tear": [["Tear_pente", "Tear", "pente"]]}
+	"tacho": [["Tacho_colher", "Tacho", "colher"]], "queijeira": [["Queijeira_prensa", "Queijeira", "prensa"]], "tear": [["Tear_pente", "Tear", "pente"]],
+	"granja": [["Granja_prato", "Granja", "prato"]], "leiteria": [["Leiteria_batedeira", "Leiteria", "batedeira"]], "fiacao": [["Fiacao_roda", "Fiacao", "roda"]]}
 
 static var _pontos := {}
 
@@ -14,7 +15,7 @@ static var _pontos := {}
 ## Onde encaixa cada parte. Junta os arquivos da arte uma vez so.
 static func pontos() -> Dictionary:
 	if _pontos.is_empty():
-		for a: String in ["maquinas", "criacao", "defesas", "enfeites"]:
+		for a: String in ["maquinas", "criacao", "trabalho", "defesas", "enfeites"]:
 			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://arte/%s.json" % a))
 			if d is Dictionary:
 				_pontos.merge(d)

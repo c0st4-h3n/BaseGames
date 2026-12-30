@@ -1,15 +1,16 @@
 class_name PainelLaboratorio
 extends FazendaFolha
-## O caminho das descobertas. Tres trilhas de massa: a cozinha e os bichos, a agua, e a defesa. Cada parada e uma pesquisa;
+## O caminho das descobertas. Tres trilhas de massa: a cozinha e o que a vila rende, a agua, e a defesa. Cada parada e uma pesquisa;
 ## tocar nela mostra, no papel do lado, o que ela libera e o que falta levar.
 
 const CALMA := 0.5                              ## segundos em que o botao recem-trocado ignora o toque que era para o de antes
 const PAPEL := 372.0                            ## a coluna da direita
 const NO := 138.0
-## Onde fica cada parada: coluna (0 a 4), fileira (0 ou 1) e um empurraozinho em y, para nao parecer tabela.
-const LUGAR := {"forno": [0, 0, 6], "esteira": [1, 0, -12], "queijeira": [2, 0, 10], "tear": [3, 0, -8],
-	"tacho": [0, 1, 10], "irrigador": [1, 1, -10], "esguicho": [2, 1, 8], "virote": [3, 1, -8], "isca": [4, 1, 10]}
-const TRILHAS := [[0, 0, 3, "ffe9c4"], [1, 0, 2, "d9ecf5"], [1, 3, 4, "f8d9cb"]] ## fileira, da coluna, ate a coluna, cor
+## Onde fica cada parada: x de 0 a 1 na largura do mapa, fileira (0 ou 1) e um empurraozinho em y, para nao parecer tabela.
+## Quatro em cima e cinco embaixo: cada fileira se espalha na largura toda, e nao sobra buraco.
+const LUGAR := {"forno": [0.125, 0, 6], "esteira": [0.375, 0, -12], "queijeira": [0.625, 0, 10], "tear": [0.875, 0, -8],
+	"tacho": [0.1, 1, 10], "irrigador": [0.3, 1, -10], "esguicho": [0.5, 1, 8], "virote": [0.7, 1, -8], "isca": [0.9, 1, 10]}
+const TRILHAS := [[0, 0.0, 1.0, "ffe9c4"], [1, 0.0, 0.6, "d9ecf5"], [1, 0.6, 1.0, "f8d9cb"]] ## fileira, de x, ate x, cor
 
 var _mapa := Control.new()
 var _linhas := Trilha.new()
@@ -57,7 +58,7 @@ func montar(de: Mundo) -> void:
 	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(meio)
 	meio.add_child(_custo)
-	_dica = VilaPecas.ao_meio(VilaPecas.texto("", 23, Estilo.CLARO, PAPEL - 40))
+	_dica = VilaPecas.ao_meio(VilaPecas.texto("", 24, Estilo.CLARO, PAPEL - 40))
 	meio.add_child(_dica)
 	_pesquisar = VilaPecas.botao("Pesquisar", "pesquisa", Estilo.VERDE, int(PAPEL - 40), 33)
 	_pesquisar.pressed.connect(_ao_pesquisar)
@@ -118,8 +119,7 @@ func _no(p: Pesquisa) -> void:
 
 func _meio(id: String) -> Vector2:
 	var x: Array = LUGAR[id]
-	var passo := Vector2(_mapa.size.x / 5.0, _mapa.size.y / 2.0)
-	return Vector2((x[0] + 0.5) * passo.x, (x[1] + 0.5) * passo.y - 16.0 + x[2])
+	return Vector2(x[0] * _mapa.size.x, (x[1] + 0.5) * _mapa.size.y * 0.5 - 16.0 + x[2])
 
 
 func _arrumar_mapa() -> void:
@@ -127,7 +127,7 @@ func _arrumar_mapa() -> void:
 	_linhas.manchas.clear()
 	var passo := Vector2(_mapa.size.x / 5.0, _mapa.size.y / 2.0)
 	for t: Array in TRILHAS:
-		_linhas.manchas.append([Rect2(t[1] * passo.x + 5.0, t[0] * passo.y + 5.0, (t[2] - t[1] + 1) * passo.x - 10.0, passo.y - 10.0), Color(t[3])])
+		_linhas.manchas.append([Rect2(t[1] * _mapa.size.x + 5.0, t[0] * passo.y + 5.0, (t[2] - t[1]) * _mapa.size.x - 10.0, passo.y - 10.0), Color(t[3])])
 	for p in mundo.ajustes.pesquisas:
 		var c := _meio(p.id)
 		var x := _nos[p.id]
@@ -255,8 +255,11 @@ func _de_onde(id: String) -> String:
 			return "%s: quem faz é o %s." % [item.nome, mundo.ajustes.construcao(r.maquina).nome.to_lower()] if r.maquina != "queijeira" else "%s: quem faz é a queijeira." % item.nome
 	if item.de != "":
 		var m := mundo.ajustes.morador(item.de)
+		if m.especie != "":                     # quem faz e a familia, no lugar de trabalho dela
+			var lugar := mundo.ajustes.construcao(Ajustes.familias()[m.especie].trabalho).nome
+			return "%s: sai da %s." % [item.nome, lugar] if mundo.vila.chegou(m.id) else "%s: quem faz ainda vai chegar na vila." % item.nome
 		return "%s: %s %s deixa na banca da vila." % [item.nome, m.de.substr(1), m.chama] if mundo.vila.chegou(m.id) else "%s: quem faz ainda vai chegar na vila." % item.nome
-	return "Falta %s." % item.nome.to_lower()
+	return item.para if item.grupo == "obra" else "Falta %s." % item.nome.to_lower()
 
 
 # ------------------------------------------------------------------ descobrir

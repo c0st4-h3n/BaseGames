@@ -19,7 +19,7 @@ var _lado: Control
 func _init(com_tirar := true) -> void:
 	add_theme_constant_override(&"separation", 14)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fundo := VilaPecas.mancha(VilaPecas.TRIGO, 30, 12)
+	var fundo := VilaPecas.mancha(VilaPecas.TRIGO, 30, 9)
 	add_child(VilaPecas.esticar(fundo))
 	fundo.add_child(VilaPecas.rolagem(_lista, false))
 	_vazia = VilaPecas.ao_meio(VilaPecas.texto("", 28, Estilo.CLARO, -1))
@@ -30,9 +30,9 @@ func _init(com_tirar := true) -> void:
 	add_child(lado)
 	var l := VilaPecas.linha(12)
 	lado.add_child(l)
-	_foto.custom_minimum_size = Vector2(76, 76)
+	_foto.custom_minimum_size = Vector2(64, 64)
 	l.add_child(_foto)
-	var d := VilaPecas.coluna(-10, BoxContainer.ALIGNMENT_CENTER)
+	var d := VilaPecas.coluna(-18, BoxContainer.ALIGNMENT_CENTER)
 	l.add_child(d)
 	_nome = Estilo.rotulo("", 30)
 	d.add_child(_nome)
@@ -42,11 +42,13 @@ func _init(com_tirar := true) -> void:
 	lado.add_child(b)
 	for x: Array in [[&"um", "+1", 1], [&"cinco", "+5", 5], [&"tudo", "Tudo", 999]]:
 		var k := VilaPecas.botao(x[1], "", Estilo.VERDE, 116, 34)
+		k.custom_minimum_size.y = 90
 		k.pressed.connect(func() -> void: pos.emit(escolhido, x[2]))
 		b.add_child(k)
 		botoes[x[0]] = k
 	if com_tirar:
 		var k := VilaPecas.botao("Tirar", "", Estilo.CREME, 116, 30)
+		k.custom_minimum_size.y = 90
 		k.pressed.connect(func() -> void: tirou.emit(escolhido))
 		b.add_child(k)
 		botoes[&"tirar"] = k
@@ -60,7 +62,7 @@ func encher(lista: Array[Dictionary], frase_vazia: String) -> void:
 	_vazia.visible = lista.is_empty()
 	_lado.modulate.a = 0.45 if lista.is_empty() else 1.0
 	for x in lista:
-		var b := VilaPecas.cartao(Vector2(142, 146), VilaPecas.PAPEL)
+		var b := VilaPecas.cartao(Vector2(142, 142), VilaPecas.PAPEL)
 		b.add_child(VilaPecas.cheio(VilaPecas.item(x.id, 100, "× %d" % x.tem), Vector4(20, 10, 20, 26)))
 		b.modulate.a = 1.0 if x.tem > 0 else 0.7
 		if x.posto > 0:                         # quantos destes ja estao na mesa
@@ -93,7 +95,7 @@ func escolher(id: String) -> void:
 	_diz.text = x.get("diz", "")
 	if casas.has(id):
 		VilaPecas.pintar_cartao(casas[id], VilaPecas.MEL, 26, Estilo.CORAL)
-		_foto.add_child(VilaPecas.cheio(Estilo.icone(id, 76)))
+		_foto.add_child(VilaPecas.cheio(Estilo.icone(id, 64)))
 	for k: StringName in botoes:
 		var pode: bool = x.get("posto", 0) > 0 if k == &"tirar" else x.get("tem", 0) > 0
 		VilaPecas.acender(botoes[k], pode, Estilo.CREME if k == &"tirar" else Estilo.VERDE)

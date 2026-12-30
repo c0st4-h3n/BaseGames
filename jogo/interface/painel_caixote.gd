@@ -7,6 +7,7 @@ const ABAS := [[&"vender", "Vender", "moeda", "f2b632"], [&"sementes", "Sementes
 const CARTAO := Vector2(146, 156)
 const LADO := 330.0                             ## a coluna da direita, na aba de vender
 const POR_QUADRO := 7                           ## cartoes montados por quadro: abre na hora, e o resto chega atras
+const FEITOS: Array[String] = ["vila", "obra"]  ## o que os vizinhos fazem e o que sai do chao: so se vende por querer
 const CONTA := 0.12                             ## segundos entre duas contas do total, enquanto o dedo vende
 
 var _segura := FazendaSegurar.new("moeda")
@@ -121,7 +122,8 @@ func _fazer_vender(p: Control) -> void:
 	_rola = VilaPecas.rolagem(_grade)
 	_grade.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	fundo.add_child(_rola)
-	fundo.resized.connect(func() -> void: _grade.columns = maxi(1, int((fundo.size.x - 10.0) / (CARTAO.x + 10.0))))
+	# pela pagina, e nao pelo fundo: o fundo estica com os cartoes, e a conta nunca mais diminuia quando o recorte da camera chegava depois
+	p.resized.connect(func() -> void: _grade.columns = maxi(1, int((p.size.x - LADO - 18.0 - 10.0) / (CARTAO.x + 10.0))))
 	_vazio = VilaPecas.coluna(4, BoxContainer.ALIGNMENT_CENTER)
 	var i := Estilo.icone("caixote", 210)
 	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -184,7 +186,7 @@ func _cartao(id: String) -> void:
 		vale.add_child(Estilo.icone("moeda", 34))
 		vale.add_child(Estilo.rotulo(milhar(item.venda), 28))
 	else:
-		vale.add_child(Estilo.rotulo("não se vende", 20, Estilo.CLARO))
+		vale.add_child(Estilo.rotulo("não vende", 24, Estilo.CLARO))
 	b.add_child(vale)
 	vale.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	vale.offset_top = -50
@@ -239,7 +241,7 @@ func _quem_pediu(id: String) -> Array[Dictionary]:
 
 
 func _especial(id: String) -> bool:
-	return mundo.ajustes.itens()[id].grupo == "vila" or not _quem_pediu(id).is_empty() or not _quem_ama(id).is_empty()
+	return mundo.ajustes.itens()[id].grupo in FEITOS or not _quem_pediu(id).is_empty() or not _quem_ama(id).is_empty()
 
 
 ## Falso para o dedo parado: acabou, ou chegou no que esta guardado para alguem.
@@ -261,7 +263,7 @@ func _vender_um(quantos: int, id: String) -> bool:
 		VilaPecas.pular(b, 1.06)
 		return false
 	if _segura.segurando():
-		var pode := tem - mundo.reserva(id) if item.grupo != "vila" else tem
+		var pode := tem - mundo.reserva(id) if item.grupo not in FEITOS else tem
 		quantos = mini(quantos, pode)
 		if quantos <= 0:
 			VilaPecas.negar(b)
@@ -323,7 +325,7 @@ func _contar_item(id: String, so_numero := false) -> void:
 		_bandeja.add_child(VilaPecas.ao_meio(VilaPecas.texto("Toque para vender um.\nSegure para vender vários.", 26, Estilo.TINTA, LADO - 40)))
 		_por_legenda("pedido", "alguém pediu")
 		_por_legenda("amado", "alguém ama")
-		_bandeja.add_child(VilaPecas.ao_meio(VilaPecas.texto("A sobra é o que ninguém vai usar: nem máquina, nem pesquisa, nem pedido.", 22, Estilo.CLARO, LADO - 40)))
+		_bandeja.add_child(VilaPecas.ao_meio(VilaPecas.texto("A sobra é o que ninguém pediu nem vai usar.", 24, Estilo.CLARO, LADO - 40)))
 		return
 	_bandeja.add_theme_constant_override(&"separation", 4)
 	var item: Item = mundo.ajustes.itens()[id]
@@ -334,7 +336,7 @@ func _contar_item(id: String, so_numero := false) -> void:
 	var nome := VilaPecas.coluna(-6, BoxContainer.ALIGNMENT_CENTER)
 	cima.add_child(nome)
 	nome.add_child(VilaPecas.texto(item.nome, 28, Estilo.TINTA, LADO - 146))
-	var quantos := Estilo.rotulo(_quantos(id), 23, Estilo.CLARO)
+	var quantos := Estilo.rotulo(_quantos(id), 24, Estilo.CLARO)
 	quantos.name = "N"
 	nome.add_child(quantos)
 	var linhas := 2 if avisa else 3             # o que cabe sem apertar
@@ -353,6 +355,13 @@ func _contar_item(id: String, so_numero := false) -> void:
 		for x in vira.slice(0, 4):
 			l.add_child(Estilo.icone(x, 50))
 		_bandeja.add_child(l)
+	elif item.grupo in FEITOS and linhas > 0:   # nao vira nada na maquina: mostra o que se faz com isto
+		var l := VilaPecas.linha(6, BoxContainer.ALIGNMENT_CENTER)
+		for x in VilaPecas.usos(mundo.ajustes, id, 4):
+			l.add_child(Estilo.icone(VilaPecas.figura_do_uso(x), 56))
+		if l.get_child_count() > 0:
+			_bandeja.add_child(VilaPecas.ao_meio(Estilo.rotulo("serve para", 24, Estilo.CLARO)))
+			_bandeja.add_child(l)
 	if avisa:
 		_bandeja.add_child(VilaPecas.ao_meio(VilaPecas.texto("Isto não se vende." if item.venda <= 0 else "Quer vender mesmo?\nToque de novo.", 24, Estilo.CORAL.darkened(0.15), LADO - 40)))
 
@@ -574,7 +583,7 @@ func _atualizar_terra() -> void:
 	var falta_abrir := e.terra - abertos
 	var acabou := mundo.lote() == 0
 	_terra_nota.text = ("Falta abrir %d com a enxada." % falta_abrir if falta_abrir > 0 else "Todos abertos.") if not acabou else \
-		("A roça está do maior tamanho!" if e.terra >= todos else "Para ter mais, reviva uma terra seca.")
+		("A roça está do maior tamanho!" if e.terra >= todos else "Para ter mais, abra uma terra nova com o Mestre João.")
 	_terra.visible = not acabou
 	VilaPecas.dizer(_terra, "+%d por %s" % [mundo.lote(), milhar(mundo.preco_da_terra())])
 	VilaPecas.acender(_terra, mundo.pode_comprar_terra(), Estilo.VERDE)

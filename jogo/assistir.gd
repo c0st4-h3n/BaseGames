@@ -23,7 +23,7 @@ const RUA := 18.0                               ## metros de um lado ao outro da
 const RUA_LARGA := 22.0                         ## o mesmo, com o Grandao por perto
 const ESPERA_DO_TOQUE := 0.5                    ## segundos em que um toque adiantado ainda vale
 const TREME := 0.075                            ## metros que a camera sai do lugar no maior tremor
-const JUNTA := deg_to_rad(40.0)                 ## dois bichos no mesmo rumo viram uma seta so
+const JUNTA := deg_to_rad(40.0)                 ## dois Ressecados no mesmo rumo viram uma seta so
 
 var painel := PainelAssistir.new()
 var invasao := Invasao.new()

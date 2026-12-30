@@ -2,6 +2,7 @@ class_name PainelMaquina
 extends FazendaFolha
 ## O que esta maquina sabe fazer. De um lado, ela e o que esta fazendo; do outro, um cartao por receita: o que entra,
 ## o que sai, quanto vale e quanto demora. Tocar num cartao fixa a receita; "Faz de tudo" solta.
+## A granja, a leiteria e a fiacao nao tem receita: a mesma tela mostra o dia da familia que trabalha ali (VilaTrabalho).
 ## A principal abre com `abrir({q = <quadrado da obra>})`. O jogo para enquanto isso: so muda o que a pessoa muda aqui.
 
 const LADO := 300.0
@@ -20,6 +21,9 @@ var _rola: ScrollContainer
 var _cartoes: Dictionary[String, Dictionary] = {} ## chave da receita -> {botao, tem, alfinete}
 var _falta: Array[Receita] = []
 var _aviso: Label
+var trabalho := VilaTrabalho.new()              ## no lugar das receitas, quando quem faz e uma familia
+var _familia: Button
+var _maquina: Control                           ## tudo que e so de maquina
 
 
 func montar(de: Mundo) -> void:
@@ -29,7 +33,11 @@ func montar(de: Mundo) -> void:
 	moedas.hide()
 	_aviso = Estilo.rotulo("", 26, Estilo.CLARO)
 	cabeca.add_child(_aviso)
+	trabalho.montar(de)
+	trabalho.pediu.connect(ir)
+	corpo.add_child(VilaPecas.cheio(trabalho))
 	var l := VilaPecas.linha(20)
+	_maquina = l
 	corpo.add_child(VilaPecas.cheio(l))
 	var esq := VilaPecas.coluna(12)
 	esq.custom_minimum_size.x = LADO
@@ -47,7 +55,7 @@ func montar(de: Mundo) -> void:
 	v.add_child(_estado)
 	_dentro.custom_minimum_size.y = 62
 	v.add_child(_dentro)
-	_pegar = VilaPecas.botao("Pegar", "pegar", Estilo.VERDE, int(LADO), 32)
+	_pegar = VilaPecas.botao("Pegar", "mochila", Estilo.VERDE, int(LADO), 32)
 	_pegar.pressed.connect(_ao_pegar)
 	esq.add_child(_pegar)
 	_por = VilaPecas.botao("Pôr", "abastecer", Estilo.VERDE, int(LADO), 32)
@@ -60,6 +68,9 @@ func montar(de: Mundo) -> void:
 	t.add_child(Estilo.rotulo("Faz de tudo", 30))
 	_tudo.pressed.connect(_escolher.bind(""))
 	cabeca.add_child(_tudo)
+	_familia = VilaPecas.botao("Ver a família", "familia", VilaPecas.MEL, 320, 32)
+	_familia.pressed.connect(func() -> void: ir(&"tela", {qual = &"caderno", aba = &"vizinhos", id = mundo.vila.da_especie(mundo.producao.trabalho(_obra())) + "/familia"}))
+	cabeca.add_child(_familia)
 	_rola = VilaPecas.rolagem(_lista)
 	l.add_child(_rola)
 
@@ -75,9 +86,18 @@ func abrir(d := {}) -> void:
 	titulo.text = c.nome
 	figura.texture = Acervo.figura(o.id)
 	super(d)
-	set_process(true)
 	VilaPecas.esvaziar(_lista)
 	_cartoes.clear()
+	var de_familia := mundo.producao.trabalho(o) != ""
+	trabalho.visible = de_familia
+	_maquina.visible = not de_familia
+	_tudo.visible = not de_familia
+	_familia.visible = de_familia and mundo.vila.chegou(mundo.vila.da_especie(mundo.producao.trabalho(o)))
+	_aviso.text = ""
+	if de_familia:
+		_atualizar()
+		return
+	set_process(true)
 	_rola.scroll_vertical = 0
 	# as que a pessoa ja sabe primeiro, na ordem em que valem mais; as que faltam aprender no fim
 	var sei: Array[Receita] = []
@@ -93,6 +113,7 @@ func abrir(d := {}) -> void:
 func limpar() -> void:
 	super()
 	_falta.clear()
+	trabalho.limpar()
 
 
 func ao_mudar() -> void:
@@ -149,9 +170,9 @@ func _cartao(r: Receita) -> void:
 	l.add_child(sai)
 	if sabe:
 		var v := VilaPecas.coluna(-4, BoxContainer.ALIGNMENT_CENTER)
-		v.custom_minimum_size.x = 122
+		v.custom_minimum_size.x = 126
 		l.add_child(v)
-		var nome := VilaPecas.texto(mundo.ajustes.itens()[r.sai].nome, 22, Estilo.TINTA, 122)
+		var nome := VilaPecas.texto(mundo.ajustes.itens()[r.sai].nome, 24, Estilo.TINTA, 126)
 		nome.max_lines_visible = 2
 		nome.add_theme_constant_override(&"line_spacing", -9)
 		v.add_child(nome)
@@ -186,7 +207,7 @@ func _quem_ensina(r: Receita) -> Control:
 	l.add_child(v)
 	if chegou:
 		var c := VilaPecas.linha(2)
-		c.add_child(Estilo.rotulo("nível %d" % r.nivel, 23, Estilo.CLARO))
+		c.add_child(Estilo.rotulo("nível %d" % r.nivel, 24, Estilo.CLARO))
 		v.add_child(c)
 		var cora := VilaPecas.linha(0)
 		for i in r.nivel:
@@ -195,7 +216,7 @@ func _quem_ensina(r: Receita) -> Control:
 			cora.add_child(x)
 		v.add_child(cora)
 	else:
-		v.add_child(VilaPecas.texto("ainda vai chegar", 20, Estilo.CLARO, 78))
+		v.add_child(VilaPecas.texto("vai chegar", 24, Estilo.CLARO, 78))
 	return l
 
 
@@ -265,6 +286,15 @@ func _tem_na_mochila(r: Receita) -> bool:
 
 func _ao_pegar() -> void:
 	var saida: Dictionary = _obra().get("saida", {}).duplicate()
+	if trabalho.visible:
+		var de := trabalho.onde_sai()
+		var para := trabalho.pegar.get_global_rect().get_center() + Vector2(0, 200)
+		if mundo.pegar(_q) <= 0:
+			VilaPecas.negar(trabalho.pegar)
+			return
+		for id: String in saida:
+			VilaPecas.voar(voo, id, de, para, mini(saida[id], 4), 96)
+		return
 	if mundo.pegar(_q) <= 0:
 		VilaPecas.negar(_pegar)
 		return
@@ -277,6 +307,9 @@ func _ao_pegar() -> void:
 func _atualizar() -> void:
 	var o := _obra()
 	if o.is_empty() or not mundo.producao.e_maquina(o):
+		return
+	if mundo.producao.trabalho(o) != "":
+		trabalho.mostrar(o, _ao_pegar)
 		return
 	var so: String = o.get("so", "")
 	for k in _cartoes:
@@ -321,18 +354,12 @@ func _mostrar_agora(o: Dictionary) -> void:
 	var f := Estilo.icone(sai if sai != "" else o.id, 100)
 	f.modulate.a = 1.0 if sai != "" else 0.45
 	_agora.add_child(VilaPecas.cheio(f, Vector4.ONE * 24))
-	var especie := mundo.producao.trabalho(o)
-	var dobra := especie != "" and mundo.dia_de_cancao()
-	if dobra:
-		_agora.add_child(VilaPecas.ficha("×2", 32, Color.WHITE, Estilo.CORAL))
 	if o.rachada:
 		_estado.text = "Precisa de conserto"
 	elif r != null:
 		_estado.text = "%s, faltam %d s" % [mundo.ajustes.itens()[r.sai].nome, ceili(float(o.falta) / Relogio.PASSOS_POR_SEGUNDO)]
 	elif sai != "":
 		_estado.text = "Pronto!"
-	elif especie != "":
-		_estado.text = "Hoje ainda saem %d" % o.cota if mundo.vila.por_dia(especie) > 0 else "Esperando %s" % mundo.quem(mundo.vila.da_especie(especie))
 	else:
 		_estado.text = "Esperando ingrediente"
 	for id: String in o.entrada:
