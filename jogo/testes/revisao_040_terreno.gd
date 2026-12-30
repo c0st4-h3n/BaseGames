@@ -77,3 +77,40 @@ func teste_a_queda_nao_fica_para_amanha() -> void:
 	_igual(m.relogio.dia, dia + 1, "dormiu")
 	_certo(not jogo.golpe.caindo() and jogo.golpe.tocos() == 0, "de manhã não sobra árvore no ar nem toco")
 	_fechar()
+
+
+## O Joao tira a ultima arvore bem quando a pessoa passa pela porta: a festa espera ela sair. Comecando no meio do passo, os dois travavam.
+func teste_a_festa_espera_quem_passa_pela_porta() -> void:
+	for quando: int in [0, 6, 14, 24, 34, 50]:
+		await _abrir()
+		var m: Mundo = jogo.mundo
+		m.com_ataques = false
+		E.morar(m, ["joao"], 0)
+		E.dar(m, {"madeira": 200, "pedra": 200, "tijolo": 50}, 90000)
+		_certo(m.chamar("sul"), "o João começou o sul")
+		while m.objetos.contagem("sul")[0] > 1:
+			var j := m.objetos.proximo("sul")
+			m.objetos.tirar(j)
+			jogo.golpe.sumir(j)
+		jogo.heroi.levar(jogo._lugar_porta)
+		await _quadros(4)
+		jogo.por_dentro.entrar(jogo.heroi)
+		await _quadros(quando)
+		m._joao_derrubou(m.objetos.proximo("sul"))
+		_certo(m.terras.vivas.has("sul"), "a terra reviveu")
+		await _quadros(400)
+		if jogo.por_dentro.aberto:
+			_certo(not jogo.cenario.festejando(), "%d quadros depois de abrir a porta: dentro de casa a festa espera" % quando)
+			var antes: Vector2 = jogo.heroi.lugar()
+			_empurrar(Vector2.UP)
+			await _quadros(30)
+			_empurrar(Vector2.ZERO)
+			_certo(jogo.heroi.lugar().distance_to(antes) > 0.3, "%d quadros: a pessoa anda pela casa" % quando)
+			jogo.por_dentro.sair()
+		for i in 900:
+			await _quadros(1)
+			if jogo.cenario.vivas.has("sul") and not jogo.cenario.festejando() and not jogo.por_dentro.aberto:
+				break
+		_certo(jogo.cenario.vivas.has("sul") and not jogo.cenario.festejando() and not jogo.por_dentro.aberto, "%d quadros: e na saída a festa acontece" % quando)
+		_fechar()
+		await _quadros(3)

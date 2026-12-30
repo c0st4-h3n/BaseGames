@@ -269,8 +269,8 @@ func _process(delta: float) -> void:
 	var agora := Time.get_ticks_usec()
 	relatorio.quadro((agora - _antes) / 1000.0)
 	_antes = agora
-	# a festa espera a pessoa estar olhando: tela fechada, acordada, fora de casa e com a ultima arvore ja no chao
-	if not _por_festejar.is_empty() and not _com_painel() and not _dormindo and not por_dentro.aberto and not cenario.festejando() and not golpe.caindo() and not heroi.ocupado():
+	# a festa espera a pessoa estar olhando: tela fechada, acordada, fora de casa (e fora da porta) e com a ultima arvore ja no chao
+	if not _por_festejar.is_empty() and not _com_painel() and not _dormindo and not por_dentro.aberto and not por_dentro.passando() and not cenario.festejando() and not golpe.caindo() and not heroi.ocupado():
 		cenario.reviver_com_festa(_por_festejar.pop_front())
 		hud.mostrar_controles(false)
 	var solto := not _dormindo and not _fora and not _com_painel() and not cenario.festejando()
