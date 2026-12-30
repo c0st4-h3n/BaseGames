@@ -561,8 +561,9 @@ func _festejou(id: String) -> void:
 	_por_lugar(false)
 	var q := Grade.quadrado(heroi.lugar())      # nasceu uma arvore ou um lago bem ali, ou em volta: volta para onde da para ir a pe
 	var fora := mundo.saida(q)
-	if fora != Grade.NADA and (cenario.dentro(heroi.lugar()) or (fora - q).length() > 1.5):
-		heroi.levar(Grade.centro(fora) if fora != q else heroi.lugar())
+	if fora != Grade.NADA and (cenario.dentro(heroi.lugar()) or (fora - q).length() > 1.5 or cenario.dentro(Grade.centro(fora))):
+		# o meio de um quadrado vazio: na beirada do lago sobra um cantinho do tamanho dela, sem saida
+		heroi.levar(cenario.vaga(Grade.centro(fora) if fora != q else heroi.lugar()))
 	_dizer(_primeira("terra", mundo.vila.narrar("terra", id)))
 	if _por_festejar.is_empty() and not _com_painel() and not _dormindo:
 		hud.mostrar_controles(true)
