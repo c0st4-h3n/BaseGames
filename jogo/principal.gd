@@ -559,6 +559,7 @@ func _olhar_o_vento() -> void:
 ## A terra acabou de reviver: a camera voltou, e a pessoa tambem.
 func _festejou(id: String) -> void:
 	_por_lugar(false)
+	sinais.mostrar(mundo.sinal(), mundo)        # eles agora entram pela beirada nova
 	var q := Grade.quadrado(heroi.lugar())      # nasceu uma arvore ou um lago bem ali, ou em volta: volta para onde da para ir a pe
 	var fora := mundo.saida(q)
 	if fora != Grade.NADA and (cenario.dentro(heroi.lugar()) or (fora - q).length() > 1.5 or cenario.dentro(Grade.centro(fora))):
@@ -575,6 +576,7 @@ func _sem_festa() -> void:
 		cenario.reviver(id)
 	_por_festejar.clear()
 	_por_lugar(false)
+	sinais.mostrar(mundo.sinal(), mundo)
 
 
 ## Abastecer, pegar, consertar e guardar: tudo de uma vez, num gesto so.

@@ -152,3 +152,44 @@ func teste_o_voltar_no_meio_da_festa() -> void:
 	await _quadros(3)
 	_certo(not jogo.cenario.festejando() and jogo.hud._acao.is_visible_in_tree(), "a festa acaba e os botões voltam")
 	_fechar()
+
+
+## A terra revive no dia do ataque: eles passam a entrar pela beirada nova, e as pegadas mudam para la na mesma hora.
+func teste_as_pegadas_vao_para_a_beirada_nova() -> void:
+	for pressa: bool in [false, true]:          # vendo a festa, ou abrindo o Construir antes dela
+		await _abrir()
+		var m: Mundo = jogo.mundo
+		m.com_ataques = true
+		var lado := -1
+		for d in range(4, 200):
+			var o := Ataque.do_dia(m.semente, d)
+			if not o.is_empty() and (o.lados as Array).size() == 1 and Terras.VIZINHA[o.lados[0]] == "sul":
+				m.relogio.dia = d
+				lado = o.lados[0]
+				break
+		_certo(lado >= 0, "um dia em que eles vêm só do sul")
+		jogo._avisar_ataque()
+		_igual(m.sinal().get("quando"), "hoje", "é hoje")
+		var antes := _onde_pisaram()
+		_certo(antes != Vector2.ZERO, "tem pegada na beirada")
+		m.terras.vivas["sul"] = true
+		m.fato.emit(&"reviveu", {terra = "sul"})
+		if pressa:
+			jogo._sem_festa()
+		for i in 900:
+			await _quadros(1)
+			if jogo.cenario.vivas.has("sul") and not jogo.cenario.festejando():
+				break
+		var agora := _onde_pisaram()
+		var vao := Rect2(Mapa.vao(lado, m.terras)).get_center() - Vector2(Grade.FAZENDA) * 0.5
+		_certo(agora.distance_to(vao) < antes.distance_to(vao) - 5.0, "as pegadas estavam em %s, eles entram por %s, e agora elas estão em %s" % [antes, vao, agora])
+		_fechar()
+		await _quadros(3)
+
+
+func _onde_pisaram() -> Vector2:
+	var c: Array = jogo.sinais._pegadas.copias("Pegada")
+	var soma := Vector2.ZERO
+	for x: Array in c:
+		soma += Vector2(x[0].origin.x, x[0].origin.z)
+	return soma / maxf(c.size(), 1.0)
