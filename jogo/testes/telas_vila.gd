@@ -245,7 +245,7 @@ func teste_o_que_cada_um_oferece() -> void:
 	await _quadros(4)
 	_certo(_mesa().visible and not c.visible, "Capitu leva a mesa")
 	jogo._fechar_paineis()
-	_certo(m.vila.presentes().size() == 12, "ninguem foi embora")
+	_certo(m.vila.presentes().size() == E.TODOS.size(), "ninguem foi embora")
 	_fechar()
 
 
@@ -423,10 +423,11 @@ func teste_previsao_igual_a_noite() -> void:
 	var ajudou := 0
 	for id in vai:
 		_igual([m.vila.estado[id].comeu, m.vila.estado[id].amou], [vai[id].comeu, vai[id].amou], id)
-		_igual(m.vila.banca.get(m.ajustes.morador(id).produz, 0), vai[id].rende, "o que %s deixa" % id)
+		var e := m.ajustes.morador(id).especie
+		_igual(m.vila.banca.get(m.ajustes.morador(id).produz, 0) if e == "" else m.vila.por_dia(e), vai[id].rende, "o que %s deixa" % id)
 		jantaram += 1 if vai[id].comeu else 0
 		ajudou += 1 if vai[id].ajudou != "" else 0
-	_certo(jantaram > 0 and jantaram < 12, "uns jantam, outros nao: %d" % jantaram)
+	_certo(jantaram > 0 and jantaram < E.TODOS.size(), "uns jantam, outros nao: %d" % jantaram)
 	_certo(ajudou > 0, "quem tem de sobra ajuda outro")
 	_fechar()
 

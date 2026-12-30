@@ -281,7 +281,8 @@ static func maquina(jogo: Node) -> PainelMaquina:
 static func dezesseis(m: Mundo, nivel := 2) -> void:
 	Vila_.cheia(m, nivel)
 	for id: String in ["joao", "galinha", "vaca", "ovelha"]:
-		Vila_._por(m, "casa_" + id)
+		if not m.vila.estado.has(id):
+			Vila_._por(m, "casa_" + id)
 		m.vila.estado[id] = Vila._novo(20)
 		m.vila.estado[id].merge({conheceu = true, pontos = Vila.PONTOS[nivel], carta = nivel}, true)
 		m.vila.niveis[id] = nivel

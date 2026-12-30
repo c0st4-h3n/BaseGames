@@ -11,11 +11,14 @@ const FAZ := {&"esperar": "esperando você", &"visitar": "querendo falar com voc
 	&"olhar_agua": "olhando a água", &"cochilar": "cochilando", &"jantar": "jantando", &"janela": "na janela", &"descansar": "descansando"}
 const LUGAR := {&"casa": "Em casa", &"oficio": "No serviço", &"praca": "Na praça", &"passeio": "Passeando", &"dentro": "Dentro de casa", &"portao": "No portão"}
 
+const ALTO := 300.0                             ## o cartao de um vizinho nao passa disto
+
 var casas: Dictionary[String, Button] = {}
 var aberto := ""
 var familia := VilaFamilia.new()
 var folhas: Dictionary[StringName, Button] = {} ## amizade e familia, em cima, para quem tem as duas
 var _na_familia := false
+var _grade: GridContainer                       ## os dezesseis
 
 
 func montar(de: Mundo, livro: PainelCaderno) -> void:
@@ -34,6 +37,8 @@ func abrir_em(id: String) -> void:
 func _notification(o_que: int) -> void:
 	if o_que == NOTIFICATION_PREDELETE and is_instance_valid(familia) and familia.get_parent() == null:
 		familia.free()
+	elif o_que == NOTIFICATION_RESIZED:
+		_centrar()
 
 
 func encher() -> void:
@@ -63,11 +68,21 @@ func limpar() -> void:
 	folhas.clear()
 
 
+## Na folha alta do tablet o cartao nao vira uma tripa: para de crescer e as duas fileiras ficam no meio.
+func _centrar() -> void:
+	if is_instance_valid(_grade):
+		var sobra := maxf(0.0, (size.y - ALTO * 2.0 - 8.0) * 0.5)
+		_grade.offset_top = sobra
+		_grade.offset_bottom = -sobra
+
+
 func _todos() -> void:
 	var vila := mundo.vila
 	titulo("Vizinhos", "%d de %d já %s aqui" % [vila.presentes().size(), mundo.ajustes.moradores.size(), "mora" if vila.presentes().size() == 1 else "moram"])
 	var g := VilaPecas.grade(8, 8)              # duas fileiras de oito: os dezesseis de uma vez, sem rolar
 	add_child(VilaPecas.cheio(g))
+	_grade = g
+	_centrar()
 	var proximo := true
 	for m in mundo.ajustes.moradores:
 		var mora := vila.chegou(m.id)
