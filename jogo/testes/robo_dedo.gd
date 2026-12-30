@@ -634,6 +634,7 @@ func _largar_botao() -> void:
 
 ## Toca no botao grande e espera o gesto acabar.
 func _agir() -> bool:
+	await _festa_no_meio()
 	if not jogo.hud._acao.is_visible_in_tree():
 		return _falhou("o botão grande não está na tela")
 	await _toque(jogo.hud._acao.get_global_rect().get_center())
@@ -650,6 +651,8 @@ func _usar(onde: Vector2, nomes: String, aperta := true) -> bool:
 		await _ir_ate(onde, 0.3, diz)
 	if not diz.call():
 		await _virar(onde)
+	if not diz.call() and await _festa_no_meio():
+		return await _usar(onde, nomes, aperta)
 	if not diz.call():
 		return _falhou("cheguei em %s e o botão diz \"%s\", não \"%s\"" % [onde, _botao_grande(), nomes])
 	return await _agir() if aperta else true
@@ -1032,6 +1035,8 @@ func _na_obra(o: Dictionary, nomes: String, aperta := true) -> bool:
 		if not diz.call() and _pisa(p):
 			await _ir_ate(p, 0.2, diz)
 			await _virar(meio)
+	if not diz.call() and await _festa_no_meio():
+		return await _na_obra(o, nomes, aperta)
 	if not diz.call():
 		return _falhou("perto de %s o botão diz \"%s\", não \"%s\"" % [o.id, _botao_grande(), nomes])
 	return await _agir() if aperta else true
@@ -1656,6 +1661,15 @@ func _ver_a_festa() -> bool:
 	if not await _ate(func() -> bool: return jogo.cenario.festejando(), 400):
 		return _falhou("a terra reviveu e a festa não veio")
 	return await _ate(func() -> bool: return not jogo.cenario.festejando(), 900)
+
+
+## Uma terra reviveu bem agora: os botoes somem, e quem joga assiste. Diz se teve festa.
+func _festa_no_meio() -> bool:
+	if not jogo.cenario.festejando():
+		return false
+	await _ate(func() -> bool: return not jogo.cenario.festejando(), 900)
+	await _quadros(3)
+	return true
 
 
 func _fechar_leitura() -> void:
