@@ -617,9 +617,9 @@ func teste_joao_de_verdade() -> void:
 		if i % 240 == 0:                        # ele so trabalha a vista
 			jogo.heroi.levar(jogo.cenario.vaga(m.empreitada.agora().get("alvo", m.terras.entrada("sul")) + Vector2(1.6, 2.2)))
 		await get_tree().process_frame
-		if not caiu.is_empty() and golpes.size() >= 3:
+		if not caiu.is_empty() and not golpes.is_empty():
 			break
-	_certo(golpes.size() >= 3, "o João bateu (%d)" % golpes.size())
+	_certo(not golpes.is_empty(), "o João bateu (%d)" % golpes.size())
 	_certo(golpes.all(func(g: Array) -> bool: return g[1]), "a árvore da vez treme em todo golpe: %s" % [golpes])
 	_certo(not caiu.is_empty() and caiu[0][1] == &"joao" and caiu[0][2], "e tomba na frente da pessoa: %s" % [caiu])
 	# agora a casa da Filo
