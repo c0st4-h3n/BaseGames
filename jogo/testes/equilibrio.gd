@@ -329,7 +329,7 @@ func teste_tres_anos() -> void:
 	_certo(_seguidos(r.ganho, func(x: int) -> bool: return x == 0) <= 4, "nunca trava")
 	var perto: int = r.falta.filter(func(x: float) -> bool: return x <= 3.0).size()
 	_certo(perto >= 0.85 * r.falta.size(), "o proximo desejo a ate 3 dias: %d de %d dias" % [perto, r.falta.size()])
-	_certo(r.falta.slice(0, -7).max() < INF, "sempre ha um proximo desejo, ate a ultima semana: %d" % r.falta.find(INF))
+	_certo(r.falta.max() < INF, "sempre ha um proximo desejo: %d" % r.falta.find(INF))
 	var renda := _soma(r.ganho.slice(-28)) / 28.0
 	_certo(r.moedas.max() <= 12.0 * renda, "o maior monte de moedas, %d, vale mais de doze dias de %.0f" % [r.moedas.max(), renda])
 	_certo(renda <= 3.0 * _soma(r.ganho.slice(28, 56)) / 28.0, "a renda nao dispara: %.0f" % renda)
