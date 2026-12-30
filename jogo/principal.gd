@@ -3,24 +3,30 @@ extends Node3D
 
 const PRIMEIROS: Array[Vector2i] = [            ## os canteiros que ja vem com repolho no ponto
 	Vector2i(17, 12), Vector2i(18, 12), Vector2i(19, 12), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13)]
-const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar", &"caixote": "Caixote", &"dormir": "Dormir",
+const NOMES := {Mira.COLHER: "Colher", Mira.REGAR: "Regar", Mira.PLANTAR: "Plantar", Mira.ABRIR: "Abrir", Mira.FECHAR: "Tapar",
+	Mira.CORTAR: "Cortar", Mira.QUEBRAR: "Quebrar", Mira.MARCAR: "Pedir ao João", &"caixote": "Caixote", &"dormir": "Dormir",
 	&"guardar": "Guardar", &"laboratorio": "Pesquisar", &"abastecer": "Abastecer", &"pegar": "Pegar", &"consertar": "Consertar",
-	&"conversar": "Conversar", &"presentear": "Presente", &"mesa": "Mesa", &"banca": "Banca", &"carinho": "Carinho", &"entrar": "Entrar", &"sair": "Sair",
+	&"conversar": "Conversar", &"presentear": "Presente", &"mesa": "Mesa", &"banca": "Banca", &"catavento": "Olhar", &"entrar": "Entrar", &"sair": "Sair",
 	&"vestir": "Vestir", &"arrumar": "Arrumar", &"receitas": "Receitas"}
 const ANIMACAO := {Mira.COLHER: &"colher", Mira.REGAR: &"regar", Mira.PLANTAR: &"plantar", Mira.ABRIR: &"cavar", Mira.FECHAR: &"cavar"}
 const NA_MAO := {Mira.COLHER: "", Mira.REGAR: "Regador", Mira.PLANTAR: "Saquinho", Mira.ABRIR: "Enxada", Mira.FECHAR: "Enxada"}
-const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abastecer", &"pegar", &"consertar", Mira.FECHAR,
-	&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair", &"receitas", &"usar"] ## segurar nao repete
+const BATER := {Mira.CORTAR: ["Machado", 0.73], Mira.QUEBRAR: ["Picareta", 0.65]} ## a ferramenta e a quantos metros na frente ela bate
+const CRAVA := 1                                ## poses a mais com a ferramenta presa no alvo
+const DE_UM_TOQUE := [&"caixote", &"dormir", &"guardar", &"laboratorio", &"abastecer", &"pegar", &"consertar", Mira.FECHAR, Mira.MARCAR,
+	&"conversar", &"mesa", &"banca", &"catavento", &"vestir", &"arrumar", &"sair", &"receitas", &"usar"] ## segurar nao repete
 const SONS := {&"vendeu": "moeda", &"comprou": "comprar", &"comprou_terra": "comprar", &"comprou_peca": "comprar", &"pesquisou": "pesquisa", &"construiu": "construir",
 	&"moveu": "construir", &"retirou": "remover", &"girou": "girar", &"abasteceu": "abastecer", &"guardou": "abastecer", &"pegou": "pegar", &"consertou": "construir",
 	&"abriu": "cavar", &"fechou": "tapar", &"plantou": "plantar", &"regou": "regar", &"colheu": "colher",
 	&"chegou": "conquista", &"no_portao": "morador_chegou", &"conversou": "coracao", &"subiu": "subiu_nivel", &"presenteou": "presente", &"pedido_feito": "pedido_feito",
 	&"aceitou_encomenda": "selo", &"encomenda_feita": "pedido_feito", &"pos_na_mesa": "mesa", &"pegou_da_banca": "banca", &"comprou_na_loja": "comprar", &"levou_na_festa": "mesa",
-	&"festa_ganha": "bater_palma", &"leu_carta": "carta", &"segredo": "conquista", &"pintou": "tingir", &"carinho": "carinho"}
+	&"festa_ganha": "bater_palma", &"leu_carta": "carta", &"segredo": "conquista", &"pintou": "tingir",
+	&"chamou": "assobio_joao", &"marcou": "selo", &"aumentou": "comprar", &"cresceu": "casa_cresce"}
 const ESTACOES := ["primavera", "verao", "outono", "inverno"]
 const PERTO := 1.25                             ## metros ate o caixote ou a porta
-const PERTO_DA_VACA := 1.9                      ## metros ate o meio dela, que e comprida
+const PERTO_DO_CATAVENTO := 1.3
 const PERTO_DA_OBRA := 0.85                     ## metros ate a beirada de uma maquina
+const OUVE_PRONTO := 9.0                        ## metros em que se ouve uma maquina, ou uma familia, acabar
+const DESCANSO := {true: 20.0, false: 3.0}      ## segundos ate o proximo aviso igual: a familia bota ate 24 por dia
 const ESPERA := 0.5                             ## segundos entre mudar alguma coisa e gravar
 
 var ajustes: Ajustes = load("res://dados/ajustes.tres")
@@ -34,7 +40,7 @@ var mundo: Mundo
 var cenario := Cenario.new()
 var ambiente := Ambiente.new()
 var heroi := Personagem.new()
-var vaca := Vaca.new()
+var catavento := Catavento.new()
 var roca := Roca.new()
 var efeitos := Efeitos.new()
 var hud := Hud.new()
@@ -47,12 +53,16 @@ var construir := Construir.new()
 var assistir := Assistir.new()
 var manha := PainelManha.new()
 var sinais := Sinais.new()
+var golpe := TerrenoGolpe.new()                 ## arvore, pedra e moita apanhando e caindo
+var obra := TerrenoObra.new()                   ## a terra em que o Joao trabalha
 
 var na_mao := "repolho"                         ## enxada ou qual semente
 var _mira := {acao = Mira.NADA, q = Vector2i.ZERO}
 var _segurando := false                         ## o dedo esta no botao de acao
 var _pedido := false                            ## um toque que ainda nao virou acao
 var _cavando := false                           ## comecou cavando: segurar continua cavando
+var _ouviu: Dictionary[String, float] = {}      ## maquina -> de quando em diante o aviso de pronto toca de novo
+var _batendo := Grade.NADA                      ## em que esta batendo: segurar continua nele ate cair, e depois no proximo
 var _vendeu := false                            ## comemora quando fechar o caixote
 var _dormindo := false
 var _dedo := false                              ## tocou ou arrastou neste quadro
@@ -72,8 +82,9 @@ var telas: Dictionary[StringName, Painel] = {   ## as telas da V1: todas iguais 
 	&"conversa": PainelConversa.new(), &"mesa": PainelMesa.new(), &"caderno": PainelCaderno.new(), &"criar": PainelCriar.new(), &"maquina": PainelMaquina.new(), &"amostra": PainelAmostra.new()}
 var _camera_da_tela := false                    ## uma tela pediu a camera (conversa, personagem): ela nao segue o heroi
 var _por_festejar: Array[String] = []           ## terras que reviveram com uma tela aberta: a camera vai ver quando ela fechar
+var _por_dizer: Array[String] = []              ## recados que esperam a tela fechar e o de antes sair
 var _segunda := &""                             ## o que o botao pequeno faz agora
-var _resumo := ["", {}]                         ## a frase da roca e o estrago da noite, para o resumo da manha
+var _resumo := ["", {}, []]                     ## a frase da roca, o estrago da noite e o que o Joao catou, para o resumo da manha
 var _gravar_em := -1.0
 var _antes := Time.get_ticks_usec()
 
@@ -92,11 +103,11 @@ func _ready() -> void:
 	ambiente.adianto = Vector2(0.4, 0.3)
 	ambiente.montar(cenario.lampioes)
 	ambiente.brilho(false)
-	add_child(vaca)
-	vaca.montar()
-	var v: Array = cenario.dados.vaca
-	vaca.por(Vector2(v[0], v[1]), v[2])
-	cenario.barrar("Vaca", Vector2(v[0], v[1]), Vector2(0.5, 0.95), float(v[2]))
+	add_child(catavento)
+	catavento.montar()
+	var v: Array = cenario.dados.catavento
+	catavento.por(Vector2(v[0], v[1]))
+	cenario.barrar("Catavento", Vector2(v[0], v[1]), Vector2(0.28, 0.28), 0.0)
 	_lugar_caixote = cenario.lugar("Caixote") + Vector2(0, 0.95)
 	_lugar_porta = mapa.porta()
 
@@ -132,6 +143,8 @@ func _ready() -> void:
 		relatorio.aberturas += 1
 	_ja_abriu = true
 
+	for chave in mundo.objetos.tirados:         # antes de montar as outras terras: elas ja nascem sem o que caiu
+		cenario.tirar(chave)
 	cenario.viver(mundo.terras.vivas.keys())
 	_por_lugar(true)
 	roca.montar(mundo, cenario)
@@ -143,7 +156,13 @@ func _ready() -> void:
 	oficina.montar(mundo, cenario, efeitos)
 	ambiente.ligar(cenario, mundo)
 	cenario.festejou.connect(_festejou)
-	heroi.altura = oficina.altura_em
+	cenario.acabou_obra.connect(func(_id: String, onde_: Rect2) -> void: golpe.limpar_em(onde_))
+	add_child(golpe)
+	golpe.montar(mundo, cenario, efeitos)
+	add_child(obra)
+	obra.montar(mundo, cenario)
+	_por_lugar(false)
+	heroi.altura = func(p_: Vector2) -> float: return oficina.altura_em(p_) + cenario.fundo(p_)
 	heroi.cenario = cenario
 	add_child(heroi)
 	heroi.montar(cenario.livre(onde))
@@ -161,10 +180,11 @@ func _ready() -> void:
 	assistir.montar(mundo, mapa, ambiente, roca, oficina, efeitos, heroi, vila_viva)
 	manha.montar()
 	add_child(sinais)
-	sinais.montar(vaca)
+	sinais.montar(catavento)
 	add_child(vila_viva)
 	vila_viva.montar(mundo, cenario, ambiente, efeitos)
 	oficina.quem_esta = vila_viva.em_casa
+	oficina.quem_trabalha = vila_viva.trabalha_em
 	add_child(por_dentro)
 	por_dentro.montar(mundo, ambiente, efeitos, self)
 	por_dentro.saiu.connect(func() -> void: heroi.levar(_lugar_porta); ambiente.seguir(heroi.position, -1.0))
@@ -179,6 +199,15 @@ func _ready() -> void:
 		_aplicar(k, opcoes.valores[k])
 
 	mundo.fato.connect(_fato)
+	mundo.objeto_caiu.connect(_caiu)
+	mundo.mudou_canteiro.connect(func(q: Vector2i) -> void:
+		if mundo.cultivos.tem(q):
+			_chao_ocupado(Rect2(Grade.centro(q), Vector2.ZERO).grow(0.5)))
+	mundo.mudou_obra.connect(func(q: Vector2i) -> void:
+		var o := mundo.obras.em(q)
+		if not o.is_empty():
+			_chao_ocupado(Rect2(Obras.meio(o) - Vector2(o.lado) * 0.5, o.lado)))
+	vila_viva.joao_golpe.connect(_joao_bateu)
 	mundo.mudou_bolsa.connect(func() -> void: hud.mostrar_bolsa(mundo.economia))
 	mundo.virou_dia.connect(_virou_dia)
 	hud.apertou.connect(func() -> void: _segurando = true; _pedido = true)
@@ -214,9 +243,9 @@ func _ready() -> void:
 			_gravar_em = ESPERA)
 	hud.apertou_segunda.connect(_agir_segunda)
 	hud.quis_caderno.connect(_abrir_tela.bind(&"caderno"))
-	if na_mao != Mira.ENXADA and ajustes.cultivo(na_mao) == null:
+	if na_mao not in [Mira.ENXADA, Mira.MACHADO] and ajustes.cultivo(na_mao) == null:
 		na_mao = Mira.ENXADA
-	heroi.segurar("Enxada" if na_mao == Mira.ENXADA else "")
+	heroi.segurar(_ferramenta())
 	hud.mostrar_escolha(na_mao)
 	hud.mostrar_bolsa(mundo.economia)
 	ambiente.noite = mundo.relogio.escuro()
@@ -226,8 +255,10 @@ func _ready() -> void:
 		_comecar_ataque()
 	else:
 		var r: Variant = guardado.get("resumo")  # ou com o resumo da manha ainda na tela
-		if r is Array and r.size() == 2 and r[1] is Dictionary and r[1].has_all(["cairam", "vieram", "plantas", "maquinas", "itens", "cercas"]):
-			_resumo = [str(r[0]), Mundo._inteiros(r[1])]
+		if r is Array and r.size() in [2, 3] and r[1] is Dictionary and r[1].has_all(["cairam", "vieram", "plantas", "maquinas", "itens", "cercas"]):
+			var catou: Array = r[2] if r.size() == 3 and r[2] is Array else []  # partida de antes guardava so dois
+			_resumo = [str(r[0]), Mundo._inteiros(r[1]), Mundo._inteiros(catou.filter(func(a: Variant) -> bool:
+				return a is Dictionary and str(a.get("tipo")) == "catou" and ajustes.itens().has(str(a.get("item"))) and Mundo.numero(a.get("n")) > 0))]
 		_depois_de_acordar()
 	if Amostra.aberta():
 		hud.recado(Amostra.boas_vindas(), 7.0)
@@ -238,7 +269,8 @@ func _process(delta: float) -> void:
 	var agora := Time.get_ticks_usec()
 	relatorio.quadro((agora - _antes) / 1000.0)
 	_antes = agora
-	if not _por_festejar.is_empty() and not _com_painel() and not _dormindo and not cenario.festejando():
+	# a festa espera a pessoa estar olhando: tela fechada, acordada, fora de casa e com a ultima arvore ja no chao
+	if not _por_festejar.is_empty() and not _com_painel() and not _dormindo and not por_dentro.aberto and not cenario.festejando() and not golpe.caindo() and not heroi.ocupado():
 		cenario.reviver_com_festa(_por_festejar.pop_front())
 		hud.mostrar_controles(false)
 	var solto := not _dormindo and not _fora and not _com_painel() and not cenario.festejando()
@@ -254,6 +286,8 @@ func _process(delta: float) -> void:
 		elif mundo.relogio.falta() < 0.8 and not _dormindo:
 			_dormir(false)
 		elif not heroi.ocupado():
+			if not _segurando:
+				_batendo = Grade.NADA           # soltou: a porta e o caixote voltam a chamar
 			_mirar()
 			if _pedido or _segurando:
 				_agir(_pedido)
@@ -264,12 +298,19 @@ func _process(delta: float) -> void:
 	roca.chegou(heroi.lugar())
 	cenario.abrir_para(heroi.lugar())
 	efeitos.seguir(heroi.position, heroi.frente(), heroi.acao() in [&"", &"colher"])
-	efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
+	if _mira.has("chave"):
+		var b: Dictionary = mundo.objetos.lista[_mira.chave].barras[0]
+		efeitos.marcar(b.centro, solto, (b.meia as Vector2) + Vector2(0.24, 0.24), b.giro)
+	else:
+		efeitos.marcar(Grade.centro(_mira.q), solto and _mira.acao in ANIMACAO)
+	golpe.pisar(heroi.lugar())
 	_guiar(solto)
 	_aliviar(delta)
 	# o ataque e para assistir: segue liso mesmo sem dedo na tela
 	folego.passar(delta, _dedo or _segurando or heroi.direcao != Vector2.ZERO or heroi.ocupado() or _dormindo or assistir.aberto)
 	_dedo = false
+	if not _por_dizer.is_empty() and solto and not hud._recado.visible:
+		hud.recado(_por_dizer.pop_front())
 	_segundo += delta
 	if _segundo > 0.5:
 		_segundo = 0.0
@@ -301,23 +342,32 @@ func _olhar_o_ceu() -> void:
 
 func _mirar() -> void:
 	_mira = Mira.procurar(mundo, heroi.lugar(), heroi.frente(), na_mao, _parado > 0.4 and guia.basico())
-	if _mira.has("chave"):                      # arvore e pedra ainda nao tem gesto: quem liga e a frente do visual
-		_mira = {acao = Mira.NADA, q = Grade.NADA}
+	if _segurando and _batendo != Grade.NADA and mundo.pode_golpear(_batendo):
+		var o := mundo.objetos.lista[_batendo]  # com o dedo no botao nao troca de alvo no meio
+		if Mira._ate(o, heroi.lugar()) < Mira.BRACO + 0.3:
+			_mira = {acao = Mira.CORTAR if o.com == &"machado" else Mira.QUEBRAR, q = Grade.quadrado(o.onde), chave = _batendo}
+	if _mira.acao == Mira.MARCAR and mundo.objetos.marcados.has(_mira.chave):
+		_mira.nome = "Tirar fita"
 	# caixote e porta ganham quando esta virado para eles, ou quando nao ha nada para fazer na roca
 	var obra := _obra_perto()
 	if not obra.is_empty():
 		_mira = obra
 	for x: Array in [[&"guardar" if mundo.para_guardar() > 0 else &"caixote", _lugar_caixote], [&"dormir", _lugar_porta]]:
 		var ate: Vector2 = x[1] + Vector2(0, -0.6) - heroi.lugar()
-		if (x[1] as Vector2).distance_to(heroi.lugar()) < PERTO and (heroi.frente().dot(ate.normalized()) > 0.4 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
+		if (x[1] as Vector2).distance_to(heroi.lugar()) < PERTO and _batendo == Grade.NADA and (heroi.frente().dot(ate.normalized()) > 0.4 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
 			_mira = {acao = x[0], q = Vector2i.ZERO}
 	var gente := vila_viva.perto(heroi.lugar(), heroi.frente())
-	if not gente.is_empty():
+	var parente := vila_viva.parente_perto(heroi.lugar()) if gente.is_empty() else {}
+	if _batendo != Grade.NADA and _segurando:
+		pass                                    # batendo sem parar: quem passa perto nao rouba o botao
+	elif not gente.is_empty():
 		_mira = {acao = &"conversar", q = Grade.NADA, id = gente.id}
+	elif not parente.is_empty():
+		_mira = {acao = &"conversar", q = Grade.NADA, id = parente.morador, parente = parente.i}
 	elif _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]:
-		var ate_ela := vaca.lugar() - heroi.lugar()
-		if ate_ela.length() < PERTO_DA_VACA and heroi.frente().dot(ate_ela.normalized()) > 0.3:
-			_mira = {acao = &"carinho", q = Grade.NADA}    # a vaca da casa, que nao e obra
+		var ate_ele := catavento.lugar() - heroi.lugar()
+		if ate_ele.length() < PERTO_DO_CATAVENTO and heroi.frente().dot(ate_ele.normalized()) > 0.3:
+			_mira = {acao = &"catavento", q = Grade.NADA}
 	if por_dentro.aberto:
 		_mira = por_dentro.mirar(heroi.lugar(), heroi.frente())
 	_segunda = _outra_coisa()
@@ -325,12 +375,26 @@ func _mirar() -> void:
 	hud.mostrar_segunda(_icone(_segunda), NOMES.get(_segunda, ""))
 
 
+## Uma coisa ficou pronta: toca so se foi aqui perto, e nao toda hora.
+func _pronto(maquina: String) -> void:
+	if _dormindo or por_dentro.aberto or assistir.aberto:
+		return
+	var d := INF
+	for o in mundo.obras.todas(maquina):
+		d = minf(d, Obras.distancia(o, heroi.lugar()))
+	var agora := Time.get_ticks_msec() * 0.001
+	if d > OUVE_PRONTO or agora < _ouviu.get(maquina, -INF):
+		return
+	_ouviu[maquina] = agora + float(DESCANSO[ajustes.construcao(maquina).trabalho != ""])
+	Som.tocar("pronto", -4.0 - d)
+
+
 ## O botao pequeno: o que mais da para fazer com o que esta na mira.
 func _outra_coisa() -> StringName:
 	if por_dentro.aberto:
 		return &"arrumar" if _mira.acao != &"arrumar" else &""
 	match _mira.acao:
-		&"conversar": return &"presentear" if mundo.vila.chegou(_mira.id) else &""
+		&"conversar": return &"presentear" if mundo.vila.chegou(_mira.id) and not _mira.has("parente") else &""
 		&"dormir": return &"entrar" if not por_dentro.aberto else &""
 	var o := mundo.obras.em(_mira.q) if _mira.q != Grade.NADA else {}
 	if o.is_empty():
@@ -364,22 +428,28 @@ func _icone(acao: StringName) -> String:
 		Mira.REGAR: return "regador"
 		Mira.PLANTAR: return "semente_" + na_mao
 		Mira.ABRIR, Mira.FECHAR: return "enxada"
+		Mira.CORTAR: return "machado"
+		Mira.QUEBRAR: return "picareta"
+		Mira.MARCAR: return "joao"
+		&"catavento": return "alerta"
 		&"caixote": return "caixote"
-		&"dormir", &"laboratorio", &"abastecer", &"pegar", &"consertar", &"conversar", &"presentear", &"mesa", &"banca", &"carinho", &"entrar", &"sair", &"vestir", &"arrumar":
+		&"dormir", &"laboratorio", &"abastecer", &"pegar", &"consertar", &"conversar", &"presentear", &"mesa", &"banca", &"entrar", &"sair", &"vestir", &"arrumar":
 			return String(acao)
 		&"guardar": return "abastecer"
 		&"receitas": return "livro"
 	return "mao"
 
 
-## `toque` e falso quando o dedo so continua no botao: ai repete o que for de roca, mas nunca comeca a cavar,
-## a tapar nem abre painel sozinho.
+## `toque` e falso quando o dedo so continua no botao: ai repete o que for de roca, mas nunca comeca a cavar, a tapar,
+## a derrubar nem abre painel sozinho. Quem comecou derrubando so continua derrubando.
 func _agir(toque: bool) -> void:
 	_pedido = false
 	var acao: StringName = _mira.acao
 	var q: Vector2i = _mira.q
-	if not toque and (acao in DE_UM_TOQUE or (acao == Mira.ABRIR and not _cavando)):
+	if not toque and (acao in DE_UM_TOQUE or (acao == Mira.ABRIR and not _cavando) or BATER.has(acao) != (_batendo != Grade.NADA)):
 		return
+	if not BATER.has(acao):
+		_batendo = Grade.NADA
 	match acao:
 		Mira.NADA:
 			if toque:
@@ -399,8 +469,15 @@ func _agir(toque: bool) -> void:
 		&"guardar", &"abastecer", &"pegar", &"consertar":
 			_segurando = false
 			_mexer_na_obra(acao, q)
-		&"conversar", &"mesa", &"banca", &"carinho", &"vestir", &"arrumar", &"sair", &"receitas", &"usar":
+		&"conversar", &"mesa", &"banca", &"catavento", &"vestir", &"arrumar", &"sair", &"receitas", &"usar":
 			_fazer(acao)
+		Mira.CORTAR, Mira.QUEBRAR:
+			_cavando = false
+			_batendo = _mira.chave
+			heroi.agir(&"cortar", golpe.alvo(_batendo, heroi.lugar()), BATER[acao][0], _golpear.bind(_batendo), Vector2.ONE * float(BATER[acao][1]), CRAVA)
+		Mira.MARCAR:
+			_segurando = false
+			heroi.agir(&"entregar", mundo.objetos.lista[_mira.chave].onde, "", _marcar.bind(_mira.chave), Vector2(0.7, 1.1))
 		_:
 			_cavando = acao == Mira.ABRIR
 			heroi.agir(ANIMACAO[acao], Grade.centro(q), NA_MAO[acao], _bater.bind(acao, q, na_mao))
@@ -410,6 +487,8 @@ func _agir(toque: bool) -> void:
 func _fazer(acao: StringName) -> void:
 	_segurando = false
 	match acao:
+		&"conversar" when _mira.has("parente"):  # parente fala num balao, sem abrir a conversa
+			vila_viva.parente_falou(_mira.id, _mira.parente)
 		&"conversar", &"presentear":
 			vila_viva.encarar(_mira.id, heroi.lugar())
 			if vila_viva.sei.has(_mira.id):
@@ -419,8 +498,8 @@ func _fazer(acao: StringName) -> void:
 			_abrir_tela(&"mesa", {aba = acao})
 		&"receitas":
 			_abrir_tela(&"maquina", {q = _mira.q})
-		&"carinho":
-			heroi.agir(&"carinho", vaca.lugar(), "", _agradar_a_vaca)
+		&"catavento":
+			heroi.agir(&"entregar", catavento.lugar(), "", _olhar_o_vento, Vector2(0.75, 0.95))
 		&"vestir":
 			_abrir_tela(&"criar", {primeira = false})
 		&"arrumar":
@@ -466,19 +545,25 @@ func _pediu(o_que: StringName, d: Dictionary) -> void:
 			_abriu_painel()
 
 
-## Carinho na vaca da casa: coracao, mugido e pulinho. Em dia de ataque ela gosta, mas conta o que esta vendo.
-func _agradar_a_vaca() -> void:
-	vaca.alegrar(heroi.lugar())
-	efeitos.soltar("Coracao", vaca.position + Vector3(0, 1.7, 0), 5)
-	Som.tocar("vaca", -3.0)
-	var s := mundo.sinal()
-	if s.get("quando", "") == "hoje":
-		hud.recado("Ela gostou, mas não sossega: olha para fora e bufa.\nEles vêm hoje à noite, %s." % Mapa.NOMES[s.lados[0]], 4.0)
+## Deu um peteleco no cata-vento: ele gira e conta o que sabe.
+func _olhar_o_vento() -> void:
+	catavento.cutucar()
+	Som.tocar("catavento", -4.0)
+	var x := mundo.sinal()
+	match x.get("quando", ""):
+		"hoje": hud.recado("O cata-vento girou e parou de vez.\nEles vêm hoje à noite, %s." % " e ".join((x.lados as Array).map(func(l: int) -> String: return Mapa.NOMES[l])), 4.0)
+		"amanha": hud.recado(mundo.vila.narrar("catavento", "vespera"), 4.0)
+		_: hud.recado("O cata-vento anda à toa. Hoje ninguém vem.")
 
 
 ## A terra acabou de reviver: a camera voltou, e a pessoa tambem.
-func _festejou(_id: String) -> void:
+func _festejou(id: String) -> void:
 	_por_lugar(false)
+	var q := Grade.quadrado(heroi.lugar())      # nasceu uma arvore ou um lago bem ali, ou em volta: volta para onde da para ir a pe
+	var fora := mundo.saida(q)
+	if fora != Grade.NADA and (cenario.dentro(heroi.lugar()) or (fora - q).length() > 1.5):
+		heroi.levar(Grade.centro(fora) if fora != q else heroi.lugar())
+	_dizer(_primeira("terra", mundo.vila.narrar("terra", id)))
 	if _por_festejar.is_empty() and not _com_painel() and not _dormindo:
 		hud.mostrar_controles(true)
 
@@ -530,6 +615,103 @@ func _mexeu(acao: StringName, q: Vector2i, dentro: Vector3) -> void:
 					efeitos.voar(ajustes.itens()[id].peca, maos, dentro, foi)
 
 
+# ------------------------------------------------------------------ derrubar
+## O instante em que o machado ou a picareta encosta.
+func _golpear(chave: Vector2i) -> void:
+	if mundo.ataque != null:                    # anoiteceu com o golpe no ar
+		return
+	var r := mundo.golpear(chave)
+	if not r.is_empty() and not r.caiu:         # o que cai avisa por `objeto_caiu`
+		golpe.bater(chave, heroi.lugar())
+		if _gravar_em < 0.0:
+			_gravar_em = ESPERA
+
+
+func _marcar(chave: Vector2i) -> void:
+	if not mundo.marcar(chave):
+		return
+	golpe.fitar()
+	var o := mundo.objetos.lista[chave]
+	efeitos.brilhar(Vector3(o.onde.x, 1.0, o.onde.y), 3)
+	if not mundo.objetos.marcados.has(chave):
+		hud.recado("Fita guardada. Fica como está.")
+	elif mundo.objetos.marcados.size() > Empreitada.FITAS:
+		hud.recado("Com fita! O Mestre João tira %d por dia, na ordem em que você pediu." % Empreitada.FITAS)
+	else:
+		hud.recado("Com fita! O Mestre João passa aqui e derruba.")
+
+
+## Caiu, por quem quer que seja. Longe da camera, dormindo ou dentro de casa, so some.
+func _caiu(chave: Vector2i, quem: StringName) -> void:
+	var o := mundo.objetos.lista[chave]
+	if _dormindo or por_dentro.aberto or not golpe.a_vista(chave):
+		golpe.sumir(chave)
+	elif quem == Empreitada.QUEM:
+		var alvo := obra.pilha(o.terra) if o.seco else Vector3.INF
+		golpe.derrubar(chave, _onde_o_joao(o.onde), func() -> Vector3: return alvo if alvo != Vector3.INF else _maos_do_joao(o.onde), _longe(o.onde))
+	else:
+		golpe.derrubar(chave, heroi.lugar())
+	if o.seco:
+		obra.mudou(o.terra)
+
+
+## O Joao bateu, na pose do contato: treme a arvore certa, ou voa lasca da casa que ele aumenta. O som e a VilaViva que faz.
+func _joao_bateu(onde: Vector2) -> void:
+	if _dormindo or por_dentro.aberto or assistir.aberto:
+		return
+	var a := mundo.empreitada.agora()
+	if a.get("tipo") == &"casa":
+		efeitos.lascar(Vector3(onde.x, 0.6, onde.y), Vector3.ZERO, [Color("e0b783"), Color("c4935c"), Color("c8704e")], 3, 0.6)
+		return
+	var chave: Vector2i = a.get("chave", Grade.NADA)
+	if chave == Grade.NADA or mundo.objetos.lista[chave].onde.distance_to(onde) > 1.6:
+		var perto := mundo.objetos.perto(onde, 1.6)
+		chave = perto[0] if not perto.is_empty() else Grade.NADA
+	if chave != Grade.NADA and golpe.a_vista(chave):
+		golpe.bater(chave, _onde_o_joao(mundo.objetos.lista[chave].onde), TerrenoGolpe.MUDO)
+
+
+## Puseram obra, caminho ou canteiro aqui: toco e pegada saem de baixo.
+func _chao_ocupado(r: Rect2) -> void:
+	if golpe.tocos() > 0:
+		golpe.limpar_em(r.grow(0.3))
+	sinais.mexeram(r)
+
+
+func _onde_o_joao(arvore: Vector2) -> Vector2:
+	var p := vila_viva.onde(Empreitada.QUEM)
+	return p if p != Vector2.INF and p.distance_to(arvore) < 4.0 else arvore + Vector2(-0.8, 0.5)
+
+
+func _maos_do_joao(arvore: Vector2) -> Vector3:
+	var p := _onde_o_joao(arvore)
+	return Vector3(p.x, 0.9, p.y)
+
+
+## Decibeis a menos para o que acontece longe do que a camera mostra.
+func _longe(onde: Vector2) -> float:
+	return clampf((onde.distance_to(ambiente.alvo()) - 3.0) * 1.6, 0.0, 26.0)
+
+
+func _ferramenta() -> String:
+	return {Mira.ENXADA: "Enxada", Mira.MACHADO: "Machado"}.get(na_mao, "")
+
+
+## Um recado que pode esperar: sai quando nao ha tela aberta nem outro recado no ar.
+func _dizer(frase: String) -> void:
+	if frase != "" and frase not in _por_dizer:
+		_por_dizer.append(frase)
+
+
+## A frase da primeira vez, ou a de sempre. Cada uma sai uma vez so na partida.
+func _primeira(id: String, senao := "") -> String:
+	var chave := StringName("narrou_" + id)
+	if guia.feitos.has(chave):
+		return senao
+	guia.feitos[chave] = 1
+	return mundo.vila.narrar("primeira_vez", id)
+
+
 func _abrir_construir() -> void:
 	if _dormindo or _com_painel():
 		return
@@ -568,7 +750,18 @@ func _explicar() -> void:
 	var tem_vazio := not Guia.mais_perto(mundo, &"vazio", heroi.lugar()).is_empty()
 	var cheio := mundo.cultivos.canteiros.size() >= e.terra
 	var frase := ""
-	if na_mao == Mira.ENXADA:
+	var perto := mundo.objetos.perto(heroi.lugar() + heroi.frente() * 0.55, 1.6)
+	perto.assign(perto.filter(func(k: Vector2i) -> bool: return mundo.objetos.lista[k].seco or na_mao == Mira.MACHADO))
+	if not perto.is_empty() and mundo.objetos.lista[perto[0]].grande:
+		if mundo.tem_machado_de_ferro():
+			frase = "Chegue mais perto para bater."
+		elif mundo.objetos.lista[perto[0]].seco:
+			frase = "É grande demais para o seu machado. Esta o Mestre João tira."
+		else:
+			frase = "É grande demais para o seu machado. Quando o Mestre João morar aqui, ele tira."
+	elif na_mao == Mira.MACHADO:
+		frase = "Chegue perto de um arbusto ou de uma pedra para bater." if not mundo.tem_machado_de_ferro() else "Chegue perto de uma árvore ou de uma pedra para bater."
+	elif na_mao == Mira.ENXADA:
 		if tem_vazio and Guia.com_semente(mundo, "") != "":
 			frase = "Para plantar, toque numa semente na barra."
 		elif cheio and e.terra >= mundo.maximo():
@@ -591,9 +784,9 @@ func _explicar() -> void:
 
 func _escolher(id: String) -> void:
 	na_mao = id
-	heroi.segurar("Enxada" if id == Mira.ENXADA else "")
+	heroi.segurar(_ferramenta())
 	hud.mostrar_escolha(id)
-	if id != Mira.ENXADA and mundo.economia.sementes[id] == 0:
+	if id not in [Mira.ENXADA, Mira.MACHADO] and mundo.economia.sementes[id] == 0:
 		hud.recado("Sem semente de %s. Tem no caixote." % ajustes.cultivo(id).nome.to_lower())
 
 
@@ -627,10 +820,19 @@ func _guiar(solto: bool) -> void:
 func _fato(nome: StringName, dados: Dictionary) -> void:
 	if SONS.has(nome) and not (nome == &"subiu" and telas[&"conversa"].visible):      # a conversa faz a festa dela
 		Som.tocar(SONS[nome], 0.0, 0.0 if nome == &"pesquisou" else 0.06)
-	if nome == &"reviveu":
-		_por_festejar.append(dados.terra)       # a festa espera a tela fechar
+	match nome:
+		&"reviveu":
+			_por_festejar.append(dados.terra)   # a festa espera a tela fechar
+		&"chamou":
+			obra.abrir(dados.terra)
+			_por_lugar(false)
+			_dizer(_primeira("obra", "O Mestre João começou: %s. Já dá para andar lá." % mundo.terras.dados(dados.terra).get("nome", "terra nova")))
+		&"cresceu":
+			_dizer(_primeira("parente", mundo.vila.narrar("parente_novo")))
+		&"cortou" when dados.quem == &"pessoa":
+			_dizer(_primeira("arvore" if TerrenoGolpe._tipo(dados.peca) == "arvore" else ("moita" if TerrenoGolpe._tipo(dados.peca) == "moita" else "")))
 	if nome == &"produziu" and dados.espera:        # sem esteira, alguem tem que ir buscar
-		Som.tocar("pronto", -4.0)
+		_pronto(dados.maquina)
 	if nome == &"vendeu":
 		_vendeu = true
 	elif nome == &"pesquisou":
@@ -682,6 +884,8 @@ func _dormir(na_cama: bool) -> void:
 		roca.refazer()
 		oficina.refazer()
 		vila_viva.refazer()
+		golpe.limpar_tocos()
+		golpe.fitar()
 		_avisar_ataque()
 		gravar())
 	if Calendario.estacao(mundo.relogio.dia) != cenario.qual_estacao():
@@ -694,7 +898,7 @@ func _dormir(na_cama: bool) -> void:
 ## O resumo de quem foi atacado. Fica guardado ate a pessoa fechar.
 func _depois_de_acordar() -> void:
 	if not (_resumo[1] as Dictionary).is_empty():
-		manha.abrir(_resumo[1], ajustes, _resumo[0], mundo)
+		manha.abrir(_resumo[1], ajustes, _resumo[0], mundo, _resumo[2] if _resumo.size() > 2 else [])
 		_abriu_painel()
 
 
@@ -712,14 +916,14 @@ func _comecar_ataque() -> void:
 ## Vespera: pegadas e um recado. No dia: o aviso fica na tela ate anoitecer.
 func _avisar_ataque() -> void:
 	var s := mundo.sinal()
-	sinais.mostrar(s, mundo.terras)
+	sinais.mostrar(s, mundo)
 	if s.is_empty():
 		hud.aviso("")
 		return
 	var lados := " e ".join((s.lados as Array).map(func(l: int) -> String: return Mapa.NOMES[l]))
 	hud.aviso("Hoje à noite, %s" % lados if s.quando == "hoje" else "")
 	if s.quando == "hoje":
-		Som.tocar("vaca_nervosa")
+		Som.tocar("catavento", -8.0)
 
 
 func _ver_replay() -> void:
@@ -757,11 +961,15 @@ func _virou_dia(r: Dictionary) -> void:
 	if sinal.get("quando") in ["amanha", "depois"]:
 		var lado: String = ["na beirada de cima", "na beirada direita", "na beirada de baixo", "na beirada esquerda"][sinal.lados[0]]
 		var cercas: int = r.vila.ajudas.reduce(func(n: int, a: Dictionary) -> int: return n + int(a.get("cercas", 0)), 0)
-		frase += "\nApareceram pegadas secas %s da fazenda…" % lado if sinal.quando == "amanha" else "\nA Iara viu poeira %s%s. Eles chegam depois de amanhã." % [lado, " e deixou %d cercas" % cercas if cercas > 0 else ""]
+		frase += "\nApareceram pegadas secas %s da fazenda… %s" % [lado, mundo.vila.narrar("catavento", "vespera")] if sinal.quando == "amanha" else "\nA Iara viu poeira %s%s. Eles chegam depois de amanhã." % [lado, " e deixou %d cercas" % cercas if cercas > 0 else ""]
+	elif sinal.get("quando") == "hoje":
+		frase += "\n" + mundo.vila.narrar("catavento", "dia")
+	if not mundo.terras.em_obra.is_empty():
+		frase += "\n" + mundo.vila.narrar("terra_em_obra")
 	var vizinhos := _de_madrugada(r)
 	if not vizinhos.is_empty():
 		frase += "\n" + " ".join(vizinhos)
-	_resumo = [frase, r.ataque]
+	_resumo = [frase, r.ataque, (r.vila.ajudas as Array).filter(func(a: Dictionary) -> bool: return a.tipo == &"catou")]
 	if (r.ataque as Dictionary).is_empty():
 		hud.recado(frase, 5.0 + 1.5 * vizinhos.size())
 
@@ -780,6 +988,8 @@ func _de_madrugada(r: Dictionary) -> Array[String]:
 				frases.append("%s trouxe %d sementes de %s%s." % [quem, a.sementes[id], ajustes.cultivo(id).nome.to_lower(), " e terra para 1 canteiro" if a.terra > 0 else ""])
 			&"consertar" when (r.ataque as Dictionary).is_empty(): # na manha do ataque, o resumo ja mostra quem conserta
 				frases.append("%s consertou uma máquina." % quem)
+			&"catou" when (r.ataque as Dictionary).is_empty(): # na manha do ataque, o resumo ja mostra
+				frases.append(VilaObras.catou(mundo, a) + ".")
 			&"regar" when a.n > 0:
 				frases.append("%s já regou %s." % [quem, "um canteiro" if a.n == 1 else "%d canteiros" % a.n])
 	return frases
@@ -894,14 +1104,14 @@ func _escutar() -> void:
 	else:
 		Som.musica("noite" if noite else ("feira" if Calendario.feira(dia) else "dia_" + estacao))
 	var onde := ambiente.alvo()
-	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"], ["tacho", "tacho_laco"], ["queijeira", "queijeira_laco"], ["tear", "tear_laco"]]:
+	for x: Array in [["moinho", "moinho_laco"], ["forno", "forno_laco"], ["tacho", "tacho_laco"], ["queijeira", "queijeira_laco"], ["tear", "tear_laco"],
+			["granja", "granja_laco"], ["leiteria", "leiteria_laco"], ["fiacao", "fiacao_laco"]]:
 		var perto := 99.0
 		for o in oficina.mundo.obras.todas(x[0]):
 			if o.receita >= 0 and not o.rachada:
 				perto = minf(perto, Obras.meio(o).distance_to(onde))
 		Som.laco(x[1], perto < 9.0, -4.0 - perto * 2.2)
-	if not noite and not assistir.aberto and randf() < 0.02 and Vector2(vaca.position.x, vaca.position.z).distance_to(onde) < 9.0:
-		Som.tocar("vaca", -6.0)
+	catavento.ouvir(onde if not noite and not assistir.aberto and not por_dentro.aberto else Vector2.INF)
 
 
 func _ir_para_teste() -> void:

@@ -508,7 +508,7 @@ func _pisa(p: Vector2) -> bool:
 
 func _refazer_malha() -> void:
 	var c: Cenario = jogo.cenario
-	var chave := hash([c.barreiras.size(), c.passeio, jogo.mundo.obras.feitas.keys(), c.vivas.keys()])
+	var chave := hash([c.barreiras.size(), c.passeio, jogo.mundo.obras.feitas.keys(), c.vivas.keys(), c.em_obra.keys()])
 	if chave == _malha_de:
 		return
 	_malha_de = chave
@@ -578,6 +578,9 @@ func _ir_ate(alvo: Vector2, perto := 0.22, chega := Callable(), limite := 2400) 
 			return true
 		if _direcional() == null:                # anoiteceu, abriu uma tela: quem chamou decide
 			_andar(Vector2.ZERO)
+			if jogo.cenario.festejando():       # o Joao acabou uma terra: assiste e segue
+				await _ate(func() -> bool: return not jogo.cenario.festejando() and _direcional() != null, 900)
+				continue
 			return false
 		while i < via.size() - 1 and (eu.distance_to(via[i]) < 0.3 or _reto(eu, via[i + 1])):
 			i += 1
@@ -631,6 +634,7 @@ func _largar_botao() -> void:
 
 ## Toca no botao grande e espera o gesto acabar.
 func _agir() -> bool:
+	await _festa_no_meio()
 	if not jogo.hud._acao.is_visible_in_tree():
 		return _falhou("o botão grande não está na tela")
 	await _toque(jogo.hud._acao.get_global_rect().get_center())
@@ -647,6 +651,8 @@ func _usar(onde: Vector2, nomes: String, aperta := true) -> bool:
 		await _ir_ate(onde, 0.3, diz)
 	if not diz.call():
 		await _virar(onde)
+	if not diz.call() and await _festa_no_meio():
+		return await _usar(onde, nomes, aperta)
 	if not diz.call():
 		return _falhou("cheguei em %s e o botão diz \"%s\", não \"%s\"" % [onde, _botao_grande(), nomes])
 	return await _agir() if aperta else true
@@ -1024,6 +1030,13 @@ func _na_obra(o: Dictionary, nomes: String, aperta := true) -> bool:
 		await _ir_ate(meio + Vector2(0, o.lado.y * 0.5 + 0.45), 0.2, diz)
 	if not diz.call():
 		await _virar(meio)
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP]:  # outra obra colada tomou o botao: da a volta
+		var p := meio + d * (Vector2(o.lado) * 0.5 + Vector2.ONE * 0.45)
+		if not diz.call() and _pisa(p):
+			await _ir_ate(p, 0.2, diz)
+			await _virar(meio)
+	if not diz.call() and await _festa_no_meio():
+		return await _na_obra(o, nomes, aperta)
 	if not diz.call():
 		return _falhou("perto de %s o botão diz \"%s\", não \"%s\"" % [o.id, _botao_grande(), nomes])
 	return await _agir() if aperta else true
@@ -1053,13 +1066,14 @@ func _pesquisar(id: String) -> bool:
 # ------------------------------------------------------------------ a cabeca de quem joga pela primeira vez
 
 const MANDA := [                                ## o que a dica pede, do pedaco mais certo para o mais geral
-	["vá até lá e converse", &"conversar"],
+	["vá até lá e converse", &"conversar"], ["chame o mestre joão", &"terras"], ["converse com ele: é quem abre terra", &"joao"],
 	["toque na semente", &"semente"], ["toque na enxada", &"enxada"], ["abrir canteiros", &"cavar"], ["a enxada abre mais", &"enxada"],
 	["compre mais terra", &"terra"], ["toque no martelo", &"martelo"], ["escolha o lugar da casa", &"martelo"], ["ponha a banca", &"martelo"], ["ela está no martelo", &"martelo"],
 	["segure o botão grande, à direita", &"roca"], ["plante", &"roca"], ["regue", &"roca"], ["colha", &"roca"], ["falta regar", &"roca"], ["pode dormir", &"dormir"],
 	["venda", &"vender"], ["tem semente", &"comprar"], ["compre semente", &"comprar"], ["compre mais no caixote", &"comprar"],
 	["ao laboratório", &"laboratorio"], ["pegue na máquina", &"pegar"], ["para pegar", &"pegar"], ["leve", &"levar"], ["ponha comida", &"mesa"], ["na banca", &"banca"],
-	["abra o caderno, em terras", &"terras"], ["ligue em volta", &"ligar"], ["durma", &"dormir"], ["faça um carinho", &"carinho"]]
+	["abra o caderno, em terras", &"terras"], ["ligue em volta", &"ligar"], ["durma", &"dormir"],
+	["bata nas moitas", &"moita"]]
 
 
 ## O que esta dica manda fazer agora. Vazio: so conta alguma coisa ("Faltam 12 moedas"), e a pessoa segue a vida.
@@ -1168,14 +1182,16 @@ func _obedecer(frase: String) -> bool:
 					if m.acao_na_obra(o) == &"pegar":
 						return await _na_obra(o, "Pegar")
 		&"terras":
-			var pag: VilaPagTerras = await _abrir_terras()
-			if pag.reviver == null or not _tem_botao("Reviver"):
-				return false
-			await _aperte_este(pag.reviver)
-			await _quadros(150)
-			await _aperte("Quero ver!")
-			await _ate(func() -> bool: return jogo.cenario.festejando(), 120)
-			return await _ate(func() -> bool: return not jogo.cenario.festejando(), 900)
+			for id in m.terras.todas():
+				if m.por_que_nao_chamar(id) == "":
+					return await _chamar_para(id)
+			return false
+		&"joao": return not (await _visitar_so("joao")).is_empty()
+		&"moita":
+			for id in m.terras.em_obra:
+				if await _limpar(id, 3) > 0:
+					return true
+			return false
 		&"ligar": return (m.economia.moedas >= m.ajustes.construcao("esteira").preco or m.economia.pecas.get("esteira", 0) > 0) and await _ligar_as_maquinas()
 		&"conversar":
 			await _receber(m.vila.esperando, Vector2i(12, 14))
@@ -1281,7 +1297,7 @@ func _girar_maquinas(espera := 0, guarda := {}) -> void:
 
 
 func _pressa(q: Vector2i) -> int:
-	return 0 if jogo.mundo.obras.feitas[q].id in ["galinheiro", "curral", "ovelheiro"] else 1
+	return 0 if jogo.mundo.obras.feitas[q].id in ["granja", "leiteria", "fiacao"] else 1
 
 
 func _come_o_guardado(o: Dictionary, guarda: Dictionary) -> bool:
@@ -1410,6 +1426,8 @@ func _chamar(id: String, botao := "Conversar") -> bool:
 	var c: PainelConversa = jogo.telas[&"conversa"]
 	var perto := func() -> bool: return jogo._mira.acao == &"conversar" and jogo._mira.get("id", "") == id
 	for vez in 8:
+		if v.sei[id].get("janela", false):      # na janela ele so acena: espera sair
+			await _ate(func() -> bool: return not v.sei[id].janela, 3000)
 		if desistiu or v.onde(id) == Vector2.INF:
 			break
 		if not perto.call():
@@ -1421,7 +1439,7 @@ func _chamar(id: String, botao := "Conversar") -> bool:
 			if await _ate(func() -> bool: return c.visible, 40):
 				await _quadros(20)
 				return c.id == id or _falhou("fui falar com %s e abriu a conversa de %s" % [id, c.id])
-	return _falhou("não consegui falar com %s: está em %s, o botão diz \"%s\"" % [id, v.onde(id), _botao_grande()])
+	return _falhou("não consegui falar com %s: está em %s, eu em %s, o botão diz \"%s\"" % [id, v.onde(id), jogo.heroi.lugar(), _botao_grande()])
 
 
 ## Alguem no portao: com a rua viva, vai la conversar e escolhe o lugar pela conversa. Sem ela, pelo martelo, como a dica manda.
@@ -1551,6 +1569,107 @@ func _abrir_terras() -> VilaPagTerras:
 	await _aperte("Terras", c)
 	await _quadros(20)
 	return c.paginas[&"terras"]
+
+
+## Chama o Mestre Joao para esta terra, pelo caderno. O preco sai uma vez so, e ela fica em obra.
+func _chamar_para(id: String) -> bool:
+	var m: Mundo = jogo.mundo
+	var pag: VilaPagTerras = await _abrir_terras()
+	await _aperte_este(pag.pedacos[id])
+	await _quadros(10)
+	if pag.reviver == null or not _tem_botao("Chamar o João"):
+		await _fechar_tela()
+		return _falhou("a página das terras não oferece chamar o João para %s: %s" % [id, _escrito()])
+	var antes := m.economia.moedas
+	await _aperte_este(pag.reviver)
+	await _quadros(20)
+	_pagou(antes, -int(m.terras.dados(id).preco), "chamar o João para %s" % id)
+	_certo(m.terras.em_obra.has(id), "%s ficou em obra" % id)
+	await _fechar_tela()
+	return m.terras.em_obra.has(id)
+
+
+## Conversa com quem mora aqui e fecha. Devolve o que ele falou.
+func _visitar_so(id: String) -> Array[String]:
+	var nada: Array[String] = []
+	if not _tem_rua() or not await _chamar(id):
+		return nada
+	var falas := await _ouvir_falas()
+	await _fechar_tela()
+	return falas
+
+
+## Vai ate a arvore, a moita ou a pedra e segura o botao grande ate ela cair.
+func _derrubar(chave: Vector2i) -> bool:
+	var m: Mundo = jogo.mundo
+	var o := m.objetos.lista[chave]
+	var perto := func() -> bool: return jogo._mira.get("chave", Grade.NADA) == chave
+	if not perto.call():
+		await _ir_ate(o.onde, 0.3, perto)
+	if not perto.call():
+		await _virar(o.onde)
+	if not perto.call():
+		return _falhou("fui até %s em %s, parei em %s e a mira ficou em %s (%s)" % [o.peca, o.onde, jogo.heroi.lugar(), jogo._mira, _botao_grande()])
+	_segurar_botao()
+	var caiu := await _ate(func() -> bool: return not m.objetos.de_pe(chave) or _direcional() == null, 600)
+	_largar_botao()
+	await _ate(func() -> bool: return not jogo.heroi.ocupado(), 120)
+	return caiu and not m.objetos.de_pe(chave) or _falhou("bati em %s e não caiu (%s)" % [chave, _botao_grande()])
+
+
+## Da para chegar ao pe disto? O que esta atras de coisa grande espera o Joao abrir caminho.
+func _alcancavel(o: Dictionary) -> bool:
+	var via := _caminho(jogo.heroi.lugar(), o.onde)
+	return not via.is_empty() and Mira._ate(o, via[-1]) < Mira.BRACO - 0.35
+
+
+## Tira o que e da pessoa numa terra em obra, sempre o mais perto. Devolve quantos cairam.
+func _limpar(terra: String, quantos := 99) -> int:
+	return await _bater_em(terra, quantos) if jogo.mundo.terras.em_obra.has(terra) else 0
+
+
+## Na terra viva so com o machado na mao: arbusto e pedrinha viram madeira e pedra.
+func _juntar(item: String, quanto: int) -> bool:
+	var e: Economia = jogo.mundo.economia
+	await _escolher(Mira.MACHADO)
+	while e.total(item) < quanto and not desistiu and await _bater_em("fazenda", 1, item) == 1:
+		pass
+	return e.total(item) >= quanto
+
+
+func _bater_em(terra: String, quantos: int, item := "") -> int:
+	var m: Mundo = jogo.mundo
+	var fez := 0
+	while fez < quantos and (m.terras.em_obra.has(terra) or m.terras.vivas.has(terra) and item != "") and _direcional() != null and not desistiu:
+		var alvo := Grade.NADA
+		var menor := INF
+		for k in m.objetos.em(terra):
+			var d: float = m.objetos.lista[k].onde.distance_to(jogo.heroi.lugar())
+			if d < menor and m.pode_golpear(k) and (item == "" or m.objetos.lista[k].da.has(item)) and _alcancavel(m.objetos.lista[k]):
+				menor = d
+				alvo = k
+		if alvo == Grade.NADA or not await _derrubar(alvo):
+			break
+		fez += 1
+	return fez
+
+
+## Quando a ultima coisa sai, a festa comeca sozinha com a tela livre. Espera ela passar.
+func _ver_a_festa() -> bool:
+	if _com_tela():
+		await _fechar_tela()
+	if not await _ate(func() -> bool: return jogo.cenario.festejando(), 400):
+		return _falhou("a terra reviveu e a festa não veio")
+	return await _ate(func() -> bool: return not jogo.cenario.festejando(), 900)
+
+
+## Uma terra reviveu bem agora: os botoes somem, e quem joga assiste. Diz se teve festa.
+func _festa_no_meio() -> bool:
+	if not jogo.cenario.festejando():
+		return false
+	await _ate(func() -> bool: return not jogo.cenario.festejando(), 900)
+	await _quadros(3)
+	return true
 
 
 func _fechar_leitura() -> void:
@@ -1961,7 +2080,7 @@ static func _tamanho_do_texto(l: Label) -> Vector2:
 ## O retangulo do que esta escrito, dentro do Label, que pode ser bem maior.
 static func _area_escrita(l: Label) -> Rect2:
 	var r := l.get_global_rect()
-	if l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+	if l.autowrap_mode != TextServer.AUTOWRAP_OFF and l.get_line_count() > 1:
 		return r
 	var t := _tamanho_do_texto(l) * l.get_global_transform().get_scale()
 	t = t.min(r.size)

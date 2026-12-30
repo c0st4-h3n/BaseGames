@@ -11,6 +11,10 @@ extends Node3D
 ## estacao(qual)            0 a 3: troca a malha do mato, a cor da grama e quanta flor aparece. Na hora: ao abrir o jogo ou no escuro
 ## virar_estacao(qual)      a mesma troca, para ser vista: a grama muda de cor em 8 poses e as copas pulam uma turma de cada vez
 ## piso(p), piso_do_quadrado(q)   quanto a estrada e o largo sobem ali: ladrilho e canteiro nascem em cima deles
+## abrir_obra(id)           o Joao comecou nesta terra: continua seca, mas ja da para andar nela
+## tirar(chave)             caiu uma arvore, pedra ou moita (Objetos.lista). So mexe na copia dela, na barreira e na sombra em volta
+## pecas_de(chave), mexer(chave, quanto)   as copias dela em cena, e um empurrao nelas sem tirar do lote
+## por_sombra(dono, manchas)   sombra de contato pintada para o que apareceu depois: toco, pilha, placa
 ## efeitos                  se alguem der (a oficina da), a festa e a virada soltam pedacinhos
 ## cercado()                por onde da para andar agora (a uniao das terras vivas)
 
@@ -32,6 +36,7 @@ const ENXUTO: Dictionary[String, float] = {     ## peca grande -> erro que ja da
 }
 const SAZONAIS: Array[String] = ["Arvore", "Mangueira", "Ipe", "Arbusto", "Tufo"]
 const ALTAS: Array[String] = ["Arvore", "Mangueira", "Ipe"] ## se abaixam na frente de quem joga
+const ALTAS_DA_OBRA: Array[String] = ["Seco_tronco_0", "Seco_tronco_1"] ## e estas, onde ja se anda no meio delas
 const TAMPAM: Array[String] = ["Casa", "Laboratorio", "Caixote", "Torre", "Moinho", "Rochedo", "Nascente", "Fardo_redondo", "Barranco_capa"] ## escondem quem passa atras
 const COM_FLOR: Array[float] = [1.0, 0.75, 0.35, 0.12]      ## quanta flor do chao aparece em cada estacao
 const COM_CAPIM: Array[float] = [1.0, 1.0, 0.85, 0.55]      ## e quanto capim
@@ -39,6 +44,7 @@ const DAS_TERRAS: Array[String] = ["estacoes", "terra_seca", "praca"]
 const MEIO := Vector2(32, 24)                   ## metade do mapa inteiro
 signal comecou_festa(id: String, area: Rect2)   ## a camera ja pode ir; a onda sai uns instantes depois
 signal festejou(id: String)                     ## a terra esta viva e ja da para andar nela
+signal acabou_obra(id: String, area: Rect2)     ## a terra em obra vai virar terra viva agora
 signal mudou_estacao(qual: int, aos_poucos: bool)
 
 const VIRADA := 8                               ## poses para a grama trocar de cor
@@ -49,6 +55,8 @@ const VIAGEM := 11                              ## poses que a camera leva para 
 const FATIA := 4000                             ## microssegundos de montagem por quadro
 const LONGE := 60.0                             ## ate onde vai o chao liso
 const FUNDO_SECO := -0.035                      ## a terra seca fica um dedo abaixo da grama
+const CANTO := 4.0                              ## metros: as instancias de cada terra tambem ficam guardadas por canto, para achar as vizinhas
+const SUMIDA := 0.001                           ## a copia que saiu fica no lugar, deste tamanho: a caixa do lote nao muda
 
 var area := Rect2(-14, -12, 28, 22)             ## x, z: chao com sombra pintada, quando o mapa nao tem terras
 var passeio := Rect2(-9.5, -7, 19, 14)          ## por onde o personagem anda (com terras, o retangulo em volta do cercado)
@@ -61,6 +69,13 @@ var rasteiro: Array[GeometryInstance3D] = []    ## da para esconder para aliviar
 var _quem := Vector2(-1000, -1000)
 var _quem_estava := Vector2(-1000, -1000)
 var vivas: Dictionary[String, bool] = {}        ## id da terra -> true. Vazio quando o mapa nao tem terras
+var em_obra: Dictionary[String, bool] = {}      ## secas em que o Joao trabalha: da para andar nelas
+var _objetos: Dictionary[Vector2i, Array] = {}  ## chave de Objetos -> cada peca dele em cena: [lote, indice, no, peca, lugar, pai]
+var _sumiram: Dictionary[Vector2i, bool] = {}   ## o que saiu do chao. As regras esquecem o seco assim que a terra revive, e ele ainda esta em cena
+var _barra_de: Dictionary[Vector2i, Array] = {} ## chave -> as barreiras dele
+var _cantos: Dictionary[String, Dictionary] = {} ## "sul:seca" -> canto -> instancias
+var _manchas: Dictionary[Variant, Array] = {}   ## dono -> sombras pintadas a mais: {centro, meia, giro, forca}
+var _borrar: Array[Rect2] = []                  ## onde a sombra pintada do chao mudou e ainda nao foi refeita
 var _casas: Dictionary[Vector2i, Array] = {}    ## barreiras por pedaco de 2 m, para nao conferir o mapa inteiro a cada passo
 var _mato: Dictionary[Vector2i, Array] = {}     ## quadrado -> [[lote, indice]], para tirar o mato onde abre canteiro
 var _malha: Dictionary[String, Mesh] = {}
@@ -82,7 +97,7 @@ var _virada := {}                               ## {de, para, pose} enquanto a e
 var _festa := {}                                ## {id, area, novos, velhos, pose, passo, bordas} enquanto uma terra revive
 var _fatiado := false                           ## montando aos poucos
 var _quadro_em := 0
-var _sombra: Dictionary[String, Array] = {}     ## terra viva -> a sombra pintada do chao, para a beirada continuar
+var _sombra: Dictionary[String, Array] = {}     ## terra -> a sombra pintada do chao dela, para a beirada continuar e para refazer um pedaco
 
 
 ## `mapa` e o .json com as posicoes; as pecas vem dos .glb da lista.
@@ -157,6 +172,10 @@ func _montar_terras() -> void:
 			var s := _secar(i)
 			if not s.is_empty():
 				_das_terras[id + ":seca"].append(s)
+	for chave in _das_terras:
+		_cantos[chave] = {}
+		for i: Dictionary in _das_terras[chave]:
+			_cantos[chave].get_or_add(Vector2i((Vector2(i.x, i.z) / CANTO).floor()), []).append(i)
 	viver([Terras.FAZENDA])
 
 
@@ -186,6 +205,12 @@ func viver(ids: Array) -> void:
 	_alturas.clear()
 	for id: String in novas:
 		vivas[id] = true
+		if em_obra.erase(id):
+			acabou_obra.emit(id, _areas[id])
+			_desbarrar(func(b: Dictionary) -> bool: return b.seca == id)
+		if _nos.has(id + ":obra"):              # placa, pilhas e brotos: a grama passa por cima
+			_tirar(_nos[id + ":obra"])
+			_nos.erase(id + ":obra")
 	await _por_vivas(novas)
 	if _festa.is_empty():
 		_refazer_cercado()
@@ -404,16 +429,21 @@ func _por_terra(id: String, viva: bool) -> void:
 	await _lotes(lista, PEDACO_TERRA, not viva, no)
 
 
-## O que esta em pe na terra agora. Perto da grama nada seco: a beirada verde e que manda ali.
+## O que esta em pe na terra agora. Perto da grama nada seco: a beirada verde e que manda ali. Menos em obra, em que cada toco conta.
 func _pecas_da_terra(id: String) -> Array:
-	if vivas.has(id):
-		return _das_terras[id + ":viva"]
+	var lista: Array = _das_terras[id + (":viva" if vivas.has(id) else ":seca")]
+	if not _sumiram.is_empty():
+		lista = lista.filter(func(i: Dictionary) -> bool: return not _sumiu(i))
+	return lista if vivas.has(id) else _longe_da_grama(id, lista)
+
+
+func _longe_da_grama(id: String, lista: Array) -> Array:
 	var frente: Array[Rect2] = []
 	for v in vivas:
 		if _areas[v].grow(1.0).intersects(_areas[id]):
 			frente.append(_alcance(v))
-	return _das_terras[id + ":seca"].filter(func(i: Dictionary) -> bool:
-		if i.peca in RASTEIRAS:
+	return lista.filter(func(i: Dictionary) -> bool:
+		if i.peca in RASTEIRAS or (em_obra.has(id) and chave_de(i) != Grade.NADA):
 			return true
 		var folga := 1.9 if (i.peca as String).begins_with("Seco_tronco") else 1.25
 		return not frente.any(func(r: Rect2) -> bool: return r.grow(folga).has_point(Vector2(i.x, i.z))))
@@ -435,9 +465,10 @@ func _por_chao_da_terra(id: String, viva: bool) -> void:
 					perto.append(i)
 		elif not viva:                          # a grama e mais alta e escurece o pe dela
 			fundo.append({centro = _areas[v].get_center(), meia = _areas[v].size * 0.5 + Vector2(0.55, 0.55), giro = 0.0})
-	var sombra: Array = await _chao(r, perto, not viva, no, fundo)
-	if viva:
-		_sombra[id] = sombra
+	for m in _manchas_em(r.grow(2.5)):
+		m.forca = m.get("forca", 0.42)
+		fundo.append(m)
+	_sombra[id] = await _chao(r, perto, not viva, no, fundo)
 	# para fora do mapa, chao liso ate sumir
 	for f: Rect2 in [Rect2(fora.position, Vector2(fora.size.x, r.position.y - fora.position.y)), Rect2(fora.position.x, r.end.y, fora.size.x, fora.end.y - r.end.y),
 			Rect2(fora.position.x, r.position.y, r.position.x - fora.position.x, r.size.y), Rect2(r.end.x, r.position.y, fora.end.x - r.end.x, r.size.y)]:
@@ -482,13 +513,15 @@ func cercado() -> Array[Rect2]:
 	return _cercado
 
 
-## Da para andar em toda terra viva, sem chegar na beirada da seca nem do fim do mapa.
+## Da para andar em toda terra viva ou em obra, sem chegar na beirada da seca nem do fim do mapa.
 func _refazer_cercado() -> void:
 	_cercado.clear()
-	for id in vivas:
+	for id: String in vivas.keys() + em_obra.keys():
 		var r := _areas[id]
 		var c := r.get_center()
-		var viva_em := func(p: Vector2) -> bool: return absf(p.x) < MEIO.x and absf(p.y) < MEIO.y and vivas.has(terra_em(p))
+		var viva_em := func(p: Vector2) -> bool:
+			var t := terra_em(p)
+			return absf(p.x) < MEIO.x and absf(p.y) < MEIO.y and (vivas.has(t) or em_obra.has(t))
 		# nas terras vizinhas o retangulo entra um pouco, para passar de uma para a outra
 		_cercado.append(r.grow_individual(
 			0.5 if viva_em.call(Vector2(r.position.x - 1.0, c.y)) else -0.8, 0.5 if viva_em.call(Vector2(c.x, r.position.y - 1.0)) else -0.8,
@@ -657,24 +690,44 @@ func dentro(p: Vector2, folga := 0.25) -> bool:
 	return false
 
 
-## Poe uma coisa que barra o caminho.
-func barrar(peca: String, centro: Vector2, meia: Vector2, giro: float, dono := Grade.NADA) -> void:
-	var b := {centro = centro, meia = meia, giro = giro, peca = peca, dono = dono}
+## Poe uma coisa que barra o caminho. `seca` e a terra em obra em que ela so existe enquanto nao revive.
+func barrar(peca: String, centro: Vector2, meia: Vector2, giro: float, dono := Grade.NADA, seca := "") -> Dictionary:
+	var b := {centro = centro, meia = meia, giro = giro, peca = peca, dono = dono, seca = seca}
 	barreiras.append(b)
-	var alcance := Vector2.ONE * (meia.length() + 0.5)
-	var de := Vector2i(((centro - alcance) / 2.0).floor())
-	var ate := Vector2i(((centro + alcance) / 2.0).floor())
+	for c in _casas_de(b):
+		_casas.get_or_add(c, []).append(b)
+	return b
+
+
+func _casas_de(b: Dictionary) -> Array[Vector2i]:
+	var r: Array[Vector2i] = []
+	var alcance := Vector2.ONE * ((b.meia as Vector2).length() + 0.5)
+	var de := Vector2i(((b.centro - alcance) / 2.0).floor())
+	var ate := Vector2i(((b.centro + alcance) / 2.0).floor())
 	for y in range(de.y, ate.y + 1):
 		for x in range(de.x, ate.x + 1):
-			_casas.get_or_add(Vector2i(x, y), []).append(b)
+			r.append(Vector2i(x, y))
+	return r
 
 
 ## Tira tudo que as obras barravam.
 func desbarrar_obras() -> void:
-	var fica := func(x: Dictionary) -> bool: return x.dono == Grade.NADA
+	_desbarrar(func(b: Dictionary) -> bool: return b.dono != Grade.NADA)
+
+
+func _desbarrar(sai: Callable) -> void:
+	var fica := func(b: Dictionary) -> bool: return not sai.call(b)
 	barreiras.assign(barreiras.filter(fica))
 	for c in _casas:
 		_casas[c] = _casas[c].filter(fica)
+
+
+## Uma barreira so, sem olhar as outras do mapa.
+func desbarrar(b: Dictionary) -> void:
+	for lista: Array in _casas_de(b).map(func(c: Vector2i) -> Array: return _casas.get(c, [])) + [barreiras]:
+		for k in range(lista.size() - 1, -1, -1):
+			if is_same(lista[k], b):
+				lista.remove_at(k)
 
 
 func _perto(p: Vector2) -> Array:
@@ -739,10 +792,228 @@ func _registrar(i: Dictionary) -> void:
 		maquinas.append(p + Vector2(1.2, 1.5))
 	elif peca == "Lampiao":
 		lampioes.append(Transform3D(Basis(Vector3.UP, i.giro), Vector3(i.x, i.y, i.z)) * Vector3(0.28, 1.1, 0.0))
-	for b in Mapa.barras_de(i):
-		barrar(peca, b.centro, b.meia, b.giro)
+	_barrar_peca(i)
 	if peca in TAMPAM:
-		escondido.por(peca, _malha[peca], Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z)), true)
+		escondido.por(peca, _malha[peca], Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, i.y, i.z)), true, chave_de(i))
+
+
+func _barrar_peca(i: Dictionary, seca := "") -> void:
+	var k := chave_de(i)
+	for b in Mapa.barras_de(i) if seca == "" else Mapa.barras_secas(i):
+		var x := barrar(i.peca, b.centro, b.meia, b.giro, Grade.NADA, seca)
+		if k != Grade.NADA:
+			_barra_de.get_or_add(k, []).append(x)
+
+
+# ---------------------------------------------------------------- o que sai do chao
+
+## A chave desta instancia em Objetos.lista, ou Grade.NADA se ela nao e coisa que se tira.
+static func chave_de(i: Dictionary) -> Vector2i:
+	return Objetos.chave_de(i) if Ajustes.objetos().has(i.peca) and (i.get("quando") == "seca" or Mapa.conta(i)) else Grade.NADA
+
+
+func _sumiu(i: Dictionary) -> bool:
+	return _sumiram.has(chave_de(i))
+
+
+## O Joao comecou nesta terra: aparece o que a beirada escondia, e ela entra no cercado.
+func abrir_obra(id: String) -> void:
+	if em_obra.has(id) or vivas.has(id) or not _nos.has(id + ":seca"):
+		return
+	var antes := {}
+	for i in _pecas_da_terra(id):
+		antes[chave_de(i)] = true
+	em_obra[id] = true
+	var agora := _pecas_da_terra(id)
+	var novas := agora.filter(func(i: Dictionary) -> bool: return not antes.has(chave_de(i)))
+	if not novas.is_empty():
+		_lotes(novas, PEDACO_TERRA, true, _nos[id + ":seca"])
+		for i: Dictionary in novas:
+			_repintar(Vector2(i.x, i.z), 1.5)
+	for i in agora:
+		_barrar_peca(i, id)
+	for no in _nos[id + ":seca"].get_children():
+		if no is MultiMeshInstance3D and no.multimesh.mesh in ALTAS_DA_OBRA.map(func(x: String) -> Mesh: return _malha[x]):
+			no.set_instance_shader_parameter(&"cede", 1.0)
+	_refazer_cercado()
+
+
+## Onde ficam a placa, as pilhas e os brotos de uma terra em obra. Vai embora com a terra seca, na onda da festa.
+func no_da_obra(id: String) -> Node3D:
+	return _nos[id + ":obra"] if _nos.has(id + ":obra") else _no_da_terra(id + ":obra")
+
+
+## Onde nasce capim nesta terra quando ela revive, embaralhado sempre do mesmo jeito: os primeiros brotos saem dali.
+func tufos_de(id: String) -> Array:
+	var lista: Array = _das_terras[id + ":viva"].filter(func(i: Dictionary) -> bool: return i.peca == "Tufo" and _areas[id].grow(-0.8).has_point(Vector2(i.x, i.z)))
+	lista = lista.map(func(i: Dictionary) -> Transform3D: return Transform3D(Basis(Vector3.UP, i.giro).scaled(Vector3.ONE * float(i.escala)), Vector3(i.x, FUNDO_SECO, i.z)))
+	for largo: Dictionary in _das_terras[id + ":seca"].filter(func(i: Dictionary) -> bool: return i.peca == "Largo"): # na estrada nao nasce
+		var volta := Transform3D(Basis(Vector3.UP, largo.giro).scaled(Vector3.ONE * float(largo.escala)), Vector3(largo.x, largo.y, largo.z)).affine_inverse()
+		lista = lista.filter(func(t: Transform3D) -> bool: return not TerrenoCacos.embaixo(_malha_de("Largo"), volta * t.origin))
+	var acaso := func(t: Transform3D) -> float: return fposmod(t.origin.x * 5.17 + t.origin.z * 9.43, 1.0)
+	lista.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return acaso.call(a) < acaso.call(b))
+	return lista
+
+
+## Quanto o chao esta abaixo da grama neste ponto: so na terra em obra, passada a beirada verde.
+func fundo(p: Vector2) -> float:
+	if em_obra.is_empty() or not em_obra.has(terra_em(p)):
+		return 0.0
+	for v in vivas:
+		if _areas[v].grow(0.6).has_point(p):
+			return 0.0
+	return FUNDO_SECO
+
+
+## As pecas deste objeto que estao em cena: [lote, indice, no, peca, lugar, pai]. Vazio se a terra dele ainda nao foi montada.
+func pecas_de(chave: Vector2i) -> Array:
+	return _objetos.get(chave, [])
+
+
+## A malha que esta peca mostra agora, na estacao do ano.
+func malha_agora(peca: String) -> Mesh:
+	return _malha.get("%s_%s" % [peca, ESTACOES[_estacao]], _malha.get(peca)) if peca in SAZONAIS else _malha.get(peca)
+
+
+## Empurra, entorta ou amassa as copias deste objeto, em relacao a onde elas nasceram.
+func mexer(chave: Vector2i, quanto: Transform3D) -> void:
+	for x: Array in pecas_de(chave):
+		(x[0] as MultiMesh).set_instance_transform(x[1], quanto * (x[4] as Transform3D))
+
+
+## Some so da vista. Quem chama poe uma peca solta no lugar.
+func esconder(chave: Vector2i) -> void:
+	for x: Array in pecas_de(chave):
+		var t: Transform3D = x[4]
+		(x[0] as MultiMesh).set_instance_transform(x[1], Transform3D(t.basis.scaled(Vector3.ONE * SUMIDA), t.origin))
+
+
+## Saiu do chao, para sempre: a copia, a barreira, o que ela escondia e a sombra pintada. O resto do mapa nem fica sabendo.
+func tirar(chave: Vector2i) -> void:
+	if _sumiram.has(chave):
+		return
+	_sumiram[chave] = true
+	esconder(chave)
+	var raio := 1.0
+	for b: Dictionary in _barra_de.get(chave, []):
+		desbarrar(b)
+		raio = maxf(raio, (b.meia as Vector2).length() + 0.7)
+	_barra_de.erase(chave)
+	escondido.tirar(chave)
+	for x: Array in pecas_de(chave):
+		var o: Vector3 = (x[4] as Transform3D).origin
+		_repintar(Vector2(o.x, o.z), raio)
+
+
+func sumiu(chave: Vector2i) -> bool:
+	return _sumiram.has(chave)
+
+
+# ---------------------------------------------------------------- a sombra pintada, so num pedaco
+
+## Sombra de contato para o que apareceu depois do mapa pronto. `manchas` = [{centro, meia, giro, forca}]; vazio tira.
+func por_sombra(dono: Variant, manchas: Array) -> void:
+	for m: Dictionary in _manchas.get(dono, []) + manchas:
+		_repintar(m.centro, (m.meia as Vector2).length() + 0.7)
+	if manchas.is_empty():
+		_manchas.erase(dono)
+	else:
+		_manchas[dono] = manchas
+
+
+func _manchas_em(r: Rect2) -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	for dono: Variant in _manchas:
+		for m: Dictionary in _manchas[dono]:
+			if r.has_point(m.centro):
+				lista.append(m)
+	return lista
+
+
+func _repintar(onde: Vector2, raio: float) -> void:
+	if _borrar.is_empty():
+		_repintar_tudo.call_deferred()          # varias coisas caindo no mesmo quadro viram uma conta so
+	_borrar.append(Rect2(onde - Vector2.ONE * raio, Vector2.ONE * raio * 2.0))
+
+
+func _repintar_tudo() -> void:
+	var lista := _borrar.duplicate()
+	_borrar.clear()
+	for id in _sombra:
+		for r in lista:
+			if (_sombra[id][0] as Rect2).intersects(r) and _nos.has(id + ":chao") and _sombra[id][4] != vivas.has(id):
+				_repintar_em(id, r)
+
+
+## Zera a sombra deste retangulo, pinta de novo so com quem esta em volta e manda para a placa de video so as linhas que mudaram.
+func _repintar_em(id: String, r: Rect2) -> void:
+	var s: Array = _sombra[id]
+	var de: Vector2 = (s[0] as Rect2).position
+	var p: float = s[2]
+	var nx: int = s[1]
+	var seca: bool = s[4]
+	var escuro: PackedFloat32Array = s[3]
+	var nz := escuro.size() / nx
+	var a := Vector2i(((r.position - de) / p).ceil()).clamp(Vector2i.ZERO, Vector2i(nx - 1, nz - 1))
+	var b := Vector2i(((r.end - de) / p).floor()).clamp(Vector2i.ZERO, Vector2i(nx - 1, nz - 1))
+	for z in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			escuro[z * nx + x] = 0.0
+	s[3] = escuro
+	for m: Dictionary in s[5]:
+		if not m.has("forca"):
+			_manchar(s[3], s[0], nx, p, m, 0.42, a, b)
+	for m in _manchas_em(r.grow(2.0)):
+		_manchar(s[3], s[0], nx, p, m, m.get("forca", 0.42), a, b)
+	var perto := []
+	for v in _areas:
+		if vivas.has(v) == seca or not _areas[v].grow(3.0).intersects(r):
+			continue
+		var dela := []
+		var c0 := Vector2i((r.grow(4.6).position / CANTO).floor())
+		var c1 := Vector2i((r.grow(4.6).end / CANTO).floor())
+		var cantos: Dictionary = _cantos[v + (":seca" if seca else ":viva")]
+		for z in range(c0.y, c1.y + 1):
+			for x in range(c0.x, c1.x + 1):
+				dela.append_array(cantos.get(Vector2i(x, z), []))
+		dela = dela.filter(func(i: Dictionary) -> bool: return not _sumiu(i))
+		perto.append_array(_longe_da_grama(v, dela) if seca else dela)
+	_sombrear(s, perto, seca, a, b)
+	_mandar_cores(id, a, b)
+
+
+func _mandar_cores(id: String, a: Vector2i, b: Vector2i) -> void:
+	var s: Array = _sombra[id]
+	var r: Rect2 = s[0]
+	var p: float = s[2]
+	var nx: int = s[1]
+	var seca: bool = s[4]
+	for no in _nos[id + ":chao"].get_children():
+		if not no.has_meta(&"pontos"):
+			continue
+		var q: Rect2i = no.get_meta(&"pontos")  # do primeiro ao ultimo ponto, inclusive
+		var x0 := maxi(a.x, q.position.x)
+		var x1 := mini(b.x, q.end.x)
+		if x0 > x1:
+			continue
+		var malha: ArrayMesh = (no as MeshInstance3D).mesh
+		var formato := malha.surface_get_format(0)
+		var pontos := malha.surface_get_array_len(0)
+		var passo := RenderingServer.mesh_surface_get_format_attribute_stride(formato, pontos)
+		var onde_cor := RenderingServer.mesh_surface_get_format_offset(formato, pontos, Mesh.ARRAY_COLOR)
+		var onde_uv := RenderingServer.mesh_surface_get_format_offset(formato, pontos, Mesh.ARRAY_TEX_UV)
+		for z in range(maxi(a.y, q.position.y), mini(b.y, q.end.y) + 1):
+			var linha := PackedByteArray()
+			linha.resize((x1 - x0 + 1) * passo)
+			for x in range(x0, x1 + 1):
+				var v := r.position + Vector2(x, z) * p
+				var k := (x - x0) * passo
+				var c := _cor_do_chao(v, seca, s[3][z * nx + x]).clamp() * 255.0
+				linha.encode_u32(k + onde_cor, int(c.r) | int(c.g) << 8 | int(c.b) << 16 | int(c.a) << 24)
+				var uv := v * (0.42 if seca else 0.6)
+				linha.encode_float(k + onde_uv, uv.x)
+				linha.encode_float(k + onde_uv + 4, uv.y)
+			malha.surface_update_attribute_region(0, ((z - q.position.y) * (q.size.x + 1) + x0 - q.position.x) * passo, linha)
 
 
 # ---------------------------------------------------------------- lotes
@@ -768,7 +1039,7 @@ func _lotes(instancias: Array, pedaco: Vector2, seca: bool, pai: Node3D) -> void
 		var chave := [peca, onde]
 		if not lotes.has(chave):
 			lotes[chave] = []
-		lotes[chave].append([t, cor])
+		lotes[chave].append([t, cor, Grade.NADA if _areas.is_empty() else chave_de(i)])
 	for chave: Array in lotes:
 		_lote(chave[0], lotes[chave], seca, pai)
 		await _folga()
@@ -778,7 +1049,7 @@ func _malha_de(peca: String) -> Mesh:
 	return _malha[peca] if _malha.has(peca) else _malha[peca + "_primavera"]
 
 
-## `lista` tem [lugar, cor] de cada copia. So a florzinha usa a cor.
+## `lista` tem [lugar, cor, chave de objeto] de cada copia. So a florzinha usa a cor.
 func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
 	var de_epoca := not seca and not _areas.is_empty() and (peca in SAZONAIS or peca.begins_with("Flor_leve") or peca == "Barranco_capa")
 	if de_epoca and (peca.begins_with("Flor_leve") or peca == "Tufo"):
@@ -803,11 +1074,18 @@ func _lote(peca: String, lista: Array, seca: bool, pai: Node3D) -> void:
 		if mm.use_colors:
 			mm.set_instance_color(k, tinta)
 	var no := MultiMeshInstance3D.new()
+	for k in lista.size():
+		var chave: Vector2i = lista[k][2]
+		if chave != Grade.NADA:
+			var ja: Array = _objetos.get_or_add(chave, [])
+			if not ja.is_empty() and ja[0][5] != pai.get_instance_id():
+				ja.clear()                      # a terra foi montada de novo
+			ja.append([mm, k, no, peca, lista[k][0], pai.get_instance_id()])
 	no.name = peca
 	no.multimesh = mm
 	no.lod_bias = Lotes.folga(ENXUTO.get(peca, 0.0))
 	no.material_override = Materiais.seca() if seca and peca != "Largo" else Materiais.fresca()      # a estrada e terra batida: continua lisa
-	if peca in ALTAS:
+	if peca in ALTAS or (peca in ALTAS_DA_OBRA and em_obra.has(pai.get_meta(&"terra", ""))):
 		no.set_instance_shader_parameter(&"cede", 1.0)
 	var mato := peca.begins_with("Tufo") or peca.begins_with("Flor")
 	if mato or peca in RASTEIRAS:
@@ -831,15 +1109,15 @@ func _por_rasteiro(no: GeometryInstance3D) -> void:
 # ---------------------------------------------------------------- chao
 
 ## O chao de um retangulo, com manchas e a sombra de contato pintada: o celular nao tem sombra de contato automatica.
-## Devolve a sombra: [retangulo, pontos por linha, passo, quanto escurece em cada ponto].
+## Devolve a sombra: [retangulo, pontos por linha, passo, quanto escurece em cada ponto, e seca, o que mais escurece].
 func _chao(r: Rect2, instancias: Array, seca: bool, pai: Node3D, fundo: Array[Dictionary] = []) -> Array:
 	var p := 0.5 if seca else 0.25
 	var nx := int(r.size.x / p) + 1
 	var escuro := PackedFloat32Array()
 	escuro.resize(nx * (int(r.size.y / p) + 1))
 	for m in fundo:
-		_manchar(escuro, r, nx, p, m, 0.42)
-	var s := [r, nx, p, escuro]
+		_manchar(escuro, r, nx, p, m, m.get("forca", 0.42))
+	var s := [r, nx, p, escuro, seca, fundo]
 	await _folga()
 	_sombrear(s, instancias, seca)
 	await _folga()
@@ -847,7 +1125,7 @@ func _chao(r: Rect2, instancias: Array, seca: bool, pai: Node3D, fundo: Array[Di
 	return s
 
 
-func _sombrear(s: Array, instancias: Array, seca: bool) -> void:
+func _sombrear(s: Array, instancias: Array, seca: bool, a := Vector2i.ZERO, b := Vector2i(9999, 9999)) -> void:
 	var escuro: PackedFloat32Array = s[3]
 	for i: Dictionary in instancias:
 		var peca: String = i.peca
@@ -862,7 +1140,7 @@ func _sombrear(s: Array, instancias: Array, seca: bool) -> void:
 		if peca.begins_with("Tufo") or peca.begins_with("Flor"):
 			forca = 0.16
 		for m in manchas:
-			_manchar(escuro, s[0], s[1], s[2], m, forca)
+			_manchar(escuro, s[0], s[1], s[2], m, forca, a, b)
 	s[3] = escuro
 
 
@@ -889,18 +1167,20 @@ func _malhar_chao(s: Array, seca: bool, pai: Node3D, onde: Rect2) -> void:
 				_tirar(velho)
 			var novo := _pedaco_de_chao(r, x0, z0, x1, z1, nx, p, s[3], seca, pai)
 			novo.name = nome
+			novo.set_meta(&"pontos", Rect2i(x0, z0, x1 - x0, z1 - z0))
 			if velho:
 				_estrear(novo)
 			await _folga()
 
 
-static func _manchar(escuro: PackedFloat32Array, r: Rect2, nx: int, p: float, m: Dictionary, forca: float) -> void:
+## `a` e `b`: so mexe nos pontos entre estes dois.
+static func _manchar(escuro: PackedFloat32Array, r: Rect2, nx: int, p: float, m: Dictionary, forca: float, a := Vector2i.ZERO, b := Vector2i(9999, 9999)) -> void:
 	var nz := escuro.size() / nx
 	var c: Vector2 = m.centro
 	var meia: Vector2 = m.meia
 	var alcance := meia.length() + 0.7
-	for zi in range(maxi(0, floori((c.y - alcance - r.position.y) / p)), mini(nz, ceili((c.y + alcance - r.position.y) / p))):
-		for xi in range(maxi(0, floori((c.x - alcance - r.position.x) / p)), mini(nx, ceili((c.x + alcance - r.position.x) / p))):
+	for zi in range(maxi(a.y, floori((c.y - alcance - r.position.y) / p)), mini(mini(nz, b.y + 1), ceili((c.y + alcance - r.position.y) / p))):
+		for xi in range(maxi(a.x, floori((c.x - alcance - r.position.x) / p)), mini(mini(nx, b.x + 1), ceili((c.x + alcance - r.position.x) / p))):
 			var l := (r.position + Vector2(xi, zi) * p - c).rotated(m.giro).abs() - meia
 			var e := forca * (1.0 - smoothstep(0.0, 0.6, l.max(Vector2.ZERO).length()))
 			var k := zi * nx + xi
@@ -1072,7 +1352,7 @@ static func _avanco(p: Vector2) -> float:
 ## A sombra pintada do chao vivo neste ponto.
 func _sombra_em(p: Vector2) -> float:
 	var id := terra_em(p)
-	if not _sombra.has(id):
+	if not _sombra.has(id) or not vivas.has(id):
 		return 0.0
 	var x: Array = _sombra[id]
 	var r: Rect2 = x[0]

@@ -66,7 +66,7 @@ void vertex() {
 	}
 	if (cede > 0.0) {
 		vec2 d = MODEL_MATRIX[3].xz - quem;
-		float tapa = (1.0 - smoothstep(1.1, 2.1, abs(d.x))) * smoothstep(0.1, 0.7, d.y) * (1.0 - smoothstep(2.6, 3.8, d.y));
+		float tapa = cede * (1.0 - smoothstep(1.1, 2.1, abs(d.x))) * smoothstep(0.1, 0.7, d.y) * (1.0 - smoothstep(2.6, 3.8, d.y));
 		VERTEX *= vec3(1.0 - 0.16 * tapa, 1.0 - 0.68 * tapa, 1.0 - 0.16 * tapa);
 	}
 	float ferve = vivo * massa_mexida;

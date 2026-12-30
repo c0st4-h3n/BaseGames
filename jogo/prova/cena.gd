@@ -8,7 +8,7 @@ const TORROES_EM := 0.22                        ## parte do enxame que e Torrao 
 var cenario := Cenario.new()
 var ambiente := Ambiente.new()
 var heroi := Personagem.new()
-var vaca := Vaca.new()
+var _vaca := MeshInstance3D.new()              ## a do Marco 0. Na fazenda o lugar dela e do cata-vento
 var ressecados := Ressecados.new()
 var enxame: Enxame
 var tela := Tela.new()
@@ -35,10 +35,14 @@ func _ready() -> void:
 	add_child(heroi)
 	var p: Array = cenario.dados.personagem
 	heroi.montar(cenario.livre(Vector2(p[0], p[1])))
-	add_child(vaca)
-	vaca.montar()
 	var v: Array = cenario.dados.vaca
-	vaca.por(Vector2(v[0], v[1]), v[2])
+	var poses := Materiais.malhas("res://arte/vaca.glb")
+	_vaca.material_override = Materiais.marcada()
+	_vaca.set_instance_shader_parameter(&"vivo", 0.6)
+	_vaca.position = Vector3(v[0], 0, v[1])
+	_vaca.rotation.y = v[2]
+	add_child(_vaca)
+	Compasso.bateu.connect(func(n: int) -> void: _vaca.mesh = poses["parada_%d" % (n / 2 % poses.size())])
 	cenario.barrar("Vaca", Vector2(v[0], v[1]), Vector2(0.5, 0.95), float(v[2]))
 	add_child(ressecados)
 	ressecados.montar(80)

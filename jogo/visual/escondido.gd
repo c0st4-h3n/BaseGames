@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## por(peca, malha, lugar)   mais uma coisa que tampa. O que e baixo fica de fora sozinho
 ## limpar()                  esquece as obras; o que e do mapa (`fixa`) fica
+## tirar(dono)               o que tinha este dono caiu
 ## quanto(pes, olho)         0 a 1: os pes da pessoa e onde esta a camera
 ##
 ## Arvore nao entra, porque se abaixa (Cenario.abrir_para). Capim, planta, cerca e movel tambem nao: a pessoa continua aparecendo.
@@ -21,7 +22,7 @@ var _pecas: Array[Dictionary] = []              ## {onde: Vector2, raio, lugar (
 static var _corpos: Dictionary[String, TriangleMesh] = {}
 
 
-func por(peca: String, malha: Mesh, lugar: Transform3D, fixa := false) -> void:
+func por(peca: String, malha: Mesh, lugar: Transform3D, fixa := false, dono := Grade.NADA) -> void:
 	var caixa := malha.get_aabb()
 	if (lugar * caixa).end.y < BAIXO:
 		return
@@ -35,11 +36,16 @@ func por(peca: String, malha: Mesh, lugar: Transform3D, fixa := false) -> void:
 		_corpos[peca].create_from_faces(faces)
 	var no_chao := lugar * caixa
 	_pecas.append({onde = Vector2(no_chao.get_center().x, no_chao.get_center().z), raio = Vector2(no_chao.size.x, no_chao.size.z).length() * 0.5,
-		lugar = lugar.affine_inverse(), caixa = caixa, corpo = _corpos[peca], fixa = fixa})
+		lugar = lugar.affine_inverse(), caixa = caixa, corpo = _corpos[peca], fixa = fixa, dono = dono})
 
 
 func limpar() -> void:
 	_pecas.assign(_pecas.filter(func(x: Dictionary) -> bool: return x.fixa))
+
+
+func tirar(dono: Vector2i) -> void:
+	if dono != Grade.NADA:
+		_pecas.assign(_pecas.filter(func(x: Dictionary) -> bool: return x.dono != dono))
 
 
 func quanto(pes: Vector3, olho: Vector3, altura := 1.0) -> float:
