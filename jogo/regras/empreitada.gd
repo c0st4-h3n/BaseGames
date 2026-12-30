@@ -12,6 +12,7 @@ const LUZ := 0.88                               ## do dia. Depois disso a vila j
 const RENDE := 2                                ## por passo
 const RENDE_JANTADO := 3
 const ESTREIA := 2                               ## dias da primeira terra da fazenda, com qualquer amizade: a pessoa ve logo o que ele faz
+const MAIS_GOLPES := 6                          ## da coisa mais dura que ha para tirar
 const FITAS := 3                                ## arvores com fita, no maximo, por dia
 const FITA := 240                               ## passos em cada uma
 
@@ -232,7 +233,7 @@ func de_dados(d: Variant, terras: Terras) -> void:
 		fita = clampi(Mundo.numero(d.get("fita")), 0, FITA * RENDE - 1)
 		fitas = clampi(Mundo.numero(d.get("fitas")), 0, FITAS)
 		if not fila.is_empty() and fila[0].tipo == &"terra" and objetos.proximo(fila[0].id) != Grade.NADA:
-			feito = clampi(Mundo.numero(d.get("feito")), 0, int(objetos.lista[objetos.proximo(fila[0].id)].golpes) * 4 * um_dia())
+			feito = clampi(Mundo.numero(d.get("feito")), 0, MAIS_GOLPES * 4 * um_dia()) # pode ser mais do que a da vez pede: a pessoa tirou a de antes
 	for id in terras.em_obra:
 		if not tem(&"terra", id):
 			por(&"terra", id)
