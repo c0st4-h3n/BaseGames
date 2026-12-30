@@ -131,12 +131,16 @@ func _correr(id: String, mae: String, centro: Vector2, de: float, sorte: RandomN
 	r.append({faz = &"chamar", f = func() -> void: vv.corpo(id).pressa = true})
 	r.append(rot._balao(id, &"exclama" if atras else &"brilho", 24))
 	r.append_array(rot._ir(id, pontos[0]))
-	for i in range(1, pontos.size()):
-		r.append_array(vv.caminhos.rota(pontos[i - 1], pontos[i]))
+	var onde := pontos[0]
+	for p in pontos.slice(1):
+		var trecho := vv.caminhos.rota(onde, p)
+		if not trecho.is_empty():               # sem caminho ate la: pula este ponto
+			r.append_array(trecho)
+			onde = p
 	if atras:                                   # nao para em cima do irmao
-		var fim := rot._ao_lado(pontos[-1], 0.75)
+		var fim := rot._ao_lado(onde, 0.75)
 		if fim != Vector2.INF:
-			r.append({faz = &"ir", pontos = PackedVector2Array([fim])})
+			r.append_array(vv.caminhos.rota(onde, fim))
 	r = VizinhoRoteiro._emendar(r)
 	r.append({faz = &"chamar", f = func() -> void: vv.corpo(id).pressa = false})
 	r.append({faz = &"virar", giro = sorte.randf_range(-0.5, 0.5)})

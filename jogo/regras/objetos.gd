@@ -71,6 +71,18 @@ func _ler(instancias: Array) -> void:
 			var da := porta.distance_squared_to(lista[a].onde)
 			var db := porta.distance_squared_to(lista[b].onde)
 			return da < db if da != db else a < b)
+		# entre os iguais, o seguinte e o mais perto do que acabou de cair: ele vai a pe, sem atravessar a terra a cada um
+		var falta: Array = _da_terra[id].duplicate()
+		var em := porta
+		for i in falta.size():
+			var qual := 0
+			for j in range(1, falta.size()):
+				if lista[falta[j]].grande != lista[falta[0]].grande:
+					break
+				if em.distance_squared_to(lista[falta[j]].onde) < em.distance_squared_to(lista[falta[qual]].onde):
+					qual = j
+			_da_terra[id][i] = falta.pop_at(qual)
+			em = lista[_da_terra[id][i]].onde
 
 
 ## Esta de pe agora? O seco so conta enquanto a terra dele esta em obra; o vivo, depois que ela reviveu.

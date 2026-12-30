@@ -16,6 +16,7 @@ var rot: VizinhoRoteiro
 var vv: VilaViva
 var _alvo := Vector2.INF
 var _lugar := Vector2.INF                       ## onde ele fica para bater
+var _grande := false                            ## o da vez e arvore ou pedra grande: vale comemorar
 var _com := &""                                 ## machado, picareta ou, na casa, martelo
 
 
@@ -56,9 +57,13 @@ func caiu(onde: Vector2) -> void:
 	if _alvo != onde or _alvo == Vector2.INF or not vv.tem(QUEM) or vv.sei[QUEM].dentro or vv.sei[QUEM].conversa:
 		return
 	var s := vv.sei[QUEM]
+	s.chave = ""
+	s.parte_em = vv.batidas()
+	if not _grande or vv.corpo(QUEM).lugar().distance_to(onde) > 2.2:
+		vv.corpo(QUEM).mandar([{faz = &"ficar", nome = &"parado", poses = 4}] as Array[Dictionary])
+		return                                  # nem tinha chegado, ou era so uma moita: segue para a proxima
 	vv.corpo(QUEM).mandar([{faz = &"ficar", nome = &"parado", poses = 7}, {faz = &"clipe", nome = &"comemorar"}, {faz = &"ficar", nome = &"parado", poses = 14}] as Array[Dictionary])
 	vv.balao(QUEM, &"brilho", 26)
-	s.chave = ""
 	s.parte_em = vv.batidas() + 34
 
 
@@ -88,6 +93,7 @@ func _no_que_cai(o: Dictionary, sorte: RandomNumberGenerator) -> Array[Dictionar
 	var v := vv.corpo(QUEM)
 	var r: Array[Dictionary] = []
 	_com = StringName(str(o.com))
+	_grande = o.grande
 	v.segurar(vv.malha(String(_com).capitalize()), _com)
 	if _alvo != o.onde or _lugar == Vector2.INF or v.lugar().distance_to(_lugar) > 0.25:
 		_alvo = o.onde

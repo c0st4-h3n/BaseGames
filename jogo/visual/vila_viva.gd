@@ -14,6 +14,7 @@ extends Node3D
 
 const OLHA := 8                                 ## cabecas por batida: a vila inteira em um quarto de segundo
 const ALCANCE := 1.35                           ## metros em que da para conversar
+const NA_JANELA := 0.8                          ## a mais quando ele esta na janela: a parede fica no meio
 const OI := 2.7                                 ## e em que ele percebe a pessoa
 const ESQUECE := 5.0                            ## afastou isto, o proximo encontro ganha outro aceno
 const EM_CIMA_DO_BALAO := Vector2(0.36, 0)      ## a camera da conversa mira um pouco ao lado dele: o bico do balao aponta para a cabeca
@@ -113,7 +114,7 @@ func perto(lugar: Vector2, frente: Vector2) -> Dictionary:
 			continue
 		var d := v.lugar() - lugar
 		var longe := d.length()
-		if longe < ALCANCE and longe < menor and (longe < 0.4 or frente.dot(d / longe) > 0.45):
+		if longe < ALCANCE + (NA_JANELA if sei[id].janela else 0.0) and longe < menor and (longe < 0.4 or frente.dot(d / longe) > 0.45):
 			menor = longe
 			melhor = {id = id, onde = v.lugar()}
 	return melhor

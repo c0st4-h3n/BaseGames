@@ -157,6 +157,34 @@ func teste_um_dia_da_familia() -> void:
 	_fechar()
 
 
+## Pega-pega em volta do portao: nem quem corre nem quem vai atras atravessa um poste, uma arvore ou uma obra.
+func teste_pega_pega_nao_atravessa() -> void:
+	await _vila(0.55)
+	var f := vv.roteiro.familia
+	var correram := 0
+	for k in 240:
+		var sorte := RandomNumberGenerator.new()
+		sorte.seed = k
+		var centro := Vector2(sorte.randf_range(-3.0, 3.0), sorte.randf_range(9.0, 13.0))
+		f._pega.clear()
+		for id: String in ["vaca:0", "vaca:1"]:
+			vv.corpo(id).levar(vv.caminhos.perto_de(centro, 0.24), 0.0)
+			var de := vv.corpo(id).lugar()
+			for a in f._correr(id, "vaca", centro, 0.3, sorte):
+				correram += 1
+				for para: Vector2 in a.pontos if a.faz == &"ir" else PackedVector2Array([a.p]) if a.faz == &"pular" else PackedVector2Array():
+					if a.faz == &"ir":
+						for i in 21:
+							var p := de.lerp(para, i / 20.0)
+							var na_obra := [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)].all(func(x: Vector2) -> bool: return not m.pisa(Grade.quadrado(p + x * 0.05)))
+							if jogo.cenario.dentro(p, -0.05) or na_obra:
+								_certo(false, "%d: %s passa por dentro de algo em %s, indo de %s a %s" % [k, id, p, de, para])
+								break
+					de = para
+	_certo(correram > 1000, "correram: %d" % correram)
+	_fechar()
+
+
 # ------------------------------------------------------------------ no trabalho
 func _no_posto() -> Array:
 	return vv.todos().filter(func(x: String) -> bool: return vv.corpo(x).no_lugar and not vv.sei[x].dentro)
@@ -373,6 +401,8 @@ func teste_joao_na_terra_em_obra() -> void:
 		for n in 900:
 			_batidas(1)
 			_igual(_dentro_de_algo("joao"), "", "na terra seca")
+			if vv.sei["joao"].longe and vv.joao_batendo != Vector2.INF: # fora da camera ele nao da sinal
+				golpes.append(vv.joao_batendo)
 			if golpes.size() >= 3:
 				break
 		_certo(golpes.size() >= 3 and golpes.all(func(p: Vector2) -> bool: return p == a.alvo), "%d: bate no da vez, %s" % [k, a.alvo])
