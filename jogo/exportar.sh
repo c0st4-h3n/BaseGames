@@ -31,7 +31,7 @@ testar() {  # testar <pasta do jogo> <partes...>
   grep -E "^ok|conferencias" "$diario"
 }
 testar . "${partes[@]}"
-[ -n "${PARTES:-}" ] || { echo "Em tela de tablet:"; TAMANHO=1600x1200 testar . telas telas_vila telas_fazenda criar por_dentro noite; }
+[ -n "${PARTES:-}" ] || { echo "Em tela de tablet:"; TAMANHO=1600x1200 testar . telas telas_vila telas_obras telas_fazenda criar por_dentro noite; }
 
 # a Godot guarda copia das cenas ja exportadas e nao percebe quando um script muda de pasta: comecar sempre do zero
 rm -rf .godot/exported
@@ -56,5 +56,5 @@ printf '[autoload]\n\nTroca="*res://testes/troca.gd"\n' >"$dentro/final/override
 echo "No motor final:"; grep -E "^ok|^FALHA|^TROCOU" "$diario"
 grep -q "^TROCOU CERTO" "$diario" || { mv "$saida" "$saida.ruim"; parar "o jogo fechou ou errou ao trocar de cena no motor final (guardado em $saida.ruim)"; }
 echo "Dentro do APK:"
-testar "$dentro/apk/assets" jogo vizinhos silhueta telas telas_fazenda telas_vila noite criar por_dentro lugar jornada textos sons dez_dias revisao folego amostra partida_antiga
+testar "$dentro/apk/assets" jogo vizinhos silhueta telas telas_fazenda telas_vila telas_obras parentes noite criar por_dentro lugar jornada textos sons dez_dias revisao folego amostra partida_antiga
 ls -la "$saida"

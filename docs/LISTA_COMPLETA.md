@@ -101,7 +101,7 @@
 - Salva sozinho, sem internet e sem pedir permissão. Fazenda antiga abre na versão nova
 - Ajustes de som, música, gráfico, tremor, andar e poses
 - Álbum, dicas do começo e "Ver uma vila pronta"
-- Um robô joga tudo antes de cada APK: mais de 200 mil conferências na versão 0.3.2
+- Um robô joga tudo antes de cada APK: mais de 175 mil conferências e 22 partidas longas na versão 0.4.0
 
 ## O que ainda falta ou eu ainda não sei
 
