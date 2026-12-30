@@ -14,7 +14,8 @@ const MESA := [[Vector2(-0.45, -0.80), 0.37, 0.0, false], [Vector2(0.45, -0.80),
 	[Vector2(-1.25, -1.42), 0.25, 0.75, true], [Vector2(1.25, -1.42), 0.25, -0.75, true], [Vector2(-0.45, 0.80), 0.37, PI, false], [Vector2(0.45, 0.80), 0.37, PI, false],
 	[Vector2(-1.25, 1.48), 0.25, 2.4, true], [Vector2(1.25, 1.48), 0.25, -2.4, true],
 	[Vector2(-2.45, -0.05), 0.25, 1.5, true], [Vector2(2.45, -0.05), 0.25, -1.5, true], [Vector2(-2.30, -1.10), 0.25, 1.1, true], [Vector2(2.30, -1.10), 0.25, -1.1, true]]
-const LICENCA: Array[Vector2] = [Vector2(-1.9, -0.3), Vector2(1.9, -0.3), Vector2(-2.3, 0.4), Vector2(2.3, 0.4), Vector2(-1.7, -1.1), Vector2(1.7, -1.1), Vector2(-2.7, -0.4), Vector2(2.7, -0.4), Vector2(-0.6, -1.7), Vector2(0.6, -1.7)]
+const LICENCA: Array[Vector2] = [Vector2(-1.9, -0.3), Vector2(1.9, -0.3), Vector2(-2.3, 0.4), Vector2(2.3, 0.4), Vector2(-1.7, -1.1), Vector2(1.7, -1.1), Vector2(-2.7, -0.4), Vector2(2.7, -0.4), Vector2(-0.6, -1.7), Vector2(0.6, -1.7),
+	Vector2(-3.4, 0.3), Vector2(3.4, 0.3), Vector2(-3.1, -1.4), Vector2(3.1, -1.4), Vector2(-1.6, -2.4), Vector2(1.6, -2.4), Vector2(0.0, -2.7), Vector2(-4.2, -0.3), Vector2(4.2, -0.3)] ## as de baixo, so com a praca cheia
 const AO_LADO: Array[Vector2] = [Vector2(-0.8, -0.15), Vector2(0.8, -0.15), Vector2(-0.8, 0.2), Vector2(0.8, 0.2), Vector2(-0.65, -0.6), Vector2(0.65, -0.6), Vector2(-1.1, 0.0), Vector2(1.1, 0.0), Vector2(-0.55, 0.6), Vector2(0.55, 0.6)] ## mais o raio dele, para o lado
 ## O vidro da janela de cada casa, medido na malha: x, altura do rosto, z.
 const JANELAS := {"capivara": Vector3(0.48, 0.81, 0.84), "tatu": Vector3(0.02, 0.74, 0.56), "angola": Vector3(0.45, 0.93, 0.44), "tamandua": Vector3(0.55, 0.9, 0.62), "quati": Vector3(-0.5, 1.05, 0.7), "arara": Vector3(0.62, 0.93, 0.42),
@@ -189,10 +190,11 @@ func oficio(id: String) -> Vector2:
 
 ## Logo depois do lote, na calcada em frente.
 func _calcada(id: String, x: float, z := 1.95) -> Vector2:
-	for d: Vector2 in [Vector2.ZERO, Vector2(0, -0.22), Vector2(-0.6, 0), Vector2(0.6, 0), Vector2(-1.2, 0), Vector2(1.2, 0)]:
-		var p := da_casa(id, Vector2(x, z) + d)
-		if vv.caminhos.livre(p, 0.2):
-			return p
+	for folga: float in [0.4, 0.2]:             # de preferencia com lugar para virar: ao virar ele sai um palmo do ponto
+		for d: Vector2 in [Vector2.ZERO, Vector2(0, -0.22), Vector2(-0.6, 0), Vector2(0.6, 0), Vector2(-1.2, 0), Vector2(1.2, 0)]:
+			var p := da_casa(id, Vector2(x, z) + d)
+			if vv.caminhos.livre(p, 0.2) and not _no_mato(p, folga):
+				return p
 	var perto := vv.caminhos.perto_de(da_casa(id, Vector2(x, z)), 0.24)
 	return perto if perto != Vector2.INF else da_casa(id, Vector2(x, z))
 

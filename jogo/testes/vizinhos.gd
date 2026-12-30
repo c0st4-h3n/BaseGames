@@ -274,7 +274,9 @@ func teste_conversa() -> void:
 			VizinhoRoteiro.AO_LADO.map(func(x: Vector2) -> bool: return vv.caminhos.livre(heroi + x + Vector2(signf(x.x) * v.raio(), 0), 0.24))])
 		for outro in vv.gente:
 			var f := vv.gente[outro].lugar() - v.lugar()
-			_certo(outro == id or not VizinhoRoteiro._chegou(vv.gente[outro]) or not vv.roteiro._pode_sair(outro) or absf(f.x) > 0.5 or f.y < 0.15 or f.y > 1.6, "%s: %s de pe na frente da conversa, a %s, %s" % [id, outro, f, vv.gente[outro].fila])
+			var faz := vv.gente[outro].fila
+			var agora_mesmo: bool = not faz.is_empty() and int(faz[0].get("t", 99)) < 26   # parou ali agora: pedem licenca a cada 24 poses
+			_certo(outro == id or agora_mesmo or not VizinhoRoteiro._chegou(vv.gente[outro]) or not vv.roteiro._pode_sair(outro) or absf(f.x) > 0.5 or f.y < 0.15 or f.y > 1.6, "%s: %s de pe na frente da conversa, a %s, %s" % [id, outro, f, vv.gente[outro].fila])
 		vv.encarar("", Vector2.INF)
 		_certo(not vv.sei[id].conversa, "soltou")
 		_batidas(20)
