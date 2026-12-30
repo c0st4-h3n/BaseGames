@@ -114,6 +114,18 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 				c = jogo.vila_viva.corpo(a.junto).lugar()
 				camera(jogo, c, float(a.get("largura", "15.8")), float(a.get("graus", "43")))
 				batidas(3)
+			if a.has("toca"):                       # toca=galinha:1: a pessoa tocou neste parente
+				var dele: Vector2 = jogo.vila_viva.corpo(a.toca).lugar()
+				jogo.heroi.show()
+				jogo.heroi.levar(dele + Vector2(0.95, 0.45))
+				jogo.heroi.rotation.y = -1.9
+				jogo.vila_viva.heroi = dele + Vector2(0.95, 0.45)
+				jogo.vila_viva.parente_falou((a.toca as String).get_slice(":", 0), int((a.toca as String).get_slice(":", 1)))
+				for k in 60:
+					batidas(int(k % 5 == 0))
+					await jogo.get_tree().process_frame
+			if a.has("joao"):
+				print("GPU joao: ", jogo.mundo.empreitada.agora(), " fica em ", jogo.vila_viva.roteiro.servico._lugar, " vivas ", jogo.mundo.terras.vivas.keys())
 			if a.has("conta"):                      # conta=1: quem esta onde, e fazendo o que
 				for id: String in jogo.vila_viva.todos():
 					var v: Vizinho = jogo.vila_viva.corpo(id)
@@ -139,6 +151,16 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 			if a.has("corre"):                      # a casa ficou pronta: corre ate ela
 				jogo.vila_viva.roteiro.correr_para_casa(a.corre)
 				a.filme = a.corre
+			if a.has("cresce"):                     # cresce=vaca: a obra da casa acaba agora
+				for k in 3:
+					await jogo.get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				jogo.get_viewport().get_texture().get_image().save_png((a.saida as String).replace(".png", "_antes.png"))
+				jogo.mundo.empreitada.fila.clear()
+				jogo.mundo.vila.crescer(a.cresce)
+				await _filme(jogo, a)
+				camera(jogo, c, float(a.get("largura", "15.8")), float(a.get("graus", "43")))
+				batidas(2)
 			if a.has("filme"):
 				await _filme(jogo, a)
 			if a.has("quem_fala"):
@@ -261,11 +283,12 @@ static func _chegada(jogo: Node3D, a: Dictionary) -> void:
 static func _filme(jogo: Node3D, a: Dictionary) -> void:
 	var n := int(a.get("tira", "12"))
 	var folha := Image.create_empty(1600, 400 * ceili(n / 4.0), false, Image.FORMAT_RGB8)
-	var v: Vizinho = jogo.vila_viva.corpo(a.filme)
+	var v: Vizinho = jogo.vila_viva.corpo(a.filme) if a.has("filme") else null      # sem filme: a casa que cresce, com a camera parada
+	var c := func() -> Vector2: return v.lugar() if v != null else Obras.meio(jogo.mundo.obras.em(jogo.mundo.vila.casa_de(a.cresce))) + Vector2(0, 0.9)
 	for i in n:
-		camera(jogo, v.lugar(), float(a.get("metros", "2.8")) * 2.2, 36.0)
+		camera(jogo, c.call(), float(a.get("metros", "2.8")) * 2.2, float(a.get("graus", "36")))
 		batidas(int(a.get("passo", "4")))
-		camera(jogo, v.lugar(), float(a.get("metros", "2.8")) * 2.2, 36.0)
+		camera(jogo, c.call(), float(a.get("metros", "2.8")) * 2.2, float(a.get("graus", "36")))
 		for k in 3:
 			await jogo.get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -375,6 +398,7 @@ static func _poses(jogo: Node3D, a: Dictionary) -> void:
 	var quantas := int(a.get("quantas", "8"))
 	var quem: PackedStringArray = a.get("quem", "capivara").split(",")
 	var z := 0.0
+	var lado := a.has("lado")                   # lado=1: um de cada, um do lado do outro
 	for q in quem:
 		for c in clipes:
 			for i in quantas:
@@ -386,14 +410,14 @@ static func _poses(jogo: Node3D, a: Dictionary) -> void:
 					v.montar(q)
 				if c in ["machado", "picareta"] or a.has("cabo"):
 					v.segurar(Materiais.malhas("res://arte/personagem.glb")[(a.get("cabo", c) as String).capitalize()], StringName(a.get("cabo", c)))
-				v.levar(Vector2((i - quantas * 0.5 + 0.5) * float(a.get("vao", "1.25")), z + float(a.get("z", "0"))), deg_to_rad(float(a.get("giro", "0"))))
+				v.levar(Vector2((quem.find(q) - quem.size() * 0.5 + 0.5 if lado else i - quantas * 0.5 + 0.5) * float(a.get("vao", "1.25")), z + float(a.get("z", "0"))), deg_to_rad(float(a.get("giro", "0"))))
 				v._nome = &"" 
 				v._de = []
 				v._por(StringName(c), int(a.get("pula", "1")) * i)
 				v._passagem = 0
 				v._vestir_pose()
 				v._posicionar()
-			z += float(a.get("fila", "1.7"))
+			z += 0.0 if lado else float(a.get("fila", "1.7"))
 	if a.has("limpa"):
 		jogo.hud.hide()
 	jogo.ambiente.assistir(Vector2(0, z * 0.5 - 0.6 + float(a.get("z", "0"))), float(a.get("largura", "11")), -1.0)

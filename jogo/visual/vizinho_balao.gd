@@ -17,6 +17,7 @@ var _texto := Estilo.rotulo("", 28)
 var _painel := PanelContainer.new()
 var _bico := Bico.new()
 var _caixa := Control.new()                     ## a ponta do bico e a origem: cresce a partir dela
+var _frase := ""
 var _k := -1
 var _sai := -1
 var _ate := 0
@@ -46,14 +47,8 @@ func _ready() -> void:
 
 func dizer(quem: Vizinho, texto: String, segundos: float) -> void:
 	_quem = quem
-	_texto.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_texto.custom_minimum_size = Vector2.ZERO
-	_texto.text = texto
-	_texto.visible_ratio = 1.0
-	if _texto.get_minimum_size().x > LARGO:     # quebra em linhas do mesmo tanto, e nao uma cheia e um resto
-		var linhas := ceilf(_texto.get_minimum_size().x / LARGO)
-		_texto.custom_minimum_size.x = minf(_texto.get_minimum_size().x / linhas + 46.0, LARGO + 40.0)
-		_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_frase = texto
+	_texto.text = _em_linhas(texto)
 	_painel.reset_size()
 	_letras = 0.0
 	_texto.visible_characters = 0
@@ -81,7 +76,24 @@ func quem() -> Vizinho:
 
 
 func texto() -> String:
-	return _texto.text
+	return _frase
+
+
+## Quebra em linhas do mesmo tanto, e nao uma cheia e um resto.
+func _em_linhas(texto: String) -> String:
+	var fonte := _texto.get_theme_font(&"font")
+	var corpo := _texto.get_theme_font_size(&"font_size")
+	var mede := func(t: String) -> float: return fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo).x
+	var inteira: float = mede.call(texto)
+	var cabe := inteira / ceilf(inteira / LARGO)
+	var linhas: PackedStringArray = [""]
+	for palavra in texto.split(" "):
+		var tenta := (linhas[-1] + " " + palavra).strip_edges()
+		if linhas[-1] != "" and (mede.call(linhas[-1]) >= cabe * 0.96 or mede.call(tenta) > LARGO + 40.0):
+			linhas.append(palavra)
+		else:
+			linhas[-1] = tenta
+	return "\n".join(linhas)
 
 
 func _bateu(_n: int) -> void:

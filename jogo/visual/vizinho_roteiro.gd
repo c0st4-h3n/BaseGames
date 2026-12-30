@@ -19,7 +19,7 @@ const AO_LADO: Array[Vector2] = [Vector2(-0.8, -0.15), Vector2(0.8, -0.15), Vect
 ## O vidro da janela de cada casa, medido na malha: x, altura do rosto, z.
 const JANELAS := {"capivara": Vector3(0.48, 0.81, 0.84), "tatu": Vector3(0.02, 0.74, 0.56), "angola": Vector3(0.45, 0.93, 0.44), "tamandua": Vector3(0.55, 0.9, 0.62), "quati": Vector3(-0.5, 1.05, 0.7), "arara": Vector3(0.62, 0.93, 0.42),
 	"tucano": Vector3(0.33, 0.95, 0.52), "sapo": Vector3(0.0, 0.85, 0.66), "preguica": Vector3(0.5, 0.95, 0.27), "onca": Vector3(0.42, 0.93, 0.46), "jabuti": Vector3(0.2, 0.72, 0.88), "lobo": Vector3(0.0, 0.6, 0.6),
-	"joao": Vector3(0.3, 0.6, 0.86), "galinha": Vector3(0.53, 0.88, 0.72), "vaca": Vector3(0.63, 0.88, 0.72), "ovelha": Vector3(0.27, 1.08, 0.84)}
+	"joao": Vector3(-0.5, 1.12, 0.86), "galinha": Vector3(0.53, 0.88, 0.72), "vaca": Vector3(0.63, 0.88, 0.72), "ovelha": Vector3(0.27, 1.08, 0.84)}
 const HORA_DE_JANTAR := 0.82                    ## do dia: da tempo de chegar antes de escurecer
 const FLORES: Array[String] = ["canteiro_margarida", "canteiro_rosa", "canteiro_lavanda", "roseira", "vaso", "vaso_girassol", "arco_flor", "bromelia", "muda_ipe"]
 const ANDAR_DA_MUSICA := {"musica_festa_flores": 108.0, "musica_festa_luau": 90.0, "musica_festa_colheita": 116.0, "musica_festa_junina": 102.0, "musica_feira": 94.0,
@@ -421,7 +421,7 @@ func _vaga(id: String, centro: Vector2, de: float, ate: float, sorte: RandomNumb
 		var p := centro + Vector2(cos(a), sin(a)) * sorte.randf_range(de, ate + i * 0.08)
 		if not vv.caminhos.livre(p, 0.34) or (tem_casa(id) and _no_lote(id, p)):
 			continue
-		var bom := not _perto_de_sentado(id, p, 0.15)
+		var bom := not _perto_de_sentado(id, p, 0.15) and vv.vista.a_vista(p)
 		for outro in _reserva:
 			if outro != id and _reserva[outro].distance_to(p) < meu + vv.corpo(outro).raio() + 0.3:
 				bom = false

@@ -8,6 +8,7 @@ const ATE := 5.5                                ## daqui para a frente nada mais
 const BAIXA := 30.0
 const ALTA := 62.0                              ## o mais de cima que ela vai, quando ha casa colada na frente
 const BOA := 50.0                               ## ate aqui ainda se ve bem o rosto: acima disto, melhor conversar noutro canto
+const NORMAL := 0.93                            ## a inclinacao da camera do jogo (43 graus)
 const POSES := [0.62, 0.22, 0.0]
 
 const FATIAS := 9
@@ -34,6 +35,41 @@ func graus(onde: Vector2) -> float:
 ## Quem ficar aqui so aparece com a camera muito de cima: tem casa logo na frente.
 func tampado(p: Vector2) -> bool:
 	return rad_to_deg(atan(_precisa(p, 0.35))) > BOA
+
+
+## Da para ver, com a camera de sempre, quem parar aqui? Nem casa, nem banca, nem copa na frente. Barato: so olha os quadrados da frente.
+func a_vista(p: Vector2) -> bool:
+	return copas(p) == 0 and not atras(p)
+
+
+## Quantas copas de arvore ficam entre a camera e este ponto.
+func copas(p: Vector2) -> int:
+	var n := 0
+	for k in _mundo.objetos.perto(p + Vector2(0, 1.7), 2.2):
+		var o: Dictionary = _mundo.objetos.lista[k]
+		if o.com == &"machado" and o.grande and not o.seco and absf(o.onde.x - p.x) < 1.6 and o.onde.y > p.y + 0.2:
+			n += 1
+	return n
+
+
+func atras(p: Vector2) -> bool:
+	var q := Grade.quadrado(p)
+	var vistas := {}
+	for y in 6:
+		for x: int in [0, -1, 1]:
+			var o := _mundo.obras.em(q + Vector2i(x, y))
+			if o.is_empty() or vistas.has(o.q):
+				continue
+			vistas[o.q] = true
+			var d := Obras.meio(o) - p
+			if d.y < 0.3 or absf(d.x) > 0.25 + o.lado.x * 0.5:
+				continue
+			var alto := _perfil(Acervo.peca_de(o.id), int(o.giro))
+			for k in alto.size():
+				var longe := d.y + (k - (FATIAS - 1) * 0.5) * FATIA
+				if alto[k] > 0.9 and longe > 0.35 and alto[k] - 0.3 > longe * NORMAL:
+					return true
+	return false
 
 
 func _precisa(onde: Vector2, de_lado: float) -> float:

@@ -10,7 +10,7 @@ extends RefCounted
 const QUEM := Empreitada.QUEM
 const OUVE := 17.0                              ## metros em que o martelo dele ainda se escuta
 const BANCADA := 0.5                            ## dele ate o tijolo que esta assentando
-const TAMPA := ["Arbusto", "Pedra", "obra", "Cerca"] ## o que e baixo, ou ja e visto por outro lado, nao esconde o Joao
+const DA_CASA: Array[Vector2] = [Vector2(1.05, 2.2), Vector2(1.9, 1.5), Vector2(0.1, 2.75), Vector2(-1.7, 2.7)] ## de lado e a frente do meio dela, na ordem em que fica melhor
 
 var rot: VizinhoRoteiro
 var vv: VilaViva
@@ -119,7 +119,14 @@ func _na_casa(id: String, meio: Vector2, sorte: RandomNumberGenerator) -> Array[
 	_com = &"martelo"
 	if _alvo != meio or _lugar == Vector2.INF or v.lugar().distance_to(_lugar) > 0.25:
 		_alvo = meio
-		_lugar = rot._calcada(id, 1.05, 2.2)
+		_lugar = Vector2.INF
+		var nota := INF
+		for x in DA_CASA:
+			var p := rot._calcada(id, x.x, x.y)
+			var n := _escondido(p) + (0.0 if vv.caminhos.livre(p, 0.2) else 5.0) + (0.0 if x == DA_CASA[0] else 0.5)
+			if n < nota:
+				nota = n
+				_lugar = p
 		rot._reserva[QUEM] = _lugar
 		r = rot._ir(QUEM, _lugar)
 	r.append({faz = &"virar", giro = wrapf(rot.frente_da_casa(id) - 0.35, -PI, PI)})
@@ -155,13 +162,7 @@ func onde_bater(o: Dictionary) -> Vector2:
 			var p: Vector2 = o.onde + d * (_casca(o, d) + VizinhoGolpe.alcance(_com) - 0.05)
 			if not vv.caminhos.livre(p, folga):
 				continue
-			var n := absf(d.y - 0.15) * 2.2 + de.distance_to(p) * 0.03 + (1.6 if vv.vista.tampado(p) else 0.0)
-			for longe: float in [0.8, 1.8]:     # copa ou pedra grande entre ele e a camera
-				for b: Dictionary in rot._cenario._perto(p + Vector2(0, longe)):
-					var l: Vector2 = b.centro - p
-					if absf(l.x) < 0.6 and l.y > 0.3 and l.y < 2.6 and not b.get("peca", "") in TAMPA:
-						n += 1.0
-			pontos.append(Vector3(p.x, p.y, n))
+			pontos.append(Vector3(p.x, p.y, absf(d.y - 0.15) * 2.2 + de.distance_to(p) * 0.03 + _escondido(p)))
 		if not pontos.is_empty():
 			break
 	pontos.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z < b.z)
@@ -169,6 +170,11 @@ func onde_bater(o: Dictionary) -> Vector2:
 		if not vv.caminhos.rota(de, Vector2(x.x, x.y)).is_empty():
 			return Vector2(x.x, x.y)
 	return Vector2(pontos[0].x, pontos[0].y) if not pontos.is_empty() else Vector2.INF
+
+
+## Quanto a camera deixa de ver de quem para aqui: casa ou copa na frente.
+func _escondido(p: Vector2) -> float:
+	return vv.vista.copas(p) + (1.6 if vv.vista.atras(p) else 0.0)
 
 
 ## Do meio da coisa ate a casca dela, para este lado.

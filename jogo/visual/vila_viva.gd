@@ -12,6 +12,7 @@ extends Node3D
 ## em_casa(id)       esta dentro de casa agora? a janela acende
 ## chovendo          quem cuida do ceu liga: quem passeia se abriga
 
+const OLHA := 8                                 ## cabecas por batida: a vila inteira em um quarto de segundo
 const ALCANCE := 1.35                           ## metros em que da para conversar
 const OI := 2.7                                 ## e em que ele percebe a pessoa
 const ESQUECE := 5.0                            ## afastou isto, o proximo encontro ganha outro aceno
@@ -464,9 +465,10 @@ func _sombrear() -> void:
 	_sombra.fazer(quem)
 
 
-## Uma cabeca por batida: o que mudou na rotina, e o que fazer agora que acabou a fila.
+## Uma cabeca por batida: o que mudou na rotina, e o que fazer agora que acabou a fila. So olha OLHA de cada vez: com 25 na vila,
+## perguntar a rotina de todos a cada pose custava tanto quanto as poses.
 func _pensar() -> void:
-	for i in _todos.size():
+	for i in mini(OLHA, _todos.size()):
 		_vez = (_vez + 1) % _todos.size()
 		var id := _todos[_vez]
 		var s := sei[id]

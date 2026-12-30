@@ -335,6 +335,7 @@ func _desenhar_paradas() -> void:
 	_casas.clear()
 	_andando.clear()
 	_saltando.clear()
+	var esperam: Dictionary[Vector2i, Array] = {}
 	for q in mundo.obras.feitas:
 		var o := mundo.obras.feitas[q]
 		if Obras.fixa(o):
@@ -366,11 +367,14 @@ func _desenhar_paradas() -> void:
 		for x: Array in pecas:
 			onde.por(x[0], _por(o, sobe * x[1]), cor)
 		if TrabalhoVivo.e(o) and TrabalhoVivo.espera(o, mundo) != "":
-			_paradas.por("Placa_madeira", _por(o, Transform3D(Basis(Vector3.UP, 0.06), Vector3(0, 0, o.lado.y * 0.5 - 0.12))))
+			var placa := _por(o, TrabalhoVivo.placa(o))
+			_paradas.por("Placa_madeira", placa)
+			esperam[q] = [TrabalhoVivo.espera(o, mundo), placa]
 		_registrar(o, luz)
 	_paradas.terminar()
 	_maquinas.terminar()
 	_fervendo.terminar()
+	trabalho.retratar(self, esperam)
 	mudaram_luzes.emit(luz)
 
 

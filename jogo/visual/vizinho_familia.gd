@@ -122,7 +122,7 @@ func _correr(id: String, mae: String, centro: Vector2, de: float, sorte: RandomN
 		var sentido := 1.0 if sorte.randf() < 0.5 else -1.0
 		for i in 5:
 			var p := vv.caminhos.perto_de(centro + Vector2.from_angle(a + sentido * i * 1.3) * (de + 1.5 + 0.5 * (i % 2)), 0.24, 2)
-			if p != Vector2.INF:
+			if p != Vector2.INF and vv.vista.a_vista(p):
 				pontos.append(p)
 		if pontos.size() < 3:
 			return r
@@ -185,7 +185,7 @@ func _no_toco(id: String, centro: Vector2, de: float, sorte: RandomNumberGenerat
 	var v := vv.corpo(id)
 	var a := rot._assento(id, centro, 5.0, ["banco_tronco", "banco", "balanco"])
 	if a.is_empty():
-		var p := rot._vaga(id, centro, de, de + 2.4, sorte)
+		var p := _onde_brincar(id, centro, de, de + 2.4, sorte)
 		if not vv.caminhos.livre(p, 0.3):
 			return []
 		a = _toco(id, p, sorte.randf_range(-0.7, 0.7))
@@ -249,8 +249,18 @@ func _de_prosa(id: String, mae: String, centro: Vector2, de: float, sorte: Rando
 	return r
 
 
+## Uma vaga em que da para ver o pequeno. Se tudo em volta esconde, qualquer uma.
+func _onde_brincar(id: String, centro: Vector2, de: float, ate: float, sorte: RandomNumberGenerator) -> Vector2:
+	var p := Vector2.INF
+	for i in 6:
+		p = rot._vaga(id, centro, de, ate + i * 0.25, sorte)
+		if vv.vista.a_vista(p):
+			return p
+	return p
+
+
 func _pular(id: String, centro: Vector2, de: float, sorte: RandomNumberGenerator) -> Array[Dictionary]:
-	var p := rot._vaga(id, centro, de, de + 2.2, sorte)
+	var p := _onde_brincar(id, centro, de, de + 2.2, sorte)
 	rot._reserva[id] = p
 	var r := rot._ir(id, p)
 	for i in 2 + sorte.randi() % 3:
@@ -261,34 +271,45 @@ func _pular(id: String, centro: Vector2, de: float, sorte: RandomNumberGenerator
 
 
 # ------------------------------------------------------------------ junto da mae
-## Um lugar livre em volta de um ponto em que ele, que e pequeno, nao fica escondido atras de ninguem.
-func _perto(id: String, centro: Vector2, de: float, ate: float, comeca: float) -> Vector2:
+## Um lugar livre em volta de quem esta no `centro` em que ele, que e pequeno, nao encosta em ninguem nem fica escondido.
+## Lugar apertado (ponte, beirada): vai um pouco mais longe.
+func _perto(id: String, centro: Vector2, de: float, comeca: float, com := "") -> Vector2:
 	var melhor := Vector2.INF
 	var nota := INF
-	for k in 14:
-		var a := comeca + k * TAU / 14.0
-		for longe: float in [de, (de + ate) * 0.5, ate]:
-			var p := centro + Vector2.from_angle(a) * longe
+	var meu := vv.corpo(id).raio()
+	for anel in 5:
+		var longe := de + anel * 0.45
+		for k in 14:
+			var p := centro + Vector2.from_angle(comeca + k * TAU / 14.0) * longe
 			if not vv.caminhos.livre(p, 0.22):
 				continue
-			var n := longe * 0.3 + k * 0.05 + vv.corpo(id).lugar().distance_to(p) * 0.1 + (2.0 if vv.vista.tampado(p) else 0.0)
+			var n := anel * 0.5 + k * 0.05 + vv.corpo(id).lugar().distance_to(p) * 0.1 + (0.0 if vv.vista.a_vista(p) else 3.0)
+			if com != "" and _cobre(p - centro):
+				n += 2.5
 			for outro in rot._reserva:
-				if outro == id:
+				if outro == id or outro == com:
 					continue
 				var d := rot._reserva[outro] - p
-				if d.length() < 0.62:
-					n += 6.0
-				elif absf(d.x) < 0.5 and d.y > 0.0 and d.y < 1.3 and not e_parente(outro):
-					n += 3.0
+				if d.length() < meu + vv.corpo(outro).raio() + 0.12:
+					n += 9.0
+				elif _cobre(d):
+					n += 2.0
 			if n < nota:
 				nota = n
 				melhor = p
+		if nota < 2.0:
+			break
 	return melhor if melhor != Vector2.INF else vv.caminhos.perto_de(centro)
+
+
+## Um bem na frente do outro, para a camera?
+static func _cobre(d: Vector2) -> bool:
+	return absf(d.x) < 0.55 and absf(d.y) < 1.3
 
 
 ## Perto demais, ou um bem na frente do outro para a camera?
 static func _tampa(d: Vector2) -> bool:
-	return d.length() < 0.78 or absf(d.x) < 0.5 and absf(d.y) < 1.15
+	return d.length() < 0.78 or _cobre(d)
 
 
 func _seguir(id: String, mae: String, sorte: RandomNumberGenerator) -> Array[Dictionary]:
@@ -298,7 +319,7 @@ func _seguir(id: String, mae: String, sorte: RandomNumberGenerator) -> Array[Dic
 	var ate: Vector2 = vv.sei[mae].fim if vv.sei[mae].fim != Vector2.INF else ela.lugar()
 	var r: Array[Dictionary] = []
 	if vv.sei[id].vez == 0 or v.lugar().distance_to(ate) > 2.6:
-		var p := _perto(id, ate, 0.95, 1.5, [0.5, 2.6, 0.0][i % 3])
+		var p := _perto(id, ate, ela.raio() + v.raio() + 0.25, [0.35, 2.8, 0.9][i % 3], mae)
 		rot._reserva[id] = p
 		r = rot._ir(id, p)
 		v.pressa = v.lugar().distance_to(p) > 2.0      # perna curta: para acompanhar, corre
@@ -329,7 +350,7 @@ func _jantar(id: String, sorte: RandomNumberGenerator) -> Array[Dictionary]:
 				r = rot._ate_assento(id, a)
 				break
 		if r.is_empty() and not v.sentado:
-			var p := _perto(id, c, 2.4, 3.6, 0.6)
+			var p := _perto(id, c, 2.6, 0.6)
 			rot._reserva[id] = p
 			r = rot._ir(id, p)
 			r.append({faz = &"ficar", nome = &"comer", poses = 80 + sorte.randi() % 40})
@@ -350,7 +371,7 @@ func _dancar(id: String, sorte: RandomNumberGenerator) -> Array[Dictionary]:
 	if vv.sei[id].vez == 0 or not rot._reserva.has(id):
 		var c := rot.praca()
 		var dela: Vector2 = rot._reserva.get(mae, c + Vector2(0, 2.6))
-		var p := _perto(id, dela + (dela - c).normalized() * 0.4, 0.85, 1.6, 0.3 + ordem(id) * 2.1)
+		var p := _perto(id, dela + (dela - c).normalized() * 0.4, 0.9, 0.3 + ordem(id) * 2.1)
 		rot._reserva[id] = p
 		r = rot._ir(id, p)
 		vv.corpo(id).pressa = true
