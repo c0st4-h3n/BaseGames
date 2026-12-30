@@ -321,12 +321,14 @@ func _tombar(q: Dictionary) -> bool:
 		t = _torcer(q.quina, q.eixo, a, alto) * t
 	else:
 		t = _torcer(Vector3(q.quina.x, 0.0, q.quina.z), q.eixo, 0.0, alto) * _torcer(q.quina, q.eixo, a, 1.0) * t
+	var rumo := Vector3(q.rumo.x, 0.0, q.rumo.y)
+	if k >= ENTREGA:                            # ao achatar, escorrega para longe do toco: senao ele fura o tronco
+		t = Transform3D(Basis.IDENTITY, rumo * 0.55) * t
 	var cede := 1.0 - smoothstep(0.12, 0.45, TOMBO[k])
 	for i in q.nos.size():
 		var no: MultiMeshInstance3D = q.nos[i]
 		no.transform = t * (q.lugares[i][0] as Transform3D)
 		no.set_instance_shader_parameter(&"cede", cede)
-	var rumo := Vector3(q.rumo.x, 0.0, q.rumo.y)
 	match k:
 		7, 10, 12:
 			_folhas(q.o, 2, q.pe + rumo * 0.5 + Vector3(0, 1.9, 0))

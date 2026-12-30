@@ -19,6 +19,8 @@ const CONFETE := ["f0694f", "4a8cc9", "5baa62", "f2b632", "9b6bc2", "f08fb0"]
 const BRILHO := [0.35, 0.9, 1.0, 0.75, 0.3]     ## a estrelinha abre e fecha
 const VOO := 7                                  ## poses que um pedaco leva do chao ate a mao
 const CONTA: Array[float] = [0.5, 1.25, 0.92, 1.05, 1.0] ## o numero estufa e assenta
+const PREPARA: Array[String] = ["Fumaca", "Gota", "Lasca", "Bolinha", "Coracao", "Confete", "Brilho", "Petala", "Folha_cai", "Lasca_tinta", "Item_madeira", "Item_pedra"]
+const ESQUENTA := 24                            ## poses, logo ao abrir, com um grao de cada um dentro da pessoa: o que e novo na placa de video sai escuro
 const CONTA_FICA := 17                          ## poses que ele fica
 
 var _lotes := Lotes.new()
@@ -29,6 +31,7 @@ var _marca_meia := Vector2.ONE
 var _seta := MeshInstance3D.new()
 var _erguido := MeshInstance3D.new()
 var _tempo_erguido := 0
+var _esquenta := ESQUENTA
 var _n := 0
 var _pessoa := Vector3.ZERO                     ## onde ela esta: o que caiu voa atras dela
 var _numero := Label3D.new()
@@ -43,7 +46,7 @@ func montar() -> void:
 	_lotes.sombra = false
 	_lotes.material = Materiais.marcada()       # o que voa, a mira e a seta passam na frente da silhueta
 	add_child(_lotes)
-	_lotes.preparar(["Fumaca", "Gota", "Lasca", "Bolinha", "Coracao", "Confete", "Brilho", "Petala", "Folha_cai", "Lasca_tinta", "Item_madeira", "Item_pedra"])
+	_lotes.preparar(PREPARA)
 	for x: Array in [[_marca, "Mira"], [_seta, "Seta"], [_erguido, ""]]:
 		var no: MeshInstance3D = x[0]
 		no.material_override = Materiais.marcada()
@@ -202,6 +205,10 @@ func _bateu(n: int) -> void:
 		_erguido.rotation.y = n * 0.5
 		_erguido.scale = Vector3.ONE * (0.5 if _tempo_erguido == 0 else 1.0)
 	_lotes.comecar()
+	if _esquenta > 0:
+		_esquenta -= 1
+		for peca in PREPARA:
+			_lotes.por(peca, Transform3D(Basis.from_scale(Vector3.ONE * 0.004), _pessoa + Vector3(0, 0.6, 0)))
 	for s: Dictionary in _soltos:
 		s.vida -= 1
 		if s.has("inteira"):

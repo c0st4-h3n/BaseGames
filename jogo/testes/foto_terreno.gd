@@ -63,13 +63,21 @@ func _quadros(n: int) -> void:
 		await get_tree().process_frame
 
 
-func _foto(nome: String) -> void:
+## Nas primeiras telas a placa de video ainda prepara os desenhos, e o que e novo sai escuro: um grao de cada, antes de a cena comecar.
+func _aquecer() -> void:
+	_aquecida = true
 	RenderingServer.render_loop_enabled = true
-	if not _aquecida:                           # nas primeiras telas o shader ainda compila, e o que e novo sai escuro
-		_aquecida = true
-		for i in 10:
-			OS.delay_msec(120)
-			await RenderingServer.frame_post_draw
+	jogo.efeitos._esquenta = 4
+	for i in 14:
+		OS.delay_msec(120)
+		await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = false
+
+
+func _foto(nome: String) -> void:
+	if not _aquecida:
+		await _aquecer()
+	RenderingServer.render_loop_enabled = true
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
@@ -184,6 +192,7 @@ func _golpes() -> void:
 				await _pose()
 	var fotos := int(a.get("fotos", "30"))
 	var so: PackedStringArray = a.get("so", "").split(",", false)
+	await _aquecer()
 	jogo.hud.apertou.emit()
 	var solta := false
 	for i in fotos:

@@ -439,7 +439,7 @@ func _ate_a_tarde_do_ataque(bestas := 1) -> bool:
 			break
 		await _rotina("repolho", true, true)
 		if m.sinal().get("quando", "") == "amanha":
-			avisou = _le("pegadas")
+			avisou = await _ate(func() -> bool: return _le("pegadas"), 600) # o recado da manha pode vir em duas folhas
 			_certo(avisou, "na véspera a tela fala das pegadas: %s" % [_escrito()])
 			await _foto("vespera")
 	_certo(m.sinal().get("quando", "") == "hoje", "o primeiro ataque vem na primeira semana (dia %d)" % _dia())
