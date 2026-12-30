@@ -362,6 +362,9 @@ func _limpar() -> void:
 		if not m.terras.vivas.has(id) and not m.terras.em_obra.has(id) and m.terras.alcanca(id):
 			_maior(pede, m.terras.dados(id).get("custa", {}))
 			break
+	for c in _sonhos():                         # o enfeite que o dinheiro ja paga e so falta material
+		if enfeita and m.economia.moedas >= c.preco + 60 + 4 * m.economia.terra and m.falta_para(c.id).begins_with("Falta"):
+			_maior(pede, c.custa)
 	for item: String in ["pedra", "madeira"]:
 		if m.vila.estado.has(Empreitada.QUEM) and m.economia.total(item) < pede.get(item, 0):
 			for terra: String in m.terras.vivas.keys():
@@ -517,22 +520,30 @@ static func _antes(a: Construcao, b: Construcao) -> bool:
 
 
 ## Quanto do material mais apertado sobra depois disto, sem contar o que esta guardado para maquina, pesquisa e terra.
-func _sobra_para(custa: Dictionary) -> int:
+func _sobra_para(custa: Dictionary, sonha := {}) -> int:
 	var n := 999
 	for id: String in custa:
-		n = mini(n, m.economia.total(id) - int(custa[id]) - (viz.guardar.get(id, 0) if viz != null else 0))
+		n = mini(n, m.economia.total(id) - int(custa[id]) - int(sonha.get(id, 0)) - (viz.guardar.get(id, 0) if viz != null else 0))
 	return n
+
+
+## Os enfeites, moveis e caminhos que ele ainda nao tem nenhum.
+func _sonhos() -> Array[Construcao]:
+	return m.ajustes.construcoes.filter(func(c: Construcao) -> bool: return c.tipo in ["enfeite", "movel", "chao"] and c.festa == "" and not m.tem_peca(c.id))
 
 
 ## Quem ja tem um de cada continua enfeitando: por dia, ate dois a mais do que leva o material que esta sobrando, e uma mao de tinta.
 func _repetir() -> void:
+	var sonha := {}                             # o material do que ele ainda nao tem nenhum vem antes de repetir
+	for c in _sonhos():
+		_maior(sonha, c.custa)
 	for vez in 2:
 		var qual: Construcao = null
 		var menos := 99999
 		for c in m.ajustes.construcoes:
 			if c.unica or not c.tipo in ["enfeite", "movel", "chao"] or c.custa.is_empty() or not m.tem_peca(c.id) or m.falta_para(c.id) != "" or c.preco > (m.economia.moedas - 60 - 4 * m.economia.terra) / 8:
 				continue
-			if _sobra_para(c.custa) >= 6 and repetidos.get(c.id, 0) < menos: # menos que isto nao e sobra
+			if _sobra_para(c.custa, sonha) >= 6 and repetidos.get(c.id, 0) < menos: # menos que isto nao e sobra
 				menos = repetidos.get(c.id, 0)
 				qual = c
 		if qual == null or not m.comprar_peca(qual.id):

@@ -736,8 +736,8 @@ func chamar(id: String) -> bool:
 	var t := terras.dados(id)
 	economia.pagar(int(t.preco))
 	economia.gastar_itens(t.get("custa", {}))
+	empreitada.por(&"terra", id, terras.vivas.size() == 1 and terras.em_obra.is_empty()) # a primeira e a estreia dele
 	terras.em_obra[id] = true
-	empreitada.por(&"terra", id)
 	mudou_bolsa.emit()
 	fato.emit(&"chamou", {terra = id})
 	_ver_se_limpou(id)
