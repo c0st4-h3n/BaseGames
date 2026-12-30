@@ -6,6 +6,8 @@
 
 ## O que já tem
 
+![A vila de dia, com as três famílias trabalhando](imagens/v040-vila.jpg)
+
 ### Você
 - Criar o personagem: 8 tons de pele, 8 cabelos em 8 cores, 4 olhos, 4 marcas no rosto, 4 corpos e nome
 - 44 roupas, com 10 cores para tingir
@@ -32,6 +34,9 @@
 - Se a dona janta na mesa da vila, rende mais. No dia de canção do Sapo, em dobro
 
 ### Terreno e obras *(novo no 0.4)*
+
+![A árvore tomba, vira toco e solta a madeira](imagens/v040-arvore.jpg)
+
 - **Limpar:** moita, tronco pequeno e pedra saem com o machado e a picareta, e dão madeira e pedra na hora
 - **O Mestre João** derruba o que é grande, abre terra nova trabalhando na sua frente e aumenta a casa das famílias
 - Com amizade 2, ele dá o machado de ferro, e aí você derruba tudo. Antes disso, dá para marcar uma árvore com fita e pedir a ele
