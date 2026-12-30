@@ -233,7 +233,8 @@ func _a_obra() -> void:
 	VilaPecas.acender(aumentar, nao == "", Estilo.VERDE)
 	aumentar.pressed.connect(_aumentar)
 	l.add_child(aumentar)
-	_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto(nao if nao != "" else "Fica pronta em um dia, e chega mais um da família.", 27,
+	var quando := "Fica pronta em um dia, e chega mais um da família." if mundo.empreitada.fila.is_empty() else "Entra na fila do João. Na vez dela, leva um dia."
+	_lado.add_child(VilaPecas.ao_meio(VilaPecas.texto(nao if nao != "" else quando, 27,
 		Estilo.CORAL.darkened(0.2) if nao != "" else Estilo.CLARO, -1)))
 
 

@@ -1,0 +1,31 @@
+extends "res://testes/jogo_base.gd"
+## O que a revisao da 0.4 achou nas telas, um teste para cada conserto.
+
+const E := preload("res://testes/fazenda_estados.gd")
+
+
+func _textos(de: Node) -> String:
+	var r: Array[String] = []
+	for l: Node in de.find_children("*", "Label", true, false):
+		if (l as Label).is_visible_in_tree():
+			r.append((l as Label).text.replace("\n", " "))
+	return " | ".join(r)
+
+
+## "Fica pronta em um dia" so vale com o Joao livre: com uma terra na frente sao varios.
+func teste_a_casa_espera_a_fila() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	E.familia(m, "galinha", 1)
+	jogo._abrir_tela(&"caderno", {aba = &"vizinhos", id = "galinha/familia"})
+	await _quadros(20)
+	var f: VilaFamilia = jogo.telas[&"caderno"].paginas[&"vizinhos"].find_children("*", "Control", true, false).filter(func(x: Node) -> bool: return x is VilaFamilia)[0]
+	_certo("em um dia" in _textos(f), "ele esta livre: um dia. %s" % _textos(f))
+	m.economia.moedas = 99999
+	_certo(m.chamar("sul"), "e agora ele tem uma terra")
+	f.mostrar("galinha")
+	await _quadros(4)
+	_certo(m.por_que_nao_aumentar("galinha") == "", "da para pedir: %s" % m.por_que_nao_aumentar("galinha"))
+	_certo(not "em um dia" in _textos(f) and "fila" in _textos(f), "a frase conta a fila: %s" % _textos(f))
+	_certo(m.aumentar("galinha") and m.empreitada.servico(1).dias > 1, "e sao mais dias mesmo: %s" % m.empreitada.servico(1))
+	_fechar()
