@@ -128,10 +128,6 @@ static func previsao(de: Mundo) -> Dictionary[String, Dictionary]:
 	bolso.caixote = de.economia.caixote.duplicate()
 	var copia := Vila.new(de.ajustes, bolso, de.relogio, de.obras, de.terras)
 	copia.de_dados(de.vila.para_dados())
-	for id in de.vila.estado:                   # a copia volta na ordem da tabela, e o empate de quem janta primeiro e pela ordem de chegada
-		var e := copia.estado[id]
-		copia.estado.erase(id)
-		copia.estado[id] = e
 	var comeram := copia._jantar()
 	var r: Dictionary[String, Dictionary] = {}
 	for id in de.vila.estado:

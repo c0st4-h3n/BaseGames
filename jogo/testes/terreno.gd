@@ -533,21 +533,21 @@ func teste_aviso_de_pronto() -> void:
 func teste_catavento() -> void:
 	await _abrir()
 	var v: Catavento = jogo.catavento
-	jogo.sinais.mostrar({}, jogo.mundo.terras)
+	jogo.sinais.mostrar({}, jogo.mundo)
 	await _poses(20)
 	_certo(not v.travado(), "num dia calmo ele anda à toa")
-	jogo.sinais.mostrar({quando = "hoje", lados = [Mapa.Lado.DIREITA]}, jogo.mundo.terras)
+	jogo.sinais.mostrar({quando = "hoje", lados = [Mapa.Lado.DIREITA]}, jogo.mundo)
 	await _poses(20)
 	_certo(v.travado(), "no dia ele trava")
 	_certo(absf(angle_difference(deg_to_rad(v.aponta()), atan2(Mapa.RUMO[Mapa.Lado.DIREITA].x, Mapa.RUMO[Mapa.Lado.DIREITA].y))) < 0.05, "apontando para a direita: %.0f graus" % v.aponta())
-	jogo.sinais.mostrar({quando = "hoje", lados = [Mapa.Lado.CIMA, Mapa.Lado.ESQUERDA]}, jogo.mundo.terras)
+	jogo.sinais.mostrar({quando = "hoje", lados = [Mapa.Lado.CIMA, Mapa.Lado.ESQUERDA]}, jogo.mundo)
 	var viu := {}
 	for i in 130:
 		await _poses(1)
 		if v.travado():
 			viu[roundi(v.aponta() / 10.0)] = true
 	_igual(viu.size(), 2, "vindo de dois lados, ele aponta para um e depois para o outro: %s" % [viu.keys()])
-	jogo.sinais.mostrar({quando = "amanha", lados = []}, jogo.mundo.terras)
+	jogo.sinais.mostrar({quando = "amanha", lados = []}, jogo.mundo)
 	var menor := 999.0
 	var maior := -999.0
 	for i in 24:
@@ -590,3 +590,102 @@ func teste_manha_conta_o_que_o_joao_catou() -> void:
 
 func _le_na_manha(fala: String) -> bool:
 	return jogo.manha.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == fala)
+
+
+## O Joao da VilaViva, sem fingir: a arvore da vez treme no golpe dele e tomba; na obra da casa so voa lasca.
+func teste_joao_de_verdade() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	m.com_ataques = false
+	m.economia.pecas.casa_galinha = 1
+	for i in 32 * 24:                           # dentro da fazenda: a camera nao vai a terra seca
+		if m.impede("casa_galinha", Vector2i(i % 32, i / 32)) == "":
+			_certo(m.construir("casa_galinha", Vector2i(i % 32, i / 32)), "a casa da Filó")
+			break
+	E.morar(m, ["joao", "galinha"], 0)
+	E.dar(m, {"madeira": 200, "pedra": 200, "tijolo": 50}, 90000)
+	jogo.vila_viva.refazer()
+	_certo(m.chamar("sul"), "chamado")
+	m.relogio.passos = 60
+	var golpes := []                            # [a arvore da vez, tremeu?, o que mais tremeu]
+	jogo.vila_viva.joao_golpe.connect(func(_onde: Vector2) -> void:
+		var k: Vector2i = m.empreitada.agora().get("chave", Grade.NADA)
+		golpes.append([k, jogo.golpe._tremores.has(k) or not m.objetos.de_pe(k), jogo.golpe._tremores.keys().filter(func(x: Vector2i) -> bool: return x != k).size()]))
+	var caiu := []
+	m.objeto_caiu.connect(func(k: Vector2i, quem: StringName) -> void: caiu.append([k, quem, jogo.golpe.caindo()]))
+	for i in 60 * 120:
+		if i % 240 == 0:                        # ele so trabalha a vista
+			jogo.heroi.levar(jogo.cenario.vaga(m.empreitada.agora().get("alvo", m.terras.entrada("sul")) + Vector2(1.6, 2.2)))
+		await get_tree().process_frame
+		if not caiu.is_empty() and golpes.size() >= 3:
+			break
+	_certo(golpes.size() >= 3, "o João bateu (%d)" % golpes.size())
+	_certo(golpes.all(func(g: Array) -> bool: return g[1]), "a árvore da vez treme em todo golpe: %s" % [golpes])
+	_certo(not caiu.is_empty() and caiu[0][1] == &"joao" and caiu[0][2], "e tomba na frente da pessoa: %s" % [caiu])
+	# agora a casa da Filo
+	m.empreitada.fila.clear()
+	m.empreitada.por(&"casa", "galinha")
+	jogo.vila_viva.refazer()
+	m.relogio.passos = 60
+	var casa := [0, 0, 0]
+	jogo.vila_viva.joao_golpe.connect(func(_onde: Vector2) -> void:
+		casa[0] += 1
+		casa[1] += 1 if jogo.efeitos._soltos.any(func(s: Dictionary) -> bool: return s.peca == "Lasca_tinta") else 0)
+	await _poses(30)                            # o que tremia para
+	var antes: int = m.objetos.tirados.size()
+	for i in 60 * 120:
+		if i % 240 == 0:
+			jogo.heroi.levar(jogo.vila_viva.onde("joao") + Vector2(0.8, 1.2))
+		await get_tree().process_frame
+		casa[2] += jogo.golpe._tremores.size()
+		if casa[0] >= 3:
+			break
+	_certo(casa[0] >= 3 and casa[1] == casa[0], "na casa, cada martelada solta lasca: %s" % [casa])
+	_igual([casa[2], m.objetos.tirados.size()], [0, antes], "e nenhuma árvore treme nem cai")
+	_fechar()
+
+
+## Toco e pegada nao ficam em cima do que a pessoa fez.
+func teste_nada_em_cima_do_que_e_da_pessoa() -> void:
+	for e in 4:                                 # as quatro vilas prontas, no dia em que o Grandao vem
+		Amostra.visitando = e
+		await _abrir()
+		_igual(jogo.golpe.tocos(), 0, "vila pronta %d: nenhum toco" % e)
+		_certo(_pegadas().size() >= 18, "as pegadas estão lá (%d)" % _pegadas().size())
+		_igual(_pegadas().filter(_em_cima), [], "e nenhuma pisa em obra, caminho, canteiro ou praça")
+		_fechar()
+	Amostra.visitando = -1
+	await _abrir()
+	_ferro()
+	var m: Mundo = jogo.mundo
+	jogo.sinais.mostrar({quando = "hoje", lados = [Mapa.Lado.DIREITA]}, m)
+	var n := _pegadas().size()
+	var q := Grade.quadrado(_pegadas()[0])
+	m.economia.pecas.caminho_pedra = 9
+	_certo(m.construir("caminho_pedra", q), "caminho em cima da pegada")
+	_igual(_pegadas().filter(_em_cima), [], "a trilha desvia na hora")
+	_certo(_pegadas().size() >= n - 5, "sem sumir")
+	# o toco do dia, com a arvore ainda no ar
+	jogo._escolher(Mira.MACHADO)
+	var k := await _perto_de(["Arvore", "Ipe", "Mangueira"])
+	await _poses(15)
+	while m.objetos.de_pe(k):
+		jogo._golpear(k)
+	_igual(jogo.golpe.tocos(), 1, "o toco está lá")
+	q = Grade.quadrado(m.objetos.lista[k].onde)
+	jogo.heroi.levar(jogo.cenario.vaga(m.objetos.lista[k].onde + Vector2(0, 2)))
+	_igual(m.impede("caminho_pedra", q), "", "onde a árvore estava já dá para construir")
+	_certo(m.construir("caminho_pedra", q), "o caminho entra")
+	_igual(jogo.golpe.tocos(), 0, "e o toco sai de baixo")
+	await _poses(45)
+	_certo(not jogo.golpe.caindo() and jogo.golpe.tocos() == 0, "a árvore acaba de cair e não deixa outro")
+	_fechar()
+
+
+func _pegadas() -> Array:
+	return jogo.sinais._pegadas.copias("Pegada").map(func(c: Array) -> Vector2: return Vector2(c[0].origin.x, c[0].origin.z))
+
+
+func _em_cima(p: Vector2) -> bool:
+	var q := Grade.quadrado(p)
+	return not jogo.mundo.obras.em(q).is_empty() or jogo.mundo.cultivos.tem(q) or p.distance_to(Vector2(0, 18)) < 3.6

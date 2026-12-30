@@ -327,12 +327,22 @@ func conferir() -> void:
 	esperando = ""
 	primeiro.erase(id)
 	estado[id] = _novo(dia())
+	_por_em_ordem()
 	niveis[id] = 0
 	_ultima_chegada = dia()
 	album.vizinhos[id] = dia()
 	_pagina("vizinhos")
 	fato.emit(&"chegou", {morador = id})
 	mudou.emit()
+
+
+## Sempre na ordem da tabela, que e como volta do arquivo. Quem fura a fila (fazenda antiga) mudaria os sorteios e o jantar ao fechar e abrir o jogo.
+func _por_em_ordem() -> void:
+	for m in _ajustes.moradores:
+		if estado.has(m.id):
+			var e := estado[m.id]
+			estado.erase(m.id)
+			estado[m.id] = e
 
 
 static func _novo(quando: int) -> Dictionary:

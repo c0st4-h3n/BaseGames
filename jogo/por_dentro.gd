@@ -32,8 +32,8 @@ const USOS := {
 	"estante": {nome = "Olhar", icone = "estante", gesto = &"acenar", som = "escolher"},
 	"luminaria": {nome = "Luz", icone = "luminaria", gesto = &"acenar", som = "toque"},
 	"planta_sala": {nome = "Regar", icone = "regador", gesto = &"regar", mao = "Regador", som = "regar", frases = ["Essa sobrevive a tudo mesmo.", "Uma folha nova. Ou é a mesma?"]},
-	"quadro_vaca": {nome = "Olhar", icone = "vaca", gesto = &"acenar", som = "vaca", frases = ["A Mimosa saiu bem no retrato.", "Os olhos dela seguem quem passa."]},
-	"quadro_fazenda": {nome = "Olhar", icone = "quadro_fazenda", gesto = &"acenar", som = "escolher", frases = ["Dá para ver a roça inteira daqui.", "Pintaram até a vaca. Pequenininha."]},
+	"quadro_vaca": {nome = "Olhar", icone = "vaca", gesto = &"acenar", som = "voz_vaca_ri", frases = ["A Mimosa posou a tarde toda. O retrato levou um minuto.", "Ela está pensando em alguma coisa. Dá para ver."]},
+	"quadro_fazenda": {nome = "Olhar", icone = "quadro_fazenda", gesto = &"acenar", som = "escolher", frases = ["Dá para ver a roça inteira daqui.", "Pintaram até o cata-vento. Pequenininho."]},
 }
 const NA_CASA := {&"dormir": ["cama", "Dormir"], &"vestir": ["guarda_roupa", "Vestir"], &"sair": ["sair", "Sair"], &"arrumar": ["arrumar", "Arrumar"]}
 
@@ -469,7 +469,7 @@ func _mexeu(m: Dictionary) -> void:
 				pecas.apagadas[m.q] = true
 			_iluminar()
 		"relogio_cuco":
-			Som.tocar("galinha", -8.0)
+			Som.tocar("cuco", -8.0)
 			frase = _que_horas()
 		"fogao_lenha":
 			for i in 4:

@@ -267,7 +267,7 @@ func teste_festa_que_nao_pode() -> void:
 
 # ------------------------------------------------------------------ 3. vila
 
-func teste_as_doze_casas() -> void:
+func teste_as_dezesseis_casas() -> void:
 	await _comecar()
 	Lugar.vila(m)
 	jogo.cenario.viver(m.terras.vivas.keys())
@@ -280,8 +280,6 @@ func teste_as_doze_casas() -> void:
 	casas.erase("andaime")
 	_igual(casas.size(), 16, "sao 16 moradores")
 	for id: String in casas:
-		if m.ajustes.construcao("casa_" + id) == null:      # a malha chegou antes da linha em construcoes.json
-			continue
 		_igual(o._paradas.quantas(Acervo.peca_de("casa_" + id)), 1, "a casa de %s esta de pe" % id)
 	# a cor escolhida chega na copia dela; -1 e a de fabrica
 	var q: Vector2i = _obra("casa_capivara").q
@@ -378,101 +376,113 @@ func teste_mesa_banca_e_festa() -> void:
 	_acabar()
 
 
-# ------------------------------------------------------------------ 4. criacao
+# ------------------------------------------------------------------ 4. lugares de trabalho e casas que crescem
 
-func teste_os_bichos_em_todas_as_poses() -> void:
-	for id: String in CriacaoViva.BICHOS:
-		var pontos: Dictionary = Oficina.tabela("criacao")[Acervo.peca_de(id)]
-		var anda := Oficina.vetor(pontos.anda)
-		var meia := Oficina.vetor(pontos.anda_meia)
-		var cabe := Rect2(anda.x - meia.x, anda.z - meia.z, meia.x * 2.0, meia.z * 2.0).expand(Vector2(Oficina.vetor(pontos.come).x, Oficina.vetor(pontos.come).z)).grow(0.5)
-		var vistas := {}
-		var maior := 0.0
-		for q: Vector2i in [Vector2i(3, 4), Vector2i(20, 9)]:
-			for come in [false, true]:
-				for k: int in CriacaoViva.BICHOS[id].quantos:
-					var antes := Vector3.INF
-					for n in CriacaoViva.CICLO * 3:
-						var x := CriacaoViva.pose({q = q, id = id}, k, n, false, come, false)
-						if not Acervo.tem(x[0]):
-							_certo(false, "falta a malha %s" % x[0])
-						vistas[x[0]] = true
-						var p: Vector3 = (x[1] as Transform3D).origin
-						if antes != Vector3.INF:
-							maior = maxf(maior, p.distance_to(antes))
-						antes = p
-						if not cabe.has_point(Vector2(p.x, p.z)):
-							_certo(false, "%s saiu do cercado: %s" % [id, p])
-		_certo(vistas.size() >= 8, "%s usa muitas poses (%d)" % [id, vistas.size()])
-		_certo(maior < 0.2, "%s nunca da um salto de lugar (%.2f m)" % [id, maior])
-		var peca: String = CriacaoViva.BICHOS[id].peca
-		var feliz := {}
-		for n in 20:
-			var x := CriacaoViva.pose({q = Vector2i(3, 4), id = id}, 0, n, false, false, true)
-			_certo((x[0] as String).begins_with(peca + "_feliz_") and Acervo.tem(x[0]), "%s feliz: %s" % [id, x[0]])
-			feliz[x[0]] = true
-		_certo(feliz.size() >= 3, "%s pula em varias poses" % id)
-		var d0 := CriacaoViva.pose({q = Vector2i(3, 4), id = id}, 0, 0, true, false, false)
-		var d1 := CriacaoViva.pose({q = Vector2i(3, 4), id = id}, 0, 15, true, true, true)
-		_igual(d0[0], d1[0], "%s dormindo nao muda de malha nem com carinho" % id)
-		_certo((d0[1] as Transform3D).origin == (d1[1] as Transform3D).origin, "e fica na cama")
-	# dois cercados iguais nunca vao juntos
-	var iguais := 0
-	for n in 200:
-		var a := CriacaoViva.pose({q = Vector2i(3, 4), id = "galinheiro"}, 0, n, false, false, false)
-		var b := CriacaoViva.pose({q = Vector2i(9, 4), id = "galinheiro"}, 0, n, false, false, false)
-		iguais += 1 if (a[1] as Transform3D).is_equal_approx(b[1]) else 0
-	_certo(iguais < 20, "cada cercado no seu ritmo (%d de 200 iguais)" % iguais)
+func _parte(o: Dictionary) -> Transform3D:
+	var l: Array = jogo.oficina._vivas.copias(TrabalhoVivo.peca_que_gira(o))
+	return l[0][0] if not l.is_empty() else Transform3D.IDENTITY
 
 
-func teste_carinho_ovo_e_rachadura() -> void:
-	await _comecar("criacao")
-	var viva: CriacaoViva = jogo.oficina.criacao
-	m.relogio.passos = 400
+func teste_lugares_de_trabalho() -> void:
+	await _comecar("trabalho")
+	var o: Oficina = jogo.oficina
+	var no_posto := {}
+	o.quem_trabalha = func(q: Vector2i) -> bool: return no_posto.has(q)
 	_bater(2)
-	var todos := viva.quantos()
-	_igual(todos, 7, "duas galinhas em cada galinheiro, duas ovelhas e uma vaca")
-	var feliz := func() -> int:
-		var r := 0
-		for n: String in viva._lotes.malhas:
-			r += viva._lotes.quantas(n) if n.contains("_feliz_") else 0
-		return r
-	_igual(feliz.call(), 0, "ninguem pulando ainda")
-	var curral := _obra("curral")
-	curral.carinho = m.relogio.dia
-	_bater(1)
-	_igual(feliz.call(), 1, "a vaca gostou")
-	var coracoes := 0
-	for i in 20:
-		_bater(1)
-		coracoes = maxi(coracoes, jogo.oficina._efeitos._lotes.quantas("Coracao"))
-	_certo(coracoes > 0, "e saiu coracao")
-	_bater(CriacaoViva.ALEGRIA)
-	_igual(feliz.call(), 0, "a alegria passa")
-	# rendendo em dobro: volta e meia da um pulinho
-	curral.dobro = true
-	var pulos := 0
-	for i in CriacaoViva.PROSA[1]:
-		_bater(1)
-		pulos += feliz.call()
-	_igual(pulos, CriacaoViva.PROSA[0], "quem vai render em dobro anda saltitando")
-	curral.erase("dobro")
+	for id: String in TrabalhoVivo.PARTE:
+		var x := _obra(id)
+		var antes := _parte(x)
+		_igual(o._vivas.quantas(TrabalhoVivo.peca_que_gira(x)), 1, "%s tem a parte que gira, uma so" % id)
+		_bater(20)
+		_certo(_parte(x).is_equal_approx(antes), "%s vazia: nada gira" % id)
+		no_posto[x.q] = true
+		var poses := {}
+		var maior := 0.0
+		for i in 24:
+			var a := _parte(x).basis.get_rotation_quaternion()
+			_bater(1)
+			var b := _parte(x).basis.get_rotation_quaternion()
+			poses[b.x + b.y * 3 + b.z * 7] = true
+			maior = maxf(maior, a.angle_to(b))
+		_certo(poses.size() >= 8, "%s com gente: gira em varias poses (%d)" % [id, poses.size()])
+		_certo(maior < 0.75, "%s nunca da um tranco (%.2f)" % [id, maior])
+		_igual(o._fervendo.quantas(Acervo.peca_de(id)), 1, "%s ferve enquanto trabalha" % id)
+		# rachada: sem a parte que gira, quieta, mesmo com alguem la
+		x.rachada = true
+		m.mudou_obra.emit(x.q)
+		_bater(8)
+		_igual(o._vivas.quantas(TrabalhoVivo.peca_que_gira(x)), 0, "%s rachada perde a parte que gira" % id)
+		_certo(not o._andando.get(x.q, false), "e nao anda")
+		x.rachada = false
+		m.mudou_obra.emit(x.q)
+		no_posto.erase(x.q)
+		_bater(8)
+		_certo(not o._andando.get(x.q, false), "%s: foram embora, parou" % id)
 	# pronto a vista
-	var galinheiro: Dictionary = m.obras.todas("galinheiro").filter(func(o: Dictionary) -> bool: return not o.saida.is_empty())[0]
 	var ovo := m.ajustes.itens()["ovo"].peca
-	_certo(jogo.oficina._itens.quantas(ovo) >= 2, "os dois ovos aparecem")
-	galinheiro.saida = {}
+	_certo(o._itens.quantas(ovo) >= 2, "os dois ovos aparecem")
+	_obra("granja").saida = {}
 	_bater(1)
-	_igual(jogo.oficina._itens.quantas(ovo), 0, "recolheu, sumiram")
-	# de noite dormem todos na mesma malha; rachado, ninguem fica no terreiro
-	m.relogio.passos = m.relogio.duracao_dia + 10
+	_igual(o._itens.quantas(ovo), 0, "recolheu, sumiram")
+	_acabar()
+
+
+func teste_lugar_esperando_a_dona() -> void:
+	await _comecar("espera")
+	var o: Oficina = jogo.oficina
+	_bater(2)
+	_igual(o._paradas.quantas("Placa_madeira"), 3, "sem as familias, uma placa em cada lugar")
+	_igual(o.trabalho._retratos.size(), 3, "com o retrato de quem falta")
+	for id: String in TrabalhoVivo.PARTE:
+		_certo(not o._andando.get(_obra(id).q, false), "%s parada" % id)
+	_igual(TrabalhoVivo.espera(_obra("leiteria"), m), "vaca", "a leiteria espera a Mimosa")
+	m.vila.estado["vaca"] = Vila._novo(m.relogio.dia)
+	jogo.oficina.refazer()
 	_bater(1)
-	_igual(viva.quantos(), todos, "de noite continuam la")
-	_igual(feliz.call(), todos, "todos de olho fechado")
-	for o in m.obras.todas("galinheiro"):
-		o.rachada = true
+	_igual(o._paradas.quantas("Placa_madeira"), 2, "ela chegou: a placa dela sai")
+	_certo(o.trabalho._retratos.size() == 2 and not o.trabalho._retratos.has(_obra("leiteria").q), "e o retrato vai junto")
+	_acabar()
+
+
+func teste_casa_que_cresce() -> void:
+	await _comecar("trabalho")
+	var o: Oficina = jogo.oficina
+	m.vila.estado["vaca"].familia = 1
+	o.refazer()
 	_bater(1)
-	_igual(viva.quantos(), todos - 4, "galinheiro rachado esconde as galinhas")
+	var tem := func() -> int: return range(1, 4).filter(func(k: int) -> bool: return o._paradas.quantas("Casa_vaca_mais_%d" % k) == 1).size()
+	_igual(tem.call(), 0, "sozinha, sem quarto a mais")
+	m.vila.estado["joao"] = Vila._novo(m.relogio.dia)
+	m.empreitada.por(&"casa", "vaca")
+	_bater(7)
+	_igual([o._paradas.quantas("Casa_andaime"), o._paradas.quantas("Casa_vaca")], [1, 1], "na vez dela: andaime junto da casa")
+	m.empreitada.fila.clear()
+	for k in 3:
+		m.vila.crescer("vaca")
+		_bater(2)
+		_igual([o._paradas.quantas("Casa_andaime"), tem.call()], [1, k], "poeira: o quarto %d ainda nao se ve" % (k + 1))
+		_bater(Oficina.CRESCE - 1)
+		_igual([o._paradas.quantas("Casa_andaime"), o._vivas.quantas("Casa_vaca_mais_%d" % (k + 1))], [0, 1], "e pula para fora")
+		_bater(Oficina.NOVO.size() + 2)
+		_igual([o._vivas.quantas("Casa_vaca"), o._paradas.quantas("Casa_vaca"), tem.call()], [0, 1, k + 1], "assentou com %d" % (k + 1))
+	m.vila.crescer("vaca")
+	_bater(3)
+	_igual([m.vila.familia("vaca"), tem.call()], [4, 3], "de quatro nao passa")
+	# a casa some no meio da obra: nada sobra
+	m.fato.emit(&"cresceu", {morador = "galinha", parente = "", quantos = 4})
+	_bater(3)
+	m.obras.tirar(m.vila.casa_de("galinha"))
+	m.mudou_obra.emit(Grade.quadrado(Vector2(-6, 20)))
+	for q: Vector2i in o._crescendo.keys():
+		if not m.obras.feitas.has(q):
+			m.mudou_obra.emit(q)
+	_bater(20)
+	_igual(o._crescendo.size(), 0, "casa tirada no meio da festa nao deixa rastro")
+	# fato de quem nao tem casa, ou que ninguem conhece, nao quebra
+	m.fato.emit(&"cresceu", {morador = "galinha", parente = "", quantos = 4})
+	m.fato.emit(&"cresceu", {morador = "ninguem", parente = "", quantos = 2})
+	_bater(3)
+	_certo(true, "e o jogo segue")
 	_acabar()
 
 
@@ -781,7 +791,7 @@ func teste_nada_sobra_depois_de_refazer() -> void:
 	jogo.ambiente.seguir(Vector3.ZERO, -1.0)
 	jogo.oficina.refazer()
 	jogo.roca.refazer()
-	_bater(CriacaoViva.CICLO * 2)               # cada pose de bicho e uma malha: espera todas aparecerem uma vez
+	_bater(60)                                  # as malhas que se revezam aparecem todas uma vez
 	await _quadros(2)
 	var nos := _nos(jogo)
 	var refeitas: int = jogo.oficina._paradas.refeitas
@@ -801,7 +811,7 @@ func teste_nada_sobra_depois_de_refazer() -> void:
 	_bater(40)                                  # a sombra se refaz um pedaco por pose
 	await _quadros(2)
 	var sobrou := []
-	for l: Lotes in [jogo.oficina._paradas, jogo.oficina._maquinas, jogo.oficina._fervendo, jogo.oficina._vivas, jogo.oficina._itens, jogo.oficina.criacao._lotes]:
+	for l: Lotes in [jogo.oficina._paradas, jogo.oficina._maquinas, jogo.oficina._fervendo, jogo.oficina._vivas, jogo.oficina._itens]:
 		for n: String in l.malhas:
 			if l.quantas(n) > 0:
 				sobrou.append(n)

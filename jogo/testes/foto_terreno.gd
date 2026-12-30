@@ -234,7 +234,7 @@ func _obra() -> void:
 
 func _vento() -> void:
 	var lados := Array((a.get("lados", "1") as String).split(",")).map(func(x: String) -> int: return int(x))
-	jogo.sinais.mostrar({quando = a.get("quando", "hoje"), lados = lados}, jogo.mundo.terras)
+	jogo.sinais.mostrar({quando = a.get("quando", "hoje"), lados = lados}, jogo.mundo)
 	jogo.heroi.levar(jogo.catavento.lugar() + Vector2(1.2, 0.6))
 	jogo._camera_da_tela = true
 	_camera(jogo.catavento.lugar() + Vector2(0, -1.2), float(a.get("largura", "7")))

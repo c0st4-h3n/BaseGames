@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ds03swd0xochu"
-path="res://.godot/imported/curral.png-2b21747e46a3a7dc8906e6e1cdba9c49.ctex"
+uid="uid://b277f33bs3gbn"
+path="res://.godot/imported/joao.png-83dca566a1a9ebe5c433636d9f5117d8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://interface/fotos/curral.png"
-dest_files=["res://.godot/imported/curral.png-2b21747e46a3a7dc8906e6e1cdba9c49.ctex"]
+source_file="res://interface/fotos/joao.png"
+dest_files=["res://.godot/imported/joao.png-83dca566a1a9ebe5c433636d9f5117d8.ctex"]
 
 [params]
 

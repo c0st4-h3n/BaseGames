@@ -30,8 +30,8 @@ const FOLGA := 0.03                             ## borda vazia de cada lado
 const CAMERA := deg_to_rad(30.0)
 const VIRADO := -24.0                           ## graus: tres quartos, para dar volume
 const DE_FRENTE := ["quadro_vaca", "quadro_fazenda", "relogio_cuco", "placa_madeira", "quadro_avisos", "banca", "bandeirinhas", "varal_luz", "cerca", "cerquinha_branca", "portao_flor", "arco_flor", "espantalho", "anao", "vaso_girassol"] ## chatos ou com cara: viram so um pouco
-const GIRO := {"esteira": 40.0, "besta": -38.0, "esguicho": -40.0, "virote": 62.0, "farelo": -14.0, "torrao": -14.0, "casca": -14.0, "poeira": -14.0, "grandao": -10.0, "galinha": 34.0, "vaca": 38.0, "ovelha": 38.0,
-	"curral": 14.0, "ovelheiro": 14.0, "enxada": 60.0, "regador": -62.0, "moeda": 0.0, "rede": -14.0, "caminho_pedra": 0.0, "caminho_terra": 0.0, "caminho_tijolo": 0.0, "caminho_madeira": 0.0, "caminho_flor": 0.0}
+const GIRO := {"esteira": 40.0, "besta": -38.0, "esguicho": -40.0, "virote": 62.0, "farelo": -14.0, "torrao": -14.0, "casca": -14.0, "poeira": -14.0, "grandao": -10.0,
+	"enxada": 60.0, "regador": -62.0, "moeda": 0.0, "rede": -14.0, "caminho_pedra": 0.0, "caminho_terra": 0.0, "caminho_tijolo": 0.0, "caminho_madeira": 0.0, "caminho_flor": 0.0}
 const DE_CIMA := {"caminho_pedra": 50.0, "caminho_terra": 50.0, "caminho_tijolo": 50.0, "caminho_madeira": 50.0, "caminho_flor": 50.0, "amarelinha": 52.0, "tapete_redondo": 45.0, "tapete_listrado": 45.0, "terra": 45.0, "pizza": 42.0, "mapinha": 55.0, "cupom": 40.0,
 	"moeda": 10.0} ## os que sao baixos demais para 30 graus
 const ROUPA := {"cabeca": 16.0, "tronco": 8.0, "pernas": 10.0, "pes": 24.0, "extra": 10.0} ## a roupa se ve quase de frente
@@ -40,7 +40,8 @@ const DE_LADO := {"moeda": -14.0, "enxada": 24.0}  ## tombado, para caber melhor
 
 const SEM_CURVA := ["caminho_terra", "caminho_pedra", "caminho_tijolo", "caminho_madeira", "caminho_flor", "amarelinha", "tapete_redondo", "tapete_listrado", "mapinha", "quadro_fazenda", "tijolo"] ## desenho fininho em cima de uma chapa: curvar engoliria o desenho
 const BUSTOS := {"angola": [0.79, 0.41], "arara": [0.86, 0.44], "capivara": [0.84, 0.50], "jabuti": [0.68, 0.40], "lobo": [1.14, 0.53], "onca": [1.02, 0.50], "preguica": [0.76, 0.42],
-	"quati": [0.79, 0.45], "sapo": [0.64, 0.45], "tamandua": [1.05, 0.50], "tatu": [0.74, 0.46], "tucano": [0.80, 0.43]} ## altura do meio e metade do lado, em metros
+	"quati": [0.79, 0.45], "sapo": [0.64, 0.45], "tamandua": [1.05, 0.50], "tatu": [0.74, 0.46], "tucano": [0.80, 0.43],
+	"joao": [0.76, 0.39], "galinha": [0.83, 0.40], "vaca": [1.02, 0.54], "ovelha": [0.82, 0.44]} ## altura do meio e metade do lado, em metros
 
 var _so: PackedStringArray = []
 var _vp := SubViewport.new()
@@ -294,6 +295,7 @@ func _retrato(id: String) -> void:
 			var no := MeshInstance3D.new()      # a pose vira malha parada, para poder arredondar
 			no.mesh = _arredondar(m.bake_mesh_from_current_skeleton_pose())
 			no.material_override = Materiais.fresca()
+			no.set_instance_shader_parameter(&"tom", Color(Vizinho.ficha_de(id).get("roupa", "#ffffff") as String))
 			_palco.add_child(no)
 			no.global_transform = m.global_transform
 	corpo.hide()
@@ -308,7 +310,7 @@ func _clicar(id: String, meio: Vector3, raio: float, incl: float, lado: int, cor
 	_cam.rotation = Vector3(-incl, 0, 0)
 	_cam.fov = rad_to_deg(2.0 * atan(raio * 1.06 / longe))
 	_vp.size = Vector2i.ONE * lado * GRANDE
-	for i in 2:
+	for i in 5:                                 # no primeiro quadro a sombra ainda e a da foto de antes
 		await RenderingServer.frame_post_draw
 	var img := _vp.get_texture().get_image()
 	img.convert(Image.FORMAT_RGBA8)

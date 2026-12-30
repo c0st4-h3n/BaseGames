@@ -1,7 +1,7 @@
 extends "res://testes/jogo_base.gd"
 ## Os vizinhos na tela: o corpo, os caminhos e quem esta onde.
 
-const TODOS := ["capivara", "tatu", "angola", "tamandua", "quati", "arara", "tucano", "sapo", "preguica", "onca", "jabuti", "lobo"]
+const TODOS := ["capivara", "tatu", "angola", "tamandua", "quati", "arara", "tucano", "sapo", "preguica", "onca", "jabuti", "lobo", "joao", "galinha", "vaca", "ovelha"]
 
 
 func _um(id: String) -> Vizinho:
@@ -72,6 +72,7 @@ func _vila(quem: Array, hora := 0.35, dia := 20, com_banca := true) -> VilaViva:
 func _na_hora(hora: float) -> VilaViva:
 	var m: Mundo = jogo.mundo
 	m.relogio.passos = int(hora * m.relogio.duracao_dia)
+	jogo.oficina.quem_trabalha = jogo.vila_viva.trabalha_em
 	jogo.vila_viva.refazer()
 	return jogo.vila_viva
 
@@ -96,7 +97,7 @@ func _dentro_de_algo(vv: VilaViva, id: String) -> String:
 	var obra := ""
 	for x: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:         # com folga de um palmo: a quina de um lote e gramado
 		var o: Dictionary = jogo.mundo.obras.em(Grade.quadrado(p + x * 0.35))
-		if o.is_empty() or jogo.mundo.pisavel(o) or o.id == "cerca":
+		if o.is_empty() or jogo.mundo.pisavel(o) or o.id in ["cerca", "amarelinha"] or TrabalhoVivo.e(o):       # no lugar de trabalho se trabalha dentro
 			obra = ""
 			break
 		obra = "dentro de " + o.id
@@ -444,16 +445,16 @@ func teste_um_aceno_por_encontro() -> void:
 	_fechar()
 
 
-## Doze na mesa, cada um no seu lugar, sem encostar.
-func teste_doze_na_mesa() -> void:
+## Dezesseis na mesa, cada um no seu lugar, sem encostar.
+func teste_dezesseis_na_mesa() -> void:
 	var L := VizinhoRoteiro.MESA
-	_igual(L.size(), 12, "lugares")
-	for i in 12:
+	_igual(L.size(), 16, "lugares")
+	for i in L.size():
 		for j in i:
 			_certo((L[i][0] as Vector2).distance_to(L[j][0]) > 0.8, "lugares %d e %d" % [i, j])
 	var vv := await _vila(TODOS, 0.5, 22, false)
 	Fotos._por_na_mesa(jogo.mundo)
-	_certo(jogo.mundo.vila.porcoes_na_mesa() >= 12, "tem comida para doze: %d" % jogo.mundo.vila.porcoes_na_mesa())
+	_certo(jogo.mundo.vila.porcoes_na_mesa() >= 16, "tem comida para todos: %d" % jogo.mundo.vila.porcoes_na_mesa())
 	_na_hora(0.84)
 	Fotos.camera(jogo, Vector2(0, 17), 40.0)
 	var c := vv.roteiro.praca()
@@ -465,15 +466,15 @@ func teste_doze_na_mesa() -> void:
 	var sentados := 0
 	for id in vv.gente:
 		var v := vv.gente[id]
-		sentados += int(v.sentado and v.lugar().distance_to(c) < 2.3)
+		sentados += int(v.sentado and v.lugar().distance_to(c) < 3.0)
 		for outro in vv.gente:
 			if outro > id:
 				var d := v.lugar().distance_to(vv.gente[outro].lugar())
 				_certo(d > v.raio() + vv.gente[outro].raio(), "%s encosta em %s: %.2f" % [id, outro, d])
-	_igual(sentados, 12, "sentados na mesa")
-	if sentados < 12:
+	_igual(sentados, 16, "sentados na mesa")
+	if sentados < 16:
 		print("     mesa em ", c, " ", jogo.cenario.barreiras.filter(func(b: Dictionary) -> bool: return b.centro.distance_to(c) < 3.0))
-		for i in 12:
+		for i in 16:
 			print("     lugar %d livre %s, custo %.1f, de %s" % [i, vv.caminhos.livre(c + L[i][0], 0.24), vv.caminhos.custo(c + L[i][0]), vv.roteiro._ocupa.get("mesa %d" % i, "-")])
 	_certo(gestos.has(&"comer") and gestos.has(&"rir") and gestos.has(&"conversar"), "comem, riem e conversam: %s" % [gestos.keys()])
 	_fechar()
@@ -838,7 +839,7 @@ func teste_salvar_no_meio() -> void:
 	jogo.free()
 	await _abrir(false)
 	vv = jogo.vila_viva
-	_igual(vv.gente.size(), 12, "todos voltaram")
+	_igual(vv.gente.size(), TODOS.size(), "todos voltaram")
 	for id in vv.gente:
 		_igual(_dentro_de_algo(vv, id), "", id)
 	_batidas(30)
@@ -858,7 +859,7 @@ func teste_refazer_nao_deixa_resto() -> void:
 	_batidas(40)
 	await _quadros(2)
 	var depois := vv.find_children("*", "", true, false).size()
-	_certo(depois <= antes + 12 + VizinhoRoteiro.MESA.size(), "nos: %d antes, %d depois" % [antes, depois])   # o que cada um segura e as pecas soltas sao feitos uma vez so
+	_certo(depois <= antes + TODOS.size() + VizinhoRoteiro.MESA.size(), "nos: %d antes, %d depois" % [antes, depois])   # o que cada um segura e as pecas soltas sao feitos uma vez so
 	for i in 50:
 		_na_hora([0.05, 0.35, 0.6, 0.84, 1.1][i % 5])
 		_batidas(3)

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Monta a vila em cada situacao, para os testes das telas e para as fotos. `cena` tambem abre a tela e mexe nela.
 
-const TODOS := ["capivara", "tatu", "angola", "tamandua", "quati", "arara", "tucano", "sapo", "preguica", "onca", "jabuti", "lobo"]
+const TODOS := ["capivara", "tatu", "angola", "tamandua", "quati", "arara", "tucano", "sapo", "preguica", "onca", "jabuti", "lobo", "joao", "galinha", "vaca", "ovelha"]
 const LUGAR := Vector2(12, 12)                  ## onde o vizinho estaria, para a camera das fotos
 
 

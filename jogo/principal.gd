@@ -184,6 +184,7 @@ func _ready() -> void:
 	add_child(vila_viva)
 	vila_viva.montar(mundo, cenario, ambiente, efeitos)
 	oficina.quem_esta = vila_viva.em_casa
+	oficina.quem_trabalha = vila_viva.trabalha_em
 	add_child(por_dentro)
 	por_dentro.montar(mundo, ambiente, efeitos, self)
 	por_dentro.saiu.connect(func() -> void: heroi.levar(_lugar_porta); ambiente.seguir(heroi.position, -1.0))
@@ -200,14 +201,13 @@ func _ready() -> void:
 	mundo.fato.connect(_fato)
 	mundo.objeto_caiu.connect(_caiu)
 	mundo.mudou_canteiro.connect(func(q: Vector2i) -> void:
-		if golpe.tocos() > 0 and mundo.cultivos.tem(q):
-			golpe.limpar_em(Rect2(Grade.centro(q), Vector2.ZERO).grow(0.8)))
+		if mundo.cultivos.tem(q):
+			_chao_ocupado(Rect2(Grade.centro(q), Vector2.ZERO).grow(0.5)))
 	mundo.mudou_obra.connect(func(q: Vector2i) -> void:
 		var o := mundo.obras.em(q)
-		if golpe.tocos() > 0 and not o.is_empty():
-			golpe.limpar_em(Rect2(Obras.meio(o) - Vector2(o.lado) * 0.5, o.lado).grow(0.3)))
-	if vila_viva.has_signal(&"joao_golpe"):     # a frente das familias liga
-		vila_viva.connect(&"joao_golpe", _joao_bateu)
+		if not o.is_empty():
+			_chao_ocupado(Rect2(Obras.meio(o) - Vector2(o.lado) * 0.5, o.lado)))
+	vila_viva.joao_golpe.connect(_joao_bateu)
 	mundo.mudou_bolsa.connect(func() -> void: hud.mostrar_bolsa(mundo.economia))
 	mundo.virou_dia.connect(_virou_dia)
 	hud.apertou.connect(func() -> void: _segurando = true; _pedido = true)
@@ -357,7 +357,7 @@ func _mirar() -> void:
 		if (x[1] as Vector2).distance_to(heroi.lugar()) < PERTO and _batendo == Grade.NADA and (heroi.frente().dot(ate.normalized()) > 0.4 or _mira.acao in [Mira.NADA, Mira.ABRIR, Mira.FECHAR]):
 			_mira = {acao = x[0], q = Vector2i.ZERO}
 	var gente := vila_viva.perto(heroi.lugar(), heroi.frente())
-	var parente: Dictionary = vila_viva.call(&"parente_perto", heroi.lugar()) if gente.is_empty() and vila_viva.has_method(&"parente_perto") else {}
+	var parente := vila_viva.parente_perto(heroi.lugar()) if gente.is_empty() else {}
 	if _batendo != Grade.NADA and _segurando:
 		pass                                    # batendo sem parar: quem passa perto nao rouba o botao
 	elif not gente.is_empty():
@@ -488,7 +488,7 @@ func _fazer(acao: StringName) -> void:
 	_segurando = false
 	match acao:
 		&"conversar" when _mira.has("parente"):  # parente fala num balao, sem abrir a conversa
-			vila_viva.call(&"parente_falou", _mira.id, _mira.parente)
+			vila_viva.parente_falou(_mira.id, _mira.parente)
 		&"conversar", &"presentear":
 			vila_viva.encarar(_mira.id, heroi.lugar())
 			if vila_viva.sei.has(_mira.id):
@@ -669,6 +669,13 @@ func _joao_bateu(onde: Vector2) -> void:
 		chave = perto[0] if not perto.is_empty() else Grade.NADA
 	if chave != Grade.NADA and golpe.a_vista(chave):
 		golpe.bater(chave, _onde_o_joao(mundo.objetos.lista[chave].onde), TerrenoGolpe.MUDO)
+
+
+## Puseram obra, caminho ou canteiro aqui: toco e pegada saem de baixo.
+func _chao_ocupado(r: Rect2) -> void:
+	if golpe.tocos() > 0:
+		golpe.limpar_em(r.grow(0.3))
+	sinais.mexeram(r)
 
 
 func _onde_o_joao(arvore: Vector2) -> Vector2:
@@ -909,7 +916,7 @@ func _comecar_ataque() -> void:
 ## Vespera: pegadas e um recado. No dia: o aviso fica na tela ate anoitecer.
 func _avisar_ataque() -> void:
 	var s := mundo.sinal()
-	sinais.mostrar(s, mundo.terras)
+	sinais.mostrar(s, mundo)
 	if s.is_empty():
 		hud.aviso("")
 		return
