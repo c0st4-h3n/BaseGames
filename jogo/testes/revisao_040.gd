@@ -87,3 +87,29 @@ func teste_o_alvo_e_o_de_agora() -> void:
 			tipos[a.get("tipo", &"")] = true
 		m.dormir()
 	_certo(tipos.has_all([&"fita", &"casa", &"terra"]), "passou por tudo: %s" % [tipos.keys()])
+
+
+## "Faltam 3 dias", "Acaba amanha": o dia dito tem de ser o dia em que acaba, em qualquer hora, e com festa no meio (nela ele nao trabalha).
+func teste_o_dia_que_a_tela_promete() -> void:
+	for dia: int in [3, 11, 12, 13]:            # a primeira festa e no dia 14
+		var m := _fazenda(1)
+		m.relogio.dia = dia
+		m.relogio.passos = 700
+		for id: String in ["madeira", "pedra", "muda", "ferragem", "tijolo"]:
+			m.economia.mochila[id] = 200
+		_certo(m.chamar("sul") and m.chamar("leste"), "duas terras")
+		var disse: Array[Array] = []
+		var acabou := {}
+		m.fato.connect(func(n: StringName, d: Dictionary) -> void:
+			if n == &"reviveu":
+				acabou[d.terra] = m.relogio.dia)
+		for noite in 12:
+			while m.relogio.passos < m.relogio.duracao_dia - 200:
+				for i in m.empreitada.fila.size():
+					var s := m.empreitada.servico(i)
+					disse.append([s.id, m.relogio.dia, m.relogio.passos, m.relogio.dia + s.dias])
+				m.adiantar(190)
+			m.dormir()
+		_igual(acabou.size(), 2, "as duas reviveram")
+		var errou := disse.filter(func(x: Array) -> bool: return acabou.get(x[0], -1) != x[3])
+		_igual(errou.size(), 0, "comecou no dia %d, acabou em %s; prometeu outro dia em %s" % [dia, acabou, errou.slice(0, 2)])

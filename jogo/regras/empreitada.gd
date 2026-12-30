@@ -76,8 +76,13 @@ func servico(i: int) -> Dictionary:
 	var passos := 0
 	for k in i + 1:
 		passos += _passos_para(fila[k], feito if k == 0 else 0)
-	var hoje := luz() if trabalha() else 0
-	var r := {tipo = s.tipo, id = s.id, alvo = _lugar(s), chave = Grade.NADA, feito = 0.0, dias = 0 if passos <= hoje else ceili(float(passos - hoje) / _fim)}
+	passos -= luz() if trabalha() else 0
+	var dias := 0
+	while passos > 0:
+		dias += 1
+		if Calendario.festa(_relogio.dia + dias).is_empty(): # em dia de festa ele nao trabalha
+			passos -= _fim
+	var r := {tipo = s.tipo, id = s.id, alvo = _lugar(s), chave = Grade.NADA, feito = 0.0, dias = dias}
 	if s.tipo == &"casa":
 		r.feito = 1.0 - float(s.falta) / um_dia()
 	else:
