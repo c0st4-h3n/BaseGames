@@ -9,6 +9,7 @@ const CASAS := {"capivara": Vector2(-5, 14.5), "tatu": Vector2(5, 14), "angola":
 	"tucano": Vector2(9.5, 19.5), "sapo": Vector2(-9.5, 20), "preguica": Vector2(-13, 17), "onca": Vector2(13, 17), "jabuti": Vector2(-8.5, 9), "lobo": Vector2(8, 3),
 	"joao": Vector2(13.5, 21), "galinha": Vector2(4.5, 9), "vaca": Vector2(-13, 13), "ovelha": Vector2(13, 13)}
 ## Onde fica o trabalho de cada familia, e a amarelinha dos pequenos.
+static var muda := {}                           ## muda=vaca:5,14: esta casa noutro lugar, para a foto
 const TRABALHOS := [["granja", Vector2(3.5, 13.2)], ["leiteria", Vector2(-3.6, 9.6)], ["fiacao", Vector2(9, 9)], ["amarelinha", Vector2(-1.8, 14.8)]]
 const COISAS := [["mesa", Vector2(0, 17)], ["banca", Vector2(3.5, 17.5)], ["banco", Vector2(-3, 17)], ["banco_tronco", Vector2(-3, 18.5)], ["cadeira_balanco", Vector2(-11.5, 17.8)], ["mesa_piquenique", Vector2(3, 19.7)],
 	["rede", Vector2(-13, 20)], ["balanco", Vector2(-2.6, 20)], ["canteiro_margarida", Vector2(2.5, 14.8)], ["roseira", Vector2(-2.5, 14.8)], ["lampiao", Vector2(2.5, 21)]]
@@ -28,7 +29,7 @@ static func povoar(jogo: Node3D, quem: Array, nivel := 2, dia := 20, coisas := C
 		for x: Array in TRABALHOS:
 			por(m, x[0], x[1])
 	for id: String in quem:
-		por(m, "casa_" + id, CASAS[id], jogo.cenario)
+		por(m, "casa_" + id, muda.get(id, CASAS[id]), jogo.cenario)
 	(load("res://testes/vila_estados.gd") as GDScript).morar(m, quem, nivel, dia)
 	for f: Array in Guia.PASSOS:
 		jogo.guia.feitos[f[0]] = 9
@@ -97,7 +98,9 @@ static func cena(jogo: Node3D, nome: String, a: Dictionary) -> void:
 		"hora":                                 # hora=0.35 olha=x,y largura=15.8 espera=200 dia=20
 			var quem: Array = Array((a.quem as String).split(",")) if a.has("quem") else TODOS.duplicate()
 			quem.erase(a.get("porta", ""))
-			povoar(jogo, quem, int(a.get("nivel", "2")), int(a.get("dia", "20")))
+			if a.has("muda"):
+				muda[(a.muda as String).get_slice(":", 0)] = _ponto((a.muda as String).get_slice(":", 1))
+			povoar(jogo, quem, int(a.get("nivel", "2")), int(a.get("dia", "20")), COISAS + [["lampiao", Vector2(-1.6, 15.4)], ["lampiao", Vector2(2.0, 15.4)]] if a.has("luzes") else COISAS)
 			_por_na_mesa(jogo.mundo)
 			situar(jogo.mundo, a)
 			jogo.oficina.refazer()
@@ -209,8 +212,9 @@ static func _conversas(jogo: Node3D, a: Dictionary) -> void:
 		var v: Vizinho = jogo.vila_viva.gente[id]
 		var p := v.lugar() + v.frente()
 		for g: float in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, PI]:
-			if jogo.vila_viva.caminhos.livre(v.lugar() + v.frente().rotated(g) * 1.05, 0.24):
-				p = v.lugar() + v.frente().rotated(g) * 1.05
+			var longe: Array = [1.05, 1.3].filter(func(x: float) -> bool: return jogo.vila_viva.caminhos.livre(v.lugar() + v.frente().rotated(g) * x, 0.24))
+			if not longe.is_empty():                # no balcao, do lado de fora dele
+				p = v.lugar() + v.frente().rotated(g) * longe[0]
 				break
 		jogo.heroi.levar(p)
 		RenderingServer.render_loop_enabled = false

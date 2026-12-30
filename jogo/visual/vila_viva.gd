@@ -410,7 +410,7 @@ func _bateu(n: int) -> void:
 	_resto += PASSO_FIXO / Compasso.por_segundo
 	var passos := mini(int(_resto), 3)
 	_resto -= int(_resto)
-	if passos == 0 or mundo == null:
+	if passos == 0 or mundo == null or not is_inside_tree():
 		return
 	vista.bateu()
 	if gente.size() != mundo.vila.estado.size() + (1 if mundo.vila.esperando != "" else 0) or filhos.size() != _quantos_filhos():
