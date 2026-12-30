@@ -1,6 +1,6 @@
 # Tudo que já tem, e o que vem
 
-> 29/12/2026, versão 0.3.3. As contas vêm das tabelas do jogo (`jogo/dados/`). O motivo de cada escolha está no [plano geral](PLANO_GERAL.md).
+> 30/12/2026, versão 0.4.0. As contas vêm das tabelas do jogo (`jogo/dados/`). O motivo de cada escolha está no [plano geral](PLANO_GERAL.md).
 
 **Onde estamos:** o jogo inteiro que combinamos para o lançamento já existe e dá para jogar, em português. Falta lapidar com quem joga, fazer caber em qualquer celular e em inglês, e vender.
 
@@ -9,7 +9,7 @@
 ### Você
 - Criar o personagem: 8 tons de pele, 8 cabelos em 8 cores, 4 olhos, 4 marcas no rosto, 4 corpos e nome
 - 44 roupas, com 10 cores para tingir
-- Gestos para tudo: cavar, regar, colher, consertar, fazer carinho, dançar, sentar, bater palma, dar presente
+- Gestos para tudo: cavar, regar, colher, consertar, cortar, dançar, sentar, bater palma, dar presente
 
 ### Roça
 - 12 plantas, três por estação:
@@ -24,41 +24,51 @@
 - 5 máquinas: moinho, forno, tacho, queijeira e tear
 - 19 receitas, de fubá a pizza e torta de morango
 - Esteira, que liga a roça às máquinas e ao caixote
-- 10 pesquisas no laboratório
+- 9 pesquisas no laboratório
 
-### Bichos
-- Galinha, vaca e ovelha nos cercados. Comem da roça e dão ovo, leite e lã
-- Carinho uma vez por dia: a próxima vez rende em dobro
-- **Novo no 0.3.1:** a vaca da casa também recebe carinho
+### Famílias *(novo no 0.4)*
+- Bicho aqui é gente: a Filó cuida da granja, a Mimosa da leiteria e a Dalva da fiação. Sai ovo, leite e lã todo dia
+- Cada família começa com uma pessoa e vai até quatro, com nome, roupa e frases próprias. **Quanto maior a família, mais sai por dia**
+- Se a dona janta na mesa da vila, rende mais. No dia de canção do Sapo, em dobro
+
+### Terreno e obras *(novo no 0.4)*
+- **Limpar:** moita, tronco pequeno e pedra saem com o machado e a picareta, e dão madeira e pedra na hora
+- **O Mestre João** derruba o que é grande, abre terra nova trabalhando na sua frente e aumenta a casa das famílias
+- Com amizade 2, ele dá o machado de ferro, e aí você derruba tudo. Antes disso, dá para marcar uma árvore com fita e pedir a ele
+- A primeira terra leva 2 dias. As outras, de 2 a 4, conforme a amizade com ele, e menos se ele jantou ou se você ajudou
 
 ### Vender
 - **Novo no 0.3.2:** loja do martelo na tela inteira, com a peça em 3D girando e o que ela faz
 - Caixote, loja do Quati (muda todo dia), feira de sábado, pedidos dos vizinhos e encomendas da cidade
 
 ### Vila
-- 12 vizinhos, cada um com casa, ofício, voz, rotina e jeito de falar
+- 16 vizinhos, cada um com casa, ofício, voz, rotina e jeito de falar
 - Chegam aos poucos. O dia é o mais cedo possível, e do terceiro em diante também conta a amizade somada da vila:
 
 | Vizinho | Ofício | A partir do dia | Corações somados |
 |---|---|---|---|
 | Dona Capitu, a Capivara | padeira | 2 | — |
 | Seu Zeca, o Tatu | ferreiro | 4 | — |
-| Pintadinha, a Galinha-d'angola | carteira | 7 | 2 |
-| Tião, o Tamanduá | jardineiro | 10 | 4 |
-| Nico, o Quati | vendedor | 13 | 6 |
-| Aurora, a Arara | costureira | 17 | 9 |
-| Téo, o Tucano | pintor | 21 | 12 |
-| Bento, o Sapo | músico | 25 | 15 |
-| Mel, a Preguiça | dona da rede | 30 | 17 |
-| Iara, a Onça | vigia | 35 | 20 |
-| Vô Tomé, o Jabuti | contador de casos | 40 | 23 |
-| Rudá, o Lobo-guará | andarilho | 46 | 26 |
+| Mestre João, o João-de-barro | construtor | 6 | — |
+| Filó, a Galinha | granjeira | 8 | — |
+| Pintadinha, a Galinha-d'angola | carteira | 10 | 3 |
+| Mimosa, a Vaca | leiteira | 12 | 4 |
+| Tião, o Tamanduá | jardineiro | 15 | 6 |
+| Nico, o Quati | vendedor | 18 | 8 |
+| Dalva, a Ovelha | fiandeira | 21 | 10 |
+| Aurora, a Arara | costureira | 24 | 12 |
+| Téo, o Tucano | pintor | 27 | 15 |
+| Bento, o Sapo | músico | 31 | 18 |
+| Mel, a Preguiça | dona da rede | 35 | 21 |
+| Iara, a Onça | vigia | 40 | 24 |
+| Vô Tomé, o Jabuti | contador de casos | 45 | 27 |
+| Rudá, o Lobo-guará | andarilho | 50 | 30 |
 
 - 5 corações de amizade com cada um. Conforme ela cresce, vêm roupas, enfeites, receitas e cartas
 - Conversa, presente (cada um tem o que ama e o que não curte) e pedido
 - De vez em quando um vizinho vem visitar você, às vezes com um agrado
 - **Quem janta na mesa da vila trabalha no dia seguinte** e deixa o que fez na banca
-- Mais de 2.000 textos, entre falas, cartas e casos
+- Quase 3.000 textos, entre falas, cartas e casos
 - 12 casos do Jabuti, que revelam 4 segredos dos Ressecados
 
 ### Enfeitar
@@ -69,10 +79,10 @@
 ### O ano
 - 4 estações de 14 dias. Mudam a cor da vila, as plantas e a música
 - 4 festas: das Flores, Luau da Melancia, da Colheita e Junina
-- 8 terras secas em volta para reviver
+- 8 terras secas em volta para abrir com o João
 
 ### Ataque
-- Perto de um por semana, sempre com aviso
+- Perto de um por semana, sempre com aviso: na véspera o cata-vento do quintal balança, e no dia aponta de que lado eles vêm
 - 5 tipos de Ressecado: Farelo, Torrão, Casca, Poeira e um Grandão diferente em cada estação
 - Defesas: besta, virote de pedra, cerca, repolho de mentira e esguicho
 - Você ajuda sem lutar: levanta cerca, recarrega besta, usa a lanterna e o apito. Ou vai dormir
@@ -80,7 +90,7 @@
 
 ### Cara e som
 - Tudo em massinha, com stop motion a 12 poses por segundo (dá para mudar para 8 ou 15)
-- 188 sons e músicas. Cada vizinho tem a própria voz
+- 222 sons e músicas. Cada vizinho tem a própria voz
 
 ### Por baixo
 - Salva sozinho, sem internet e sem pedir permissão. Fazenda antiga abre na versão nova
@@ -121,7 +131,7 @@ Cada etapa termina num APK, e **o que você sentir jogando muda a etapa seguinte
 ### 0.3.3 · O direcional parado
 - O direcional nasce onde o dedo encosta e fica lá até soltar
 
-### 0.4 · A vila cresce *(em andamento, [o combinado](V040.md))*
+### 0.4 · A vila cresce *([o combinado](V040.md))*
 - **João-de-barro, o construtor:** abre terra nova e aumenta as casas
 - **Limpar o terreno:** árvore, tronco, moita e pedra saem do chão e dão madeira e pedra
 - **A vaca, a galinha e a ovelha viram vizinhas:** produzem por dia, e a família maior produz mais
