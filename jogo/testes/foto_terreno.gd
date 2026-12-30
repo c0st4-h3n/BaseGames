@@ -6,7 +6,7 @@ extends Node
 ##   cena=obra terra=sul dia=0..4           a mesma terra com o servico neste ponto (dia de 4)
 ##   cena=joao terra=sul pula=0             o Joao trabalhando de verdade: as fotos comecam no golpe numero `pula`
 ##   cena=vento quando=amanha|hoje lados=1,2
-## `lado`: de que lado a pessoa bate (0 = da esquerda, 1 = da direita, 2 = de cima, 3 = de baixo). `so=5,9` so estas poses.
+## `passos`: a hora do dia (500 = manha). `lado`: de que lado a pessoa bate (0 = da esquerda, 1 = da direita, 2 = de cima, 3 = de baixo). `so=5,9` so estas poses.
 
 const Lugar := preload("res://testes/foto_lugar.gd")
 const PECAS := {arvore = ["Arvore", "Ipe", "Mangueira"], ipe = ["Ipe"], mangueira = ["Mangueira"], tronco = ["Tronco_caido"], pedra = ["Pedra"], rochedo = ["Rochedo"], arbusto = ["Arbusto"], moita = ["Seco_moita"],
@@ -35,7 +35,7 @@ func _ready() -> void:
 		jogo.guia.feitos[f[0]] = 9
 	for f in ["moita", "arvore", "obra", "terra"]:
 		jogo.guia.feitos[StringName("narrou_" + f)] = 1
-	jogo.mundo.relogio.passos = 500
+	jogo.mundo.relogio.passos = int(a.get("passos", "500"))
 	await _quadros(3)
 	jogo.hud.visible = a.has("hud")
 	if a.cena == "cacos":
