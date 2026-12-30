@@ -185,6 +185,23 @@ func teste_e_continua() -> void:
 		_certo(ovo > 0 and m.economia.moedas >= 0, "%s: ovo %d, moedas %d" % [nome, ovo, m.economia.moedas])
 
 
+## Quem fura a fila nao muda a sorte de ninguem: fechar e abrir o jogo a noite da a mesma manha que deixar aberto.
+func teste_fechar_e_abrir_nao_muda_nada() -> void:
+	for nome: String in TODAS:
+		var m := _abre(_velha(nome))
+		m.com_ataques = false
+		var j := Jogador.new(m, 0.6)
+		j.viz = Vizinhanca.new(m)
+		for i in 8:
+			j.viver_o_dia()
+			var tabela := ajustes.moradores.map(func(x: Morador) -> String: return x.id).filter(func(id: String) -> bool: return m.vila.estado.has(id))
+			_igual(m.vila.estado.keys(), tabela, "%s, dia %d: a vila na ordem da tabela" % [nome, m.relogio.dia])
+			var n := _abre(JSON.parse_string(JSON.stringify(m.para_dados())))
+			n.com_ataques = false
+			m.dormir(); n.dormir()
+			_igual(JSON.stringify(n.para_dados()), JSON.stringify(m.para_dados()), "%s, dia %d: a mesma manha" % [nome, m.relogio.dia])
+
+
 ## So na mao, sem vila, com lixo no lugar dos cercados: abre do mesmo jeito.
 func teste_estragada() -> void:
 	var base := {versao = 4, dia = 5, moedas = 10, canteiros = [], mochila = {milho = 2}, pecas = {curral = 3, galinheiro = 0}, sabe = ["criacao"], obras = []}
