@@ -12,7 +12,8 @@ const REACAO := {&"ama": ["Amou!", "vila_coracao", 16], &"gosta": ["Gostou!", "v
 
 var id := ""
 var bandejas: Dictionary[StringName, VilaBandeja] = {
-	&"presente": VilaPresente.new(), &"loja": VilaLoja.new(), &"feira": VilaFeira.new(), &"encomendas": VilaEncomendas.new(), &"pintar": VilaPintar.new()}
+	&"presente": VilaPresente.new(), &"loja": VilaLoja.new(), &"feira": VilaFeira.new(), &"encomendas": VilaEncomendas.new(), &"pintar": VilaPintar.new(),
+	&"servico": VilaServico.new(), &"familia": VilaCasaCheia.new()}
 var escolhas := VilaPecas.coluna(12, BoxContainer.ALIGNMENT_END)
 var botoes: Dictionary[StringName, Button] = {} ## as escolhas que estao na tela, pelo nome
 var _onde := Vector2.INF
@@ -118,6 +119,7 @@ func montar(de: Mundo) -> void:
 		b.pediu.connect(ir)
 		b.acenou.connect(pediu.emit)
 		b.avisou.connect(func(frase: String) -> void: pediu.emit(&"recado", {frase = frase}))
+	(bandejas[&"servico"] as VilaServico).casa.connect(_ver_a_casa)
 
 
 ## {id, presente, onde: lugar do vizinho em metros, se a principal souber}
@@ -492,6 +494,7 @@ func _do_oficio() -> Array[Button]:
 	match id:
 		"capivara": r.append(_escolha(&"mesa", "Pôr a mesa", "mesa", Estilo.CREME, ir.bind(&"tela", {qual = &"mesa", aba = &"mesa"})))
 		"tatu": r.append(_escolha(&"obra", "Máquinas", "moinho", Estilo.CREME, ir.bind(&"construir", {aba = "producao"})))
+		"joao": r.append(_escolha(&"servico", "O serviço", "obra", Estilo.CREME, _abrir_bandeja.bind(&"servico")))
 		"angola": r.append(_escolha(&"encomendas", "Encomendas", "vila_encomenda", Estilo.CREME, _abrir_bandeja.bind(&"encomendas")))
 		"tamandua", "preguica": r.append(_escolha(&"obra", "Enfeites", "vaso", Estilo.CREME, ir.bind(&"construir", {aba = "enfeite"})))
 		"quati":
@@ -504,6 +507,12 @@ func _do_oficio() -> Array[Button]:
 		"onca": r.append(_escolha(&"obra", "Defesas", "besta", Estilo.CREME, ir.bind(&"construir", {aba = "defesa"})))
 		"jabuti": r.append(_escolha(&"historia", "Um caso", "historia", Estilo.CREME, _usar.bind("historia")))
 		"lobo": r.append(_escolha(&"mapinha", "Explorar", "mapinha", Estilo.CREME, _usar.bind("mapinha")))
+	if VilaFamilia.tem(mundo, id):
+		r.append(_escolha(&"familia", "A família", "familia", Estilo.CREME, _abrir_bandeja.bind(&"familia")))
+		var f: Dictionary = Ajustes.familias()[mundo.ajustes.morador(id).especie]
+		var lugares := mundo.obras.todas(f.trabalho)
+		if not lugares.is_empty():
+			r.append(_escolha(&"trabalho", mundo.ajustes.construcao(f.trabalho).nome.get_slice(" ", 0), f.trabalho, Estilo.CREME, ir.bind(&"tela", {qual = &"maquina", q = lugares[0].q})))
 	if not vila.festa.is_empty():
 		r.append(_escolha(&"festa", "Festa", "vila_festa", VilaPecas.MEL, ir.bind(&"tela", {qual = &"mesa", aba = &"festa"})))
 	return r
@@ -581,7 +590,7 @@ func _usar(item: String) -> void:
 		"cancao":
 			VilaChuva.soltar(voo, ["cancao", "vila_coracao"], _cabeca(), 14)
 			pediu.emit(&"gesto", {id = id, gesto = &"dancar"})
-			_cartaz("cancao", "Hoje a criação rende em dobro!")
+			_cartaz("cancao", "Hoje a granja, a leiteria e a fiação rendem em dobro!")
 			_avancar()
 		"mapinha":
 			ganhar(r.itens, r.moedas, "Olha o que apareceu no caminho!")
@@ -620,13 +629,20 @@ func _cartaz(figura: String, frase: String) -> void:
 
 
 # ------------------------------------------------------------------ bandejas
-func _abrir_bandeja(qual: StringName) -> void:
+func _abrir_bandeja(qual: StringName, de_quem := id) -> void:
 	_calar_escolhas()
 	for x: Control in [_balao, _placa, _amizade, _mais]:
 		x.hide()
 	_retrato.offset_left = 20 if _onde == Vector2.INF else _retrato.offset_left
 	_enquadrar(true)
-	bandejas[qual].abrir(id)
+	bandejas[qual].abrir(de_quem)
+
+
+## O Joao mostra a casa de uma familia: a bandeja dele sai, e a dela entra no lugar.
+func _ver_a_casa(de_quem: String) -> void:
+	bandejas[&"servico"].hide()
+	bandejas[&"servico"].limpar()
+	_abrir_bandeja(&"familia", de_quem)
 
 
 func _voltou_da_bandeja() -> void:

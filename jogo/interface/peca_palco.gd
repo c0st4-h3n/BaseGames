@@ -3,7 +3,9 @@ extends TextureRect
 ## A peca da loja na roda de quem faz massinha, girando em stop motion. A mesma mesa do boneco (CriarPalco.por_mesa), em outro mundo a parte.
 ## So desenha quando troca de pose. O dedo gira; solta, e ela volta a rodar sozinha.
 ##
-## ligar(sim) · mostrar(construcao) · girar(pontos) · soltar() · comemorar() · `janela`: onde a peca aparece, em pontos
+## ligar(sim) · mostrar(construcao) · mostrar_casa(morador, tamanho, cresce) · girar(pontos) · soltar() · comemorar() · `janela`: onde a peca aparece, em pontos
+
+signal cresceu(sim: bool)                       ## o puxadinho que ainda vem apareceu, ou sumiu
 
 const PASSO := TAU / 96.0                       ## uma volta a cada oito segundos
 const LONGE := CriarPalco.LONGE
@@ -16,6 +18,8 @@ const MESA := 2.9                               ## metros: dali para a direita s
 const DE_LADO := 0.24                           ## radianos: em pe se ve quase de frente
 const DE_CIMA := 0.72                           ## o que e chato (caminho, tapete, esteira) se ve do alto
 const ESPERA := 20                              ## poses parada depois que o dedo solta
+const NASCE: Array[float] = [0.35, 0.95, 1.36, 1.12, 0.84, 1.08, 0.97, 1.0]
+const SOME: Array[float] = [1.14, 0.55, 0.2]
 
 var janela := Rect2(0, 0, 500, 400)
 var _vp := SubViewport.new()
@@ -27,6 +31,9 @@ var _solto := 0.0                               ## quanto ainda gira do embalo d
 var _pego := false
 var _parada := 0
 var _amassa := 99
+var com_mais_um := false
+var _nasce: Node3D                              ## o puxadinho que ainda vem: sobe, fica um pouco e some de novo
+var _fase := 0
 var _incl := DE_LADO
 var _quer_incl := DE_LADO
 
@@ -68,12 +75,33 @@ func ligado() -> bool:
 
 ## Poe a peca na roda, inteira, do tamanho que cabe.
 func mostrar(c: Construcao) -> void:
+	_por(PecaInteira.partes(c.id, 0, c.lado) if c.id != "virote" else [["Virote_pedra", Transform3D.IDENTITY]], PecaInteira.cor(c.id))
+
+
+## A casa de uma familia com o que ela ja cresceu: `tamanho` de 1 a 4. Com `cresce`, o proximo puxadinho nasce na frente da pessoa, de novo e de novo.
+func mostrar_casa(morador: String, tamanho: int, cresce := false) -> void:
+	var partes := PecaInteira.partes("casa_" + morador, 0, 3)
+	var vem := ""
+	for i in range(1, 4):
+		var nome := "Casa_%s_mais_%d" % [morador, i]
+		if i < tamanho and Acervo.tem(nome) and not partes.any(func(x: Array) -> bool: return x[0] == nome):
+			partes.append([nome, Transform3D.IDENTITY])
+		elif i == tamanho and cresce and Acervo.tem(nome):
+			vem = nome
+			partes.append([nome, Transform3D.IDENTITY])
+	_por(partes, PecaInteira.cor("casa_" + morador))
+	if vem != "":
+		_nasce = _peca.get_child(-1)
+		_fase = 0
+		_crescer()
+
+
+func _por(partes: Array, tom: Color) -> void:
+	_nasce = null
+	com_mais_um = false
 	for f in _peca.get_children():
 		_peca.remove_child(f)
 		f.queue_free()
-	var partes := PecaInteira.partes(c.id, 0, c.lado)
-	if c.id == "virote":
-		partes = [["Virote_pedra", Transform3D.IDENTITY]]
 	var caixa := AABB()
 	for x: Array in partes:
 		var malha := Acervo.malha(x[0])
@@ -81,7 +109,7 @@ func mostrar(c: Construcao) -> void:
 		no.mesh = malha
 		no.transform = x[1]
 		no.material_override = Materiais.fresca()
-		no.set_instance_shader_parameter(&"tom", PecaInteira.cor(c.id))
+		no.set_instance_shader_parameter(&"tom", tom)
 		_peca.add_child(no)
 		var dela: AABB = (x[1] as Transform3D) * malha.get_aabb()
 		caixa = dela if caixa.size == Vector3.ZERO else caixa.merge(dela)
@@ -95,6 +123,29 @@ func mostrar(c: Construcao) -> void:
 	_parada = ESPERA / 2
 	_amassa = 0
 	_desenhar()
+
+
+## O puxadinho em poses: espera, brota do chao, fica e volta para a massa. `cresceu` diz qual das duas casas se ve.
+func _crescer() -> void:
+	const ESPERA_VER := 16
+	const FICA := 34
+	var i := _fase - ESPERA_VER
+	var alto := 0.0
+	if i >= 0 and i < NASCE.size():
+		alto = NASCE[i]
+	elif i >= NASCE.size() and i < NASCE.size() + FICA:
+		alto = 1.0
+	elif i >= NASCE.size() + FICA:
+		var j := i - NASCE.size() - FICA
+		alto = SOME[j] if j < SOME.size() else 0.0
+		if j >= SOME.size():
+			_fase = 0
+	_nasce.visible = alto > 0.0
+	_nasce.set_instance_shader_parameter(&"aperta", maxf(alto, 0.01))
+	var agora := i >= 0 and alto > 0.0 and i < NASCE.size() + FICA
+	if agora != com_mais_um:
+		com_mais_um = agora
+		cresceu.emit(agora)
 
 
 # ------------------------------------------------------------------ a roda
@@ -130,6 +181,9 @@ func _bateu(_n: int) -> void:
 		elif _solto == 0.0:
 			_giro += PASSO
 	_amassa += 1
+	if _nasce != null:
+		_fase += 1
+		_crescer()
 	_desenhar()
 
 

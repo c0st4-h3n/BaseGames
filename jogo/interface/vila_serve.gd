@@ -31,23 +31,27 @@ func montar(mundo: Mundo, item: String) -> void:
 	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_child(d)
 	d.add_child(Estilo.rotulo(i.nome, 42))
-	d.add_child(VilaPecas.texto(i.para, 30, Estilo.CLARO, 500))
+	var para := i.para
+	if para == "" and m != null and m.especie != "":
+		para = "Sai todo dia da %s." % mundo.ajustes.construcao(Ajustes.familias()[m.especie].trabalho).nome
+	d.add_child(VilaPecas.texto(para, 30, Estilo.CLARO, 500))
 	var usos := VilaPecas.usos(mundo.ajustes, item)
-	var h := VilaPecas.linha(12, BoxContainer.ALIGNMENT_CENTER)
+	var h := VilaPecas.linha(8, BoxContainer.ALIGNMENT_CENTER)
 	v.add_child(h)
 	for u in usos:
 		var c := VilaPecas.mancha(VilaPecas.TRIGO, 24, 8)
 		h.add_child(c)
 		var k := VilaPecas.coluna(-4, BoxContainer.ALIGNMENT_CENTER)
-		k.custom_minimum_size = Vector2(132, 128)
+		k.custom_minimum_size = Vector2(150, 132)
 		c.add_child(k)
-		var x := Estilo.icone(u.id if VilaPecas.tem_figura(u.id) else {"roupa": "linha", "terra": "vila_terras"}.get(u.get("tipo", ""), "construir"), 82)
+		var x := Estilo.icone(VilaPecas.figura_do_uso(u), 86)
 		x.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		k.add_child(x)
-		var t := VilaPecas.ao_meio(VilaPecas.texto(u.nome, 21, Estilo.TINTA, 136))
+		var t := VilaPecas.ao_meio(VilaPecas.texto(u.nome, 24, Estilo.TINTA, 150))
 		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		t.custom_minimum_size.y = 54
+		t.custom_minimum_size.y = 62
 		t.max_lines_visible = 2
+		t.add_theme_constant_override(&"line_spacing", -8)
 		k.add_child(t)
 	# e quais vizinhos vivem pedindo: a vila tambem e freguesa dela mesma
 	var pedem := mundo.vila.presentes().filter(func(x: String) -> bool: return (Pedidos.PRECISA.get(x, []) as Array).has(item))

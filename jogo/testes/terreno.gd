@@ -556,3 +556,37 @@ func teste_catavento() -> void:
 		maior = maxf(maior, v.aponta())
 	_certo(maior - menor > 60.0 and not v.travado(), "na véspera ele balança: %.0f graus" % (maior - menor))
 	_fechar()
+
+
+## O que o Joao catou de madrugada chega na manha: no recado, no resumo do ataque, e ainda depois de fechar o jogo.
+func teste_manha_conta_o_que_o_joao_catou() -> void:
+	await _abrir()
+	var m: Mundo = jogo.mundo
+	var r := {cresceram = 0, prontos = 0, com_sede = 0, presente = 0, dia = 9, ataque = {},
+		vila = {ajudas = [{de = "joao", tipo = &"catou", item = "madeira", n = 3, feito = true}, {de = "tatu", tipo = &"regar", n = 2, feito = true}]}}
+	var fala := VilaObras.catou(m, r.vila.ajudas[0])
+	jogo._virou_dia(r)
+	_certo(fala in str(jogo._resumo[0]), "sem ataque, o recado conta: %s" % jogo._resumo[0])
+	r.ataque = {cairam = 3, vieram = 4, plantas = 1, maquinas = 0, itens = 0, cercas = 0}
+	jogo._virou_dia(r)
+	_certo(not fala in str(jogo._resumo[0]), "com ataque, a frase fica para o resumo")
+	_igual((jogo._resumo[2] as Array).map(func(a: Dictionary) -> String: return a.item), ["madeira"], "e so o que ele catou vai junto")
+	jogo._depois_de_acordar()
+	_certo(jogo.manha.visible and _le_na_manha(fala), "o resumo mostra")
+	jogo.gravar()
+	_fechar()
+	await _abrir(false)
+	_certo(jogo.manha.visible and _le_na_manha(fala), "fechou o jogo com o resumo na tela: ao voltar, ainda conta")
+	# partida de antes guardava so dois, e uma estragada nao pode derrubar nada
+	for x: Array in [[["bom dia", r.ataque], 0], [["bom dia", r.ataque, [{tipo = "catou", item = "nada", n = 2}, {tipo = 4}, 7, {tipo = "catou", item = "pedra", n = 2}]], 1], [["bom dia", r.ataque, "x"], 0]]:
+		jogo._resumo = x[0]
+		jogo.gravar()
+		_fechar()
+		await _abrir(false)
+		_certo(jogo.manha.visible, "o resumo volta")
+		_igual((jogo._resumo[2] as Array).size(), x[1], "so o que faz sentido volta")
+	_fechar()
+
+
+func _le_na_manha(fala: String) -> bool:
+	return jogo.manha.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == fala)

@@ -98,7 +98,7 @@ func _fazer_topo(area: Control) -> void:
 	h.add_child(v)
 	_titulo = Estilo.rotulo("", 28)
 	v.add_child(_titulo)
-	_conta = Estilo.rotulo("", 23, Estilo.CLARO)
+	_conta = Estilo.rotulo("", 24, Estilo.CLARO)
 	v.add_child(_conta)
 
 	_frase_caixa = Estilo.painel(22)

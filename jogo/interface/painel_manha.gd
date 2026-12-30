@@ -6,12 +6,14 @@ extends PanelContainer
 signal fechou
 signal quis_replay
 
-const LARGURA := 912.0
-const CARTAO := Vector2(172, 164)
+const LARGURA := 1180.0                         ## a noite cheia; a calma e mais estreita
+const ESTREITA := 920.0
+const CARTAO := Vector2(226, 172)
 const OURO := Color("f7d063")
 const AREIA := Color("fbe6c4")
 
 var _titulo: Label
+var _corpo: VBoxContainer
 var _linhas := HBoxContainer.new()              ## os cartoes
 var _gente := HBoxContainer.new()               ## voce ajudou, e quem da vila ajuda
 var _roca: Label
@@ -29,6 +31,7 @@ func montar() -> void:
 	minimum_size_changed.connect(func() -> void: reset_size.call_deferred())
 	resized.connect(func() -> void: pivot_offset = size * 0.5)
 	var c := VBoxContainer.new()
+	_corpo = c
 	c.add_theme_constant_override(&"separation", 14)
 	c.custom_minimum_size.x = LARGURA
 	add_child(c)
@@ -40,7 +43,7 @@ func montar() -> void:
 	c.add_child(_linhas)
 	_gente.add_theme_constant_override(&"separation", 12)
 	c.add_child(_gente)
-	_roca = Estilo.rotulo("", 24, Estilo.CLARO)
+	_roca = Estilo.rotulo("", 26, Estilo.CLARO)
 	_roca.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(_roca)
 	var b := HBoxContainer.new()
@@ -56,8 +59,8 @@ func montar() -> void:
 	b.add_child(ir)
 
 
-## `mundo` e para saber quem da vila esta ajudando; sem ele, so o ataque.
-func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null) -> void:
+## `mundo` e para saber quem da vila esta ajudando; sem ele, so o ataque. `ajudas` sao as da vila nesta manha: o Joao sem obra cata material.
+func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null, ajudas: Array = []) -> void:
 	for caixa: Container in [_linhas, _gente]:
 		for f in caixa.get_children():
 			caixa.remove_child(f)
@@ -81,11 +84,14 @@ func abrir(e: Dictionary, ajustes: Ajustes, roca: String, mundo: Mundo = null) -
 		_cartao("cerca" if e.cercas > 0 else "vaso", _quantas(n, "cerca", "cercas") if enfeites == 0 else _quantas(n, "enfeite", "enfeites") if e.cercas == 0 else "%d caídos" % n, "já está de pé" if n == 1 else "tudo de pé de novo")
 	_ajudou(e, mundo)
 	_vizinhos(ajustes, mundo)
+	_o_joao(mundo, ajudas)
 	_gente.visible = _gente.get_child_count() > 0
+	var largura := LARGURA if _linhas.get_child_count() > 3 or _gente.get_child_count() > 1 else ESTREITA
+	_corpo.custom_minimum_size.x = largura
 	for f in _gente.get_children():             # a frase quebra na largura que sobra ao lado dos rostos
 		var h := f.get_child(0)
 		var rostos := h.get_child(0)
-		var livre := (LARGURA - 12.0 * (_gente.get_child_count() - 1)) / _gente.get_child_count() - 44.0
+		var livre := (largura - 12.0 * (_gente.get_child_count() - 1)) / _gente.get_child_count() - 44.0
 		(h.get_child(1).get_child(1) as Label).custom_minimum_size.x = livre - 78.0 - 56.0 * maxi(rostos.get_child_count() - 1, 0)
 	_roca.text = roca
 	_roca.visible = roca != ""
@@ -109,11 +115,11 @@ func _cartao(icone: String, texto: String, detalhe: String, cor := AREIA) -> voi
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override(&"separation", -4)
 	p.add_child(v)
-	v.add_child(Estilo.icone(icone, 70))
-	var t := Estilo.rotulo(texto, 27)
+	v.add_child(Estilo.icone(icone, 78))
+	var t := Estilo.rotulo(texto, 29)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var d := Estilo.rotulo(detalhe, 20, Estilo.CLARO)
+	var d := Estilo.rotulo(detalhe, 24, Estilo.CLARO)
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = CARTAO.x - 20.0
@@ -158,6 +164,19 @@ func _vizinhos(ajustes: Ajustes, mundo: Mundo) -> void:
 	_faixa(rostos.slice(0, 3), "A vila veio junto", _maiuscula(frase), AREIA)
 
 
+## A obra continua de manha: onde ele esta e quando acaba. Sem obra, o que ele catou. So quando sobra lugar.
+func _o_joao(mundo: Mundo, ajudas: Array) -> void:
+	if mundo == null or _gente.get_child_count() > 1:
+		return
+	if mundo.empreitada.fila.is_empty():
+		for a: Dictionary in ajudas:
+			if a.tipo == &"catou":
+				_faixa(["joao", a.item], VilaObras.catou(mundo, a), "Está na banca, esperando você.", AREIA)
+		return
+	var s := mundo.empreitada.servico(0)
+	_faixa(["joao"], "%s: %s" % [VilaObras.nome(mundo, s), VilaObras.falta(s.dias).to_lower()], "O Mestre João já voltou ao serviço.", AREIA)
+
+
 static func _maiuscula(t: String) -> String:
 	return t.left(1).to_upper() + t.substr(1)
 
@@ -182,7 +201,7 @@ func _faixa(rostos: Array, titulo: String, frase: String, cor: Color) -> void:
 	v.add_theme_constant_override(&"separation", -4)
 	h.add_child(v)
 	v.add_child(Estilo.rotulo(titulo, 27))
-	var f := Estilo.rotulo(frase, 22, Estilo.CLARO.darkened(0.15))
+	var f := Estilo.rotulo(frase, 24, Estilo.CLARO.darkened(0.15))
 	f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	f.add_theme_constant_override(&"line_spacing", -5)
 	v.add_child(f)

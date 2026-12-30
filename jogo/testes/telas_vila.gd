@@ -2,6 +2,7 @@ extends "res://testes/jogo_base.gd"
 ## As telas em que se vive com os vizinhos: conversa, presente, mesa, banca e caderno. Com toque de verdade, onde o dedo tocaria.
 
 const E := preload("res://testes/vila_estados.gd")
+const F := preload("res://testes/fazenda_estados.gd")
 
 var recados: Array[String] = []
 
@@ -244,7 +245,7 @@ func teste_o_que_cada_um_oferece() -> void:
 	await _quadros(4)
 	_certo(_mesa().visible and not c.visible, "Capitu leva a mesa")
 	jogo._fechar_paineis()
-	_certo(m.vila.presentes().size() == 12, "ninguem foi embora")
+	_certo(m.vila.presentes().size() == E.TODOS.size(), "ninguem foi embora")
 	_fechar()
 
 
@@ -422,10 +423,11 @@ func teste_previsao_igual_a_noite() -> void:
 	var ajudou := 0
 	for id in vai:
 		_igual([m.vila.estado[id].comeu, m.vila.estado[id].amou], [vai[id].comeu, vai[id].amou], id)
-		_igual(m.vila.banca.get(m.ajustes.morador(id).produz, 0), vai[id].rende, "o que %s deixa" % id)
+		var e := m.ajustes.morador(id).especie
+		_igual(m.vila.banca.get(m.ajustes.morador(id).produz, 0) if e == "" else m.vila.por_dia(e), vai[id].rende, "o que %s deixa" % id)
 		jantaram += 1 if vai[id].comeu else 0
 		ajudou += 1 if vai[id].ajudou != "" else 0
-	_certo(jantaram > 0 and jantaram < 12, "uns jantam, outros nao: %d" % jantaram)
+	_certo(jantaram > 0 and jantaram < E.TODOS.size(), "uns jantam, outros nao: %d" % jantaram)
 	_certo(ajudou > 0, "quem tem de sobra ajuda outro")
 	_fechar()
 
@@ -490,10 +492,10 @@ func _saiu(de: Control, folha: Rect2) -> String:
 	return ""
 
 
-## Com o recorte da camera dos dois lados, nada passa da beirada: as abas, a folha de cada um dos doze, a mesa e as bandejas.
+## Com o recorte da camera dos dois lados, nada passa da beirada: as abas, a folha de cada um dos dezesseis, a mesa e as bandejas.
 func teste_cabe_com_recorte() -> void:
 	await _abrir()
-	E.cheia(jogo.mundo, 2)
+	F.dezesseis(jogo.mundo)
 	var c := _caderno()
 	for lado: int in [30, 77]:
 		jogo._abrir_tela(&"caderno")
@@ -508,7 +510,7 @@ func teste_cabe_com_recorte() -> void:
 					_certo(b.get_child(0).get_combined_minimum_size().x <= b.size.x - 26.0, "bilhete apertado com recorte %d: %s em %s" % [lado, b.get_child(0).get_combined_minimum_size().x, b.size.x])
 			_igual(_saiu(c._cabeca, c._cabeca.get_global_rect().grow(4)), "", "a faixa de cima de %s com recorte %d" % [k, lado])
 			_certo(c.fecha.get_global_rect().end.x <= 1600.0 - lado - VilaTela.FOLGA - PainelCaderno.LARGURA + 8.0, "%s empurrou o fechar: %s" % [k, c.fecha.get_global_rect()])
-		for id: String in E.TODOS:
+		for id: String in jogo.mundo.ajustes.moradores.map(func(m: Morador) -> String: return m.id):
 			c.trocar(&"vizinhos", id)
 			await _quadros(2)
 			_igual(_saiu_da_folha(c), "", "a folha de %s com recorte %d" % [id, lado])
@@ -539,13 +541,13 @@ func teste_caderno_vizinhos() -> void:
 	await _esperar(0.3)
 	var c := _caderno()
 	var p: VilaPagVizinhos = c.paginas[&"vizinhos"]
-	_igual(p.casas.size(), 12, "os doze lugares")
+	_igual(p.casas.size(), jogo.mundo.ajustes.moradores.size(), "um lugar para cada vizinho")
 	await _apertar(p.casas["angola"])
 	_certo(p.aberto == "" and recados.size() == 1, "quem nao chegou so diz quando vem: %s" % [recados])
 	await _apertar(p.casas["tatu"])
 	_igual(p.aberto, "tatu", "abre a folha dele")
 	await _apertar(c._cabeca.get_node(^"Volta"))
-	_igual([p.aberto, p.casas.size()], ["", 12], "volta para todos")
+	_igual([p.aberto, p.casas.size()], ["", jogo.mundo.ajustes.moradores.size()], "volta para todos")
 	await _apertar(p.casas["capivara"])
 	_certo(c.voltar() and c.visible and p.aberto == "", "o voltar do celular volta um passo")
 	c.voltar()
@@ -595,60 +597,25 @@ func teste_caderno_terras() -> void:
 		_certo(x.size.x >= 96 and x.size.y >= 96, "%s: grande para o dedo: %s" % [x.id, x.size])
 	await _apertar(p.pedacos["sul"])
 	_igual(p.escolhida, "sul", "escolheu")
-	await _apertar(p.reviver)
-	_certo(not m.terras.vivas.has("sul") and recados.size() == 1, "cara demais: diz por que nao: %s" % [recados])
+	_certo(p.reviver == null and not m.chamar("sul"), "sem o Joao na vila, ninguem abre terra")
 	await _apertar(p.pedacos["fazenda"])
 	await _apertar(p._lado.get_node(^"Construir"))
 	await _esperar(0.3)
 	_certo(jogo.construir.aberto and not c.visible, "construir numa terra viva")
-	jogo._fechar_paineis()
-	jogo._abrir_tela(&"caderno", {aba = &"terras", id = "sul"})
-	await _esperar(0.3)
-	m.economia.moedas = 99999
-	p.escolher("sudeste")
-	await _quadros(3)
-	await _apertar(p.reviver)
-	_certo(not m.terras.vivas.has("sudeste"), "a de canto pede as vizinhas antes")
-	p.escolher("sul")
-	await _quadros(3)
-	await _apertar(p.reviver)
-	_certo(m.terras.vivas.has("sul"), "reviveu")
-	await _esperar(2.4)
-	_certo(p._momento != null, "e a tela comemora")
-	await _apertar(p._momento.botao_pronto())
-	_certo(p._momento == null, "a comemoracao fecha")
-	_certo(not c.visible, "o caderno fecha")
-	await _quadros(3)
-	_certo(jogo.cenario.festejando(), "a camera vai ver a terra reviver")
-	var passos: int = m.relogio.passos
-	for i in 900:
-		await get_tree().process_frame
-		if not jogo.cenario.festejando():
-			break
-	_certo(jogo.cenario.vivas.has("sul") and m.relogio.passos - passos < 5, "a festa acaba, e o dia nao andou enquanto isso")
-	await _quadros(3)
-	_certo(jogo.hud._area.visible, "e os controles voltam")
-	# com pressa de construir, nao tem festa: a terra ja esta la
-	jogo._abrir_tela(&"caderno", {aba = &"terras", id = "norte"})
-	await _esperar(0.3)
-	for i in m.terras.dados("norte").get("custa", {}):
-		if i != "moedas":
-			E.dar(m, {i: 99})
-	_certo(m.reviver("norte"), "norte: " + m.por_que_nao_reviver("norte"))
-	jogo._pediu(&"construir", {})
-	_certo(jogo.construir.aberto and jogo.cenario.vivas.has("norte") and jogo._por_festejar.is_empty(), "construir na terra nova, sem esperar")
 	_fechar()
 
 
 func teste_para_que_serve() -> void:
 	var aj := Ajustes.new()
-	for m in aj.moradores:
-		var todos := VilaPecas.usos(aj, m.produz, 999)
-		var alguns := VilaPecas.usos(aj, m.produz)
-		_certo(not alguns.is_empty(), "%s nao serve para nada" % m.produz)
-		_igual(alguns.size(), mini(5, todos.size()), "usos de %s" % m.produz)
+	for id: String in aj.moradores.map(func(m: Morador) -> String: return m.produz) + ["madeira", "pedra", "tijolo", "ovo", "leite", "la"]:
+		var todos := VilaPecas.usos(aj, id, 999)
+		var alguns := VilaPecas.usos(aj, id)
+		_certo(not alguns.is_empty(), "%s nao serve para nada" % id)
+		_igual(alguns.size(), mini(5, todos.size()), "usos de %s" % id)
+		for u in todos:
+			_certo(VilaPecas.tem_figura(VilaPecas.figura_do_uso(u)) and u.nome != "", "%s: uso sem figura ou nome: %s" % [id, u])
 		var so_terra := func(l: Array[Dictionary]) -> bool: return l.all(func(x: Dictionary) -> bool: return x.get("tipo", "") == "terra")
-		_certo(so_terra.call(todos) or not so_terra.call(alguns), "%s so mostra terra" % m.produz)
+		_certo(so_terra.call(todos) or not so_terra.call(alguns), "%s so mostra terra" % id)
 
 
 func teste_pintar() -> void:

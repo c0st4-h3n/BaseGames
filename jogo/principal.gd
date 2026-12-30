@@ -84,7 +84,7 @@ var _camera_da_tela := false                    ## uma tela pediu a camera (conv
 var _por_festejar: Array[String] = []           ## terras que reviveram com uma tela aberta: a camera vai ver quando ela fechar
 var _por_dizer: Array[String] = []              ## recados que esperam a tela fechar e o de antes sair
 var _segunda := &""                             ## o que o botao pequeno faz agora
-var _resumo := ["", {}]                         ## a frase da roca e o estrago da noite, para o resumo da manha
+var _resumo := ["", {}, []]                     ## a frase da roca, o estrago da noite e o que o Joao catou, para o resumo da manha
 var _gravar_em := -1.0
 var _antes := Time.get_ticks_usec()
 
@@ -255,8 +255,10 @@ func _ready() -> void:
 		_comecar_ataque()
 	else:
 		var r: Variant = guardado.get("resumo")  # ou com o resumo da manha ainda na tela
-		if r is Array and r.size() == 2 and r[1] is Dictionary and r[1].has_all(["cairam", "vieram", "plantas", "maquinas", "itens", "cercas"]):
-			_resumo = [str(r[0]), Mundo._inteiros(r[1])]
+		if r is Array and r.size() in [2, 3] and r[1] is Dictionary and r[1].has_all(["cairam", "vieram", "plantas", "maquinas", "itens", "cercas"]):
+			var catou: Array = r[2] if r.size() == 3 and r[2] is Array else []  # partida de antes guardava so dois
+			_resumo = [str(r[0]), Mundo._inteiros(r[1]), Mundo._inteiros(catou.filter(func(a: Variant) -> bool:
+				return a is Dictionary and str(a.get("tipo")) == "catou" and ajustes.itens().has(str(a.get("item"))) and Mundo.numero(a.get("n")) > 0))]
 		_depois_de_acordar()
 	if Amostra.aberta():
 		hud.recado(Amostra.boas_vindas(), 7.0)
@@ -889,7 +891,7 @@ func _dormir(na_cama: bool) -> void:
 ## O resumo de quem foi atacado. Fica guardado ate a pessoa fechar.
 func _depois_de_acordar() -> void:
 	if not (_resumo[1] as Dictionary).is_empty():
-		manha.abrir(_resumo[1], ajustes, _resumo[0], mundo)
+		manha.abrir(_resumo[1], ajustes, _resumo[0], mundo, _resumo[2] if _resumo.size() > 2 else [])
 		_abriu_painel()
 
 
@@ -960,7 +962,7 @@ func _virou_dia(r: Dictionary) -> void:
 	var vizinhos := _de_madrugada(r)
 	if not vizinhos.is_empty():
 		frase += "\n" + " ".join(vizinhos)
-	_resumo = [frase, r.ataque]
+	_resumo = [frase, r.ataque, (r.vila.ajudas as Array).filter(func(a: Dictionary) -> bool: return a.tipo == &"catou")]
 	if (r.ataque as Dictionary).is_empty():
 		hud.recado(frase, 5.0 + 1.5 * vizinhos.size())
 
@@ -979,6 +981,8 @@ func _de_madrugada(r: Dictionary) -> Array[String]:
 				frases.append("%s trouxe %d sementes de %s%s." % [quem, a.sementes[id], ajustes.cultivo(id).nome.to_lower(), " e terra para 1 canteiro" if a.terra > 0 else ""])
 			&"consertar" when (r.ataque as Dictionary).is_empty(): # na manha do ataque, o resumo ja mostra quem conserta
 				frases.append("%s consertou uma máquina." % quem)
+			&"catou" when (r.ataque as Dictionary).is_empty(): # na manha do ataque, o resumo ja mostra
+				frases.append(VilaObras.catou(mundo, a) + ".")
 			&"regar" when a.n > 0:
 				frases.append("%s já regou %s." % [quem, "um canteiro" if a.n == 1 else "%d canteiros" % a.n])
 	return frases

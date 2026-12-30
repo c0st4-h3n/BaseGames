@@ -1,6 +1,7 @@
 class_name VilaPagVizinhos
 extends VilaPagina
-## Os doze: quem mora aqui, quem vem depois. Um toque abre a folha de cada um, com gostos, onde esta e o que a amizade traz.
+## Todo mundo: quem mora aqui, quem vem depois. Um toque abre a folha de cada um, com gostos, onde esta e o que a amizade traz.
+## Quem tem familia ganha uma segunda folha: a casa, os parentes e a obra que traz o proximo (VilaFamilia).
 
 ## Rotina.fazendo -> o que a pessoa le
 const FAZ := {&"esperar": "esperando você", &"visitar": "querendo falar com você", &"dormir": "dormindo", &"esconder": "com a porta trancada", &"vigiar": "de vigia",
@@ -10,12 +11,34 @@ const FAZ := {&"esperar": "esperando você", &"visitar": "querendo falar com voc
 	&"olhar_agua": "olhando a água", &"cochilar": "cochilando", &"jantar": "jantando", &"janela": "na janela", &"descansar": "descansando"}
 const LUGAR := {&"casa": "Em casa", &"oficio": "No serviço", &"praca": "Na praça", &"passeio": "Passeando", &"dentro": "Dentro de casa", &"portao": "No portão"}
 
+const ALTO := 300.0                             ## o cartao de um vizinho nao passa disto
+
 var casas: Dictionary[String, Button] = {}
 var aberto := ""
+var familia := VilaFamilia.new()
+var folhas: Dictionary[StringName, Button] = {} ## amizade e familia, em cima, para quem tem as duas
+var _na_familia := false
+var _grade: GridContainer                       ## os dezesseis
 
 
+func montar(de: Mundo, livro: PainelCaderno) -> void:
+	super(de, livro)
+	familia.montar(de, livro.voo)
+	familia.pediu.connect(livro.ir)
+	familia.avisou.connect(recado)
+
+
+## "vaca", ou "vaca/familia" para cair direto na folha da familia.
 func abrir_em(id: String) -> void:
-	aberto = id
+	aberto = id.get_slice("/", 0)
+	_na_familia = id.ends_with("/familia")
+
+
+func _notification(o_que: int) -> void:
+	if o_que == NOTIFICATION_PREDELETE and is_instance_valid(familia) and familia.get_parent() == null:
+		familia.free()
+	elif o_que == NOTIFICATION_RESIZED:
+		_centrar()
 
 
 func encher() -> void:
@@ -31,33 +54,48 @@ func voltar() -> bool:
 	if aberto == "":
 		return false
 	aberto = ""
+	_na_familia = false
 	caderno.reencher()
 	return true
 
 
 func limpar() -> void:
+	if familia.get_parent() == self:            # a roda da casa e uma so, e fica guardada
+		remove_child(familia)
+		familia.limpar()
 	super()
 	casas.clear()
+	folhas.clear()
+
+
+## Na folha alta do tablet o cartao nao vira uma tripa: para de crescer e as duas fileiras ficam no meio.
+func _centrar() -> void:
+	if is_instance_valid(_grade):
+		var sobra := maxf(0.0, (size.y - ALTO * 2.0 - 8.0) * 0.5)
+		_grade.offset_top = sobra
+		_grade.offset_bottom = -sobra
 
 
 func _todos() -> void:
 	var vila := mundo.vila
 	titulo("Vizinhos", "%d de %d já %s aqui" % [vila.presentes().size(), mundo.ajustes.moradores.size(), "mora" if vila.presentes().size() == 1 else "moram"])
-	var g := VilaPecas.grade(6, 12)
+	var g := VilaPecas.grade(8, 8)              # duas fileiras de oito: os dezesseis de uma vez, sem rolar
 	add_child(VilaPecas.cheio(g))
+	_grade = g
+	_centrar()
 	var proximo := true
 	for m in mundo.ajustes.moradores:
 		var mora := vila.chegou(m.id)
 		var b := VilaPecas.cartao(Vector2(0, 0), VilaPecas.TRIGO if mora else Estilo.CREME.darkened(0.035), 30)
 		VilaPecas.esticar(b)
 		var v := VilaPecas.coluna(-4, BoxContainer.ALIGNMENT_CENTER)
-		b.add_child(VilaPecas.cheio(v, Vector4(4, 4, 4, 12)))
+		b.add_child(VilaPecas.cheio(v, Vector4(2, 4, 2, 12)))
 		var r := VilaPecas.retrato(m, 124, not mora and vila.esperando != m.id)
 		r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(r)
 		if mora:
-			v.add_child(VilaPecas.ao_meio(Estilo.rotulo(m.chama, 27)))
-			var c := VilaCoracoes.new(29, 2)
+			v.add_child(VilaPecas.ao_meio(Estilo.rotulo(m.chama, 25)))
+			var c := VilaCoracoes.new(25, 1)
 			c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			c.mostrar(VilaCoracoes.quanto(vila, m.id))
 			v.add_child(c)
@@ -67,8 +105,8 @@ func _todos() -> void:
 				b.add_child(p)
 				p.position = Vector2(8, 6)
 		elif vila.esperando == m.id:
-			v.add_child(VilaPecas.ao_meio(Estilo.rotulo(m.chama, 27)))
-			v.add_child(VilaPecas.ao_meio(Estilo.rotulo("no portão", 23, Estilo.CORAL.darkened(0.12))))
+			v.add_child(VilaPecas.ao_meio(Estilo.rotulo(m.chama, 25)))
+			v.add_child(VilaPecas.ao_meio(Estilo.rotulo("no portão", 24, Estilo.CORAL.darkened(0.12))))
 			b.pressed.connect(caderno.ir.bind(&"construir", {aba = "vila", id = "casa_" + m.id}))
 			proximo = false
 		else:
@@ -80,7 +118,7 @@ func _todos() -> void:
 					l.add_child(Estilo.rotulo("faltam %d" % falta if falta > 1 else "falta 1", 25, Estilo.CLARO))
 					l.add_child(Estilo.icone("vila_coracao", 28))
 				else:
-					l.add_child(Estilo.rotulo("está a caminho", 24, Estilo.CLARO))
+					l.add_child(Estilo.rotulo("a caminho", 25, Estilo.CLARO))
 			b.pressed.connect(recado.bind(_quando_vem(falta, proximo)))
 			proximo = false
 		g.add_child(b)
@@ -97,7 +135,20 @@ static func _quando_vem(falta: int, proximo: bool) -> String:
 
 func _abrir(id: String) -> void:
 	aberto = id
+	_na_familia = false
 	caderno.reencher()
+
+
+func _abas_da_folha() -> void:
+	for x: Array in [[&"amizade", "Amizade", "vila_coracao", false], [&"familia", "Família", "familia", true]]:
+		var b := VilaPecas.botao(x[1], x[2], VilaPecas.MEL if x[3] == _na_familia else Estilo.CREME, 208, 30)
+		b.modulate.a = 1.0 if x[3] == _na_familia else 0.85
+		b.pressed.connect(func() -> void:
+			if _na_familia != x[3]:
+				_na_familia = x[3]
+				caderno.reencher())
+		cabeca.add_child(b)
+		folhas[x[0]] = b
 
 
 ## A folha de um vizinho.
@@ -109,6 +160,12 @@ func _folha(id: String) -> void:
 	volta.pressed.connect(voltar)
 	cabeca.add_child(volta)
 	titulo(m.chama, "%s, %s" % [m.nome, m.oficio])
+	if VilaFamilia.tem(mundo, id):
+		_abas_da_folha()
+		if _na_familia:
+			add_child(VilaPecas.cheio(familia))
+			familia.mostrar(id)
+			return
 	var l := VilaPecas.linha(20)
 	add_child(VilaPecas.cheio(l))
 	# quem e, a amizade e onde esta
@@ -148,7 +205,7 @@ func _folha(id: String) -> void:
 		var f := Estilo.icone(x[0], 56)
 		f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		t.add_child(f)
-		t.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[1], 23, Estilo.CLARO)))
+		t.add_child(VilaPecas.ao_meio(Estilo.rotulo(x[1], 24, Estilo.CLARO)))
 		for i: String in x[2]:
 			var sabe := vila.sabe_o_gosto(id, i)
 			var q := Estilo.icone(i if sabe else "vila_pergunta", minf(80.0, 330.0 / (x[2] as Array).size() - 10.0))
@@ -179,15 +236,24 @@ func _degrau(m: Morador, n: int, ja: bool) -> Control:
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	c.add_child(VilaPecas.cheio(t, Vector4(0, 0, 0, 4)))
 	var coisas: Array[Control] = []
-	if Vila.rende(n, false) > Vila.rende(n - 1, false):
+	var so := "na banca"
+	if m.especie != "":                         # o que a familia faz sai no lugar de trabalho; a amizade abre a obra da casa
+		for o: Dictionary in Ajustes.familias()[m.especie].casa:
+			if int(o.nivel) == n:
+				coisas.append(Estilo.icone("familia", 62))
+				so = "casa maior"
+	elif Vila.rende(n, false) > Vila.rende(n - 1, false):
 		coisas.append(VilaPecas.item(m.produz, 62, "× %d" % Vila.rende(n, false)))
+	if m.id == Empreitada.QUEM and n == Mundo.FERRO:
+		coisas.append(Estilo.icone("machado", 62))
+		so = "machado de ferro"
 	var novas := mundo.vila.libera(m.id, n)
 	var cabem := 4 - coisas.size()
 	for x in novas.slice(0, cabem):
 		coisas.append(VilaPecas.item(x.id if VilaPecas.tem_figura(x.id) else {"receita": "forno", "roupa": "linha"}.get(x.tipo, "vaso"), 60))
 	if novas.size() > cabem:
 		coisas.append(Estilo.rotulo("+%d" % (novas.size() - cabem), 26, Estilo.CLARO))
-	var diz := "na banca" if coisas.size() == 1 and novas.is_empty() else ("para fazer" if coisas.size() == 1 else "")
+	var diz := so if (coisas.size() == 1 or so == "machado de ferro") and novas.is_empty() else ("para fazer" if coisas.size() == 1 else "")
 	if coisas.is_empty():                       # todo nivel traz ao menos uma carta com brinde
 		coisas.append(Estilo.icone("vila_carta", 62))
 		diz = "uma carta"

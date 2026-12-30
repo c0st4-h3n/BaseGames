@@ -1,10 +1,13 @@
 class_name PainelMesa
 extends VilaTela
-## A mesa da vila e a banca. A mesa le de cima para baixo: o vizinho, o que ele janta, o que ele deixa amanha.
+## A mesa da vila e a banca. Cada lugar mostra o vizinho, o que ele janta e o que ele faz amanha. Ate oito, sentam de um lado so; mais que
+## isso, dos dois lados da mesa: assim os dezesseis cabem de uma vez, sem rolar, e com o rosto grande.
 ## Em dia de festa entra uma terceira aba, a mesa da festa.
 
 const ABAS := {&"mesa": ["Mesa", "mesa", "vila_prato"], &"banca": ["Banca", "banca", "vila_feira"], &"festa": ["Festa", "vila_festa", "vila_festa"]}
-const COLUNA := 108.0                           ## largura minima de cada vizinho: cabem os 12
+const COLUNA := 108.0                           ## largura minima de cada vizinho
+const POSTO := 164.0                            ## prato e produto lado a lado, na mesa de dois lados
+const UM_LADO := 8                              ## mais gente que isso, a mesa tem dois lados
 
 var aba := &"mesa"
 var abas: Dictionary[StringName, Button] = {}
@@ -16,7 +19,7 @@ var pegar: Button
 var _conta: Label
 var _corpos: Dictionary[StringName, Control] = {}
 var _tabua: Panel
-var _tampo := VilaPecas.linha(0, BoxContainer.ALIGNMENT_CENTER)
+var _tampo := VilaPecas.coluna(0, BoxContainer.ALIGNMENT_CENTER)
 var _banca := Control.new()
 var _festa := VilaPecas.coluna(12)
 var _festa_alto := VilaPecas.coluna(0)
@@ -26,8 +29,10 @@ var _momento: VilaMomento
 func montar(de: Mundo) -> void:
 	super(de)
 	var p := VilaPecas.painel(Estilo.CREME, 22, 44, 11)
+	for lado: StringName in [&"content_margin_top", &"content_margin_bottom"]: # cada ponto de altura e da mesa
+		p.get_theme_stylebox(&"panel").set(lado, 13)
 	area.add_child(VilaPecas.cheio(p))
-	var v := VilaPecas.coluna(12)
+	var v := VilaPecas.coluna(6)
 	p.add_child(v)
 	var topo := VilaPecas.linha(12)
 	v.add_child(topo)
@@ -43,7 +48,7 @@ func montar(de: Mundo) -> void:
 	x.pressed.connect(sair)
 	topo.add_child(x)
 
-	var mesa := VilaPecas.coluna(12)
+	var mesa := VilaPecas.coluna(6)
 	var fundo := Control.new()                  # o tampo atras de quem senta
 	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mesa.add_child(VilaPecas.esticar(fundo))
@@ -53,13 +58,7 @@ func montar(de: Mundo) -> void:
 	_tabua.add_theme_stylebox_override(&"panel", s)
 	_tabua.material = VilaPecas.massa()
 	_tabua.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tabua.set_anchors_and_offsets_preset(Control.PRESET_VCENTER_WIDE)
-	_tabua.anchor_left = 0.5
-	_tabua.anchor_right = 0.5
-	_tabua.anchor_top = 0.0
-	_tabua.anchor_bottom = 1.0
-	_tabua.offset_top = 72
-	_tabua.offset_bottom = -4
+	_tabua.set_anchors_preset(Control.PRESET_CENTER)
 	fundo.add_child(_tabua)
 	fundo.add_child(VilaPecas.cheio(_tampo))
 	mesa.add_child(prateleira)
@@ -129,6 +128,10 @@ static func previsao(de: Mundo) -> Dictionary[String, Dictionary]:
 	bolso.caixote = de.economia.caixote.duplicate()
 	var copia := Vila.new(de.ajustes, bolso, de.relogio, de.obras, de.terras)
 	copia.de_dados(de.vila.para_dados())
+	for id in de.vila.estado:                   # a copia volta na ordem da tabela, e o empate de quem janta primeiro e pela ordem de chegada
+		var e := copia.estado[id]
+		copia.estado.erase(id)
+		copia.estado[id] = e
 	var comeram := copia._jantar()
 	var r: Dictionary[String, Dictionary] = {}
 	for id in de.vila.estado:
@@ -138,6 +141,10 @@ static func previsao(de: Mundo) -> Dictionary[String, Dictionary]:
 	for x in copia._trabalhar():
 		r[x.de].rende = x.n
 		r[x.de].ajudou = x.ajudou
+	for id in r:                                # a familia nao poe na banca: o jantar conta no lugar de trabalho dela
+		var e: String = de.ajustes.morador(id).especie
+		if e != "":
+			r[id].rende = de.vila.familia(id) * int(Ajustes.familias()[e].cada[1 if r[id].comeu else 0])
 	return r
 
 
@@ -150,24 +157,36 @@ func _mostrar_mesa(devagar: bool) -> void:
 	lugares.clear()
 	var vai := previsao(mundo)
 	var janta := 0
+	var dois := vai.size() > UM_LADO
+	var filas: Array[HBoxContainer] = []
+	for i in 2 if dois else 1:
+		filas.append(VilaPecas.linha(0, BoxContainer.ALIGNMENT_CENTER))
+		_tampo.add_child(filas[i])
+	var k := 0
 	for id in vai:
-		_sentar(id, vai[id], devagar and antes.get(id, "") != vai[id].prato)
+		var fila := filas[1 if dois and k >= ceili(vai.size() / 2.0) else 0]
+		_sentar(fila, id, vai[id], devagar and antes.get(id, "") != vai[id].prato, dois, fila != filas[0])
 		janta += 1 if vai[id].comeu else 0
-	var meia := maxf(_lugar() * vai.size() + 90.0, 640.0) * 0.5 # a mesa cresce com a vila
+		k += 1
+	var meia := maxf(_lugar() * filas[0].get_child_count() + (44.0 if dois else 90.0), 640.0) * 0.5 # a mesa cresce com a vila
 	_tabua.offset_left = -meia
 	_tabua.offset_right = meia
+	var f := _folgada()
+	var alto := _rosto() + 84.0 if dois else 146.0 * f # metade do que a gente e os pratos ocupam
+	_tabua.offset_top = -alto + (_rosto() * 0.55 if dois else 72.0 * f)
+	_tabua.offset_bottom = alto - (_rosto() * 0.6 if dois else 4.0)
+	(_tabua.get_theme_stylebox(&"panel") as StyleBoxFlat).border_width_bottom = 20 if dois else int(78 * f)
 	if vai.is_empty():
 		_conta.text = "Ninguém mora aqui ainda"
 		for i in 3:                             # cadeiras esperando alguem
 			var r := VilaPecas.retrato(mundo.ajustes.moradores[i], 96, true)
 			r.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			r.modulate.a = 0.8
-			_tampo.add_child(r)
-			_tampo.get_child(-1).custom_minimum_size.x = 96
+			filas[0].add_child(r)
 			if i < 2:
 				var vao := Control.new()
 				vao.custom_minimum_size.x = 84
-				_tampo.add_child(vao)
+				filas[0].add_child(vao)
 	elif janta == vai.size():
 		_conta.text = "Hoje todo mundo janta!"
 	else:
@@ -185,91 +204,115 @@ func _mostrar_mesa(devagar: bool) -> void:
 	prateleira.encher(lista, "Nada de comer na mochila. Tudo que sai da roça serve.")
 
 
-## Um lugar na mesa: retrato, prato e o que ele deixa na banca amanha.
-func _sentar(id: String, x: Dictionary, pula: bool) -> void:
+## Um lugar na mesa: retrato, prato e o que ele faz amanha. Com a mesa de dois lados, prato e produto vao lado a lado, e quem senta
+## do lado de ca fica embaixo do prato.
+func _sentar(fila: HBoxContainer, id: String, x: Dictionary, pula: bool, dois: bool, de_ca: bool) -> void:
 	var m := mundo.ajustes.morador(id)
 	var c := VilaPecas.coluna(0)
 	c.custom_minimum_size.x = _lugar()
-	_tampo.add_child(c)
+	fila.add_child(c)
+	var f := _folgada()
+	var lado := _rosto() if dois else 96.0 * f
 	# o rosto, com o prato favorito num balaozinho. Ainda nao sabe? Aparece a pergunta
-	var t := Button.new()
-	t.flat = true
-	t.focus_mode = Control.FOCUS_NONE
-	t.custom_minimum_size = Vector2(COLUNA, 104)
-	t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for e: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
-		t.add_theme_stylebox_override(e, StyleBoxEmpty.new())
-	var r := VilaPecas.retrato(m, 96)
-	r.position = Vector2(2, 4)
+	var t := _toque(Vector2(maxf(COLUNA, lado + 24.0), lado + (0.0 if dois else 8.0)))
+	var r := VilaPecas.retrato(m, lado)
+	r.position = Vector2(8.0 if dois else 2.0, 0 if dois else 4)
 	t.add_child(r)
 	var ama: Array = m.ama.filter(func(i: String) -> bool: return mundo.vila.sabe_o_gosto(id, i))
 	var b := Panel.new()
 	b.size = Vector2(46, 46)
-	b.position = Vector2(66, -2)
+	b.position = Vector2(lado - (22.0 if dois else 30.0), -2)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_theme_stylebox_override(&"panel", Estilo.bola(VilaPecas.PAPEL))
 	b.add_child(VilaPecas.cheio(Estilo.icone(ama[0] if not ama.is_empty() else "vila_pergunta", 34), Vector4.ONE * 6))
 	t.add_child(b)
 	t.pressed.connect(_dizer_de.bind(id, x))
-	c.add_child(t)
-	# o prato
+	var p := _prato(x, 84.0 if dois else 104.0 * f)
+	if pula and x.prato != "":
+		VilaPecas.pular(p, 1.3)
+	var o := _produto(id, m, x, dois)
+	if not dois:
+		for q: Control in [t, p, o]:
+			c.add_child(q)
+	else:
+		var posto := VilaPecas.linha(-4, BoxContainer.ALIGNMENT_CENTER)
+		posto.add_child(p)
+		posto.add_child(o)
+		for q: Control in [posto, t] if de_ca else [t, posto]:
+			c.add_child(q)
+	lugares[id] = {retrato = t, prato = p, produto = o, tem = x.prato}
+
+
+static func _toque(tamanho: Vector2) -> Button:
+	var t := Button.new()
+	t.flat = true
+	t.focus_mode = Control.FOCUS_NONE
+	t.custom_minimum_size = tamanho
+	t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for e: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+		t.add_theme_stylebox_override(e, StyleBoxEmpty.new())
+	return t
+
+
+func _prato(x: Dictionary, lado: float) -> Control:
 	var p := Control.new()
-	p.custom_minimum_size = Vector2(COLUNA, 92)
+	p.custom_minimum_size = Vector2(lado, lado - (0.0 if lado < 100.0 else 12.0))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var louca := Estilo.icone("vila_prato", 104)
-	louca.position = Vector2(2, 0)
-	louca.size = Vector2(104, 104)
+	var louca := Estilo.icone("vila_prato", lado)
+	louca.size = Vector2(lado, lado)
 	p.add_child(louca)
-	if x.prato != "":
-		var f := Estilo.icone(x.prato, 74)
-		f.size = Vector2(74, 74)
-		f.position = Vector2(17, 4)
-		p.add_child(f)
-		if x.amou:
-			var h := Estilo.icone("vila_coracao", 34)
-			h.size = Vector2(34, 34)
-			h.position = Vector2(72, 2)
-			p.add_child(h)
-		if pula:
-			VilaPecas.pular(p, 1.3)
-	elif x.comeu:                               # noite de festa: jantam la
-		var f := Estilo.icone("vila_festa", 60)
-		f.size = Vector2(60, 60)
-		f.position = Vector2(24, 14)
+	if x.prato != "" or x.comeu:                # comeu sem prato: noite de festa, jantam la
+		var f := Estilo.icone(x.prato if x.prato != "" else "vila_festa", lado * 0.72)
+		f.size = Vector2.ONE * lado * 0.72
+		f.position = Vector2(lado * 0.14, lado * 0.03)
 		p.add_child(f)
 	else:
 		louca.modulate.a = 0.55
-	c.add_child(p)
-	# o que ele faz com isso. Sem jantar, apagado; sem amizade, o coracao que falta
-	var o := Button.new()
-	o.focus_mode = Control.FOCUS_NONE
-	o.custom_minimum_size = Vector2(100, 96)
-	o.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for e: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
-		o.add_theme_stylebox_override(e, StyleBoxEmpty.new())
-	var nivel := mundo.vila.nivel(id)
-	var g := VilaPecas.item(m.produz, 72, "× %d" % x.rende if x.rende > 0 else "")
-	g.position = Vector2(14, 18)
+	if x.amou and x.prato != "":
+		var h := Estilo.icone("vila_coracao", 34)
+		h.size = Vector2(34, 34)
+		h.position = Vector2(lado - 34, 0)
+		p.add_child(h)
+	return p
+
+
+## O que ele faz com isso. Sem jantar, apagado; sem amizade, o coracao que falta.
+func _produto(id: String, m: Morador, x: Dictionary, dois: bool) -> Button:
+	var f := _folgada()
+	var o := _toque(Vector2(84, 84) if dois else Vector2(100, 96) * f)
+	var g := VilaPecas.item(m.produz, 66 if dois else 72.0 * f, "×%d" % x.rende if x.rende > 0 else "")
+	g.position = Vector2(9, 8) if dois else Vector2(14, 18) * f
 	g.get_node(^"I").modulate = Color.WHITE if x.rende > 0 else Color(1, 1, 1, 0.38)
 	o.add_child(g)
-	if nivel < 1:
+	if mundo.vila.nivel(id) < 1 and m.especie == "":
 		var um := Estilo.icone("vila_coracao_vazio", 36)
 		um.size = Vector2(36, 36)
-		um.position = Vector2(60, 12)
+		um.position = Vector2(50, 0) if dois else Vector2(60, 12) * f
 		o.add_child(um)
 	if x.ajudou != "":                          # tem de sobra: vai ajudar outro, e o rosto diz quem
 		var a := VilaPecas.retrato(mundo.ajustes.morador(x.ajudou), 46)
-		a.position = Vector2(-4, 44)
+		a.position = Vector2(-6, 38) if dois else Vector2(-4, 44)
 		o.add_child(a)
 	o.pressed.connect(_para_que.bind(m.produz))
-	c.add_child(o)
-	lugares[id] = {retrato = t, prato = p, produto = o, tem = x.prato}
+	return o
 
 
 ## Quanto cabe a cada um: poucos, sentam folgados.
 func _lugar() -> float:
-	return clampf((maxf(area.size.x, 1200.0) - 140.0) / maxi(mundo.vila.estado.size(), 1), COLUNA, 200.0)
+	var n := mundo.vila.estado.size()
+	var largo := maxf(area.size.x, 1200.0) - 140.0
+	return clampf(largo / maxi(n, 1), COLUNA, 200.0) if n <= UM_LADO else clampf(largo / ceili(n / 2.0), POSTO, 200.0)
+
+
+## O rosto cresce com a altura que a tela tem, na mesa de dois lados. Nunca menor que o dedo.
+func _rosto() -> float:
+	return clampf((size.y - 2.0 * FOLGA - 516.0) * 0.5, 84.0, 122.0)
+
+
+## Pouca gente numa tela alta: tudo na mesa de um lado so cresce junto.
+func _folgada() -> float:
+	return clampf(minf((size.y - 2.0 * FOLGA - 340.0) / 340.0, _lugar() / 108.0), 1.0, 1.5)
 
 
 func _dizer_de(id: String, x: Dictionary) -> void:
@@ -285,7 +328,11 @@ func _dizer_de(id: String, x: Dictionary) -> void:
 		frase = "Ainda falta um prato para %s." % m.chama
 	if x.ajudou != "":
 		frase += "\nVocê já tem bastante %s. Amanhã a ajuda vai para %s." % [Falas.do_item(mundo.ajustes.itens()[m.produz]), mundo.ajustes.morador(x.ajudou).chama]
-	if x.rende == 0 and mundo.vila.nivel(id) < 1:
+	if m.especie != "":
+		var c := VilaFamilia.conta(mundo, id)
+		var item := Falas.do_item(mundo.ajustes.itens()[m.produz])
+		frase += "\nAmanhã saem %d de %s." % [x.rende, item] if x.comeu else "\nSem jantar, amanhã saem só %d de %s. Com jantar, %d." % [x.rende, item, c.n * int(Ajustes.familias()[m.especie].cada[1])]
+	elif x.rende == 0 and mundo.vila.nivel(id) < 1:
 		frase += "\nCom 1 coração, começa a deixar %s na banca." % Falas.do_item(mundo.ajustes.itens()[m.produz])
 	pediu.emit(&"recado", {frase = frase})
 
@@ -345,7 +392,7 @@ func _mostrar_banca() -> void:
 	var ids: Array = vila.banca.keys()
 	var fantasma := ids.is_empty()
 	if fantasma:                                # o que daria, para dar vontade
-		ids = vila.presentes().map(func(v: String) -> String: return mundo.ajustes.morador(v).produz)
+		ids = vila.presentes().filter(func(v: String) -> bool: return mundo.ajustes.morador(v).especie == "").map(func(v: String) -> String: return mundo.ajustes.morador(v).produz)
 	for id: String in ids:
 		var i := mundo.ajustes.itens()[id]
 		var b := Button.new()

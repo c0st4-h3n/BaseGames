@@ -153,7 +153,7 @@ func _encher_ficha() -> void:
 	var presa := preso(c)
 	var largura := LADO - 48.0
 	_caber_na_linha(_nome, c.nome, largura, 40, 30)
-	Hud._caber(_texto, c.texto, largura)
+	Hud._caber(_texto, "Quer em outro canto? Toque em Arrumar." if c.mora != "" and _no_lugar(c) else c.texto, largura)
 	_encher_faz(c)
 	VilaPecas.esvaziar(_preco)
 	_encher_sinais(c)
@@ -195,6 +195,12 @@ func _encher_ficha() -> void:
 ## Maquina mostra o que faz, e de que.
 func _encher_faz(c: Construcao) -> void:
 	VilaPecas.esvaziar(_faz)
+	if c.trabalho != "":                        # o lugar de trabalho de uma familia: quem faz, e o que sai
+		_faz.show()
+		_faz.add_child(VilaPecas.retrato(mundo.ajustes.morador(mundo.vila.da_especie(c.trabalho)), 58))
+		_faz.add_child(Estilo.rotulo("faz", 25, Estilo.CLARO))
+		_por_figuras([Ajustes.familias()[c.trabalho].faz] as Array[String])
+		return
 	var entra: Array[String] = []
 	var sai: Array[String] = []
 	for r in mundo.ajustes.receitas:
