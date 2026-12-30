@@ -67,7 +67,7 @@ func _quadros(n: int) -> void:
 func _aquecer() -> void:
 	_aquecida = true
 	RenderingServer.render_loop_enabled = true
-	jogo.efeitos._esquenta = 4
+	jogo.efeitos.aquecer(4)
 	for i in 14:
 		OS.delay_msec(120)
 		await RenderingServer.frame_post_draw

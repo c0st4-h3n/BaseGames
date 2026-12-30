@@ -31,7 +31,8 @@ var _marca_meia := Vector2.ONE
 var _seta := MeshInstance3D.new()
 var _erguido := MeshInstance3D.new()
 var _tempo_erguido := 0
-var _esquenta := ESQUENTA
+var _graos: Lotes                               ## so enquanto esquenta
+var _esquenta := 0
 var _n := 0
 var _pessoa := Vector3.ZERO                     ## onde ela esta: o que caiu voa atras dela
 var _numero := Label3D.new()
@@ -71,6 +72,32 @@ func montar() -> void:
 	_numero.outline_render_priority = 1
 	_numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	Compasso.bateu.connect(_bateu)
+	aquecer()
+
+
+## Desenha um grao de cada pedacinho, escondido dentro da pessoa, por algumas poses.
+func aquecer(poses := ESQUENTA) -> void:
+	_esquenta = poses
+	if _graos == null:
+		_graos = Lotes.new()
+		_graos.malhas = _malhas
+		_graos.sombra = false
+		_graos.material = Materiais.marcada()
+		add_child(_graos)
+
+
+func _esquentar() -> void:
+	if _graos == null:
+		return
+	_esquenta -= 1
+	if _esquenta < 0:
+		_graos.queue_free()
+		_graos = null
+		return
+	_graos.comecar()
+	for peca in PREPARA:
+		_graos.por(peca, Transform3D(Basis.from_scale(Vector3.ONE * 0.004), _pessoa + Vector3(0, 0.6, 0)))
+	_graos.terminar()
 
 
 func soltar(peca: String, onde: Vector3, quantos: int, forca := 1.0) -> void:
@@ -204,11 +231,8 @@ func _bateu(n: int) -> void:
 		_tempo_erguido -= 1
 		_erguido.rotation.y = n * 0.5
 		_erguido.scale = Vector3.ONE * (0.5 if _tempo_erguido == 0 else 1.0)
+	_esquentar()
 	_lotes.comecar()
-	if _esquenta > 0:
-		_esquenta -= 1
-		for peca in PREPARA:
-			_lotes.por(peca, Transform3D(Basis.from_scale(Vector3.ONE * 0.004), _pessoa + Vector3(0, 0.6, 0)))
 	for s: Dictionary in _soltos:
 		s.vida -= 1
 		if s.has("inteira"):
