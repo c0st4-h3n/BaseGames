@@ -122,3 +122,95 @@ func teste_partidas() -> void:
 	var quais := OS.get_environment("SORTES")
 	for s in (quais.split(",") if quais != "" else PackedStringArray(["0"])):
 		_vida(int(s), [0.35, 0.45, 0.6, 0.75][int(s) % 4], int(OS.get_environment("DIAS")) if OS.get_environment("DIAS") != "" else 40)
+
+
+# ------------------------------------------------------------------ arquivo com lixo
+const LIXO: Array = [null, 0, -1, 3, 1e300, -5.5, "x", "", [], {}, [null], [1, 2, 3], {"a": 1}, true, "terra", "joao", ["galinha"], [[1, 2]], 999999999.0]
+const ONDE: Array[String] = ["empreitada", "objetos", "em_obra", "terras", "vila", "obras", "", ""]
+
+
+func _lixo(s: RandomNumberGenerator) -> Variant:
+	return str_to_var(var_to_str(LIXO[s.randi() % LIXO.size()]))
+
+
+## Desce ate um lugar qualquer do arquivo e troca, apaga ou repete.
+func _estragar(d: Variant, s: RandomNumberGenerator, fundo := 0) -> Variant:
+	var troca := s.randf() < 0.25 + fundo * 0.1
+	if d is Dictionary and not d.is_empty():
+		var k: Variant = d.keys()[s.randi() % d.size()]
+		if not troca:
+			d[k] = _estragar(d[k], s, fundo + 1)
+		else:
+			match s.randi() % 3:
+				0: d.erase(k)
+				1: d[k] = _lixo(s)
+				2: d[str(k) + "z"] = d[k]
+		return d
+	if d is Array and not d.is_empty():
+		var i := s.randi() % (d as Array).size()
+		if not troca:
+			d[i] = _estragar(d[i], s, fundo + 1)
+		else:
+			match s.randi() % 4:
+				0: d.remove_at(i)
+				1: d[i] = _lixo(s)
+				2: d.append(d[i])
+				3: d.reverse()
+		return d
+	return _lixo(s)
+
+
+## Estraga de um a seis lugares e abre: guardar e abrir de novo da o mesmo arquivo, a noite seguinte tambem, e nada fica negativo. QUANTOS e DE no ambiente.
+func teste_arquivo_estragado() -> void:
+	var bases: Array[String] = []
+	for n: String in ["dia20", "dia52", "noite52", "vila40"]:
+		bases.append(JSON.stringify(JSON.parse_string(FileAccess.get_file_as_string("res://testes/partidas_033/%s.save" % n).split("\n", true, 1)[1]).dados.mundo))
+	for sorte in 3:
+		var m := _novo()
+		m.semente = sorte
+		m.comecar(COMECO, "repolho")
+		var j := Jogador.new(m, 0.75)
+		j.viz = Vizinhanca.new(m)
+		for i in 14 + sorte * 9:
+			j.viver_o_dia()
+			m.dormir()
+		m.economia.moedas = 9999
+		for id: String in ["madeira", "pedra", "muda", "tijolo", "ferragem"]:
+			m.economia.mochila[id] = 99
+		for id: String in ["sul", "leste"]:
+			m.chamar(id)
+		for id: String in ["galinha", "vaca"]:
+			m.aumentar(id)
+		for k in m.objetos.lista:
+			if m.objetos.marcados.size() < 4:
+				m.marcar(k)
+		m.adiantar(900)
+		bases.append(JSON.stringify(m.para_dados()))
+	var de := int(OS.get_environment("DE"))
+	var quantos := int(OS.get_environment("QUANTOS")) if OS.get_environment("QUANTOS") != "" else 300
+	var abriram := 0
+	for n in quantos:
+		var s := RandomNumberGenerator.new()
+		s.seed = de + n
+		var d: Dictionary = JSON.parse_string(bases[n % bases.size()])
+		for i in 1 + s.randi() % 6:
+			var onde := ONDE[s.randi() % ONDE.size()]
+			if d.has(onde):
+				d[onde] = _estragar(d[onde], s)
+			else:
+				_estragar(d, s)
+		var a := _novo()
+		if not a.de_dados(JSON.parse_string(JSON.stringify(d))):
+			continue
+		abriram += 1
+		var b := _abre(JSON.stringify(a.para_dados()))
+		var quem := "semente %d" % (de + n)
+		if _compara("estragado, guardar e abrir", b, a, quem):
+			a.dormir()
+			b.dormir()
+			_compara("estragado, a noite seguinte", b, a, quem)
+		for lugar: Dictionary in [a.economia.mochila, a.economia.caixote, a.economia.sementes, a.economia.pecas, a.vila.mesa, a.vila.banca, {moedas = a.economia.moedas}]:
+			for id: String in lugar:
+				if lugar[id] < 0:
+					_reclama("negativo", "%s %s" % [quem, id])
+	_certo(abriram > quantos / 2, "abriram %d de %d" % [abriram, quantos])
