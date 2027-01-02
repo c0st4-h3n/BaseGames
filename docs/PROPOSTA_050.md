@@ -51,7 +51,7 @@ O guia da Epic para celular fala em [no máximo 5 ou 6 controles por vez](https:
 
 ## 4. Animações e detalhes
 
-O que existe: 20 gestos no protagonista e 11 em cada vizinho, mais alguns feitos por código. Os 16 vizinhos fazem **os mesmos gestos**, cada um no seu tempo. Todos têm **2 bocas** (sorriso e aberta) e olho aberto ou fechado. Quem está triste sorri.
+O que existe: 20 gestos no protagonista e 11 em cada vizinho, mais alguns feitos por código. A lista de gestos é **a mesma para os 16 vizinhos**: muda o tempo e a ferramenta de trabalho. Todos têm **2 bocas** (sorriso e aberta) e olho aberto ou fechado. Quem está triste sorri.
 
 - **Rostos trocáveis,** como em stop motion de verdade: 8 bocas e 5 olhares, com sobrancelha solta. Alegria, susto, tristeza, bravo, vergonha, sono.
 - **Movimento que continua:** cabelo, saia, orelha e rabo chegam depois do corpo, e todo gesto tem preparo. É o que o [guia de animação para jogos](https://www.gamedeveloper.com/production/the-12-principles-of-animation-in-video-games) chama de antecipação e sobreposição. Hoje o cabelo do protagonista nem tem osso para isso.
@@ -85,7 +85,7 @@ O jogo já tem um mistério escondido nos casos do Jabuti: os Ressecados eram vi
 - **A. O pires.** Noite, vila seca. Um jabuti velho deixa um pires com água na janela. Um torrão seco encosta o dedo, amolece, rola e vira uma bolinha. A bolinha vira você, na tela de criar. **Você já foi um deles,** e só descobre muito depois.
 - **B. A carta.** Uma mesa comprida com uma cadeira vazia. Chega uma carta do Jabuti: "guardei o seu lugar". Você pega a enxada e vai.
 
-Recomendo a **A**: nenhum outro jogo pode contar essa, porque ela só funciona em massinha.
+Recomendo a **A**: é uma história que só faz sentido num mundo de massinha, e já liga com a tela de criar.
 
 ## 7. Vizinhos com história
 
