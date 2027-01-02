@@ -175,7 +175,11 @@ func teste_dedo_anda_e_toque_espera() -> void:
 	var a: Assistir = jogo.assistir
 	jogo.heroi.levar(Vector2(2, 3))
 	var de: Vector2 = jogo.heroi.lugar()
-	await _dedo([Vector2(250, 500), Vector2(150, 500), Vector2(150, 500)], 20)
+	var d: Direcional = a.painel._rua.get_children().filter(func(c: Node) -> bool: return c is Direcional)[0]
+	await _quadros(2)                          # a tela da noite acabou de abrir: os lugares ainda nao valem
+	var joy := d.meio_na_tela()
+	_certo(d.is_visible_in_tree() and d.get_global_rect().has_point(joy), "a noite tem o joystick na tela")
+	await _dedo([joy, joy - Vector2(100, 0), joy - Vector2(100, 0)], 20)
 	_certo(jogo.heroi.lugar().x < de.x - 0.5, "o direcional anda: %s para %s" % [de, jogo.heroi.lugar()])
 	# perto de um Farelo
 	for i in m.ataque.pos.size():
