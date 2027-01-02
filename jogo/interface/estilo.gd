@@ -128,21 +128,3 @@ static func soltar_ao_sumir(b: BaseButton) -> void:
 	b.visibility_changed.connect(func() -> void:
 		if not b.is_visible_in_tree():
 			b.notification(Control.NOTIFICATION_FOCUS_EXIT))
-
-
-## A zona de toque e o canto de baixo, na esquerda: o direcional nasce onde o polegar encostar e fica la ate soltar.
-static func direcional() -> VirtualJoystick:
-	var d := VirtualJoystick.new()
-	d.anchor_top = 0.35
-	d.anchor_right = 0.42
-	d.anchor_bottom = 1.0
-	d.joystick_mode = VirtualJoystick.JOYSTICK_DYNAMIC     # fica onde nasceu; o FOLLOWING ia atras do dedo
-	d.joystick_size = 210.0
-	d.tip_size = 98.0
-	d.initial_offset_ratio = Vector2(0.2, 0.68)
-	d.deadzone_ratio = 0.12
-	d.add_theme_stylebox_override(&"normal_joystick", bola(Color(CREME, 0.35), 7))
-	d.add_theme_stylebox_override(&"pressed_joystick", bola(Color(CREME, 0.45), 7))
-	d.add_theme_stylebox_override(&"normal_tip", bola(CREME))
-	d.add_theme_stylebox_override(&"pressed_tip", bola(Color("ffe2ae")))
-	return d

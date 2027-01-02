@@ -475,11 +475,11 @@ func _com_tela() -> bool:
 
 # ------------------------------------------------------------------ andar
 
-func _direcional() -> VirtualJoystick:
+func _direcional() -> Direcional:
 	if jogo.hud.direcional.is_visible_in_tree():
 		return jogo.hud.direcional
 	if jogo.assistir.na_rua:                    # a noite tem o dela
-		for d: VirtualJoystick in jogo.assistir.painel._rua.find_children("*", "VirtualJoystick", true, false):
+		for d: Direcional in jogo.assistir.painel._rua.find_children("*", "Direcional", true, false):
 			if d.is_visible_in_tree():
 				return d
 	return null
@@ -493,12 +493,11 @@ func _andar(v: Vector2) -> void:
 			_sobe(Vector2(300, 520), 0)
 			_andando = false
 		return
-	var r := d.get_global_rect()
-	var base := r.position + r.size * Vector2(0.42, 0.62)
+	var base := d.meio_na_tela()
 	if not _andando:
 		_desce(base, 0)
 		_andando = true
-	_arrasta(base + v.limit_length(1.0) * d.joystick_size * 0.5, 0)
+	_arrasta(base + v.limit_length(1.0) * d.puxada(), 0)
 
 
 ## Da para pisar aqui? O mesmo que o jogo usa para barrar.

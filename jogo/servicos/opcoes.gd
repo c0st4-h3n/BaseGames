@@ -12,6 +12,8 @@ const LISTA := [
 	[&"tremor", "Tremor", ["Ligado", "Desligado"], [true, false], 0, 1],
 	[&"passos", "Andar", ["Liso", "Em passos"], [false, true], 0, 2],
 	[&"poses", "Poses por segundo", ["8", "12", "15"], [8.0, 12.0, 15.0], 1, 2],
+	[&"joystick", "Joystick", ["Parado", "Onde eu tocar"], [true, false], 0, 3],
+	[&"joystick_tamanho", "Tamanho dele", ["Normal", "Grande"], [1.0, 1.25], 0, 3],
 ]
 
 var valores: Dictionary[StringName, Variant] = {}

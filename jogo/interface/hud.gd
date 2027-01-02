@@ -26,7 +26,7 @@ const TOPO := 104.0                             ## embaixo dos botoes de cima: a
 
 var mundo: Mundo
 var raiz := Control.new()                       ## os paineis entram aqui, por cima de tudo
-var direcional: VirtualJoystick
+var direcional: Direcional
 var _area := Control.new()
 var _acao: Button
 var _acao_icone: TextureRect
@@ -86,7 +86,7 @@ func _ready() -> void:
 	_area.add_child(_rumo_barra)
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margem.add_child(_area)
-	direcional = Estilo.direcional()
+	direcional = Direcional.new()
 	_area.add_child(direcional)
 	_fazer_topo()
 	_fazer_barra()

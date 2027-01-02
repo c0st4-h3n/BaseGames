@@ -1,32 +1,32 @@
 # O que você apontou, e como tratar
 
-> 02/01/2027. **Proposta, ainda sem o seu sim.** Olhei as telas da 0.4.0, contei o que existe nos arquivos e medi o joystick dentro do APK.
+> 02/01/2027. Olhei as telas da 0.4.0, contei o que existe nos arquivos e medi o joystick dentro do APK. Depois do seu teste no celular, refiz a parte do joystick e juntei a do relógio de verdade.
 
 ## Resumo
 
 | Você disse | O que eu achei | Tamanho |
 |---|---|---|
-| Joystick acompanha o dedo | Acontece até a 0.3.2. Na 0.4.0 a base fica parada | Pequeno |
+| Joystick acompanha o dedo | Na 0.4.0 a bolinha ainda saía do círculo. Refeito na 0.4.1 | Pequeno |
 | Avisar colheita pronta | Só existe uma frase de manhã, que some | Pequeno |
 | HUD melhor | Tem botão demais, e os controles não parecem massinha | Médio |
 | Mais variedade no protagonista | Fraco mesmo: 4 olhos quase iguais, 2 camisetas | Médio |
 | Animações e detalhes | Falta principalmente **rosto**: só 2 bocas | Grande |
 | Logo e história de início | Não existem | Médio |
 | Vizinhos com história própria | Fala, rotina e gosto existem. **Cena, não** | Grande |
+| O tempo passar com o jogo fechado | Hoje o dia dura 5 minutos e para quando você fecha | Médio |
 
 ## 1. Joystick
 
-Arrastei o dedo para longe, em quatro direções, e voltei para perto de onde encostou. O certo é andar devagar para a direita (0,4).
+**O seu teste na 0.4.0 mostrou que eu tinha arrumado só metade.** A base já não ia atrás do dedo, mas a bolinha ia: passando da borda, metade dela saía do círculo e ficava girando por fora. E soltar e tocar de novo fazia o círculo nascer em outro lugar. Nos dois casos parece que o controle foi junto.
 
-| Versão | O que o boneco fez |
-|---|---|
-| 0.3.2 | Foi para a esquerda, para baixo ou quase parou. **É o defeito que você descreveu** |
-| 0.4.0 | 0,4 para a direita, nas oito vezes |
+![Antes e depois](imagens/v041-joystick.jpg)
 
-Falta fazer:
-- Mostrar a **versão na tela de pausa**, para ninguém ficar na dúvida.
-- A bolinha não passar mais da borda do círculo. Hoje metade dela sai, e parece que o controle foi junto.
-- Opção em Ajustes: **nasce no dedo** ou **sempre no mesmo canto**, e o tamanho.
+Na **0.4.1** troquei o joystick da Godot por um feito para o jogo:
+- **Parado sempre no mesmo canto,** de dia, de noite e dentro de casa
+- **A bolinha nunca sai do círculo,** por mais longe que o dedo vá
+- **Círculo maior,** e velocidade toda antes de o dedo chegar na borda
+- Em Pausa: "Parado" ou "Onde eu tocar", e dois tamanhos
+- A versão aparece na pausa, e o relatório conta como o joystick foi usado no seu celular
 
 ## 2. Aviso de colheita
 
@@ -35,7 +35,7 @@ Falta fazer:
 - **Seta na beirada** quando a roça está fora da tela.
 - O mesmo para **máquina que terminou** e **banca cheia**.
 
-**No celular, com o jogo fechado, não recomendo.** O tempo da fazenda para quando você fecha, então nada fica pronto lá fora. O aviso seria só um "volte a jogar", e pediria uma permissão que o jogo hoje não pede.
+**Com o jogo fechado,** o aviso vem na 0.6, junto com o relógio de verdade. Antes disso nada fica pronto com o jogo fechado, e não haveria o que avisar.
 
 ## 3. HUD
 
@@ -103,15 +103,41 @@ Recomendo a **A**: é uma história que só faz sentido num mundo de massinha, e
 - **Página de cada vizinho** no caderno: o que você já sabe, o que ele ama, onde costuma estar, e quanto falta para a próxima cena.
 - **Conversa com resposta:** hoje você só ouve. Passa a escolher o que dizer.
 
+## 8. O relógio de verdade
+
+Você pediu que o tempo passe conforme o dia, mesmo com o jogo fechado. Hoje um dia da fazenda dura **5 minutos** (4 de dia e 1 de noite), e para quando você fecha.
+
+**Como eu faria:** o relógio da vila é o do celular. De manhã é manhã, de noite é noite, e o dia vira às 5h. É assim em [Animal Crossing](https://www.cheatcc.com/articles/the-wall-clock-is-the-game-how-animal-crossing-tells-time/): quem some não perde o jogo, mas o mundo não ficou parado esperando.
+
+| | Hoje | Com o relógio de verdade |
+|---|---|---|
+| Repolho, trigo, girassol | 1 dia de jogo | 1 a 2 horas |
+| Milho, tomate, cenoura, batata-doce | 2 dias | 4 a 6 horas |
+| Abóbora, abacaxi, uva, morango | 3 dias | 10 a 12 horas |
+| Melancia | 4 dias | 1 dia inteiro |
+| Estação | 14 dias de jogo | 14 dias de verdade |
+| Vizinhos novos | até o dia 50 | os 16 em umas 4 semanas |
+| Dormir | pula para amanhã | fecha o dia e mostra o resumo |
+
+**O que precisa de cuidado:**
+- **O jogo muda de ritmo.** Em meia hora hoje passam 6 dias. Com o relógio de verdade, passa meia hora. Por isso **os primeiros dias continuam rápidos,** como um prólogo, e no fim dele a vila acerta o relógio com o seu.
+- **Ficar fora não castiga.** Planta pronta espera por você. Se houver ataque com o jogo fechado, os vizinhos cuidam, e uma carta conta como foi.
+- **Quem só joga de noite** nunca veria o sol. Um ajuste diz a que horas a sua vila acorda.
+- **A fazenda que você já tem** continua do dia em que está.
+- **Mexer no relógio do celular** não tem castigo. O tempo só não anda para trás.
+
+**Aí o aviso no celular faz sentido:** "as abóboras estão no ponto", "hoje tem festa". No máximo dois por dia, e a permissão só é pedida quando você plantar algo demorado, como o [Android recomenda](https://developer.android.com/develop/ui/views/notifications/notification-permission).
+
 ## Em que ordem
 
-A 0.4 levou umas cinco horas e meia de trabalho meu. Cada uma destas deve ficar perto disso.
+A 0.4 levou umas cinco horas e meia de trabalho meu. A 0.5 deve ficar perto disso. A 0.6 ficou maior com o relógio, porque ele mexe em planta, máquina, vizinho, ataque e festa.
 
 | Entrega | O que vem | Pergunta que responde |
 |---|---|---|
-| **0.5 · Cara nova** | Joystick, aviso de colheita, HUD, rostos, animações, criação do protagonista | Está bonito e gostoso de controlar? |
-| **0.6 · Todo mundo tem história** | Logo, abertura, as 48 cenas, conversa com resposta | Dá vontade de saber o que acontece com eles? |
+| **0.4.1** | Joystick refeito | Parou de incomodar? |
+| **0.5 · Cara nova** | Aviso de colheita, HUD, rostos, animações, criação do protagonista | Está bonito e gostoso de controlar? |
+| **0.6 · Todo mundo tem história** | Logo, abertura, as 48 cenas, conversa com resposta, relógio de verdade e aviso no celular | Dá vontade de saber o que acontece com eles? |
 
 **Por que nessa ordem:** cena sem rosto não emociona. Primeiro eles aprendem a fazer cara, depois contam a história.
 
-O que eu tinha previsto para a 0.5 e a 0.6 (sacudir árvore, sentar na rede, celular barato, inglês) anda duas casas para a frente.
+O que eu tinha previsto para a 0.5 e a 0.6 (sacudir árvore, sentar na rede, celular barato, inglês) vai para a 0.7 e a 0.8.

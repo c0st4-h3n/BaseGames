@@ -1059,6 +1059,12 @@ func _aplicar(chave: StringName, valor: Variant) -> void:
 		&"musica": Som.ligar(&"Musica", valor)
 		&"grafico": _por_grafico(valor)
 		&"tremor": assistir.tremor = valor
+		&"joystick", &"joystick_tamanho":
+			if chave == &"joystick":
+				Direcional.parado = valor
+			else:
+				Direcional.tamanho = valor
+			get_tree().call_group(&"direcional", &"ajustar")
 
 
 ## 0 bonito, 1 sem desfoque e com menos pontos na tela, 2 tambem sem sombra e sem mato.

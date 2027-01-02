@@ -11,7 +11,7 @@ signal pediu_recomeco
 signal pediu_amostra
 
 const LARGURA := 1190.0
-const FIGURAS := {&"som": "som", &"musica": "musica", &"grafico": "estrela", &"passos": "mover", &"poses": "relogio", &"tremor": "tremor"}
+const FIGURAS := {&"som": "som", &"musica": "musica", &"grafico": "estrela", &"passos": "mover", &"poses": "relogio", &"tremor": "tremor", &"joystick": "joystick", &"joystick_tamanho": "joystick"}
 
 var _grupos: Dictionary[StringName, Array] = {}
 var _copiar: Button
@@ -34,9 +34,11 @@ func montar(opcoes: Opcoes) -> void:
 	var topo := VilaPecas.linha(14)
 	c.add_child(topo)
 	topo.add_child(Estilo.icone("pausa", 66))
-	var t := Estilo.rotulo("Pausa", 44)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	topo.add_child(t)
+	topo.add_child(Estilo.rotulo("Pausa", 44))
+	var versao := Estilo.rotulo("versão %s" % ProjectSettings.get_setting("application/config/version"), 24, Estilo.CLARO)
+	versao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	versao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	topo.add_child(versao)
 	_continuar = VilaPecas.botao("Continuar", "tocar", Estilo.VERDE, 300, 36)
 	_continuar.pressed.connect(_sair)
 	topo.add_child(_continuar)
@@ -76,7 +78,7 @@ func _opcao(l: HBoxContainer, o: Array, valor: Variant) -> void:
 	l.add_child(r)
 	var botoes: Array[Button] = []
 	for i in o[2].size():
-		var b := VilaPecas.cartao(Vector2(96 if o[2][i].length() < 3 else 146, 96), VilaPecas.PAPEL, 30)
+		var b := VilaPecas.cartao(Vector2(96 if o[2][i].length() < 3 else 146 if o[2][i].length() < 12 else 204, 86), VilaPecas.PAPEL, 30)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		var nome := VilaPecas.ao_meio(Estilo.rotulo(o[2][i], 27))
 		nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -92,7 +94,7 @@ func _opcao(l: HBoxContainer, o: Array, valor: Variant) -> void:
 
 
 func _tarefa(pai: Control, figura: String, nome: String) -> Button:
-	var b := VilaPecas.cartao(Vector2(0, 112), VilaPecas.PAPEL, 30)
+	var b := VilaPecas.cartao(Vector2(0, 104), VilaPecas.PAPEL, 30)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	var l := VilaPecas.linha(10, BoxContainer.ALIGNMENT_CENTER)

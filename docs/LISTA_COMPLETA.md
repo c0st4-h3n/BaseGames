@@ -1,6 +1,6 @@
 # Tudo que já tem, e o que vem
 
-> 30/12/2026, versão 0.4.0. As contas vêm das tabelas do jogo (`jogo/dados/`). O motivo de cada escolha está no [plano geral](PLANO_GERAL.md).
+> 02/01/2027, versão 0.4.1. As contas vêm das tabelas do jogo (`jogo/dados/`). O motivo de cada escolha está no [plano geral](PLANO_GERAL.md).
 
 **Onde estamos:** o jogo inteiro que combinamos para o lançamento já existe e dá para jogar, em português. Falta lapidar com quem joga, fazer caber em qualquer celular e em inglês, e vender.
 
@@ -141,7 +141,25 @@ Cada etapa termina num APK, e **o que você sentir jogando muda a etapa seguinte
 - **Limpar o terreno:** árvore, tronco, moita e pedra saem do chão e dão madeira e pedra
 - **A vaca, a galinha e a ovelha viram vizinhas:** produzem por dia, e a família maior produz mais
 
-### 0.5 · Tudo responde
+### 0.4.1 · O joystick, de verdade
+- Círculo parado no canto, maior, e a bolinha nunca sai dele. Na pausa dá para escolher "Onde eu tocar" e o tamanho
+- A versão aparece na pausa, e o relatório conta como o joystick foi usado
+
+### 0.5 · Cara nova *([a proposta](PROPOSTA_050.md))*
+- **Aviso de colheita** na tela, com o caminho até a roça
+- **Tela mais limpa,** com controles que parecem massinha
+- **Rostos:** 8 bocas, 5 olhares e sobrancelha, no protagonista e nos 16 vizinhos
+- **Movimento que continua** no cabelo, na saia, na orelha e no rabo
+- **Criar o protagonista** com muito mais escolha
+- **Pergunta que responde:** está bonito e gostoso de controlar?
+
+### 0.6 · Todo mundo tem história
+- **Logo e abertura**
+- **Três cenas para cada vizinho,** com escolha sua, e a vila muda por causa delas
+- **Relógio de verdade:** o tempo passa com o jogo fechado, e o celular avisa quando a colheita está pronta
+- **Pergunta que responde:** dá vontade de saber o que acontece com eles?
+
+### 0.7 · Tudo responde
 O jogo tem que responder à curiosidade de quem mexe em tudo.
 - **Mais de uma família da mesma espécie:** vacas diferentes, em casas diferentes
 - **O que parece que dá para mexer, dá:** sacudir árvore, sentar no banco e na rede, balançar, acender lampião, tocar o sino
@@ -149,7 +167,7 @@ O jogo tem que responder à curiosidade de quem mexe em tudo.
 - **O começo mais redondo:** ajustar os primeiros dias com o que você contar e com o relatório
 - **Pergunta que responde:** dá vontade de ficar passeando sem fazer nada?
 
-### 0.6 · Em qualquer celular, para qualquer pessoa
+### 0.8 · Em qualquer celular, para qualquer pessoa
 - Celular barato, calor e bateria
 - Inglês, letra maior e cores que daltônicos distinguem
 - Diário de queda no relatório
@@ -173,7 +191,7 @@ O jogo tem que responder à curiosidade de quem mexe em tudo.
 
 ## O que só você pode resolver
 
-- **O nome do jogo**, até a 0.5
-- **Um celular barato emprestado**, até a 0.5
+- **O nome do jogo**, até a 0.6, por causa do logo
+- **Um celular barato emprestado**, até a 0.8
 - **12 pessoas para testar**, até a 0.9
 - **A conta da Play Store**, até a 0.9

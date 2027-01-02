@@ -139,7 +139,7 @@ func _fazer_rua(area: Control) -> void:
 	_rua.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_rua.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area.add_child(_rua)
-	_rua.add_child(Estilo.direcional())
+	_rua.add_child(Direcional.new())
 	_acao = Estilo.redondo(PEDRA, BOTAO)
 	_no_canto(_acao, BOTAO, 14, 10)
 	_acao.button_down.connect(apertou.emit)

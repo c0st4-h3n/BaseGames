@@ -320,25 +320,69 @@ func teste_dois_dedos() -> void:
 	_fechar()
 
 
-## O direcional nasce onde o dedo encosta e fica la: puxar longe demais nao arrasta a base junto. De dia e de noite e o mesmo.
-func teste_direcional_fica_no_lugar() -> void:
+## O circulo nao sai do lugar, a bolinha nao sai do circulo, e puxar longe demais nao muda o que o dedo quer dizer. Nos dois modos e tamanhos.
+func teste_joystick_fica_no_lugar() -> void:
 	await _abrir()
 	await _ir(Vector2(-0.4, 1.6))
-	var tela := get_viewport().get_visible_rect().size
-	for joy: Vector2 in [Vector2(tela.x * 0.12, tela.y * 0.75), Vector2(tela.x * 0.3, tela.y * 0.5)]:
-		_toque(0, joy, true)
-		await _quadros(2)
-		_arrastar(0, joy, joy + Vector2(420, 0))       # bem para fora do circulo, e ate da zona de toque
-		await _quadros(6)
-		_certo(jogo.heroi.direcao.x > 0.9, "puxar longe anda com tudo para a direita: %s" % jogo.heroi.direcao)
-		_arrastar(0, joy + Vector2(420, 0), joy + Vector2(60, 0))
-		await _quadros(4)
-		_certo(jogo.heroi.direcao.x > 0.2, "o dedo ainda esta a direita de onde encostou: tem que seguir para a direita: %s" % jogo.heroi.direcao)
-		_arrastar(0, joy + Vector2(60, 0), joy)
-		await _quadros(4)
-		_certo(jogo.heroi.direcao.length() < 0.05, "de volta onde encostou, para: %s" % jogo.heroi.direcao)
-		_toque(0, joy, false)
-		await _quadros(4)
+	var d: Direcional = jogo.hud.direcional
+	for modo: Array in [[true, 1.0], [true, 1.25], [false, 1.0], [false, 1.25]]:
+		jogo._aplicar(&"joystick", modo[0])
+		jogo._aplicar(&"joystick_tamanho", modo[1])
+		var canto := d.meio_na_tela()
+		var zona := d.get_global_rect()
+		_certo(zona.grow(0.5).encloses(Rect2(canto - Vector2.ONE * d.raio(), Vector2.ONE * d.raio() * 2.0)), "%s: o circulo cabe na zona" % [modo])
+		for onde: Vector2 in [canto] if modo[0] else [canto, zona.position + zona.size * Vector2(0.7, 0.5)]:
+			_toque(0, onde, true)
+			await _quadros(2)
+			_certo(d.meio_na_tela().distance_to(onde) < 0.5, "%s: o circulo esta onde o dedo encostou" % [modo])
+			for longe: Vector2 in [Vector2(420, 0), Vector2(300, -500), Vector2(-150, -350), Vector2(900, 100), Vector2(0, 90)]:
+				_arrastar(0, onde, onde + longe)
+				await _quadros(4)
+				_certo(d.meio_na_tela().distance_to(onde) < 0.5, "%s: dedo a %s, e o circulo nao saiu do lugar" % [modo, longe])
+				_certo((d.rumo * (d.raio() - Direcional.BOLA * modo[1] - 9.0)).length() + Direcional.BOLA * modo[1] < d.raio() - 8.0, "%s: dedo a %s, e a bolinha esta dentro do circulo" % [modo, longe])
+				if longe.length() > d.raio():
+					_certo(jogo.heroi.direcao.distance_to(longe.normalized()) < 0.02, "%s: dedo a %s, anda com tudo para la: %s" % [modo, longe, jogo.heroi.direcao])
+				_arrastar(0, onde + longe, onde + Vector2(50, 0))
+				await _quadros(4)
+				_certo(jogo.heroi.direcao.x > 0.2 and absf(jogo.heroi.direcao.y) < 0.01, "%s: de volta a 50 pontos, anda devagar para a direita: %s" % [modo, jogo.heroi.direcao])
+				_arrastar(0, onde + Vector2(50, 0), onde)
+				await _quadros(4)
+				_certo(jogo.heroi.direcao == Vector2.ZERO, "%s: de volta onde encostou, para: %s" % [modo, jogo.heroi.direcao])
+			_toque(0, onde, false)
+			await _quadros(4)
+	# perto da beirada o circulo nasce inteiro na tela: ha espaco para puxar para todo lado
+	var quina := d.get_global_rect().position + Vector2(6, d.size.y - 6)
+	_toque(0, quina, true)
+	await _quadros(2)
+	_certo(d.get_global_rect().grow(0.5).encloses(Rect2(d.meio_na_tela() - Vector2.ONE * d.raio(), Vector2.ONE * d.raio() * 2.0)), "na quina, o circulo nasce inteiro")
+	_toque(0, quina, false)
+	jogo._aplicar(&"joystick", true)
+	jogo._aplicar(&"joystick_tamanho", 1.0)
+	await _quadros(3)
+	_certo(jogo.heroi.direcao == Vector2.ZERO, "trocar o ajuste solta")
+	# parado: toque longe do circulo nao e com ele
+	_toque(0, d.meio_na_tela() + Vector2(d.raio() * 2.0, -20), true)
+	await _quadros(4)
+	_certo(jogo.heroi.direcao == Vector2.ZERO, "longe do circulo, o toque nao anda")
+	_toque(0, d.meio_na_tela() + Vector2(d.raio() * 2.0, -20), false)
+	# a tela some com o dedo apertado e volta: para de andar, e quando o dedo mexe continua
+	var m := d.meio_na_tela()
+	_toque(0, m, true)
+	_arrastar(0, m, m + Vector2(200, 0))
+	await _quadros(4)
+	jogo.hud.mostrar_controles(false)
+	await _quadros(4)
+	_certo(jogo.heroi.direcao == Vector2.ZERO, "sem o joystick na tela, ninguem anda")
+	jogo.hud.mostrar_controles(true)
+	await _quadros(4)
+	_certo(jogo.heroi.direcao == Vector2.ZERO, "voltou: parado, ate o dedo mexer")
+	_arrastar(0, m + Vector2(200, 0), m + Vector2(200, 4))
+	await _quadros(4)
+	_certo(jogo.heroi.direcao.x > 0.9, "o mesmo dedo mexeu: segue andando")
+	_toque(0, m + Vector2(200, 4), false)
+	await _quadros(4)
+	_certo(jogo.heroi.direcao == Vector2.ZERO, "soltou, parou")
+	_certo(Direcional.diario.passou > 0 and "passaram da borda" in jogo.relatorio.texto(jogo.mundo), "o relatorio conta")
 	_fechar()
 
 

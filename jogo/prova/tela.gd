@@ -21,7 +21,7 @@ const OPCOES := [
 	[&"passos", "Andar", ["Liso", "Em passos"], [false, true], 0],
 ]
 
-var direcional: VirtualJoystick
+var direcional: Direcional
 var _margem := Recorte.new()
 var _quadros: Label
 var _detalhe: Label
@@ -48,7 +48,7 @@ func _ready() -> void:
 	var area := Control.new()
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_margem.add_child(area)
-	direcional = Estilo.direcional()
+	direcional = Direcional.new()
 	area.add_child(direcional)
 	_fazer_medidor(area)
 	_fazer_ajustes(area)

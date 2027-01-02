@@ -106,6 +106,7 @@ func texto(mundo: Mundo) -> String:
 	if ritmo[1] > 0:
 		l.append("Ritmo na roça: %.2f s por ação" % (ritmo[0] / ritmo[1]))
 	l.append("Quadros lentos nesta vez: %.2f%% | pior %.0f ms" % [100.0 * _lentos / maxi(1, _quadros), pior_ms])
+	l.append(Direcional.contar())
 	if folego != null:
 		l.append(folego.texto())
 	l.append("Gravou %d vezes, %d falhas, a mais demorada %.0f ms" % [gravacoes, gravacoes_ruins, pior_gravacao])
